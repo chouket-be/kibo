@@ -70,8 +70,9 @@ export function buildCourseSynthesisMarkdown(
   for (const ch of course.chapters) {
     const m = chapterMastery(ch, state, now);
     const lbl = levelLabel(m).label.toUpperCase() + (m.difficult ? ' (DIFFICULT)' : '');
+    const safeTitle = ch.title.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
     lines.push(
-      `| ${String(ch.num).padStart(2, '0')} | ${ch.title} | ${m.level}% | ${lbl} | ${m.quizAccuracy !== undefined ? `${m.quizAccuracy}%` : '—'} | ${m.openErrors} | ${m.failedExercises} | ${m.rating !== undefined ? `${m.rating}%` : '—'} |`
+      `| ${String(ch.num).padStart(2, '0')} | ${safeTitle} | ${m.level}% | ${lbl} | ${m.quizAccuracy !== undefined ? `${m.quizAccuracy}%` : '—'} | ${m.openErrors} | ${m.failedExercises} | ${m.rating !== undefined ? `${m.rating}%` : '—'} |`
     );
   }
   lines.push('');
@@ -166,5 +167,5 @@ export function downloadSynthesisPack(course: CourseMeta, state: StudyPersistedS
   a.href = url;
   a.download = `${course.id}-synthesis-pack-${new Date().toISOString().slice(0, 10)}.md`;
   a.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

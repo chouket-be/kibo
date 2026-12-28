@@ -21,6 +21,7 @@ const TEMPLATE_ENTRIES = [
   'tsconfig.functions.json',
   'vite.config.ts',
   'wrangler.toml.example',
+  'LICENSE',
   'SCHEMA.md',
   'README.md',
   'LOCAL-GUIDE.md',
@@ -46,10 +47,11 @@ for (const entry of TEMPLATE_ENTRIES) {
     recursive: true,
     filter: (p) => {
       const normalized = p.replaceAll('\\', '/');
+      const segments = normalized.split('/');
+      if (segments.some((s) => s === 'node_modules' || s === '.git' || s === '.wrangler')) {
+        return false;
+      }
       return (
-        !normalized.includes('/node_modules') &&
-        !normalized.includes('/.git') &&
-        !normalized.includes('/.wrangler') &&
         !normalized.includes('/desktop/release') &&
         !normalized.includes('/desktop/resources')
       );

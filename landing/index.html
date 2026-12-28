@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Atelier — Free AI-Powered Study Desk for Any Student</title>
+    <title>Kibo — Open-Core Student Study Desk by Chouket</title>
     <style>
       :root {
         --bg: #111520;
@@ -104,11 +104,29 @@
         margin: 0 0 8px;
         font-size: 1.05rem;
       }
-      .card p {
+      .card p, .card li {
         margin: 0;
         color: var(--muted);
         font-size: 0.92rem;
       }
+      .card code {
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.06);
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 0.85em;
+      }
+      .note {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: 10px;
+        padding: 16px 20px;
+        margin-bottom: 40px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .note strong { color: var(--ink); }
       .step-num {
         display: inline-block;
         font-size: 0.78rem;
@@ -136,64 +154,73 @@
     <div class="wrap">
       <header>
         <a class="brand" href="#">
-          <span class="mark">A</span>
-          <span>Study Atelier</span>
+          <span class="mark">K</span>
+          <span>Kibo</span>
         </a>
-        <a class="btn" href="https://github.com/UnPtitBelge/study-atelier-template">GitHub Template</a>
+        <a class="btn" href="https://github.com/chouket-be/kibo">GitHub</a>
       </header>
 
       <section class="hero">
-        <h1>Turn your own AI subscription into a personalized study desk.</h1>
+        <h1>Your whole semester, one calm study desk.</h1>
         <p>
-          100% free, open-source, and private in your browser. Bring your ChatGPT, Claude, or Gemini plan — Study Atelier gives you an adaptive schedule, SM-2 flashcards, quizzes, exercises, error notebook, and mock exams.
+          Open-core, local-first, and Apache-2.0. Import your university <code>.ics</code> timetable with multi-campus commute buffers, turn slides into SM-2 flashcards, quizzes, exercises, and mock exams — with your own agents or upcoming optional Chouket Cloud services.
         </p>
         <div class="cta-row">
-          <a class="btn primary" href="https://github.com/UnPtitBelge/study-atelier-template/releases/latest">Download Desktop App</a>
-          <a class="btn" href="../index.html#/import">Open Web Importer</a>
-          <a class="btn" href="https://github.com/UnPtitBelge/study-atelier-template/blob/main/LOCAL-GUIDE.md">Local Guide</a>
+          <a class="btn primary" href="https://github.com/chouket-be/kibo/releases">Download Desktop App</a>
+          <a class="btn" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md">Local Guide</a>
+          <a class="btn" href="https://github.com/chouket-be/kibo">Source (Apache-2.0)</a>
         </div>
       </section>
 
-      <h2 style="font-size: 1.2rem; margin: 0 0 14px;">How it works in 3 steps (no coding needed)</h2>
+      <h2 style="font-size: 1.2rem; margin: 0 0 14px;">2-step workflow (no coding needed)</h2>
       <section class="grid">
         <div class="card">
           <span class="step-num">Step 1</span>
-          <h3>Copy the prompt</h3>
-          <p>Open <strong>Import / AI</strong> inside Study Atelier and click once to copy the prompt template for a full term or a weekly lecture.</p>
+          <h3>Drop your .ics &amp; term skeleton</h3>
+          <p>Drop your university calendar (ADE, Moodle, Google, Outlook) for instant multi-campus commutes, then paste the compact term skeleton prompt once.</p>
         </div>
         <div class="card">
           <span class="step-num">Step 2</span>
-          <h3>Attach PDFs in your AI</h3>
-          <p>Paste the prompt with your slides, TDs, or notes into ChatGPT, Claude, or Gemini. It replies with a clean <code>.json</code> bundle.</p>
+          <h3>One chapter at a time</h3>
+          <p>Use the built-in <strong>Moodle / LMS Capture</strong> digest (<code>PREPARED-FOR-AI.md</code>) to bypass web 10-file upload limits and generate rigorous chapters cleanly.</p>
         </div>
         <div class="card">
           <span class="step-num">Step 3</span>
-          <h3>Drop it in &amp; start studying</h3>
-          <p>Drag the JSON into Atelier. Validation checks every question and formula automatically; your progress stays saved locally.</p>
+          <h3>Synthesize before exams</h3>
+          <p>Export a single <code>&lt;course&gt;-synthesis-pack-YYYY-MM-DD.md</code> file containing your mastery scores, open errors, notes, and highlights for targeted review.</p>
         </div>
       </section>
 
       <h2 style="font-size: 1.2rem; margin: 0 0 14px;">Choose your setup</h2>
       <section class="grid">
         <div class="card">
-          <h3>Installable Web App (PWA — Recommended)</h3>
-          <p>Host the static build free on Cloudflare Pages or GitHub Pages. Students click <strong>Install App</strong> in Chrome, Edge, or Safari for a standalone offline window — <strong>zero OS security warnings</strong> and no certificates needed.</p>
+          <h3>Installable Web App (PWA — Zero Warnings)</h3>
+          <p>Self-host the static build free on Cloudflare Pages or GitHub Pages. Click <strong>Install App</strong> in Chrome, Edge, or Safari for an offline standalone window with no OS warnings.</p>
         </div>
         <div class="card">
-          <h3>Desktop Installer (Optional)</h3>
-          <p>Download <code>.dmg</code>, <code>.exe</code>, or <code>.AppImage</code> with SHA-256 checksums. The built-in wizard configures your rhythm (blocus, early bird, or semester evenings), exams (even TBA), and AI skill.</p>
+          <h3>Desktop App (macOS, Windows, Linux)</h3>
+          <p>Downloads for Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>), and Linux (<code>.AppImage</code>) with SHA-256 checksums, Moodle capture, and zero-build workspace serving.</p>
         </div>
         <div class="card">
-          <h3>Coding Agents &amp; Moodle</h3>
-          <p>Use the bundled <code>skills/study-atelier/SKILL.md</code> with Antigravity, Claude Code, Codex, or Cursor to automate full-semester authoring and weekly updates.</p>
+          <h3>Coding Agents &amp; Open-Core</h3>
+          <p>Bundle includes <code>skills/kibo/SKILL.md</code> for Antigravity, Claude Code, Codex, or Cursor. Optional hosted sync and managed agents are planned separately as paid Chouket Cloud add-ons.</p>
         </div>
       </section>
 
+      <div class="note">
+        <strong>First launch on unsigned desktop builds:</strong>
+        <ul style="margin: 8px 0 0; padding-left: 18px;">
+          <li><strong>macOS (<code>arm64</code> / <code>x64</code>):</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li>
+          <li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
+          <li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>
+        </ul>
+      </div>
+
       <footer>
-        <span>Free &amp; open-source · No tracking · Progress stored on your device</span>
+        <span>Kibo by Chouket · Apache-2.0 open-core · Progress stored locally on your device</span>
         <span>
-          <a href="https://github.com/UnPtitBelge/study-atelier-template">Source</a> ·
-          <a href="https://github.com/UnPtitBelge/study-atelier-template/releases">Releases</a>
+          <a href="https://github.com/chouket-be/kibo">GitHub</a> ·
+          <a href="https://github.com/chouket-be/kibo/releases">Releases</a>
         </span>
       </footer>
     </div>

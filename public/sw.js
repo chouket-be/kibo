@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-atelier-v1';
+const CACHE_NAME = 'kibo-v1';
 const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -48,12 +48,20 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) {
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        const isUnexpectedHtml = req.mode !== 'navigate' && ct.includes('text/html');
+        if (res.ok && !res.redirected && !isUnexpectedHtml) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return Response.error();
+        })
+      )
   );
 });

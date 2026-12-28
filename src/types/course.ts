@@ -31,7 +31,7 @@ export interface PlannedChapter {
 export interface ChapterSection {
   id: string;
   title: string;
-  /** Markdown + LaTeX ($...$, $$...$$) + :::callout blocks */
+  /** Markdown + LaTeX ($...$, $$...$$) + :::def|theorem|algo|example|intuition|warn|exam|code|note|tip blocks */
   markdown: string;
   keyPoints?: string[];
 }

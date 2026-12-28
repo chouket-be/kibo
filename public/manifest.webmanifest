@@ -1,7 +1,7 @@
 {
-  "name": "Study Atelier",
-  "short_name": "Atelier",
-  "description": "Free, offline-capable multi-course exam study desk with adaptive scheduling, SM-2 flashcards, quizzes, and AI JSON import.",
+  "name": "Kibo",
+  "short_name": "Kibo",
+  "description": "Open-core, offline-capable student study desk with adaptive multi-campus scheduling, SM-2 flashcards, quizzes, mock exams, and agent-powered course import.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -6,7 +6,7 @@ import type { CourseMeta } from '../types/course';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
 
 function buildSchedulePrompt(): string {
-  return `You are helping me configure a realistic, commute-aware personal study timetable for Study Atelier.
+  return `You are helping me configure a realistic, commute-aware personal study timetable for Kibo.
 
 TASK:
 1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, location ("campus", "home", or "other"), and exact "campus" name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN").
@@ -48,18 +48,18 @@ Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commute/tra
 }
 
 function buildSkeletonPrompt(): string {
-  return `You are creating the SHORT term skeleton for Study Atelier (my interactive study app).
+  return `You are creating the SHORT term skeleton for Kibo (my interactive study app).
 Keep this response compact (NO full chapter bodies yet — we will add one chapter at a time next).
 Output ONLY raw JSON matching this schema:
 
 {
   "kind": "term-bundle",
   "term": {
-    "appName": "Atelier",
+    "appName": "Kibo",
     "termBadge": "Spring 2027",
     "sessionTitle": "Spring 2027 Exam Session",
     "sessionSubtitle": "Focused study desk",
-    "storageKey": "my-term-spring-2027:v1",
+    "storageKey": "kibo-spring-2027:v1",
     "schedulePreset": "semester",
     "period": { "start": "2027-02-01", "end": "2027-06-20", "label": "Study schedule" }
   },
@@ -103,7 +103,7 @@ function buildChapterPrompt(course: CourseMeta): string {
   const targetNum = queued ? queued.num : nextNum;
   const targetTitle = queued ? queued.title : `Lecture ${targetNum} Title`;
 
-  return `Add ONE rigorous, exam-ready chapter to my existing Study Atelier course WITHOUT resetting my progress.
+  return `Add ONE rigorous, exam-ready chapter to my existing Kibo course WITHOUT resetting my progress.
 Course: ${course.code} — ${course.title} (courseId: "${course.id}")
 Already authored chapter IDs (DO NOT overwrite unless asked): ${existingIds.length ? existingIds.join(', ') : 'none yet'}
 Target chapter: id="${targetId}", num=${targetNum}, title="${targetTitle}"
@@ -133,7 +133,7 @@ Output ONLY valid JSON matching this schema:
       {
         "id": "${targetId}-s1",
         "title": "Section Title",
-        "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::warn / :::exam / :::tip callout blocks.",
+        "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::algo / :::example / :::intuition / :::warn / :::exam / :::code / :::note / :::tip callout blocks.",
         "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"]
       }
     ],
@@ -174,13 +174,21 @@ export function ImportView() {
   const canCaptureLms = typeof window !== 'undefined' && typeof window.atelierInstaller?.openCapture === 'function';
 
   const copyText = async (key: string, text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    window.setTimeout(() => setCopiedKey(null), 1800);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      setStatus({ kind: 'error', message: 'Clipboard access blocked. Copy the text manually.' });
+    }
   };
 
-  const applyImport = (text: string) => {
-    const res = /BEGIN:VCALENDAR/i.test(text)
+  const applyImport = (text: string, fileName?: string) => {
+    const trimmed = text.trim();
+    const isIcs =
+      /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
+      (Boolean(fileName && /\.ics$/i.test(fileName)) && !trimmed.startsWith('{'));
+    const res = isIcs
       ? importIcsText(text, commuteMin)
       : importJsonText(text);
     if (res.ok) {
@@ -193,10 +201,15 @@ export function ImportView() {
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
-    file.text().then((txt) => {
-      setRawText(txt);
-      applyImport(txt);
-    });
+    file
+      .text()
+      .then((txt) => {
+        setRawText(txt);
+        applyImport(txt, file.name);
+      })
+      .catch(() => {
+        setStatus({ kind: 'error', message: 'Could not read the selected file.' });
+      });
   };
 
   const handleExport = () => {
@@ -204,9 +217,9 @@ export function ImportView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `atelier-catalog-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `kibo-catalog-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -219,7 +232,7 @@ export function ImportView() {
         <div className="callout callout-tip" style={{ marginTop: 12 }}>
           <div className="callout-label">Tip: 10-file web AI limit &amp; recommended app</div>
           <div className="callout-body">
-            Most web AI chats limit uploads to <strong>10 files per prompt</strong>. That is why Study Atelier bundles your sources into a single file (<code>PREPARED-FOR-AI.md</code> or <code>&lt;course&gt;-synthesis-pack.md</code>). For large courses, we recommend using your AI&apos;s <strong>dedicated desktop or mobile app</strong> (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) instead of a browser tab.
+            Most web AI chats limit uploads to <strong>10 files per prompt</strong>. That is why Kibo bundles your sources into a single file (<code>PREPARED-FOR-AI.md</code> or <code>&lt;course&gt;-synthesis-pack-YYYY-MM-DD.md</code>). For large courses, we recommend using a <strong>dedicated desktop or mobile agent app</strong> (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) instead of a browser tab.
           </div>
         </div>
       </header>
@@ -287,7 +300,7 @@ export function ImportView() {
         <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste JSON or a calendar (.ics)</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem' }}>
-            <span className="muted">One-way commute for <code>.ics</code> imports (min):</span>
+            <span className="muted">Default one-way commute for <code>.ics</code> imports (min, fallback if campus not overridden):</span>
             <input
               type="number"
               min={0}
@@ -354,7 +367,7 @@ export function ImportView() {
             disabled={!rawText.trim()}
             onClick={() => applyImport(rawText)}
           >
-            Validate &amp; Import JSON
+            Validate &amp; Import
           </button>
         </div>
 

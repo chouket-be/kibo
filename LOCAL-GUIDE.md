@@ -1,8 +1,9 @@
 # Local Usage Guide (No Deployment Required)
 
-You do **not** need to deploy a website, rent a server, or create a Cloudflare account to use Study Atelier. Every feature works right on your computer in your browser:
+You do **not** need to deploy a website, rent a server, or create a Cloudflare account to use **Kibo**. Every core feature works right on your computer:
 
-- Adaptive daily study schedule
+- Adaptive multi-campus study schedule (`blocus`, `early`, or `semester` rhythm)
+- Direct `.ics` calendar import & commute/transfer buffers
 - SM-2 flashcards and cross-course daily review
 - Quizzes, exercises with hints & solutions, and mock exams
 - Error notebook, highlights, personal notes, formula drawer, and simulators
@@ -10,16 +11,20 @@ You do **not** need to deploy a website, rent a server, or create a Cloudflare a
 
 ---
 
-## 0. Easiest option — Desktop Installer (macOS / Windows / Linux)
+## 0. Easiest option — Desktop App (macOS / Windows / Linux)
 
 If you prefer a double-click app with a guided setup wizard (no terminal needed at first launch):
 
-1. Open the repository's **GitHub Releases** page and download the installer for your OS:
-   - **macOS**: `.dmg` *(drag **Study Atelier** to Applications; on first launch if unsigned, right-click → **Open**)*
+1. Open the **[Kibo Releases](https://github.com/chouket-be/kibo/releases)** page and download the installer for your OS:
+   - **macOS (Apple Silicon `arm64` or Intel `x64`)**: download the matching `.dmg`, drag **Kibo.app** to **Applications**. On first launch if macOS Gatekeeper blocks an unnotarized open-source build, open Terminal and run:
+     ```bash
+     xattr -cr "/Applications/Kibo.app"
+     ```
+     *(or open **System Settings → Privacy & Security → Open Anyway**.)*
    - **Windows**: `.exe` *(if SmartScreen warns about an unsigned app, click **More info → Run anyway**)*
-   - **Linux**: `.AppImage` *(make executable with `chmod +x Study*.AppImage`, then run it)*
-2. Follow the built-in **Setup Wizard** to choose your workspace folder, set your study period and exams, and optionally install the AI skill for Antigravity / Claude Code / Codex.
-3. Click **Prepare My Study Atelier**, then **Launch Study Atelier**.
+   - **Linux**: `.AppImage` *(make executable with `chmod +x Kibo*.AppImage`, then run it)*
+2. Follow the built-in **Setup Wizard** to choose your workspace folder, set your study period, rhythm preset, exams (even TBA), and optionally install the agent skill for Antigravity / Claude Code / Codex.
+3. Click **Prepare My Kibo Workspace**, then **Launch Kibo**. Courses load immediately via `workspace-bundle.json` (no build step required).
 
 To build the installer locally from source:
 
@@ -33,19 +38,19 @@ npm run desktop:build
 
 ---
 
-## 1. One-time setup (about 5 minutes)
+## 1. One-time web setup (about 5 minutes)
 
 ### Step A — Install Node.js (LTS)
 Download and install the **LTS** version from [https://nodejs.org](https://nodejs.org) (default options are fine on macOS, Windows, and Linux).
 
 After installing, **close and reopen your terminal** (Terminal on macOS/Linux, PowerShell or Windows Terminal on Windows).
 
-### Step B — Get your copy of the project
+### Step B — Get your copy of Kibo
 Either:
-- Click **Code → Download ZIP** on GitHub and unzip it somewhere simple (like `Documents/my-study-atelier`), **or**
+- Click **Code → Download ZIP** on GitHub and unzip it somewhere simple (like `Documents/kibo`), **or**
 - Clone it with Git:
   ```bash
-  git clone https://github.com/UnPtitBelge/study-atelier-template.git my-study-atelier
+  git clone https://github.com/chouket-be/kibo.git my-kibo
   ```
 
 ### Step C — Install dependencies
@@ -55,22 +60,14 @@ Open a terminal inside the project folder and run:
 npm install
 ```
 
-Wait until it finishes (usually 10–30 seconds). You only need to run this once (unless dependencies change).
-
 ---
 
-## 2. Launching Atelier each day (10 seconds)
+## 2. Launching Kibo each day (10 seconds)
 
 Inside your project folder, run:
 
 ```bash
 npm run dev
-```
-
-You will see a line like:
-
-```text
-Local:   http://localhost:5173/
 ```
 
 Open **`http://localhost:5173`** in Chrome, Firefox, Safari, or Edge.
@@ -82,43 +79,41 @@ Open **`http://localhost:5173`** in Chrome, Firefox, Safari, or Edge.
 
 ## 3. Where your progress is saved (and how to back it up)
 
-In local mode, all your progress (read sections, quiz answers, SM-2 flashcards, notes, highlights, and schedule check-ins) is saved **automatically inside your browser** (`localStorage`).
+In local mode:
+- **Study progress** (read sections, quiz answers, SM-2 flashcards, notes, highlights, and schedule check-ins) is saved automatically in **`localStorage`**.
+- **Custom imported courses/timetables** are saved in **`IndexedDB`** (`study-atelier-catalog`, and mirrored to `workspace-bundle.json` inside the Desktop app).
 
-> **Tip:** Always use the same browser and the same URL (`http://localhost:5173`) so your browser finds your saved progress.
+> **Tip:** Always open the same origin (Desktop app keeps port `47321` automatically; web dev uses `http://localhost:5173`).
 
 ### Back up before exams or move to another computer
 At the bottom of the left sidebar:
-1. Click the **Export** icon (download arrow) to save a file like `atelier-study-progress-2027-01-10.json`.
-2. Save that file somewhere safe (Google Drive, iCloud, USB stick, or email it to yourself).
-3. On another computer (or after clearing browser data), open Atelier and click the **Import** icon (upload arrow) to restore that `.json` file.
+1. Click the **Export** icon (download arrow) to save your progress JSON backup.
+2. Save that file somewhere safe (Google Drive, iCloud, USB stick, etc.).
+3. On another computer (or after clearing browser data), open Kibo and click **Import** to restore it.
 
 ---
 
-## 4. Open it on your phone or tablet (same Wi-Fi, still no deployment)
+## 4. Open it on your phone or tablet (same Wi-Fi)
 
-1. On your computer, stop any running server (`Ctrl+C`) and launch with `--host`:
+1. Stop any running server (`Ctrl+C`) and launch with `--host`:
    ```bash
    npm run dev -- --host
    ```
-2. Look for the `Network:` address printed in the terminal, for example:
-   ```text
-   Network: http://192.168.1.42:5173/
-   ```
-3. Open that exact address on your phone or tablet while connected to the **same Wi-Fi**.
+2. Open the printed `Network:` URL (e.g. `http://192.168.1.42:5173/`) on your phone or tablet on the same Wi-Fi.
 
-*(Note: your phone's browser has its own `localStorage`, so use Export/Import JSON if you want to move progress between phone and laptop.)*
+*(Your phone's browser has separate local storage — use Export/Import JSON to move progress between devices.)*
 
 ---
 
-## 5. Updating with new lectures & generating a personalized synthesis
+## 5. Updating lectures, timetables & generating a personalized synthesis
 
-1. Add the new lecture PDFs/TDs to your local folder (or use **Capture from Moodle / LMS** inside the Desktop app).
-2. Send your AI assistant the **Step 2: next chapter prompt** from the **Import / AI** tab.
-3. Drop or paste the AI's reply into Study Atelier — existing progress stays untouched!
-4. Before exams, click **AI Synthesis Pack (.md)** on any course page (or in **Import / AI**) to export **one single file** containing the course digest, your mastery scores, open errors, notes, and highlights, ready to attach in your AI.
-5. **Timetable updates (no AI needed):** Export your `.ics` calendar from ADE, Moodle, monhoraire, Google Calendar, or Outlook and drop it straight into **Import / AI** — your classes and campus commute buffers update immediately. Re-drop it anytime your timetable changes!
+1. Add new lecture PDFs/TDs to your local folder (or use **Capture from Moodle / LMS** inside the Desktop app).
+2. Send your agent the **Step 2: next chapter prompt** from the **Import / AI** tab (2-step workflow: skeleton once, then one chapter at a time).
+3. Drop or paste the returned `.json` into Kibo — existing progress stays untouched!
+4. Before exams, click **AI Synthesis Pack (.md)** on any course page (or in **Import / AI**) to export **one single file** named `<course>-synthesis-pack-YYYY-MM-DD.md` containing the course digest, your mastery scores, open errors, notes, and highlights.
+5. **Timetable updates (no agent needed):** Export your `.ics` calendar from ADE, Moodle, Google Calendar, or Outlook and drop it straight into **Import / AI** — your classes and multi-campus commute/transfer buffers (`commuteByCampus`, `campusTransfers`, `transitionMin`) update cleanly without wiping your per-campus overrides.
 
-> **10-file limit tip:** Most web AI chats cap attachments at **10 files per prompt**. Prefer your AI's **dedicated desktop or mobile app** (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) for big courses and attach the consolidated `PREPARED-FOR-AI.md` or `<course>-synthesis-pack.md` file.
+> **10-file limit tip:** Most web chats cap attachments at **10 files per prompt**. Prefer a **dedicated desktop or mobile agent app** (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) for large courses and attach the consolidated `PREPARED-FOR-AI.md` or `<course>-synthesis-pack-YYYY-MM-DD.md` file.
 
 ---
 
@@ -126,8 +121,9 @@ At the bottom of the left sidebar:
 
 | Problem | Fix |
 | --- | --- |
+| macOS says *"Kibo is damaged"* or unverified | Drag `Kibo.app` to `/Applications` and run `xattr -cr "/Applications/Kibo.app"`, or allow it in System Settings → Privacy & Security. |
 | `npm: command not found` | Install Node.js LTS from nodejs.org, then **close and reopen** your terminal. |
-| Port `5173` is already in use | Vite automatically switches to `5174` (check the URL printed in the terminal) — note that `localhost:5174` has separate browser storage from `5173`. |
+| Port `5173` is already in use | Vite switches to `5174` (separate browser storage from `5173`). |
 | Double-clicking `dist/index.html` shows a blank page | Modern browsers block ES modules and `fetch` over `file://`. Run `npm run preview` (or `npm run dev`) instead. |
-| My progress disappeared | Check you opened the exact same browser and port (`http://localhost:5173`). If you cleared browser data, restore your latest `.json` backup via **Import**. |
-| `npm run dev` stays running and won't give back the prompt | That's normal — it keeps the local server alive. Press `Ctrl+C` when you're done. |
+| My progress disappeared | Check you opened the exact same browser and port. Restore your latest `.json` backup via **Import**. |
+| `npm run dev` stays running | Normal — it keeps the local server alive. Press `Ctrl+C` when done. |

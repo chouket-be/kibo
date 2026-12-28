@@ -135,12 +135,13 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
         />
       )}
 
-      {tab === 'notes' && <NotesTab key={chapter.id} chapter={chapter} />}
+      {tab === 'notes' && <NotesTab key={`${course.id}:${chapter.id}`} chapter={chapter} />}
 
-      {tab === 'flashcards' && <FlashcardDeck cards={deckCards} defaultFilter="all" />}
+      {tab === 'flashcards' && <FlashcardDeck key={`${course.id}:${chapter.id}`} cards={deckCards} defaultFilter="all" />}
 
       {tab === 'quiz' && (
         <QuizTab
+          key={`${course.id}:${chapter.id}`}
           course={course}
           chapter={chapter}
           quizResults={state.quizResults}
@@ -150,6 +151,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
 
       {tab === 'exercises' && (
         <ExercisesTab
+          key={`${course.id}:${chapter.id}`}
           course={course}
           chapter={chapter}
           state={state}
@@ -174,13 +176,13 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
             </div>
           )}
           {sims.map((s) => <div key={s.id} id={s.id}>{s.render()}</div>)}
-          {profSims.length > 0 && <div id="prof-sims"><ProfSims key={chapter.id} sims={profSims} /></div>}
+          {profSims.length > 0 && <div id="prof-sims"><ProfSims key={`${course.id}:${chapter.id}`} sims={profSims} /></div>}
         </div>
       )}
 
-      {tab === 'labs' && labs.length > 0 && <LabsTab key={chapter.id} labs={labs} />}
+      {tab === 'labs' && labs.length > 0 && <LabsTab key={`${course.id}:${chapter.id}`} labs={labs} />}
 
-      {tab === 'glossary' && <GlossaryTab items={chapter.glossary} />}
+      {tab === 'glossary' && <GlossaryTab key={`${course.id}:${chapter.id}`} items={chapter.glossary} />}
     </div>
   );
 }
@@ -248,7 +250,8 @@ function StudyTab({
     [chapter, course.id]
   );
 
-  const shown = stepped ? (chapter.sections[current] ? [chapter.sections[current]] : []) : chapter.sections;
+  const safeCurrent = Math.min(current, Math.max(0, last));
+  const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
   return (
     <div className="study-grid">
@@ -256,7 +259,7 @@ function StudyTab({
         {stepped && chapter.sections.length > 0 && (
           <nav className="step-bar" aria-label="Sections">
             <span className="mono muted">
-              Section {current + 1} / {last + 1}
+              Section {safeCurrent + 1} / {last + 1}
             </span>
             <span className="step-dots">
               {chapter.sections.map((s, i) => (

@@ -78,11 +78,11 @@ export interface TermConfig {
 }
 
 export const TERM_CONFIG: TermConfig = {
-  appName: 'Atelier',
+  appName: 'Kibo',
   termBadge: 'Term',
   sessionTitle: 'Sample Exam Session',
-  sessionSubtitle: 'Replace src/term.config.ts and src/data/ — or import JSON from your AI on the Import tab.',
-  storageKey: 'study-atelier:sample:v1',
+  sessionSubtitle: 'Configure your term in the Setup Wizard, or import JSON / .ics on the Import tab.',
+  storageKey: 'kibo:sample:v1',
   period: {
     start: '2027-01-01',
     end: '2027-01-14',
