@@ -56,6 +56,9 @@ export const en = {
     system: 'Auto',
   },
   app: {
+    workspaceInvalid: 'Your workspace file cannot be read',
+    workspaceInvalidBody: 'Kibo has not changed workspace-bundle.json. Send these errors to your agent, then open Kibo again.',
+    workspaceMoreErrors: 'And {n} more.',
     studyHub: 'Study Hub',
     dailyReview: 'Daily review',
     errorNotebook: 'Error notebook',
@@ -200,6 +203,12 @@ export const en = {
     groupAria: 'Simulators',
   },
   hub: {
+    emptyTitle: 'Your desk is ready',
+    emptyBody: 'Bring in your courses with your agent. You can import your timetable now.',
+    emptyAskAgent: 'Prepare my courses with my agent',
+    emptyTimetable: 'Import my timetable (.ics)',
+    sampleNotice: 'You are looking at a sample course.',
+    sampleImport: 'Import my courses',
     pressPrefix: 'Press',
     pressSuffix: 'to jump anywhere.',
     openSchedule: 'Open schedule',

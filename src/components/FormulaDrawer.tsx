@@ -6,7 +6,7 @@ import { RichContent } from './RichContent';
 
 interface FormulaDrawerProps {
   open: boolean;
-  course: CourseMeta | null;
+  course: CourseMeta | null | undefined;
   onClose: () => void;
 }
 

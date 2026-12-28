@@ -58,6 +58,9 @@ export const fr: TranslationDict = {
     system: 'Auto',
   },
   app: {
+    workspaceInvalid: 'Le fichier de votre espace est illisible',
+    workspaceInvalidBody: 'Kibo n’a pas modifié workspace-bundle.json. Envoyez ces erreurs à votre agent, puis rouvrez Kibo.',
+    workspaceMoreErrors: 'Et {n} de plus.',
     studyHub: 'Bureau d’étude',
     dailyReview: 'Révision du jour',
     errorNotebook: 'Carnet d’erreurs',
@@ -202,6 +205,12 @@ export const fr: TranslationDict = {
     groupAria: 'Simulateurs',
   },
   hub: {
+    emptyTitle: 'Votre bureau est prêt',
+    emptyBody: 'Ajoutez vos cours avec votre agent. Vous pouvez déjà importer votre horaire.',
+    emptyAskAgent: 'Préparer mes cours avec mon agent',
+    emptyTimetable: 'Importer mon horaire (.ics)',
+    sampleNotice: 'Vous regardez un cours d’exemple.',
+    sampleImport: 'Importer mes cours',
     pressPrefix: 'Appuyez sur',
     pressSuffix: 'pour aller n’importe où.',
     openSchedule: 'Ouvrir le planning',

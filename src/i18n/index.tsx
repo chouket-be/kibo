@@ -15,6 +15,11 @@ export function detectInitialLang(): Lang {
   } catch {
     // Ignore storage access failures.
   }
+  // The desktop shell passes the language chosen in the setup wizard.
+  if (typeof location !== 'undefined') {
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked === 'fr' || asked === 'en') return asked;
+  }
   if (typeof navigator !== 'undefined' && navigator.language?.startsWith('fr')) {
     return 'fr';
   }
