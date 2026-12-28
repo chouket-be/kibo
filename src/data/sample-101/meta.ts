@@ -9,8 +9,8 @@ export const sample101Meta: CourseMeta = {
   title: 'Learning by Experiment: Memory, Networks & Algorithms',
   shortTitle: 'Sample Course',
   professor: 'Prof. Ada Lovelace',
-  colorVar: 'var(--course-2241)',
-  softColorVar: 'var(--course-2241-soft)',
+  colorVar: 'var(--course-1)',
+  softColorVar: 'var(--course-1-soft)',
   exam: {
     dateIso: '2027-01-14T09:00:00+01:00',
     dateLabel: 'Thu 14 Jan 2027',
