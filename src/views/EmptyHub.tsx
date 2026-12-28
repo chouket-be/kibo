@@ -49,6 +49,7 @@ export function EmptyHub() {
               e.target.value = '';
             }}
           />
+          <a href="#/import" className="desk-link">{t.calendars.emptyHub}</a>
           <a href="#/import" className="desk-link">{t.hub.emptyAskAgent}</a>
         </div>
       </section>

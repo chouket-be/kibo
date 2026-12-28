@@ -37,8 +37,8 @@
 - `CalendarAnswer = { ok: true; text: string } | { ok: false; reason: 'bad-link' | 'refused' | 'no-answer' | 'too-large' | 'not-calendar' }`
 - `POST /api/calendar` with `{ url }` answers a `CalendarAnswer`; `atelierInstaller.readCalendar(url)` does the same.
 
-- [ ] Failing tests: accepted and refused links, private addresses (literal, by name lookup, by redirect), too many redirects, 401/403/404 as `refused`, timeout, size, sign-in page, hosted function without sign-in or from another origin.
-- [ ] Reader, function, Vite route, desktop message; tests pass; commit.
+- [x] Failing tests: accepted and refused links, private addresses (literal, by name lookup, by redirect), too many redirects, 401/403/404 as `refused`, timeout, size, sign-in page, hosted function without sign-in or from another origin.
+- [x] Reader, function, Vite route, desktop message; tests pass; commit.
 
 ### Task 2: Store links and merge their events
 
@@ -51,8 +51,8 @@
 - `withCalendars(term, links, lang): TermConfig`
 - `personalScheduleFor(term, lang, events, commuteMin?): PersonalScheduleConfig`, taken out of the file import.
 
-- [ ] Failing tests: two links merged with fixed events, identical event kept once, refresh of one link, removal, failure keeps events, defaults without a timetable, damaged storage, no link in `serializeCatalog`.
-- [ ] Implementation; tests pass; commit.
+- [x] Failing tests: two links merged with fixed events, identical event kept once, refresh of one link, removal, failure keeps events, defaults without a timetable, damaged storage, no link in `serializeCatalog`.
+- [x] Implementation; tests pass; commit.
 
 ### Task 3: Refresh and screen
 
@@ -60,6 +60,6 @@
 
 **Produces:** `useCourseCatalog()` gains `planTerm: TermConfig` (used by the planner and the schedule page) and `calendars: { links, busy, add, refresh, remove }`. `termConfig` stays free of calendar events.
 
-- [ ] Hook: refresh on opening and when the study period changes; an answer applies only to a link that still exists.
-- [ ] Screen, "keep or replace" question on the first link, texts, documentation.
-- [ ] All checks, then the running app against a local test calendar; commit.
+- [x] Hook: refresh on opening and when the study period changes; an answer applies only to a link that still exists.
+- [x] Screen, "keep or replace" question on the first link, texts, documentation.
+- [x] All checks, then the running app against a local test calendar; commit.

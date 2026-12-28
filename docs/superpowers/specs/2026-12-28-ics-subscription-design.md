@@ -1,6 +1,6 @@
 # Subscribe to a calendar by link
 
-Status: waiting for Matteo's approval. Builds on PR #14 (`.ics` parser fixes).
+Status: approved by Matteo on 28 December 2026. Builds on PR #14 (`.ics` parser fixes).
 
 ## Intent
 
@@ -34,7 +34,8 @@ forget, and Kibo then plans study during a class. With a link, the timetable sta
    the site's CSP blocks it.
 2. **A public relay.** Works everywhere, but a third party would see the student's calendar.
 3. **Kibo reads the link (chosen by Matteo).** The desktop app reads it; on a hosted site, a small
-   function does, for signed-in users only. Cost: the same reading rules in two runtimes.
+   function does, for signed-in users only. The reading rules live in one
+   file, copied into the desktop app when it is built.
 
 ## Design
 
@@ -76,8 +77,8 @@ identity is sent along. The page gets either the text or a short error code, nev
 
 ## Files
 
-- New: `src/utils/calendarLinks.ts` (storage, merge), `functions/api/calendar.ts`, a shared module for
-  the reading rules, `desktop/calendar.cjs`, `scripts/test-calendar.ts`.
+- New: `src/utils/calendarLinks.ts` (storage, merge), `functions/api/calendar.ts`, `functions/lib/calendar-reader.mjs`
+  (reading rules), `src/store/useCalendarLinks.ts`, `src/components/CalendarLinks.tsx`, `scripts/test-calendar.ts`.
 - Changed: `desktop/main.cjs`, `desktop/preload-app.cjs`, `vite.config.ts`, `src/store/courseStore.tsx`,
   `src/views/ImportView.tsx`, `src/i18n/{fr,en}.ts`, `README.md`, `LOCAL-GUIDE.md`, `skills/kibo/SKILL.md`.
 

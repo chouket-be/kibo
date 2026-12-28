@@ -49,7 +49,7 @@ const PURPOSE_CLASSES: Record<StudyPurpose, string> = {
 
 export function ScheduleView({ initialDate }: ScheduleViewProps) {
   const { t } = useI18n();
-  const { termConfig, getCourse } = useCourseCatalog();
+  const { termConfig, planTerm, getCourse } = useCourseCatalog();
   const purposeLabel: Record<StudyPurpose, string> = {
     learn: t.schedule.purposeLearn,
     practice: t.schedule.purposePractice,
@@ -133,8 +133,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
       <header className="schedule-header">
         <div>
           <div className="hub-date-line">
-            {termConfig.personalSchedule
-              ? fmt(t.schedule.personalLine, { start: termConfig.personalSchedule.dayStart, end: termConfig.personalSchedule.dayEnd, commute: termConfig.personalSchedule.commuteMin })
+            {planTerm.personalSchedule
+              ? fmt(t.schedule.personalLine, { start: planTerm.personalSchedule.dayStart, end: planTerm.personalSchedule.dayEnd, commute: planTerm.personalSchedule.commuteMin })
               : termConfig.schedulePreset === 'semester'
                 ? t.schedule.semesterLine
                 : termConfig.schedulePreset === 'early'

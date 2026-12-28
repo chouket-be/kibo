@@ -113,6 +113,7 @@ At the bottom of the left sidebar:
 3. Drop or paste the returned `.json` into Kibo — existing progress stays untouched!
 4. Before exams, click **AI Synthesis Pack (.md)** on any course page (or in **Import / AI**) to export **one single file** named `<course>-synthesis-pack-YYYY-MM-DD.md` containing the course digest, your mastery scores, open errors, notes, and highlights.
 5. **Timetable updates (no agent needed):** Export your `.ics` calendar from ADE, Moodle, Google Calendar, or Outlook and drop it straight into **Import / AI** — your classes and multi-campus commute/transfer buffers (`commuteByCampus`, `campusTransfers`, `transitionMin`) update cleanly without wiping your per-campus overrides.
+6. **Timetable by link:** in **Import / AI**, paste the subscription link (`https://` or `webcal://`) of your calendar. Kibo reads it again each time it opens. The link stays on the device and is never exported. A hosted copy needs the same Cloudflare Access and `STUDY_SYNC` setup as progress sync.
 
 > **10-file limit tip:** Most web chats cap attachments at **10 files per prompt**. Prefer a **dedicated desktop or mobile agent app** (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) for large courses and attach the consolidated `PREPARED-FOR-AI.md` or `<course>-synthesis-pack-YYYY-MM-DD.md` file.
 

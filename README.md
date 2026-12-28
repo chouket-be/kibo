@@ -37,7 +37,7 @@ Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to
 
 ## Key Features
 
-- **Adaptive multi-course & multi-campus schedule** — 3 rhythm presets (`blocus`, `early`, `semester`), light/rest days, recovery mode, pinned sessions, `TBA` exam dates, direct **`.ics` calendar import**, per-campus commutes (`commuteByCampus`), symmetric inter-campus transfers (`campusTransfers`), zero commute across long same-campus gaps, and mandatory breathing buffers (`transitionMin`, default 10 min).
+- **Adaptive multi-course & multi-campus schedule** — 3 rhythm presets (`blocus`, `early`, `semester`), light/rest days, recovery mode, pinned sessions, `TBA` exam dates, direct **`.ics` calendar import**, **calendar links** read again at each opening, per-campus commutes (`commuteByCampus`), symmetric inter-campus transfers (`campusTransfers`), zero commute across long same-campus gaps, and mandatory breathing buffers (`transitionMin`, default 10 min).
 - **Rich chapter workspace** — Study notes (GFM Markdown, inline/display LaTeX, 10 callout types, inline SVG diagrams, text highlights), SM-2 **Flashcards**, **Quiz** (MCQ, true/false, short answer), **Exercises** (progressive hints + full solutions), interactive **Simulators**, **Labs**, **Glossary**, and personal **Notes**.
 - **2-step agent workflow & 1-file synthesis** — Generate a compact term skeleton first, then author one rigorous chapter at a time (fenced JSON stripped automatically). Export a single-file personalized course synthesis pack (`<course>-synthesis-pack-YYYY-MM-DD.md`) with mastery, open errors, notes, and highlights.
 - **Exam prep tools** — Cross-course Daily Review queue, Error Notebook, Mock Exam generator, Formula Drawer (`F`), and Command Palette (`⌘K`).
@@ -168,12 +168,14 @@ npm run preview
 ├── landing/index.html             # Standalone product landing page
 ├── wrangler.toml.example          # Self-hosted Cloudflare Pages + KV config
 ├── functions/api/sync.ts          # Optional KV sync endpoint (Cloudflare Access)
+├── functions/api/calendar.ts      # Reads calendar links for signed-in users (same setup as sync)
 ├── public/_headers                # Security & caching headers for Pages
 ├── scripts/
 │   ├── validate.ts                # Content, anchor, asset & schedule validator
 │   ├── test-planner.ts            # Planner regression tests
 │   ├── test-sync.ts               # Cross-device state merge tests
 │   ├── test-import.ts             # JSON & .ics bundle validation tests
+│   ├── test-calendar.ts           # Calendar link tests
 │   └── test-stress.ts             # Stress & edge-case tests
 └── src/
     ├── term.config.ts             # Term metadata & multi-campus schedule types

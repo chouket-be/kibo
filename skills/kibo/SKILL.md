@@ -110,7 +110,8 @@ Use this throughout the semester as new lectures, TDs, or exam updates appear.
 
 1. **Detect new material:**
    - Offer Moodle assisted capture again (same manual-login rule) or diff local course folders against existing `sources` in `src/data/<courseId>/chapters/*.ts`.
-   - For timetable changes, re-drop the updated `.ics` file in `#/import` (multi-campus `commuteByCampus`, `campusTransfers`, and `transitionMin` settings are preserved automatically).
+   - If the student follows a calendar by link (`#/import`), it updates by itself. Its events are not in `workspace-bundle.json`: ask before adding classes there, to avoid duplicates.
+   - Otherwise, for timetable changes, re-drop the updated `.ics` file in `#/import` (multi-campus `commuteByCampus`, `campusTransfers`, and `transitionMin` settings are preserved automatically).
 2. **Preserve progress (CRITICAL):**
    - **NEVER** change `TERM_CONFIG.storageKey`, existing `courseId`, existing `chapter.id`, or existing item IDs (`section.id`, `quiz.id`, `flashcard.id`, `exercise.id`).
    - Chapters marked `selfStudy` were added by the student: author them under the same `id`.

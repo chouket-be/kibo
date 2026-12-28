@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { onRequestPost } from '../functions/api/calendar';
+import { SAMPLE, serializeCatalog } from '../src/store/catalog';
+import { TERM_CONFIG, type BusyEvent, type TermConfig } from '../src/term.config';
+import { applyAnswer, calendarName, parseCalendarLinks, withCalendars, type CalendarLink } from '../src/utils/calendarLinks';
 import { cleanCalendarLink, readCalendar } from '../functions/lib/calendar-reader.mjs';
 
 let n = 0;
@@ -106,6 +109,65 @@ await test('the hosted function answers signed-in users of the same site only', 
   } finally {
     globalThis.fetch = real;
   }
+});
+
+const PERIOD = { start: '2027-01-01', end: '2027-01-31', label: 'Plan' };
+const event = (title: string, day: number | string = '2027-01-05'): BusyEvent => ({ day, start: '09:00', end: '11:00', title, location: 'campus' });
+const link = (id: string, events: BusyEvent[]): CalendarLink => ({ id, name: id, url: `https://calendar.example.org/${id}.ics`, commuteMin: 45, events, updatedAt: 1, failure: null });
+const term = (events?: BusyEvent[]): TermConfig => ({
+  ...TERM_CONFIG,
+  period: PERIOD,
+  ...(events ? { personalSchedule: { commuteMin: 20, dayStart: '08:00', dayEnd: '20:00', busyEvents: events } } : {}),
+});
+const titles = (t: TermConfig) => t.personalSchedule?.busyEvents.map((e) => e.title);
+const calendar = (title: string) => ({
+  ok: true as const,
+  text: ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20270112T140000', 'DTEND:20270112T160000', `SUMMARY:${title}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+});
+
+await test('calendar events join the fixed ones, and the student\'s settings stay', () => {
+  const mine = term([event('Job', 3)]);
+  const got = withCalendars(mine, [link('classes', [event('Algo')]), link('sport', [event('Judo'), event('Algo')])], 'fr');
+  assert.deepEqual(titles(got), ['Job', 'Algo', 'Judo']);
+  assert.deepEqual([got.personalSchedule?.commuteMin, got.personalSchedule?.dayStart], [20, '08:00']);
+  assert.deepEqual(titles(mine), ['Job']);
+  assert.equal(withCalendars(mine, [], 'fr'), mine);
+});
+
+await test('a student without a timetable gets the usual defaults and the chosen commute', () => {
+  const got = withCalendars(term(), [link('classes', [event('Algo')])], 'fr').personalSchedule;
+  assert.deepEqual([got?.commuteMin, got?.dayStart, got?.meals?.[0].title, got?.busyEvents.length], [45, '08:30', 'Déjeuner', 1]);
+  // A calendar without any event must not change the study rhythm.
+  assert.equal(withCalendars(term(), [link('classes', [])], 'fr').personalSchedule, undefined);
+});
+
+await test('a refresh replaces the events of its link; a failure keeps them with their date', () => {
+  const before = link('classes', [event('Old')]);
+  const fresh = applyAnswer(before, calendar('New'), PERIOD, 500);
+  assert.deepEqual([fresh.events.map((e) => `${e.day} ${e.title}`), fresh.updatedAt, fresh.failure], [['2027-01-12 New'], 500, null]);
+  const failed = applyAnswer(fresh, { ok: false, reason: 'refused' }, PERIOD, 900);
+  assert.deepEqual([failed.events, failed.updatedAt, failed.failure], [fresh.events, 500, 'refused']);
+  assert.equal(applyAnswer(failed, calendar('New'), PERIOD, 1000).failure, null);
+});
+
+await test('a calendar can name itself', () => {
+  assert.equal(calendarName('BEGIN:VCALENDAR\r\nX-WR-CALNAME;VALUE=TEXT:Horaire\\, BA\r\n C2\r\nEND:VCALENDAR'), 'Horaire, BAC2');
+  assert.equal(calendarName(ICS), '');
+});
+
+await test('damaged storage gives the links that can still be read', () => {
+  const good = link('classes', [event('Algo')]);
+  assert.deepEqual(parseCalendarLinks(JSON.stringify([good])), [good]);
+  for (const bad of [null, '', '{', '5', '{"a":1}', '[null,3]']) assert.deepEqual(parseCalendarLinks(bad), []);
+  assert.deepEqual(parseCalendarLinks(JSON.stringify([{ ...good, url: 'https://10.0.0.1/' }, { ...good, events: 'x' }])), [{ ...good, events: [] }]);
+  assert.deepEqual(parseCalendarLinks(JSON.stringify([{ ...good, events: [event('Algo'), { day: 1 }, null] }])), [good]);
+});
+
+await test('neither the link nor its events reach what is exported or written in the workspace', () => {
+  const mine = { ...SAMPLE, term: term([event('Job', 3)]) };
+  withCalendars(mine.term, [link('classes', [event('Followed class')])], 'fr');
+  const text = serializeCatalog(mine);
+  assert.ok(text.includes('Job') && !text.includes('Followed class') && !text.includes('calendar.example.org'));
 });
 
 console.log(`${n} calendar tests passed`);
