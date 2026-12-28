@@ -515,7 +515,7 @@
         </a>
 
         <div class="header-right">
-          <div class="theme-pills" role="group" aria-label="Preview theme">
+          <div class="theme-pills" role="group" aria-label="Preview theme" data-i18n-aria-label="themeGroupAria">
             <button type="button" class="theme-btn" data-set-theme="light" aria-pressed="true" title="Chouket Clair">
               <span class="swatch" style="background: linear-gradient(135deg, #FCF5E7 50%, #175A63 50%);"></span>
               Clair
@@ -533,134 +533,138 @@
               Nordic
             </button>
           </div>
+          <div class="theme-pills" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
+            <button type="button" class="theme-btn" data-set-lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="theme-btn" data-set-lang="fr" aria-pressed="false">FR</button>
+          </div>
           <a class="btn small" href="https://github.com/chouket-be/kibo">GitHub</a>
         </div>
       </header>
 
       <section class="hero">
         <div>
-          <p class="eyebrow">Open-core · Apache-2.0 · Local-first</p>
-          <h1>One calm desk for your whole semester.</h1>
-          <p class="hero-lead">
+          <p class="eyebrow" data-i18n="eyebrow">Open-core · Apache-2.0 · Local-first</p>
+          <h1 data-i18n="heroTitle">One calm desk for your whole semester.</h1>
+          <p class="hero-lead" data-i18n="heroLead">
             Adaptive schedules with multi-campus commutes, SM-2 flashcards, quizzes, exercises, and mock exams. Everything stays on your device — use it with your own agents or on its own.
           </p>
           <div class="cta-row">
-            <a class="btn primary" href="https://github.com/chouket-be/kibo/releases/latest">Download Desktop App</a>
-            <a class="btn" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md">Local Guide</a>
+            <a class="btn primary" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="ctaDownload">Download Desktop App</a>
+            <a class="btn" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="ctaGuide">Local Guide</a>
           </div>
         </div>
 
-        <aside class="preview" aria-label="Sample study desk preview">
+        <aside class="preview" aria-label="Sample study desk preview" data-i18n-aria-label="previewAria">
           <div class="preview-top">
             <div class="preview-brand">
               <svg viewBox="0 0 108 112" aria-hidden="true">
                 <path class="mark-a" d="M0 11Q0 0 11 0H23V33H67Q82 33 82 18V0H105V19C105 39 89 56 67 56H23L0 69Z" />
                 <path class="mark-b" d="M0 69L23 56H67C89 56 105 73 105 93V112H82V94Q82 79 67 79H23V112H11Q0 112 0 101Z" />
               </svg>
-              <span>Spring Term</span>
+              <span data-i18n="previewTerm">Spring Term</span>
             </div>
-            <span class="pill-ok">On track · 12 cards due</span>
+            <span class="pill-ok" data-i18n="previewStatus">On track · 12 cards due</span>
           </div>
 
           <div class="preview-course">
             <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c1);"></span>Linear Algebra</span>
+              <span><span class="course-dot" style="background: var(--c1);"></span><span data-i18n="c1Name">Linear Algebra</span></span>
               <span>72%</span>
             </div>
             <div class="bar"><span style="width: 72%; background: var(--c1);"></span></div>
             <div class="preview-meta">
-              <span>Exam in 14 days</span>
-              <span>Campus North · 15 min commute</span>
+              <span data-i18n="c1Left">Exam in 14 days</span>
+              <span data-i18n="c1Right">Campus North · 15 min commute</span>
             </div>
           </div>
 
           <div class="preview-course">
             <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c2);"></span>Operating Systems</span>
+              <span><span class="course-dot" style="background: var(--c2);"></span><span data-i18n="c2Name">Operating Systems</span></span>
               <span>54%</span>
             </div>
             <div class="bar"><span style="width: 54%; background: var(--c2);"></span></div>
             <div class="preview-meta">
-              <span>Exam TBA</span>
-              <span>Chapter 4 notes ready</span>
+              <span data-i18n="c2Left">Exam TBA</span>
+              <span data-i18n="c2Right">Chapter 4 notes ready</span>
             </div>
           </div>
 
           <div class="preview-course">
             <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c3);"></span>Databases</span>
+              <span><span class="course-dot" style="background: var(--c3);"></span><span data-i18n="c3Name">Databases</span></span>
               <span>88%</span>
             </div>
             <div class="bar"><span style="width: 88%; background: var(--c3);"></span></div>
             <div class="preview-meta">
-              <span>Synthesis pack exported</span>
-              <span>0 open errors</span>
+              <span data-i18n="c3Left">Synthesis pack exported</span>
+              <span data-i18n="c3Right">0 open errors</span>
             </div>
           </div>
 
           <div class="preview-footer">
-            <span>Try the 4 themes above</span>
-            <span>Stored locally · Offline ready</span>
+            <span data-i18n="previewFootLeft">Try the 4 themes above</span>
+            <span data-i18n="previewFootRight">Stored locally · Offline ready</span>
           </div>
         </aside>
       </section>
 
-      <h2 class="section-title">Built for how students actually study</h2>
+      <h2 class="section-title" data-i18n="whyTitle">Built for how students actually study</h2>
       <section class="grid-3">
         <article class="card">
-          <h3>Blocus or full semester</h3>
-          <p>The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.</p>
+          <h3 data-i18n="f1Title">Blocus or full semester</h3>
+          <p data-i18n="f1Desc">The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.</p>
         </article>
         <article class="card">
-          <h3>With agents, or without</h3>
-          <p>Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.</p>
+          <h3 data-i18n="f2Title">With agents, or without</h3>
+          <p data-i18n-html="f2Desc">Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.</p>
         </article>
         <article class="card">
-          <h3>4 themes, zero clutter</h3>
-          <p>Switch anytime between Chouket Clair, Chouket Nuit, Papier Sépia, and Encre Nordique. Your progress never leaves your device.</p>
+          <h3 data-i18n="f3Title">4 themes, zero clutter</h3>
+          <p data-i18n="f3Desc">Switch anytime between Chouket Clair, Chouket Nuit, Papier Sépia, and Encre Nordique. Your progress never leaves your device.</p>
         </article>
       </section>
 
-      <h2 class="section-title">From syllabus to exam day in 3 steps</h2>
+      <h2 class="section-title" data-i18n="stepsTitle">From syllabus to exam day in 3 steps</h2>
       <section class="grid-3">
         <article class="card">
-          <span class="step-num">Step 1</span>
-          <h3>Guided 4-step setup</h3>
-          <p>Pick your moment, folder, and theme. Start empty, let your agent build everything, or add courses in seconds.</p>
+          <span class="step-num" data-i18n="s1Num">Step 1</span>
+          <h3 data-i18n="s1Title">Guided 4-step setup</h3>
+          <p data-i18n="s1Desc">Pick your moment, folder, and theme. Start empty, let your agent build everything, or add courses in seconds.</p>
         </article>
         <article class="card">
-          <span class="step-num">Step 2</span>
-          <h3>Courses &amp; timetable</h3>
-          <p>Drop your <code>.ics</code> calendar for automatic multi-campus commutes and capture lecture files safely from Moodle / LMS.</p>
+          <span class="step-num" data-i18n="s2Num">Step 2</span>
+          <h3 data-i18n="s2Title">Courses &amp; timetable</h3>
+          <p data-i18n-html="s2Desc">Drop your <code>.ics</code> calendar for automatic multi-campus commutes and capture lecture files safely from Moodle / LMS.</p>
         </article>
         <article class="card">
-          <span class="step-num">Step 3</span>
-          <h3>Review &amp; synthesize</h3>
-          <p>Study with SM-2 flashcards, quizzes, exercises, and an error notebook. Export a single synthesis pack before each exam.</p>
+          <span class="step-num" data-i18n="s3Num">Step 3</span>
+          <h3 data-i18n="s3Title">Review &amp; synthesize</h3>
+          <p data-i18n="s3Desc">Study with SM-2 flashcards, quizzes, exercises, and an error notebook. Export a single synthesis pack before each exam.</p>
         </article>
       </section>
 
-      <h2 class="section-title">Install your way</h2>
+      <h2 class="section-title" data-i18n="installTitle">Install your way</h2>
       <section class="grid-2">
         <article class="card">
-          <h3>Desktop App (macOS, Windows, Linux)</h3>
-          <p style="margin-bottom: 14px;">
+          <h3 data-i18n="inst1Title">Desktop App (macOS, Windows, Linux)</h3>
+          <p style="margin-bottom: 14px;" data-i18n-html="inst1Desc">
             Installers for Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>), and Linux (<code>.AppImage</code>) with SHA-256 checksums and zero-build workspace serving.
           </p>
-          <a class="btn primary small" href="https://github.com/chouket-be/kibo/releases/latest">Latest release →</a>
+          <a class="btn primary small" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="inst1Btn">Latest release →</a>
         </article>
         <article class="card">
-          <h3>Installable Web App (PWA)</h3>
-          <p style="margin-bottom: 14px;">
+          <h3 data-i18n="inst2Title">Installable Web App (PWA)</h3>
+          <p style="margin-bottom: 14px;" data-i18n-html="inst2Desc">
             Host the static build free on Cloudflare Pages or GitHub Pages. Click <strong>Install App</strong> in Chrome, Edge, or Safari for an offline window with zero OS warnings.
           </p>
-          <a class="btn small" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md">Setup guide →</a>
+          <a class="btn small" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="inst2Btn">Setup guide →</a>
         </article>
       </section>
 
       <details class="note">
-        <summary>First launch on unsigned desktop builds (macOS, Windows, Linux)</summary>
-        <ul>
+        <summary data-i18n="noteSummary">First launch on unsigned desktop builds (macOS, Windows, Linux)</summary>
+        <ul data-i18n-html="noteList">
           <li><strong>macOS (<code>arm64</code> / <code>x64</code>):</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li>
           <li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
           <li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>
@@ -668,10 +672,10 @@
       </details>
 
       <footer>
-        <span>Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
+        <span data-i18n="footerMeta">Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
         <span>
           <a href="https://github.com/chouket-be/kibo">GitHub</a> ·
-          <a href="https://github.com/chouket-be/kibo/releases">Releases</a>
+          <a href="https://github.com/chouket-be/kibo/releases" data-i18n="footerReleases">Releases</a>
         </span>
       </footer>
     </main>
@@ -687,6 +691,164 @@
           );
         });
       });
+
+      const LANG_KEY = 'kibo-lang';
+      const I18N = {
+        en: {
+          pageTitle: 'Kibo — One calm desk for your whole semester',
+          themeGroupAria: 'Preview theme',
+          langGroupAria: 'Language',
+          eyebrow: 'Open-core · Apache-2.0 · Local-first',
+          heroTitle: 'One calm desk for your whole semester.',
+          heroLead: 'Adaptive schedules with multi-campus commutes, SM-2 flashcards, quizzes, exercises, and mock exams. Everything stays on your device — use it with your own agents or on its own.',
+          ctaDownload: 'Download Desktop App',
+          ctaGuide: 'Local Guide',
+          previewAria: 'Sample study desk preview',
+          previewTerm: 'Spring Term',
+          previewStatus: 'On track · 12 cards due',
+          c1Name: 'Linear Algebra',
+          c1Left: 'Exam in 14 days',
+          c1Right: 'Campus North · 15 min commute',
+          c2Name: 'Operating Systems',
+          c2Left: 'Exam TBA',
+          c2Right: 'Chapter 4 notes ready',
+          c3Name: 'Databases',
+          c3Left: 'Synthesis pack exported',
+          c3Right: '0 open errors',
+          previewFootLeft: 'Try the 4 themes above',
+          previewFootRight: 'Stored locally · Offline ready',
+          whyTitle: 'Built for how students actually study',
+          f1Title: 'Blocus or full semester',
+          f1Desc: 'The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.',
+          f2Title: 'With agents, or without',
+          f2Desc: 'Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.',
+          f3Title: '4 themes, zero clutter',
+          f3Desc: 'Switch anytime between Chouket Clair, Chouket Nuit, Papier Sépia, and Encre Nordique. Your progress never leaves your device.',
+          stepsTitle: 'From syllabus to exam day in 3 steps',
+          s1Num: 'Step 1',
+          s1Title: 'Guided 4-step setup',
+          s1Desc: 'Pick your moment, folder, and theme. Start empty, let your agent build everything, or add courses in seconds.',
+          s2Num: 'Step 2',
+          s2Title: 'Courses & timetable',
+          s2Desc: 'Drop your <code>.ics</code> calendar for automatic multi-campus commutes and capture lecture files safely from Moodle / LMS.',
+          s3Num: 'Step 3',
+          s3Title: 'Review & synthesize',
+          s3Desc: 'Study with SM-2 flashcards, quizzes, exercises, and an error notebook. Export a single synthesis pack before each exam.',
+          installTitle: 'Install your way',
+          inst1Title: 'Desktop App (macOS, Windows, Linux)',
+          inst1Desc: 'Installers for Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>), and Linux (<code>.AppImage</code>) with SHA-256 checksums and zero-build workspace serving.',
+          inst1Btn: 'Latest release →',
+          inst2Title: 'Installable Web App (PWA)',
+          inst2Desc: 'Host the static build free on Cloudflare Pages or GitHub Pages. Click <strong>Install App</strong> in Chrome, Edge, or Safari for an offline window with zero OS warnings.',
+          inst2Btn: 'Setup guide →',
+          noteSummary: 'First launch on unsigned desktop builds (macOS, Windows, Linux)',
+          noteList: '<li><strong>macOS (<code>arm64</code> / <code>x64</code>):</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li><li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li><li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>',
+          footerMeta: 'Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately',
+          footerReleases: 'Releases',
+        },
+        fr: {
+          pageTitle: 'Kibo — Un bureau serein pour tout votre semestre',
+          themeGroupAria: 'Aperçu du thème',
+          langGroupAria: 'Langue',
+          eyebrow: 'Open-core · Apache-2.0 · Local-first',
+          heroTitle: 'Un bureau serein pour tout votre semestre.',
+          heroLead: 'Plannings adaptatifs avec trajets multi-campus, flashcards SM-2, quiz, exercices et examens blancs. Tout reste sur votre appareil — avec vos propres agents ou en toute autonomie.',
+          ctaDownload: 'Télécharger l’app desktop',
+          ctaGuide: 'Guide local',
+          previewAria: 'Aperçu du bureau d’étude',
+          previewTerm: 'Quadrimestre de printemps',
+          previewStatus: 'En bonne voie · 12 cartes dues',
+          c1Name: 'Algèbre linéaire',
+          c1Left: 'Examen dans 14 jours',
+          c1Right: 'Campus Nord · 15 min de trajet',
+          c2Name: 'Systèmes d’exploitation',
+          c2Left: 'Examen à confirmer',
+          c2Right: 'Notes du chapitre 4 prêtes',
+          c3Name: 'Bases de données',
+          c3Left: 'Pack de synthèse exporté',
+          c3Right: '0 erreur ouverte',
+          previewFootLeft: 'Essayez les 4 thèmes ci-dessus',
+          previewFootRight: 'Stocké en local · Prêt hors ligne',
+          whyTitle: 'Pensé pour la façon dont vous étudiez vraiment',
+          f1Title: 'Blocus ou semestre complet',
+          f1Desc: 'La configuration guidée s’adapte automatiquement que vous commenciez trois semaines avant les examens ou dès la rentrée.',
+          f2Title: 'Avec agents, ou sans',
+          f2Desc: 'Suivez les guides pas à pas pour Claude Code, Codex, Antigravity, Cursor ou les chats web — ou utilisez Kibo à la main avec l’import <code>.ics</code>.',
+          f3Title: '4 thèmes, zéro distraction',
+          f3Desc: 'Basculez quand vous voulez entre Chouket Clair, Chouket Nuit, Papier Sépia et Encre Nordique. Votre progression ne quitte jamais votre appareil.',
+          stepsTitle: 'Du syllabus à l’examen en 3 étapes',
+          s1Num: 'Étape 1',
+          s1Title: 'Configuration guidée en 4 étapes',
+          s1Desc: 'Choisissez votre moment, votre dossier et votre thème. Démarrez vide, laissez votre agent tout construire ou ajoutez vos cours en quelques secondes.',
+          s2Num: 'Étape 2',
+          s2Title: 'Cours et emploi du temps',
+          s2Desc: 'Déposez votre calendrier <code>.ics</code> pour calculer automatiquement vos trajets multi-campus et récupérez vos supports depuis Moodle / LMS en toute sécurité.',
+          s3Num: 'Étape 3',
+          s3Title: 'Réviser et synthétiser',
+          s3Desc: 'Étudiez avec les flashcards SM-2, quiz, exercices et carnet d’erreurs. Exportez un seul pack de synthèse avant chaque examen.',
+          installTitle: 'Installez à votre façon',
+          inst1Title: 'App Desktop (macOS, Windows, Linux)',
+          inst1Desc: 'Installateurs pour Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>) et Linux (<code>.AppImage</code>) avec sommes de contrôle SHA-256 et espace servi sans compilation.',
+          inst1Btn: 'Dernière version →',
+          inst2Title: 'Application web installable (PWA)',
+          inst2Desc: 'Hébergez le build statique gratuitement sur Cloudflare Pages ou GitHub Pages. Cliquez sur <strong>Installer l’application</strong> dans Chrome, Edge ou Safari pour une fenêtre hors ligne sans avertissement OS.',
+          inst2Btn: 'Guide d’installation →',
+          noteSummary: 'Premier lancement sur les versions desktop non signées (macOS, Windows, Linux)',
+          noteList: '<li><strong>macOS (<code>arm64</code> / <code>x64</code>) :</strong> glissez <code>Kibo.app</code> dans Applications, puis lancez <code>xattr -cr "/Applications/Kibo.app"</code> (ou Réglages Système → Confidentialité et sécurité → Ouvrir quand même).</li><li><strong>Windows :</strong> si SmartScreen apparaît, cliquez sur <strong>Informations complémentaires → Exécuter quand même</strong>.</li><li><strong>Linux :</strong> lancez <code>chmod +x Kibo*.AppImage</code> avant de démarrer.</li>',
+          footerMeta: 'Kibo by Chouket · Open-core Apache-2.0 · Options Chouket Cloud gérées prévues séparément',
+          footerReleases: 'Versions',
+        },
+      };
+
+      function detectLang() {
+        try {
+          const qp = new URLSearchParams(window.location.search).get('lang');
+          if (qp === 'fr' || qp === 'en') return qp;
+        } catch {
+          // ignore URL parse errors
+        }
+        try {
+          const saved = localStorage.getItem(LANG_KEY);
+          if (saved === 'fr' || saved === 'en') return saved;
+        } catch {
+          // ignore storage errors
+        }
+        return navigator.language && navigator.language.startsWith('fr') ? 'fr' : 'en';
+      }
+
+      function applyLang(lang, persist) {
+        const active = lang === 'fr' ? 'fr' : 'en';
+        const dict = I18N[active];
+        root.setAttribute('lang', active);
+        document.title = dict.pageTitle;
+        if (persist) {
+          try {
+            localStorage.setItem(LANG_KEY, active);
+          } catch {
+            // ignore storage errors
+          }
+        }
+        document.querySelectorAll('[data-set-lang]').forEach((btn) =>
+          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-lang') === active))
+        );
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.getAttribute('data-i18n');
+          if (k in dict) el.textContent = dict[k];
+        });
+        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+          const k = el.getAttribute('data-i18n-html');
+          if (k in dict) el.innerHTML = dict[k];
+        });
+        document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+          const k = el.getAttribute('data-i18n-aria-label');
+          if (k in dict) el.setAttribute('aria-label', dict[k]);
+        });
+      }
+
+      document.querySelectorAll('[data-set-lang]').forEach((btn) => {
+        btn.addEventListener('click', () => applyLang(btn.getAttribute('data-set-lang'), true));
+      });
+      applyLang(detectLang(), false);
     </script>
   </body>
 </html>

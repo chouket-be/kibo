@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { KiboMark } from './KiboMark';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
@@ -37,6 +38,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSearch }: SidebarProps) {
+  const { lang, setLang, t } = useI18n();
   const { courses, allChapters, termConfig } = useCourseCatalog();
   const {
     state,
@@ -78,10 +80,19 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     if (!file) return;
     file.text().then((txt) => {
       const res = importProgressJSON(txt);
-      if (!res.ok) window.alert(res.error ?? 'Could not import backup.');
+      if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
     });
     e.target.value = '';
   };
+
+  const countdownLabels = {
+    tba: t.common.tba,
+    daysLeft: t.common.daysLeft,
+    tomorrow: t.common.tomorrow,
+    today: t.common.today,
+    done: t.common.done,
+  };
+  const themeLabel = t.themes[state.theme];
 
   const ThemeIcon =
     state.theme === 'dark'
@@ -97,7 +108,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
   return (
     <>
       {open && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary navigation">
+      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label={t.sidebar.primaryNav}>
         <div className="sidebar-head">
           <a href="#/" className="brand" onClick={onCloseMobile}>
             <KiboMark height={22} label="" />
@@ -110,19 +121,19 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
         <button type="button" className="sidebar-search-btn" onClick={onOpenSearch}>
           <Search size={14} />
-          <span>Search everything…</span>
+          <span>{t.sidebar.searchEverything}</span>
           <kbd>⌘K</kbd>
         </button>
 
         <div className="sidebar-scroll">
-          <div className="sidebar-section-label">Workspace</div>
+          <div className="sidebar-section-label">{t.sidebar.workspace}</div>
           <a
             href="#/"
             className={`nav-item ${route.name === 'hub' ? 'active' : ''}`}
             onClick={onCloseMobile}
           >
             <Home size={15} />
-            <span>Study hub</span>
+            <span>{t.sidebar.studyHub}</span>
           </a>
           <a
             href="#/review"
@@ -130,8 +141,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Layers size={15} />
-            <span>Daily review</span>
-            <span className="nav-meta">{dueTotal} due</span>
+            <span>{t.sidebar.dailyReview}</span>
+            <span className="nav-meta">{fmt(t.sidebar.dueCount, { n: dueTotal })}</span>
           </a>
           <a
             href="#/errors"
@@ -139,8 +150,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <RotateCcw size={15} />
-            <span>Error notebook</span>
-            <span className="nav-meta">{errors.questions.length + errors.exercises.length} to redo</span>
+            <span>{t.sidebar.errorNotebook}</span>
+            <span className="nav-meta">{fmt(t.sidebar.toRedoCount, { n: errors.questions.length + errors.exercises.length })}</span>
           </a>
           <a
             href="#/schedule"
@@ -149,7 +160,9 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           >
             <Calendar size={15} />
             <span>{termConfig.period.label}</span>
-            <span className="nav-meta">{blocusDayNum ? `D${blocusDayNum}/${daysBetween(periodStart, periodEnd) + 1}` : 'Plan'}</span>
+            <span className="nav-meta">
+              {blocusDayNum ? fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 }) : t.sidebar.plan}
+            </span>
           </a>
           <a
             href="#/import"
@@ -157,11 +170,11 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Upload size={15} />
-            <span>Import / Agents</span>
+            <span>{t.sidebar.importAgents}</span>
           </a>
 
           <div className="sidebar-section-label" style={{ marginTop: 10 }}>
-            Courses
+            {t.sidebar.courses}
           </div>
           {courses.map((course) => {
             const isActive = activeCourseId === course.id;
@@ -175,7 +188,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
               >
                 <span className="course-dot" style={{ background: course.colorVar }} />
                 <span>{course.code}</span>
-                <span className="nav-meta">{formatCountdown(course.exam.dateIso)}</span>
+                <span className="nav-meta">{formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}</span>
               </a>
             );
           })}
@@ -183,7 +196,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           {activeCourse && (
             <>
               <div className="sidebar-section-label" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between' }}>
-                <span>{activeCourse.code} syllabus</span>
+                <span>{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</span>
                 <span className="mono" style={{ fontWeight: 400 }}>
                   {activeCourse.chapters.length}/{activeCourse.plannedChapters.length}
                 </span>
@@ -207,16 +220,16 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                   );
                 }
                 return (
-                  <div key={pc.id} className="chapter-nav-item planned" title="Queued for upcoming batch">
+                  <div key={pc.id} className="chapter-nav-item planned" title={t.sidebar.queuedTooltip}>
                     <span className="chapter-nav-num">{String(pc.num).padStart(2, '0')}</span>
                     <span className="chapter-nav-title">{pc.title}</span>
-                    <span className="chapter-nav-right">queued</span>
+                    <span className="chapter-nav-right">{t.common.queued}</span>
                   </div>
                 );
               })}
 
               <div className="sidebar-section-label" style={{ marginTop: 10 }}>
-                Course tools
+                {t.sidebar.courseTools}
               </div>
               <a
                 href={routeToHash({ name: 'course-exam', courseId: activeCourse.id })}
@@ -224,7 +237,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                 onClick={onCloseMobile}
               >
                 <BookOpen size={14} />
-                <span>Mock exam</span>
+                <span>{t.sidebar.mockExam}</span>
               </a>
             </>
           )}
@@ -237,10 +250,10 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={() => void syncNow()}
             title={
               syncStatus === 'synced'
-                ? `Synced with Cloudflare KV${syncUser ? ` (${syncUser})` : ''} — click to refresh`
+                ? fmt(t.sidebar.syncedTitle, { user: syncUser ? ` (${syncUser})` : '' })
                 : syncStatus === 'syncing'
-                  ? 'Syncing progress…'
-                  : 'Local browser storage only — click to retry sync'
+                  ? t.sidebar.syncingTitle
+                  : t.sidebar.localOnlyTitle
             }
           >
             {syncStatus === 'syncing' ? (
@@ -251,7 +264,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
               <CloudOff size={12} />
             )}
             <span>
-              {syncStatus === 'synced' ? 'Synced' : syncStatus === 'syncing' ? 'Syncing…' : 'Local only'}
+              {syncStatus === 'synced' ? t.sidebar.synced : syncStatus === 'syncing' ? t.sidebar.syncing : t.sidebar.localOnly}
             </span>
           </button>
 
@@ -260,20 +273,30 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
               type="button"
               className="icon-btn"
               onClick={cycleTheme}
-              title={`Theme: ${state.theme} (click to cycle)`}
-              aria-label={`Switch theme (current: ${state.theme})`}
+              title={fmt(t.sidebar.themeTitle, { theme: themeLabel })}
+              aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}
             >
               <ThemeIcon size={15} />
-              <span style={{ textTransform: 'capitalize' }}>{state.theme}</span>
+              <span>{themeLabel}</span>
             </button>
 
             <div style={{ display: 'flex', gap: 2 }}>
               <button
                 type="button"
+                className="icon-btn mono"
+                onClick={() => setLang(lang === 'en' ? 'fr' : 'en')}
+                title={t.common.language}
+                aria-label={`${t.common.language}: ${lang.toUpperCase()}`}
+                style={{ fontSize: '0.72rem', fontWeight: 600 }}
+              >
+                {lang === 'en' ? 'EN' : 'FR'}
+              </button>
+              <button
+                type="button"
                 className={`icon-btn ${state.readingFont === 'serif' ? 'active' : ''}`}
                 onClick={toggleReadingFont}
-                title={`Body font: ${state.readingFont}`}
-                aria-label="Toggle reading font"
+                title={fmt(t.sidebar.bodyFontTitle, { font: state.readingFont })}
+                aria-label={t.sidebar.toggleFontAria}
               >
                 <Type size={15} />
               </button>
@@ -281,8 +304,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                 type="button"
                 className="icon-btn"
                 onClick={handleExport}
-                title="Export progress JSON"
-                aria-label="Export progress"
+                title={t.sidebar.exportTitle}
+                aria-label={t.sidebar.exportAria}
               >
                 <Download size={15} />
               </button>
@@ -290,8 +313,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                 type="button"
                 className="icon-btn"
                 onClick={() => fileRef.current?.click()}
-                title="Import progress JSON"
-                aria-label="Import progress"
+                title={t.sidebar.importTitle}
+                aria-label={t.sidebar.importAria}
               >
                 <Upload size={15} />
               </button>

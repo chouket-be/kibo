@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ALL_CHAPTERS } from '../data';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { exerciseKey, quizKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
@@ -41,6 +42,7 @@ export function collectErrors(
 }
 
 export function ErrorsView() {
+  const { t } = useI18n();
   const { courses, allChapters, getCourse } = useCourseCatalog();
   const { state, recordQuizAnswer } = useStudyStore();
   const [course, setCourse] = useState<CourseId | 'all'>('all');
@@ -53,32 +55,32 @@ export function ErrorsView() {
     const r = state.quizResults[x.key];
     return Boolean(r && r.lastAnswered !== x.at);
   }).length;
-  const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · Ch ${String(ch.num).padStart(2, '0')}`;
+  const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · ${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`;
 
   return (
     <div style={{ maxWidth: 800 }}>
       <header style={{ marginBottom: 20 }}>
-        <h1 className="page-title">Error Notebook</h1>
+        <h1 className="page-title">{t.errors.title}</h1>
         <p className="page-lead">
-          Every question you missed comes back here until you answer it correctly on another day.
+          {t.errors.lead}
         </p>
       </header>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-        <div className="filter-pills" role="group" aria-label="Course">
+        <div className="filter-pills" role="group" aria-label={t.errors.courseAria}>
           {(['all', ...courses.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
             <button key={id} type="button" className={`filter-pill ${course === id ? 'active' : ''}`} onClick={() => setCourse(id)}>
-              {id === 'all' ? 'All' : getCourse(id).code}
+              {id === 'all' ? t.common.all : getCourse(id).code}
             </button>
           ))}
         </div>
         <span className="mono muted" style={{ fontSize: '0.82rem' }}>
-          {live.questions.length} to redo · {live.waiting} to confirm tomorrow
+          {fmt(t.errors.counts, { redo: live.questions.length, waiting: live.waiting })}
         </span>
       </div>
 
       {list.length === 0 ? (
-        <div className="empty-state">No question to redo now. The questions you miss in a quiz or a mock exam will appear here.</div>
+        <div className="empty-state">{t.errors.empty}</div>
       ) : (
         <div className="quiz-list">
           {list.map((x, i) => (
@@ -91,7 +93,7 @@ export function ErrorsView() {
           ))}
           {answered > 0 && live.questions.length > 0 && (
             <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
-              Next questions ({live.questions.length})
+              {fmt(t.errors.nextQuestions, { n: live.questions.length })}
             </button>
           )}
         </div>
@@ -99,7 +101,7 @@ export function ErrorsView() {
 
       {live.exercises.length > 0 && (
         <section style={{ marginTop: 36 }}>
-          <h2 className="section-heading">Exercises to do again</h2>
+          <h2 className="section-heading">{t.errors.exercisesTitle}</h2>
           <div className="rd-list">
             {live.exercises.map((x) => (
               <a key={x.key} className="err-ex" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
@@ -107,7 +109,7 @@ export function ErrorsView() {
                   <span className="mono muted" style={{ display: 'block', fontSize: '0.74rem' }}>{code(x.chapter)}</span>
                   {x.exercise.title}
                 </span>
-                <span className={`status-tag ${x.failed ? 'bad' : 'warn'}`}>{x.failed ? 'Failed' : 'With help'}</span>
+                <span className={`status-tag ${x.failed ? 'bad' : 'warn'}`}>{x.failed ? t.errors.failed : t.errors.withHelp}</span>
               </a>
             ))}
           </div>

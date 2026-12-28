@@ -1,159 +1,33 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
 
-function buildSchedulePrompt(): string {
-  return `You are helping me configure a realistic, commute-aware personal study timetable for Kibo.
-
-TASK:
-1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, location ("campus", "home", or "other"), and exact "campus" name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN").
-2. BEFORE outputting any JSON, ask me these 6 short personalization questions and wait for my reply:
-   - Which campuses do you attend, and what is your one-way commute time (minutes) between home and each campus?
-   - If you switch campuses during the same day (e.g. Solbosch → Erasme), how many minutes does that transfer take?
-   - What is your earliest daily study start (HH:MM) and evening cutoff (HH:MM)?
-   - Which meal windows (HH:MM–HH:MM) should be protected whenever you are not in class?
-   - Do you have recurring sport, work, or personal commitments not on the timetable?
-   - What is your max target study time per day, preferred block length (e.g. 60/90/120 min), breathing buffer between events (5–10 min), and preferred weekly rest day?
-3. Once I answer, output ONLY valid JSON matching this schema (no invented classes):
-
-{
-  "kind": "schedule-bundle",
-  "personalSchedule": {
-    "commuteMin": 30,
-    "commuteByCampus": { "ULB Solbosch": 25, "ULB Erasme": 40, "UCL LLN": 50 },
-    "campusTransfers": { "ULB Solbosch->ULB Erasme": 35 },
-    "transitionMin": 10,
-    "dayStart": "08:30",
-    "dayEnd": "21:30",
-    "blockMin": 90,
-    "breakMin": 15,
-    "maxDailyStudyMin": 300,
-    "restWeekdays": [7],
-    "meals": [
-      { "start": "12:15", "end": "13:15", "title": "Lunch" },
-      { "start": "19:00", "end": "20:00", "title": "Dinner" }
-    ],
-    "busyEvents": [
-      { "day": 1, "start": "09:00", "end": "11:00", "title": "ALGO301 Lecture", "location": "campus", "campus": "ULB Solbosch" },
-      { "day": 1, "start": "14:00", "end": "16:00", "title": "BIO201 Lab", "location": "campus", "campus": "ULB Erasme" },
-      { "day": 3, "start": "18:00", "end": "19:30", "title": "Sport", "location": "other" }
-    ]
-  }
-}
-
-Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commute/transfer times 0..240, transitionMin 0..30, location in "campus"|"home"|"other".`;
-}
-
-function buildSkeletonPrompt(): string {
-  return `You are creating the SHORT term skeleton for Kibo (my interactive study app).
-Keep this response compact (NO full chapter bodies yet — we will add one chapter at a time next).
-Output ONLY raw JSON matching this schema:
-
-{
-  "kind": "term-bundle",
-  "term": {
-    "appName": "Kibo",
-    "termBadge": "Spring 2027",
-    "sessionTitle": "Spring 2027 Exam Session",
-    "sessionSubtitle": "Focused study desk",
-    "storageKey": "kibo-spring-2027:v1",
-    "schedulePreset": "semester",
-    "period": { "start": "2027-02-01", "end": "2027-06-20", "label": "Study schedule" }
-  },
-  "courses": [
-    {
-      "id": "cs101",
-      "code": "CS101",
-      "title": "Course Title",
-      "shortTitle": "CS101",
-      "professor": "Prof. Name",
-      "colorVar": "var(--course-1)",
-      "softColorVar": "var(--course-1-soft)",
-      "exam": {
-        "dateIso": "TBA",
-        "dateLabel": "TBA",
-        "timeLabel": "TBA",
-        "durationLabel": "TBA",
-        "format": "Written",
-        "room": "TBA",
-        "conditions": "Check syllabus",
-        "weightSummary": "TBA"
-      },
-      "professorAdviceMarkdown": "Summary of grading rules and tips.",
-      "plannedChapters": [
-        { "id": "ch00", "num": 0, "title": "Lecture 0 Title", "sourceLabel": "Lecture 0", "description": "Short summary" }
-      ],
-      "chapters": []
-    }
-  ]
-}
-
-Rules: use "TBA" for unknown exam dates, lowercase hyphenated course IDs, and unique chapter IDs.`;
-}
-
-function buildChapterPrompt(course: CourseMeta): string {
+function buildChapterPromptText(template: string, noneYet: string, course: CourseMeta): string {
   const existingIds = course.chapters.map((ch) => ch.id);
   const nextNum = course.chapters.length ? Math.max(...course.chapters.map((c) => c.num)) + 1 : 0;
   const nextId = `ch${String(nextNum).padStart(2, '0')}`;
   const queued = course.plannedChapters.find((p) => !existingIds.includes(p.id));
   const targetId = queued ? queued.id : nextId;
   const targetNum = queued ? queued.num : nextNum;
-  const targetTitle = queued ? queued.title : `Lecture ${targetNum} Title`;
+  const targetTitle = queued ? queued.title : `Lecture ${targetNum}`;
 
-  return `Add ONE rigorous, exam-ready chapter to my existing Kibo course WITHOUT resetting my progress.
-Course: ${course.code} — ${course.title} (courseId: "${course.id}")
-Already authored chapter IDs (DO NOT overwrite unless asked): ${existingIds.length ? existingIds.join(', ') : 'none yet'}
-Target chapter: id="${targetId}", num=${targetNum}, title="${targetTitle}"
-
-QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
-1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
-2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
-3. QUANTITY TARGETS (scale to source density):
-   - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
-   - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
-4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
-
-Output ONLY valid JSON matching this schema:
-
-{
-  "kind": "chapter-bundle",
-  "courseId": "${course.id}",
-  "chapter": {
-    "id": "${targetId}",
-    "courseId": "${course.id}",
-    "num": ${targetNum},
-    "title": "${targetTitle}",
-    "sources": ["Lecture filename.pdf (pp. 1–42)", "TD1.pdf"],
-    "summary": "Concise 1-2 sentence summary.",
-    "estimatedMinutes": 60,
-    "sections": [
-      {
-        "id": "${targetId}-s1",
-        "title": "Section Title",
-        "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::algo / :::example / :::intuition / :::warn / :::exam / :::code / :::note / :::tip callout blocks.",
-        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"]
-      }
-    ],
-    "glossary": [{ "id": "${targetId}-g1", "term": "Term", "def": "Precise definition." }],
-    "flashcards": [{ "id": "${targetId}-fc1", "q": "Question?", "a": "Crisp answer.", "tag": "Core" }],
-    "quiz": [
-      { "id": "${targetId}-q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "Why A is correct, and why B/C/D fail." },
-      { "id": "${targetId}-q2", "type": "tf", "q": "Statement.", "answer": true, "explain": "Exact justification." },
-      { "id": "${targetId}-q3", "type": "short", "q": "Short answer question?", "answer": "Model answer", "explain": "Key points graded." }
-    ],
-    "exercises": [
-      { "id": "${targetId}-ex1", "title": "TD1 — Ex 1", "source": "TD1.pdf p. 2", "difficulty": "medium", "statement": "Full problem statement.", "hints": ["Progressive hint 1", "Hint 2"], "solution": "Complete step-by-step derivation with units." }
-    ]
-  }
-}
-
-Formatting rules: keep all IDs unique, balance EVERY $ and $$ math delimiter outside code blocks, and use 0-based MCQ answer indices (number or number[] for multi-select). If the chapter is very dense, split it cleanly across two sequential messages rather than dropping exercises.`;
+  return fmt(template, {
+    code: course.code,
+    title: course.title,
+    courseId: course.id,
+    existingIds: existingIds.length ? existingIds.join(', ') : noneYet,
+    targetId,
+    targetNum,
+    targetTitle,
+  });
 }
 
 export function ImportView() {
+  const { t } = useI18n();
   const { courses, termConfig, isCustom, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
@@ -165,11 +39,11 @@ export function ImportView() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
-  const schedulePrompt = useMemo(() => buildSchedulePrompt(), []);
-  const skeletonPrompt = useMemo(() => buildSkeletonPrompt(), []);
+  const schedulePrompt = t.importView.promptSchedule;
+  const skeletonPrompt = t.importView.promptSkeleton;
   const chapterPrompt = useMemo(
-    () => (selectedCourse ? buildChapterPrompt(selectedCourse) : ''),
-    [selectedCourse]
+    () => (selectedCourse ? buildChapterPromptText(t.importView.promptChapter, t.importView.noneYet, selectedCourse) : ''),
+    [selectedCourse, t.importView.promptChapter, t.importView.noneYet]
   );
   const canCaptureLms = typeof window !== 'undefined' && typeof window.atelierInstaller?.openCapture === 'function';
 
@@ -179,7 +53,7 @@ export function ImportView() {
       setCopiedKey(key);
       window.setTimeout(() => setCopiedKey(null), 1800);
     } catch {
-      setStatus({ kind: 'error', message: 'Clipboard access blocked. Copy the text manually.' });
+      setStatus({ kind: 'error', message: t.importView.clipboardError });
     }
   };
 
@@ -195,7 +69,7 @@ export function ImportView() {
       setStatus({ kind: 'ok', message: res.message });
       setRawText('');
     } else {
-      setStatus({ kind: 'error', message: 'Import validation failed:', errors: res.errors });
+      setStatus({ kind: 'error', message: t.importView.validationFailed, errors: res.errors });
     }
   };
 
@@ -208,7 +82,7 @@ export function ImportView() {
         applyImport(txt, file.name);
       })
       .catch(() => {
-        setStatus({ kind: 'error', message: 'Could not read the selected file.' });
+        setStatus({ kind: 'error', message: t.importView.readError });
       });
   };
 
@@ -225,24 +99,20 @@ export function ImportView() {
   return (
     <div>
       <header style={{ marginBottom: 24 }}>
-        <h1 className="page-title">Import Courses &amp; AI Prompts</h1>
-        <p className="page-lead">
-          Two-step workflow for ChatGPT, Claude, or Gemini — no coding, GitHub, or build step required. Markdown code fences around JSON are stripped automatically.
-        </p>
+        <h1 className="page-title">{t.importView.title}</h1>
+        <p className="page-lead">{t.importView.lead}</p>
         <div className="callout callout-tip" style={{ marginTop: 12 }}>
-          <div className="callout-label">Tip: 10-file web AI limit &amp; recommended app</div>
-          <div className="callout-body">
-            Most web AI chats limit uploads to <strong>10 files per prompt</strong>. That is why Kibo bundles your sources into a single file (<code>PREPARED-FOR-AI.md</code> or <code>&lt;course&gt;-synthesis-pack-YYYY-MM-DD.md</code>). For large courses, we recommend using a <strong>dedicated desktop or mobile agent app</strong> (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) instead of a browser tab.
-          </div>
+          <div className="callout-label">{t.importView.tipLabel}</div>
+          <div className="callout-body">{t.importView.tipBody}</div>
         </div>
       </header>
 
       {canCaptureLms && (
         <section className="panel" style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Gather &amp; preprocess from Moodle / LMS</h2>
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{t.importView.lmsTitle}</h2>
             <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.88rem' }}>
-              Sign in yourself inside a temporary window, pick which PDFs/slides to download, and generate a clean <code>PREPARED-FOR-AI.md</code> digest locally.
+              {t.importView.lmsDesc}
             </p>
           </div>
           <button
@@ -250,32 +120,32 @@ export function ImportView() {
             className="btn btn-primary btn-sm"
             onClick={() => void window.atelierInstaller?.openCapture?.()}
           >
-            <Globe size={14} /> Capture from Moodle / LMS
+            <Globe size={14} /> {t.importView.lmsBtn}
           </button>
         </section>
       )}
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>1. Copy a prompt for your AI assistant</h2>
+        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>{t.importView.step1Title}</h2>
         <p className="muted" style={{ fontSize: '0.9rem' }}>
-          Start with the short <strong>Term Skeleton</strong> once, then generate <strong>one chapter at a time</strong> so chat AIs never truncate your output.
+          {t.importView.step1Lead}
         </p>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('schedule', schedulePrompt)}>
             {copiedKey === 'schedule' ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copiedKey === 'schedule' ? 'Copied!' : 'Scan timetable + commute prompt'}</span>
+            <span>{copiedKey === 'schedule' ? t.common.copied : t.importView.btnSchedulePrompt}</span>
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('skeleton', skeletonPrompt)}>
             {copiedKey === 'skeleton' ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copiedKey === 'skeleton' ? 'Copied!' : 'Step 1: Copy term skeleton prompt'}</span>
+            <span>{copiedKey === 'skeleton' ? t.common.copied : t.importView.btnSkeletonPrompt}</span>
           </button>
         </div>
 
         {selectedCourse && (
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.88rem' }}>
-              <span className="muted">Target course:</span>
+              <span className="muted">{t.importView.targetCourse}</span>
               <select
                 value={selectedCourse.id}
                 onChange={(e) => setSelectedCourseId(e.target.value)}
@@ -290,17 +160,17 @@ export function ImportView() {
             </label>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void copyText('chapter', chapterPrompt)}>
               {copiedKey === 'chapter' ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copiedKey === 'chapter' ? 'Copied!' : `Step 2: Copy next chapter prompt (${selectedCourse.code})`}</span>
+              <span>{copiedKey === 'chapter' ? t.common.copied : fmt(t.importView.btnChapterPrompt, { code: selectedCourse.code })}</span>
             </button>
           </div>
         )}
       </section>
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste JSON or a calendar (.ics)</h2>
+        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>{t.importView.step2Title}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem' }}>
-            <span className="muted">Default one-way commute for <code>.ics</code> imports (min, fallback if campus not overridden):</span>
+            <span className="muted">{t.importView.commuteLabel}</span>
             <input
               type="number"
               min={0}
@@ -335,9 +205,9 @@ export function ImportView() {
           }}
         >
           <Upload size={18} style={{ marginBottom: 6 }} />
-          <div style={{ fontWeight: 500 }}>Drop a <code>.json</code> or <code>.ics</code> file here, or click to browse</div>
+          <div style={{ fontWeight: 500 }}>{t.importView.dropTitle}</div>
           <div className="muted" style={{ fontSize: '0.82rem' }}>
-            AI bundles (strips prose &amp; <code>```json</code> fences) or direct university calendars (ADE, Moodle, Google Calendar, Outlook)
+            {t.importView.dropSub}
           </div>
           <input
             ref={fileRef}
@@ -354,7 +224,7 @@ export function ImportView() {
         <textarea
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder="Or paste the AI reply (JSON) or raw .ics calendar text directly…"
+          placeholder={t.importView.pastePlaceholder}
           rows={6}
           className="mono"
           style={{ width: '100%', padding: 10, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg-canvas)', color: 'var(--ink-primary)', fontSize: '0.8rem' }}
@@ -367,13 +237,13 @@ export function ImportView() {
             disabled={!rawText.trim()}
             onClick={() => applyImport(rawText)}
           >
-            Validate &amp; Import
+            {t.importView.validateBtn}
           </button>
         </div>
 
         {status?.kind === 'ok' && (
           <div className="callout callout-tip" style={{ marginTop: 14 }}>
-            <div className="callout-label">Imported</div>
+            <div className="callout-label">{t.importView.importedLabel}</div>
             <div className="callout-body">{status.message}</div>
           </div>
         )}
@@ -395,12 +265,12 @@ export function ImportView() {
                 onClick={() =>
                   void copyText(
                     'err',
-                    `Please fix these validation errors in the JSON you generated and output only valid raw JSON:\n${(status.errors ?? []).join('\n')}`
+                    `${t.importView.errPromptPrefix}${(status.errors ?? []).join('\n')}`
                   )
                 }
               >
                 {copiedKey === 'err' ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copiedKey === 'err' ? 'Copied errors!' : 'Copy errors for my AI'}</span>
+                <span>{copiedKey === 'err' ? t.importView.copiedErrors : t.importView.copyErrors}</span>
               </button>
             </div>
           </div>
@@ -409,9 +279,9 @@ export function ImportView() {
 
       {selectedCourse && (
         <section className="panel" style={{ marginBottom: 20 }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>3. Personalized Course Synthesis (1-file export)</h2>
+          <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>{t.importView.step3Title}</h2>
           <p className="muted" style={{ fontSize: '0.88rem', margin: '4px 0 12px' }}>
-            Exports <strong>{selectedCourse.code}</strong> into a single Markdown file with your live mastery, open quiz mistakes, failed exercises, personal notes, highlights, course digest, and an AI synthesis prompt — attach that <strong>one file</strong> in your AI app to get an exam-ready review guide tailored to your weak spots.
+            {fmt(t.importView.step3Desc, { code: selectedCourse.code })}
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
@@ -419,7 +289,7 @@ export function ImportView() {
               className="btn btn-primary btn-sm"
               onClick={() => downloadSynthesisPack(selectedCourse, state)}
             >
-              <Download size={14} /> Download synthesis pack (.md)
+              <Download size={14} /> {t.importView.downloadSynthesis}
             </button>
             <button
               type="button"
@@ -427,7 +297,7 @@ export function ImportView() {
               onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}
             >
               {copiedKey === 'synthesis' ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copiedKey === 'synthesis' ? 'Copied!' : 'Copy synthesis pack'}</span>
+              <span>{copiedKey === 'synthesis' ? t.common.copied : t.importView.copySynthesis}</span>
             </button>
           </div>
         </section>
@@ -436,18 +306,25 @@ export function ImportView() {
       <section className="panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Loaded catalog ({isCustom ? 'Custom' : 'Built-in'})</h2>
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
+              {fmt(t.importView.catalogTitle, { mode: isCustom ? t.importView.catalogCustom : t.importView.catalogBuiltIn })}
+            </h2>
             <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.86rem' }}>
-              {termConfig.appName} · {termConfig.termBadge} · Rhythm: <strong>{termConfig.schedulePreset ?? 'blocus'}</strong> · {courses.length} course(s)
+              {fmt(t.importView.catalogMeta, {
+                appName: termConfig.appName,
+                termBadge: termConfig.termBadge,
+                preset: termConfig.schedulePreset ?? 'blocus',
+                count: courses.length,
+              })}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleExport}>
-              <Download size={14} /> Export JSON
+              <Download size={14} /> {t.importView.exportJson}
             </button>
             {isCustom && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={resetToBuiltIn}>
-                <RotateCcw size={14} /> Reset to built-in
+                <RotateCcw size={14} /> {t.importView.resetBuiltIn}
               </button>
             )}
           </div>
@@ -455,7 +332,7 @@ export function ImportView() {
         <ul style={{ margin: '12px 0 0', paddingLeft: 18, fontSize: '0.9rem' }}>
           {courses.map((c) => (
             <li key={c.id}>
-              <strong>{c.code}</strong> — {c.title} ({c.chapters.length} authored / {c.plannedChapters.length} planned)
+              <strong>{c.code}</strong> — {c.title} {fmt(t.importView.courseListMeta, { authored: c.chapters.length, planned: c.plannedChapters.length })}
             </li>
           ))}
         </ul>

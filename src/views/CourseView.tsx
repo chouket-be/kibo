@@ -1,6 +1,7 @@
 import { BookOpen, ChevronDown, Download, FileText, Layers, ScrollText } from 'lucide-react';
 import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
+import { fmt, useI18n } from '../i18n';
 import { SIMULATORS } from '../simulators/registry';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
@@ -14,19 +15,27 @@ interface CourseViewProps {
 }
 
 export function CourseView({ course, onOpenFormula }: CourseViewProps) {
+  const { t } = useI18n();
   const { state, getCourseStats, getChapterStats } = useStudyStore();
   const stats = getCourseStats(course);
+  const countdownLabels = {
+    tba: t.common.tba,
+    daysLeft: t.common.daysLeft,
+    tomorrow: t.common.tomorrow,
+    today: t.common.today,
+    done: t.common.done,
+  };
 
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
   const tools = [
     ...SIMULATORS.filter((s) => s.courseId === course.id).map((s) => {
       const ch = s.chapters?.[0] ?? course.chapters.find((c) => c.simulatorIds?.includes(s.id))?.id ?? course.chapters[0]?.id;
-      return { key: s.id, title: s.title, note: s.description, kind: 'Simulator', ch, tab: 'sims' as const };
+      return { key: s.id, title: s.title, note: s.description, kind: t.course.kindSimulator, ch, tab: 'sims' as const };
     }),
     ...Object.entries(courseProfSims(course.id)).flatMap(([ch, list]) =>
-      list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: `External simulator for ${course.code}`, kind: 'Professor', ch, tab: 'sims' as const }))
+      list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: fmt(t.course.externalSimNote, { code: course.code }), kind: t.course.kindProfessor, ch, tab: 'sims' as const }))
     ),
-    ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, kind: 'Notebook', ch: l.chapterId, tab: 'labs' as const })),
+    ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, kind: t.course.kindNotebook, ch: l.chapterId, tab: 'labs' as const })),
   ]
     .filter((t): t is typeof t & { ch: string } => Boolean(t.ch))
     .sort((a, b) => num(a.ch) - num(b.ch));
@@ -40,7 +49,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             {course.professor}
           </span>
           <span className="status-tag accent" style={{ marginLeft: 'auto' }}>
-            {formatCountdown(course.exam.dateIso)}
+            {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
           </span>
         </div>
 
@@ -48,23 +57,23 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         <div className="course-facts">
           <div>
-            <div className="fact-label">Exam date</div>
+            <div className="fact-label">{t.course.examDate}</div>
             <div className="fact-value">{course.exam.dateLabel}</div>
           </div>
           <div>
-            <div className="fact-label">Slot &amp; room</div>
+            <div className="fact-label">{t.course.slotRoom}</div>
             <div className="fact-value">
               {course.exam.timeLabel} · {course.exam.room}
             </div>
           </div>
           <div>
-            <div className="fact-label">Format &amp; conditions</div>
+            <div className="fact-label">{t.course.formatConditions}</div>
             <div className="fact-value">
               {course.exam.format} ({course.exam.durationLabel}) · {course.exam.conditions}
             </div>
           </div>
           <div>
-            <div className="fact-label">Weighting</div>
+            <div className="fact-label">{t.course.weighting}</div>
             <div className="fact-value">{course.exam.weightSummary}</div>
           </div>
         </div>
@@ -73,20 +82,20 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         <div style={{ marginTop: 14 }}>
           <div className="course-metric-line" style={{ marginBottom: 6 }}>
             <span>
-              Syllabus coverage: <strong>{stats.authoredCount}</strong> of {stats.plannedCount} chapters authored
+              {t.course.coveragePrefix} <strong>{stats.authoredCount}</strong> {fmt(t.course.coverageMiddle, { total: stats.plannedCount })}
             </span>
             <span className="mono">
-              {stats.pct}% mastery on authored chapters · {stats.cardsDue} cards due
+              {fmt(t.course.masteryMeta, { pct: stats.pct, due: stats.cardsDue })}
             </span>
           </div>
-          <div className="segmented-bar" aria-label="Chapter mastery segments">
+          <div className="segmented-bar" aria-label={t.course.segmentsAria}>
             {course.plannedChapters.map((pc) => {
               const ch = course.chapters.find((c) => c.id === pc.id);
               const chPct = ch ? getChapterStats(ch).pct : 0;
               return (
                 <span
                   key={pc.id}
-                  title={`${String(pc.num).padStart(2, '0')}. ${pc.title}${ch ? ` (${chPct}%)` : ' (queued)'}`}
+                  title={`${String(pc.num).padStart(2, '0')}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
                   className={`seg ${chPct >= 85 ? 'mastered' : ch ? 'authored' : ''}`}
                 />
               );
@@ -100,43 +109,43 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             className="btn"
           >
             <FileText size={15} />
-            Mock exam
+            {t.course.mockExam}
           </a>
           <a
             href={routeToHash({ name: 'course-flashcards', courseId: course.id })}
             className="btn btn-secondary"
           >
             <Layers size={15} />
-            Course flashcards ({stats.cardsTotal})
+            {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
           </a>
           <a
             href={routeToHash({ name: 'course-glossary', courseId: course.id })}
             className="btn btn-secondary"
           >
             <BookOpen size={15} />
-            Course glossary
+            {t.course.courseGlossary}
           </a>
           {course.formulaSheetMarkdown && (
             <button type="button" className="btn btn-secondary" onClick={onOpenFormula}>
               <ScrollText size={15} />
-              Formula sheet (F)
+              {t.common.formulaSheetKey}
             </button>
           )}
           <button
             type="button"
             className="btn btn-secondary"
             onClick={() => downloadSynthesisPack(course, state)}
-            title="Download one single Markdown file with your progress, mistakes, notes, and course digest for your AI"
+            title={t.course.synthesisPackTitle}
           >
             <Download size={15} />
-            AI Synthesis Pack (.md)
+            {t.course.synthesisPack}
           </button>
         </div>
       </header>
 
       <details className="advice-disclosure" open>
         <summary>
-          <span>Professor’s exam guidance &amp; logistics</span>
+          <span>{t.course.professorGuidance}</span>
           <ChevronDown size={16} className="muted" />
         </summary>
         <div className="advice-body">
@@ -145,7 +154,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       </details>
 
       <section>
-        <h2 className="section-heading">Syllabus</h2>
+        <h2 className="section-heading">{t.course.syllabus}</h2>
         <div className="syllabus">
           {course.plannedChapters.map((pc) => {
             const authored = course.chapters.find((ch) => ch.id === pc.id);
@@ -168,7 +177,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
                     <div className="syllabus-source">{pc.sourceLabel}</div>
                   </div>
                   <div className="syllabus-counts">
-                    {st.sectionsTotal} sec · {st.quizTotal} q · {st.exercisesTotal} ex
+                    {fmt(t.course.chapterCounts, { sec: st.sectionsTotal, q: st.quizTotal, ex: st.exercisesTotal })}
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span className={`status-tag ${st.pct >= 85 ? 'ok' : 'accent'}`}>{st.pct}%</span>
@@ -186,7 +195,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
                 </div>
                 <div className="syllabus-counts">{pc.description.slice(0, 32)}…</div>
                 <div style={{ textAlign: 'right' }}>
-                  <span className="status-tag">Queued</span>
+                  <span className="status-tag">{t.common.queuedTitle}</span>
                 </div>
               </div>
             );
@@ -195,7 +204,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       </section>
 
       <section style={{ marginTop: 32 }}>
-        <h2 className="section-heading">Simulators and labs</h2>
+        <h2 className="section-heading">{t.course.simsAndLabs}</h2>
         <div className="syllabus">
           {tools.map((x) => (
             <a key={x.key} className="syllabus-row authored" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>

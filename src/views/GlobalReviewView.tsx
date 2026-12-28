@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
@@ -7,6 +8,7 @@ import { GlossaryTab } from './ChapterView';
 import { collectErrors } from './ErrorsView';
 
 export function GlobalReviewView() {
+  const { t } = useI18n();
   const { courses, allChapters } = useCourseCatalog();
   const { state } = useStudyStore();
   const errors = collectErrors(state, Date.now(), undefined, allChapters);
@@ -21,33 +23,34 @@ export function GlobalReviewView() {
           q: f.q,
           a: f.a,
           tag: f.tag,
-          contextLabel: `${code} · Ch ${ch.num}`,
+          contextLabel: `${code} · ${t.common.chapterShort} ${ch.num}`,
         });
       }
     }
     return out;
-  }, [allChapters, courses]);
+  }, [allChapters, courses, t.common.chapterShort]);
 
   return (
     <div>
       <header style={{ marginBottom: 24 }}>
-        <h1 className="page-title">Daily Spaced-Repetition Review</h1>
+        <h1 className="page-title">{t.review.globalTitle}</h1>
         <p className="page-lead">
-          Cross-course SM-2 flashcard queue. Use <kbd className="mono">Space</kbd> to reveal and keys{' '}
-          <kbd className="mono">1</kbd>–<kbd className="mono">4</kbd> to rate recall.
+          {t.review.globalLeadPrefix} <kbd className="mono">Space</kbd> {t.review.globalLeadMid}{' '}
+          <kbd className="mono">1</kbd>–<kbd className="mono">4</kbd> {t.review.globalLeadSuffix}
         </p>
         {toRedo > 0 && (
           <a href="#/errors" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}>
-            Error notebook: {toRedo} to redo
+            {fmt(t.review.errorNotebookLink, { n: toRedo })}
           </a>
         )}
       </header>
-      <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage="No flashcards authored yet." />
+      <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage={t.review.globalEmpty} />
     </div>
   );
 }
 
 export function CourseFlashcardsView({ course }: { course: CourseMeta }) {
+  const { t } = useI18n();
   const cards = useMemo<DeckCard[]>(() => {
     const out: DeckCard[] = [];
     for (const ch of course.chapters) {
@@ -57,28 +60,29 @@ export function CourseFlashcardsView({ course }: { course: CourseMeta }) {
           q: f.q,
           a: f.a,
           tag: f.tag,
-          contextLabel: `Ch ${String(ch.num).padStart(2, '0')}`,
+          contextLabel: `${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`,
         });
       }
     }
     return out;
-  }, [course]);
+  }, [course, t.common.chapterShort]);
 
   return (
     <div data-course={course.id}>
       <header style={{ marginBottom: 24 }}>
         <span className="course-code-pill">{course.code}</span>
         <h1 className="page-title" style={{ marginTop: 8 }}>
-          Course Flashcards
+          {t.review.courseFlashcardsTitle}
         </h1>
-        <p className="page-lead">All SM-2 cards across authored {course.code} chapters.</p>
+        <p className="page-lead">{fmt(t.review.courseFlashcardsLead, { code: course.code })}</p>
       </header>
-      <FlashcardDeck cards={cards} defaultFilter="all" emptyMessage={`No flashcards authored for ${course.code} yet.`} />
+      <FlashcardDeck cards={cards} defaultFilter="all" emptyMessage={fmt(t.review.courseFlashcardsEmpty, { code: course.code })} />
     </div>
   );
 }
 
 export function CourseGlossaryView({ course }: { course: CourseMeta }) {
+  const { t } = useI18n();
   const items = useMemo(
     () =>
       course.chapters.flatMap((ch) =>
@@ -86,10 +90,10 @@ export function CourseGlossaryView({ course }: { course: CourseMeta }) {
           id: `${ch.id}-${g.id}`,
           term: g.term,
           def: g.def,
-          badge: `Ch ${String(ch.num).padStart(2, '0')}`,
+          badge: `${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`,
         }))
       ),
-    [course]
+    [course, t.common.chapterShort]
   );
 
   return (
@@ -97,14 +101,14 @@ export function CourseGlossaryView({ course }: { course: CourseMeta }) {
       <header style={{ marginBottom: 24 }}>
         <span className="course-code-pill">{course.code}</span>
         <h1 className="page-title" style={{ marginTop: 8 }}>
-          Course Glossary
+          {t.review.courseGlossaryTitle}
         </h1>
-        <p className="page-lead">Searchable terminology index across {course.code}.</p>
+        <p className="page-lead">{fmt(t.review.courseGlossaryLead, { code: course.code })}</p>
       </header>
       {items.length ? (
         <GlossaryTab items={items} />
       ) : (
-        <div className="empty-state">No glossary entries authored for {course.code} yet.</div>
+        <div className="empty-state">{fmt(t.review.courseGlossaryEmpty, { code: course.code })}</div>
       )}
     </div>
   );

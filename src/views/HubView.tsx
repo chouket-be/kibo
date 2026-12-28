@@ -1,4 +1,5 @@
 import { Calendar, Clock, Layers, Play, ScrollText, Search } from 'lucide-react';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
@@ -18,7 +19,15 @@ interface HubViewProps {
 }
 
 export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
+  const { t } = useI18n();
   const { courses, allChapters, termConfig, getCourse } = useCourseCatalog();
+  const countdownLabels = {
+    tba: t.common.tba,
+    daysLeft: t.common.daysLeft,
+    tomorrow: t.common.tomorrow,
+    today: t.common.today,
+    done: t.common.done,
+  };
   const { state, getCourseStats, getDueCardKeys } = useStudyStore();
   const dueKeys = getDueCardKeys(allChapters);
   const periodStart = termConfig.period.start;
@@ -43,7 +52,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     }) ?? courses[0];
   const hasFormulaSheet = courses.some((c) => Boolean(c.formulaSheetMarkdown));
 
-  const todayFormatted = new Intl.DateTimeFormat('en-GB', {
+  const todayFormatted = new Intl.DateTimeFormat(t.locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -76,10 +85,12 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
           href: routeToHash({ name: 'chapter', courseId: firstChapter.courseId, chapterId: firstChapter.id, tab: 'study' }),
         }
       : {
-          label: 'Open schedule',
+          label: t.hub.openSchedule,
           courseCode: termConfig.termBadge,
           href: '#/schedule',
         };
+
+  const activeCourseCount = courses.filter((c) => c.chapters.length > 0).length;
 
   return (
     <div>
@@ -87,34 +98,36 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         <div className="hub-date-line">{todayFormatted}</div>
         <h1 className="page-title">{termConfig.sessionTitle}</h1>
         <p className="page-lead">
-          {termConfig.sessionSubtitle} Press{' '}
+          {termConfig.sessionSubtitle} {t.hub.pressPrefix}{' '}
           <kbd className="mono" style={{ fontSize: '0.82em', padding: '1px 5px', border: '1px solid var(--border-strong)', borderRadius: 3 }}>
             ⌘K
           </kbd>{' '}
-          to jump anywhere.
+          {t.hub.pressSuffix}
         </p>
       </header>
 
       {/* Mobile Companion Dashboard (visible <= 720px) */}
-      <section className="mobile-companion" aria-label="Mobile quick dashboard">
+      <section className="mobile-companion" aria-label={t.hub.mobileDashboardAria}>
         {nextCourse && (
           <div className="mc-top">
             <div>
               <div className="mono muted" style={{ fontSize: '0.72rem' }}>
-                Next exam · {nextCourse.code}
+                {fmt(t.hub.nextExam, { code: nextCourse.code })}
               </div>
               <div className="serif" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
                 {nextCourse.shortTitle}
               </div>
             </div>
-            <span className="status-tag accent">{formatCountdown(nextCourse.exam.dateIso)}</span>
+            <span className="status-tag accent">{formatCountdown(nextCourse.exam.dateIso, new Date(), countdownLabels)}</span>
           </div>
         )}
 
         {todayPlan && (
           <div className="mc-now">
             <div className="mono muted" style={{ fontSize: '0.7rem', marginBottom: 2 }}>
-              {notStarted ? `Starts on ${formatShortDate(todayPlan.date)}` : `Today · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays}`}
+              {notStarted
+                ? fmt(t.hub.startsOn, { date: formatShortDate(todayPlan.date, t.locale) })
+                : fmt(t.hub.todayDayOf, { day: todayPlan.dayIndex + 1, total: todayPlan.totalDays })}
             </div>
             {focusBlock ? (
               <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>
@@ -124,7 +137,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                 {focusBlock.title}
               </div>
             ) : (
-              <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Rest &amp; recovery day</div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>{t.hub.restDay}</div>
             )}
           </div>
         )}
@@ -132,33 +145,33 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         <div className="mobile-quick-grid">
           <a href="#/review" className="mq-tile">
             <Layers size={18} />
-            <span className="mq-title">Review Cards</span>
-            <span className="mq-sub mono">{dueKeys.length} due</span>
+            <span className="mq-title">{t.hub.reviewCards}</span>
+            <span className="mq-sub mono">{fmt(t.hub.dueCount, { n: dueKeys.length })}</span>
           </a>
           <button type="button" className="mq-tile" onClick={onOpenSearch}>
             <Search size={18} />
-            <span className="mq-title">Fast Lookup</span>
-            <span className="mq-sub">Search notes &amp; terms</span>
+            <span className="mq-title">{t.hub.fastLookup}</span>
+            <span className="mq-sub">{t.hub.searchNotesTerms}</span>
           </button>
           {hasFormulaSheet && (
             <button type="button" className="mq-tile" onClick={onOpenFormula}>
               <ScrollText size={18} />
-              <span className="mq-title">Formula sheet</span>
-              <span className="mq-sub">Official sheet</span>
+              <span className="mq-title">{t.hub.formulaSheet}</span>
+              <span className="mq-sub">{t.hub.officialSheet}</span>
             </button>
           )}
           <a href={todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule'} className="mq-tile">
             <Calendar size={18} />
-            <span className="mq-title">Day Check-in</span>
+            <span className="mq-title">{t.hub.dayCheckin}</span>
             <span className="mq-sub">
-              {todayPlan?.feedback ? `Logged ${todayPlan.feedback.dayFeeling}%` : 'Pending 21:40'}
+              {todayPlan?.feedback ? fmt(t.hub.loggedPct, { pct: todayPlan.feedback.dayFeeling }) : t.hub.pendingCheckin}
             </span>
           </a>
         </div>
       </section>
 
       {/* Chronological Exam Timeline Strip */}
-      <section aria-label="Exam schedule" className="timeline-strip">
+      <section aria-label={t.hub.examScheduleAria} className="timeline-strip">
         {courses.map((course) => (
           <a
             key={course.id}
@@ -170,7 +183,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
               <span className="timeline-code">{course.code}</span>
               <span className="timeline-countdown">
                 <Clock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />
-                {formatCountdown(course.exam.dateIso)}
+                {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
               </span>
             </div>
             <div className="timeline-title">{course.shortTitle}</div>
@@ -188,7 +201,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
       <section className="hub-actions-row">
         <div className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
           <div>
-            <div className="panel-label">{state.lastVisited ? 'Continue studying' : 'Start with the first exam'}</div>
+            <div className="panel-label">{state.lastVisited ? t.hub.continueStudying : t.hub.startFirstExam}</div>
             <div className="serif" style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
               {continueTarget.label}
             </div>
@@ -199,29 +212,28 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
           <div className="continue-row">
             <a href={continueTarget.href} className="btn">
               <Play size={14} />
-              Open chapter
+              {t.hub.openChapter}
             </a>
             <span className="muted" style={{ fontSize: '0.8rem' }}>
-              Progress saved locally in this browser
+              {t.hub.savedLocally}
             </span>
           </div>
         </div>
 
         <div className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
-            <div className="panel-label">Spaced-repetition queue (SM-2)</div>
+            <div className="panel-label">{t.hub.queueTitle}</div>
             <div className="queue-stats">
               <span className="queue-num">{dueKeys.length}</span>
               <span className="muted" style={{ fontSize: '0.88rem' }}>
-                cards due across {courses.filter((c) => c.chapters.length > 0).length} active course
-                {courses.filter((c) => c.chapters.length > 0).length === 1 ? '' : 's'}
+                {fmt(activeCourseCount === 1 ? t.hub.cardsDueOne : t.hub.cardsDueMany, { n: activeCourseCount })}
               </span>
             </div>
           </div>
           <div>
             <a href="#/review" className="btn btn-secondary">
               <Layers size={14} />
-              Review due cards
+              {t.hub.reviewDueCards}
             </a>
           </div>
         </div>
@@ -229,17 +241,19 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
       {/* Today's Blocus Schedule strip */}
       {todayPlan && (
-        <section className="panel hub-schedule-strip" aria-label="Today's blocus schedule">
+        <section className="panel hub-schedule-strip" aria-label={t.hub.todayScheduleAria}>
           <div style={{ minWidth: 0 }}>
             <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Calendar size={13} />
               <span>
-                {notStarted ? `Your plan starts on ${formatLongDate(todayPlan.date)}` : `Blocus schedule · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays} (${formatShortDate(todayPlan.date)})`}
+                {notStarted
+                  ? fmt(t.hub.planStartsOn, { date: formatLongDate(todayPlan.date, t.locale) })
+                  : fmt(t.hub.scheduleDayOf, { day: todayPlan.dayIndex + 1, total: todayPlan.totalDays, date: formatShortDate(todayPlan.date, t.locale) })}
               </span>
               {todayPlan.feedback ? (
-                <span className="status-tag ok">Check-in logged ({todayPlan.feedback.dayFeeling}%)</span>
+                <span className="status-tag ok">{fmt(t.hub.checkinLogged, { pct: todayPlan.feedback.dayFeeling })}</span>
               ) : (
-                !notStarted && <span className="status-tag warn">Check-in pending</span>
+                !notStarted && <span className="status-tag warn">{t.hub.checkinPending}</span>
               )}
             </div>
             <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 4 }}>
@@ -256,20 +270,20 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                   {focusBlock.title}
                 </>
               ) : (
-                'Rest & recovery day'
+                t.hub.restDay
               )}
             </div>
             <div className="muted" style={{ fontSize: '0.82rem' }}>
-              {focusBlock?.adaptiveReason ?? `${studyBlocksToday.length} study blocks`}
+              {focusBlock?.adaptiveReason ?? fmt(t.hub.studyBlocksCount, { n: studyBlocksToday.length })}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
             <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-secondary">
-              Open schedule
+              {t.hub.openSchedule}
             </a>
             {!notStarted && (
               <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn">
-                {todayPlan.feedback ? 'Update check-in' : 'Log today’s feedback'}
+                {todayPlan.feedback ? t.hub.updateCheckin : t.hub.logFeedback}
               </a>
             )}
           </div>
@@ -278,7 +292,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
       {/* Courses Overview */}
       <section>
-        <h2 className="section-heading">Courses</h2>
+        <h2 className="section-heading">{t.hub.courses}</h2>
         <div className="course-list">
           {courses.map((course) => {
             const st = getCourseStats(course);
@@ -306,7 +320,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                 <div className="course-metrics">
                   <div className="course-metric-line">
                     <span>
-                      Level {outlook.level}% · expected at the exam {outlook.projected}%
+                      {fmt(t.hub.levelExpected, { level: outlook.level, projected: outlook.projected })}
                     </span>
                   </div>
                   <div className="segmented-bar" aria-hidden="true">
@@ -315,21 +329,21 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                       return (
                         <span
                           key={pc.id}
-                          className={`seg lv-${m ? levelLabel(m).cls || 'none' : 'none'}`}
+                          className={`seg lv-${m ? levelLabel(m, t.mastery).cls || 'none' : 'none'}`}
                         />
                       );
                     })}
                   </div>
                   <div className="course-metric-line">
-                    <span>{st.cardsDue} cards due</span>
+                    <span>{fmt(t.hub.cardsDue, { n: st.cardsDue })}</span>
                     <span>
-                      {st.quizCorrect}/{st.quizTotal} quiz · {st.exercisesDone}/{st.exercisesTotal} ex
+                      {fmt(t.hub.quizExStats, { qc: st.quizCorrect, qt: st.quizTotal, ed: st.exercisesDone, et: st.exercisesTotal })}
                     </span>
                   </div>
                 </div>
 
                 <div className="mono" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
-                  {formatCountdown(course.exam.dateIso)}
+                  {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
                 </div>
               </a>
             );

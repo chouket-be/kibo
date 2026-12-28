@@ -128,16 +128,16 @@ export function getTodayDateStr(now = new Date()): string {
   return toDateStr(now);
 }
 
-export function formatShortDate(dateStr: string): string {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(parseDateStr(dateStr));
+export function formatShortDate(dateStr: string, locale = 'en-GB'): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(parseDateStr(dateStr));
 }
 
-export function formatWeekdayShort(dateStr: string): string {
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(parseDateStr(dateStr));
+export function formatWeekdayShort(dateStr: string, locale = 'en-GB'): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(parseDateStr(dateStr));
 }
 
-export function formatLongDate(dateStr: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
+export function formatLongDate(dateStr: string, locale = 'en-GB'): string {
+  return new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

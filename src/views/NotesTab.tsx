@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Trash2 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import { Chapter } from '../types/course';
 import { routeToHash } from '../utils/router';
 
 /** The sheet of a chapter: free notes, then the highlighted passages in the order of the text. */
 export function NotesTab({ chapter }: { chapter: Chapter }) {
+  const { t } = useI18n();
   const { state, saveChapterNote, saveHighlight } = useStudyStore();
   const chapterKey = `${chapter.courseId}:${chapter.id}`;
   const saved = state.chapterNotes[chapterKey]?.text ?? '';
@@ -57,18 +59,18 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
     <div className="notes-tab">
       <div className="notes-head">
         <label htmlFor="chapter-note" className="panel-label" style={{ margin: 0 }}>
-          My notes on this chapter
+          {t.notes.myNotesLabel}
         </label>
         <button type="button" className="btn btn-secondary btn-sm" disabled={!text.trim() && !groups.length} onClick={() => void copy()}>
           {copied ? <Check size={13} /> : <Copy size={13} />}
-          {copied ? 'Copied' : 'Copy the sheet'}
+          {copied ? t.notes.copied : t.notes.copySheet}
         </button>
       </div>
-      <textarea id="chapter-note" className="quiz-textarea" style={{ minHeight: 170 }} placeholder="Summary in your own words, questions to ask, formulas to remember…" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="muted" style={{ fontSize: '0.76rem' }}>{text === saved ? 'Saved' : 'Saving…'}</div>
+      <textarea id="chapter-note" className="quiz-textarea" style={{ minHeight: 170 }} placeholder={t.notes.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="muted" style={{ fontSize: '0.76rem' }}>{text === saved ? t.common.saved : t.common.saving}</div>
 
-      <h2 className="section-heading" style={{ marginTop: 28 }}>Highlighted passages</h2>
-      {!groups.length && <div className="empty-state">Select a passage in the Study tab to highlight it or to add a note. It will appear here.</div>}
+      <h2 className="section-heading" style={{ marginTop: 28 }}>{t.notes.highlightedPassages}</h2>
+      {!groups.length && <div className="empty-state">{t.notes.empty}</div>}
       {groups.map(({ sec, items }) => (
         <section key={sec.id} style={{ marginBottom: 26 }}>
           <h3 className="notes-section">
@@ -80,7 +82,7 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
                 <blockquote>{h.quote}</blockquote>
                 {h.note && <p>{h.note}</p>}
               </div>
-              <button type="button" className="icon-btn" aria-label="Remove this highlight" title="Remove" onClick={() => saveHighlight(key, null)}>
+              <button type="button" className="icon-btn" aria-label={t.notes.removeAria} title={t.common.remove} onClick={() => saveHighlight(key, null)}>
                 <Trash2 size={14} />
               </button>
             </div>

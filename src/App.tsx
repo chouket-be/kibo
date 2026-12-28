@@ -4,6 +4,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar } from './components/Sidebar';
+import { fmt, useI18n } from './i18n';
 import { useCourseCatalog } from './store/courseStore';
 import { useStudyStore } from './store/useStudyStore';
 import { CourseId } from './types/course';
@@ -18,6 +19,7 @@ import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 
 export function App() {
+  const { t } = useI18n();
   const { courses, allChapters, getCourse, getChapter } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
@@ -75,40 +77,40 @@ export function App() {
   }, [activeCourse]);
 
   const renderBreadcrumb = () => {
-    if (route.name === 'hub') return <span className="current">Study Hub</span>;
+    if (route.name === 'hub') return <span className="current">{t.app.studyHub}</span>;
     if (route.name === 'review') {
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
-          <span className="current">Daily review</span>
+          <span className="current">{t.app.dailyReview}</span>
         </>
       );
     }
     if (route.name === 'errors') {
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
-          <span className="current">Error notebook</span>
+          <span className="current">{t.app.errorNotebook}</span>
         </>
       );
     }
     if (route.name === 'import') {
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
-          <span className="current">Import / AI prompts</span>
+          <span className="current">{t.app.importPrompts}</span>
         </>
       );
     }
     if (route.name === 'schedule') {
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
-          <span className="current">Blocus schedule</span>
+          <span className="current">{t.app.blocusSchedule}</span>
         </>
       );
     }
@@ -116,7 +118,7 @@ export function App() {
     if (route.name === 'course') {
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
           <span className="current">{activeCourse.code}</span>
         </>
@@ -124,10 +126,10 @@ export function App() {
     }
     if (route.name === 'course-exam' || route.name === 'course-flashcards' || route.name === 'course-glossary') {
       const label =
-        route.name === 'course-exam' ? 'Mock exam' : route.name === 'course-flashcards' ? 'Flashcards' : 'Glossary';
+        route.name === 'course-exam' ? t.app.mockExam : route.name === 'course-flashcards' ? t.app.flashcards : t.app.glossary;
       return (
         <>
-          <a href="#/">Hub</a>
+          <a href="#/">{t.common.hub}</a>
           <ChevronRight size={13} />
           <a href={routeToHash({ name: 'course', courseId: activeCourse.id })}>{activeCourse.code}</a>
           <ChevronRight size={13} />
@@ -138,7 +140,7 @@ export function App() {
     const ch = getChapter(route.courseId, route.chapterId);
     return (
       <>
-        <a href="#/">Hub</a>
+        <a href="#/">{t.common.hub}</a>
         <ChevronRight size={13} />
         <a href={routeToHash({ name: 'course', courseId: activeCourse.id })}>{activeCourse.code}</a>
         <ChevronRight size={13} />
@@ -179,10 +181,10 @@ export function App() {
           return (
             <div className="empty-state">
               <p style={{ color: 'var(--ink-primary)', fontWeight: 500, margin: '0 0 12px' }}>
-                Chapter {route.chapterId} is queued for an upcoming build batch.
+                {fmt(t.app.chapterQueued, { id: route.chapterId })}
               </p>
               <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary btn-sm">
-                Return to {course.code} syllabus
+                {fmt(t.app.returnToSyllabus, { code: course.code })}
               </a>
             </div>
           );
@@ -218,11 +220,11 @@ export function App() {
               type="button"
               className="icon-btn mobile-menu-btn"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation menu"
+              aria-label={t.app.openNavMenu}
             >
               <Menu size={18} />
             </button>
-            <nav className="breadcrumb" aria-label="Breadcrumb">
+            <nav className="breadcrumb" aria-label={t.app.breadcrumb}>
               {renderBreadcrumb()}
             </nav>
           </div>
@@ -234,8 +236,8 @@ export function App() {
                 type="button"
                 className="icon-btn"
                 onClick={() => setFormulaOpen(true)}
-                title="Formula sheet (F)"
-                aria-label="Open formula sheet"
+                title={t.app.formulaSheetTitle}
+                aria-label={t.app.openFormulaSheet}
               >
                 <ScrollText size={15} />
                 <span className="mono" style={{ fontSize: '0.72rem' }}>
@@ -247,8 +249,8 @@ export function App() {
               type="button"
               className="icon-btn"
               onClick={() => setPaletteOpen(true)}
-              title="Search (⌘K)"
-              aria-label="Open search palette"
+              title={t.app.searchTitle}
+              aria-label={t.app.openSearchPalette}
             >
               <Search size={15} />
             </button>
@@ -256,8 +258,8 @@ export function App() {
               type="button"
               className={`icon-btn ${state.focusMode ? 'active' : ''}`}
               onClick={toggleFocusMode}
-              data-role="focus" title={state.focusMode ? 'Exit focus mode' : 'Focus mode (hide sidebar)'}
-              aria-label="Toggle focus mode"
+              data-role="focus" title={state.focusMode ? t.app.exitFocusMode : t.app.enterFocusMode}
+              aria-label={t.app.toggleFocusMode}
             >
               {state.focusMode ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
@@ -271,29 +273,29 @@ export function App() {
       <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />
 
       {/* Mobile bottom tab bar (visible <= 720px) */}
-      <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
+      <nav className="mobile-bottom-nav" aria-label={t.app.mobileQuickNav}>
         <a href="#/" className={`mbn-item ${route.name === 'hub' ? 'active' : ''}`}>
           <Home size={18} />
-          <span>Hub</span>
+          <span>{t.common.hub}</span>
         </a>
         <a href="#/schedule" className={`mbn-item ${route.name === 'schedule' ? 'active' : ''}`}>
           <Calendar size={18} />
-          <span>Schedule</span>
+          <span>{t.common.schedule}</span>
         </a>
         <a href="#/review" className={`mbn-item ${route.name === 'review' ? 'active' : ''}`}>
           <span className="mbn-icon-wrap">
             <Layers size={18} />
             {dueTotal > 0 && <span className="mbn-badge">{dueTotal > 99 ? '99+' : dueTotal}</span>}
           </span>
-          <span>Cards</span>
+          <span>{t.common.cards}</span>
         </a>
         <a href="#/import" className={`mbn-item ${route.name === 'import' ? 'active' : ''}`}>
           <Upload size={18} />
-          <span>Import</span>
+          <span>{t.common.import}</span>
         </a>
         <button type="button" className="mbn-item mbn-btn" onClick={() => setPaletteOpen(true)}>
           <Search size={18} />
-          <span>Lookup</span>
+          <span>{t.common.lookup}</span>
         </button>
       </nav>
     </div>

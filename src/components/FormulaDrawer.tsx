@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { fmt, useI18n } from '../i18n';
 import { CourseMeta } from '../types/course';
 import { RichContent } from './RichContent';
 
@@ -10,6 +11,7 @@ interface FormulaDrawerProps {
 }
 
 export function FormulaDrawer({ open, course, onClose }: FormulaDrawerProps) {
+  const { t } = useI18n();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -24,15 +26,15 @@ export function FormulaDrawer({ open, course, onClose }: FormulaDrawerProps) {
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={`${course.code} formula sheet`}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={fmt(t.formulaDrawer.dialogAria, { code: course.code })}>
         <div className="drawer-head">
           <div>
-            <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{course.code} Formula Sheet</div>
+            <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{fmt(t.formulaDrawer.title, { code: course.code })}</div>
             <div className="muted mono" style={{ fontSize: '0.72rem' }}>
-              Press F or Esc to close
+              {t.formulaDrawer.hint}
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close formula drawer">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t.formulaDrawer.closeAria}>
             <X size={18} />
           </button>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, FileText, Hash, Layers, Search } from 'lucide-react';
 import { labsFor } from '../data/labs';
+import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
 import { useCourseCatalog } from '../store/courseStore';
 import { routeToHash } from '../utils/router';
@@ -20,6 +21,7 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  const { t } = useI18n();
   const { courses } = useCourseCatalog();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -33,7 +35,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         kind: 'course',
         title: `${c.code} — ${c.title}`,
         subtitle: `${c.professor} · ${c.exam.dateLabel}`,
-        badge: 'Course',
+        badge: t.commandPalette.badgeCourse,
         href: routeToHash({ name: 'course', courseId: c.id }),
       });
 
@@ -52,8 +54,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `t-${c.id}-${ch.id}-${s.id}`,
             kind: 'tool',
             title: s.title,
-            subtitle: `${c.code} · Ch ${ch.num} · ${s.description}`,
-            badge: 'Simulator',
+            subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num} · ${s.description}`,
+            badge: t.commandPalette.badgeSimulator,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'sims' }),
           });
         }
@@ -62,8 +64,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `l-${l.id}`,
             kind: 'tool',
             title: l.title,
-            subtitle: `${c.code} · Ch ${ch.num} · ${l.goal}`,
-            badge: 'Lab',
+            subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num} · ${l.goal}`,
+            badge: t.commandPalette.badgeLab,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'labs' }),
           });
         }
@@ -73,8 +75,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `s-${c.id}-${ch.id}-${s.id}`,
             kind: 'section',
             title: s.title,
-            subtitle: `${c.code} · Ch ${ch.num}: ${ch.title}`,
-            badge: 'Section',
+            subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num}: ${ch.title}`,
+            badge: t.commandPalette.badgeSection,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'study' }),
           });
         }
@@ -84,8 +86,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `g-${c.id}-${ch.id}-${g.id}`,
             kind: 'glossary',
             title: g.term,
-            subtitle: g.def.replace(/\$[^$]*\$/g, 'math').slice(0, 90),
-            badge: 'Glossary',
+            subtitle: g.def.replace(/\$[^$]*\$/g, t.commandPalette.mathPlaceholder).slice(0, 90),
+            badge: t.commandPalette.badgeGlossary,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'glossary' }),
           });
         }
@@ -95,15 +97,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `f-${c.id}-${ch.id}-${f.id}`,
             kind: 'flashcard',
             title: f.q.replace(/\*/g, ''),
-            subtitle: `${c.code} · Ch ${ch.num} flashcard`,
-            badge: 'Card',
+            subtitle: fmt(t.commandPalette.flashcardSubtitle, { code: c.code, num: ch.num }),
+            badge: t.commandPalette.badgeCard,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'flashcards' }),
           });
         }
       }
     }
     return out;
-  }, [courses]);
+  }, [courses, t]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -161,14 +163,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search study platform">
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.commandPalette.dialogAria}>
       <div className="palette" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <div className="palette-input-row">
           <Search size={16} className="muted" />
           <input
             ref={inputRef}
             className="palette-input"
-            placeholder="Search courses, chapters, sections, glossary, flashcards…"
+            placeholder={t.commandPalette.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -180,7 +182,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         <div className="palette-results">
           {results.length === 0 ? (
             <div style={{ padding: '24px 16px', textAlign: 'center' }} className="muted">
-              No matches for “{query}”.
+              {fmt(t.commandPalette.noMatches, { query })}
             </div>
           ) : (
             results.map((item, idx) => (
@@ -209,9 +211,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         </div>
 
         <div className="palette-foot">
-          <span>↑↓ Navigate</span>
-          <span>Enter Open</span>
-          <span>Esc Close</span>
+          <span>{t.commandPalette.navHint}</span>
+          <span>{t.commandPalette.openHint}</span>
+          <span>{t.commandPalette.closeHint}</span>
         </div>
       </div>
     </div>

@@ -14,6 +14,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { useCourseCatalog } from '../store/courseStore';
+import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
 import { ChapterTab, CourseId } from '../types/course';
@@ -36,13 +37,13 @@ interface ScheduleViewProps {
   initialDate?: string;
 }
 
-const PURPOSE_LABELS: Record<StudyPurpose, { label: string; tagClass: string }> = {
-  learn: { label: 'Deep study', tagClass: 'accent' },
-  practice: { label: 'Practice', tagClass: 'accent' },
-  reinforce: { label: 'Reinforce', tagClass: 'bad' },
-  review: { label: 'Review', tagClass: 'warn' },
-  'oral-prep': { label: 'Oral prep', tagClass: 'accent' },
-  'exam-warmup': { label: 'Exam warm-up', tagClass: 'ok' },
+const PURPOSE_CLASSES: Record<StudyPurpose, string> = {
+  learn: 'accent',
+  practice: 'accent',
+  reinforce: 'bad',
+  review: 'warn',
+  'oral-prep': 'accent',
+  'exam-warmup': 'ok',
 };
 
 /** The tab where the work of the session starts. */
@@ -55,14 +56,27 @@ const PURPOSE_TAB: Record<StudyPurpose, ChapterTab> = {
   'exam-warmup': 'flashcards',
 };
 
-function getConsequence(score: number): { label: string; cls: string } {
-  if (score < 50) return { label: 'Reinforce soon', cls: 'bad' };
-  if (score < 80) return { label: 'Review later', cls: 'warn' };
-  return { label: 'Solid', cls: 'ok' };
-}
-
 export function ScheduleView({ initialDate }: ScheduleViewProps) {
+  const { t } = useI18n();
   const { termConfig, getCourse } = useCourseCatalog();
+  const purposeLabel: Record<StudyPurpose, string> = {
+    learn: t.schedule.purposeLearn,
+    practice: t.schedule.purposePractice,
+    reinforce: t.schedule.purposeReinforce,
+    review: t.schedule.purposeReview,
+    'oral-prep': t.schedule.purposeOral,
+    'exam-warmup': t.schedule.purposeWarmup,
+  };
+  const modeLabel: Record<DayMode, string> = {
+    normal: t.schedule.modeNormal,
+    light: t.schedule.modeLight,
+    rest: t.schedule.modeRest,
+  };
+  const getConsequence = (score: number): { label: string; cls: string } => {
+    if (score < 50) return { label: t.schedule.consReinforce, cls: 'bad' };
+    if (score < 80) return { label: t.schedule.consReview, cls: 'warn' };
+    return { label: t.schedule.consSolid, cls: 'ok' };
+  };
   const periodStart = termConfig.period.start;
   const periodEnd = termConfig.period.end;
   const { saveDayFeedback, setDayMode, setSessionsDone, pinSession, replanDay } = useStudyStore();
@@ -113,11 +127,11 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
         <header className="schedule-header">
           <div>
             <h1 className="page-title">{termConfig.period.label}</h1>
-            <p className="page-lead">No study days are available in the configured period.</p>
+            <p className="page-lead">{t.schedule.emptyLead}</p>
           </div>
         </header>
         <div className="empty-state">
-          Check your term period start and end dates to generate a schedule.
+          {t.schedule.emptyBody}
         </div>
       </div>
     );
@@ -129,34 +143,34 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
         <div>
           <div className="hub-date-line">
             {termConfig.personalSchedule
-              ? `Personal timetable · ${termConfig.personalSchedule.dayStart} – ${termConfig.personalSchedule.dayEnd} · ${termConfig.personalSchedule.commuteMin}m commute each way`
+              ? fmt(t.schedule.personalLine, { start: termConfig.personalSchedule.dayStart, end: termConfig.personalSchedule.dayEnd, commute: termConfig.personalSchedule.commuteMin })
               : termConfig.schedulePreset === 'semester'
-                ? 'Evenings on weekdays · daytime on weekends'
+                ? t.schedule.semesterLine
                 : termConfig.schedulePreset === 'early'
-                  ? '08:00 – 19:30 · 3 meal/break pauses'
-                  : '10:00 – 22:00 · 3 meal breaks · 2 relax breaks'}{' '}
-            · adapts to your results
+                  ? t.schedule.earlyLine
+                  : t.schedule.blocusLine}{' '}
+            {t.schedule.adaptsSuffix}
           </div>
           <h1 className="page-title">{termConfig.period.label}</h1>
           <p className="page-lead">
-            The plan uses your quiz answers, flashcards, exercises and check-ins. Weak chapters come back sooner, solid ones give you time. Today’s plan stays fixed while you work.
-            {todayStr < periodStart && ` It starts on ${formatLongDate(periodStart)}.`}
+            {t.schedule.lead}
+            {todayStr < periodStart && ` ${fmt(t.schedule.startsOnSentence, { date: formatLongDate(periodStart, t.locale) })}`}
           </p>
         </div>
 
         <div className="schedule-kpis">
           <div className="kpi-cell">
-            <span className="fact-label">Day</span>
+            <span className="fact-label">{t.schedule.kpiDay}</span>
             <span className="kpi-val">
               {day.dayIndex + 1} / {day.totalDays}
             </span>
           </div>
           <div className="kpi-cell">
-            <span className="fact-label">Days logged</span>
+            <span className="fact-label">{t.schedule.kpiLogged}</span>
             <span className="kpi-val">{loggedDays.length}</span>
           </div>
           <div className="kpi-cell">
-            <span className="fact-label">Avg energy</span>
+            <span className="fact-label">{t.schedule.kpiEnergy}</span>
             <span className="kpi-val">{avgEnergy !== null ? `${avgEnergy}%` : '—'}</span>
           </div>
         </div>
@@ -169,7 +183,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
           onClick={() => setViewTab('daily')}
         >
           <Calendar size={15} />
-          <span>Daily Plan</span>
+          <span>{t.schedule.tabDaily}</span>
         </button>
         <button
           type="button"
@@ -177,7 +191,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
           onClick={() => setViewTab('readiness')}
         >
           <Gauge size={15} />
-          <span>Readiness</span>
+          <span>{t.schedule.tabReadiness}</span>
         </button>
         <button
           type="button"
@@ -185,7 +199,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
           onClick={() => setViewTab('trends')}
         >
           <TrendingUp size={15} />
-          <span>Trends</span>
+          <span>{t.schedule.tabTrends}</span>
           {loggedDays.length > 0 && <span className="tab-count">{loggedDays.length}</span>}
         </button>
       </div>
@@ -194,13 +208,13 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
         <>
           {studyPlan.courses.filter((c) => c.status === 'late').map((c) => (
             <button key={c.courseId} type="button" className="late-banner" onClick={() => setViewTab('readiness')}>
-              <strong>{getCourse(c.courseId).code} is late.</strong> {c.projected}% expected at the exam, {c.atRisk.length} chapters under 60%. See what to do.
+              {fmt(t.schedule.lateBanner, { code: getCourse(c.courseId).code, projected: c.projected, count: c.atRisk.length })}
             </button>
           ))}
 
           {/* Horizontal date ribbon */}
           <div className="ribbon-wrap">
-            <div className="date-ribbon" ref={ribbonRef} role="tablist" aria-label="Blocus days">
+            <div className="date-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
               {plan.map((d) => {
                 const isSelected = d.date === day.date;
                 const isToday = d.date === todayStr;
@@ -214,15 +228,15 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     className={`date-pill ${isSelected ? 'active' : ''} ${isToday ? 'today' : ''} ${d.isExamDay ? 'exam' : ''}`}
                     onClick={() => selectDate(d.date)}
                   >
-                    <span className="dp-weekday">{formatWeekdayShort(d.date)}</span>
+                    <span className="dp-weekday">{formatWeekdayShort(d.date, t.locale)}</span>
                     <span className="dp-day">{d.date.slice(8)}</span>
-                    <span className="dp-month">{formatShortDate(d.date).split(' ')[1]}</span>
+                    <span className="dp-month">{formatShortDate(d.date, t.locale).split(' ')[1]}</span>
                     <span className="dp-dots">
                       {examCourse && (
-                        <span className="course-dot" style={{ background: examCourse.colorVar }} title={`${examCourse.code} exam`} />
+                        <span className="course-dot" style={{ background: examCourse.colorVar }} title={fmt(t.schedule.examDotTitle, { code: examCourse.code })} />
                       )}
-                      {d.feedback && <span className="dp-logged-dot" title="Feedback logged" />}
-                      {d.mode !== 'normal' && !d.isExamDay && <span className="dp-mode-dot" title={`${d.mode} day`} />}
+                      {d.feedback && <span className="dp-logged-dot" title={t.schedule.feedbackDotTitle} />}
+                      {d.mode !== 'normal' && !d.isExamDay && <span className="dp-mode-dot" title={fmt(t.schedule.modeDotTitle, { mode: modeLabel[d.mode] })} />}
                     </span>
                   </button>
                 );
@@ -231,7 +245,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
             {todayStr >= periodStart && todayStr <= periodEnd && day.date !== todayStr && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => selectDate(todayStr)}>
-                Today
+                {t.common.today}
               </button>
             )}
           </div>
@@ -240,7 +254,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
           <div className="day-toolbar">
             <div>
               <h2 className="serif" style={{ margin: 0, fontSize: '1.45rem', fontWeight: 600 }}>
-                {formatLongDate(day.date)}
+                {formatLongDate(day.date, t.locale)}
               </h2>
               {day.adaptiveNote && (
                 <div className="adaptive-banner">
@@ -253,25 +267,24 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             {!day.isExamDay && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  Day pacing:
+                  {t.schedule.dayPacing}
                 </span>
-                <div className="filter-pills" role="group" aria-label="Day mode">
+                <div className="filter-pills" role="group" aria-label={t.schedule.dayModeAria}>
                   {(['normal', 'light', 'rest'] as DayMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       className={`filter-pill ${day.mode === m ? 'active' : ''}`}
                       onClick={() => setDayMode(day.date, m)}
-                      style={{ textTransform: 'capitalize' }}
                     >
-                      {m}
+                      {modeLabel[m]}
                     </button>
                   ))}
                 </div>
                 {day.date === todayStr && day.mode !== 'rest' && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => replanDay(day.date)} title="Plan the remaining sessions again with your latest results">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => replanDay(day.date)} title={t.schedule.replanTitle}>
                     <RefreshCw size={13} />
-                    Replan the rest of today
+                    {t.schedule.replanToday}
                   </button>
                 )}
               </div>
@@ -280,7 +293,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
           {/* Main 2-column grid: Timetable | Check-in */}
           <div className="schedule-grid">
-            <div className="timetable" aria-label="Daily timetable">
+            <div className="timetable" aria-label={t.schedule.timetableAria}>
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
@@ -300,7 +313,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     ? day.feedback?.lessons[lessonKey(block.courseId, block.chapterId)]?.score
                     : undefined;
 
-                const purposeInfo = block.purpose ? PURPOSE_LABELS[block.purpose] : null;
+                const pLabel = block.purpose ? purposeLabel[block.purpose] : null;
+                const pCls = block.purpose ? PURPOSE_CLASSES[block.purpose] : '';
 
                 return (
                   <article
@@ -343,16 +357,16 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                         </div>
 
                         <div className="tb-badges">
-                          {isNow && <span className="status-tag accent">Now</span>}
-                          {block.done && <span className="status-tag ok">Done</span>}
-                          {block.missed && <span className="status-tag bad">Missed</span>}
-                          {block.pinned && <Lock size={12} className="muted" aria-label="Fixed by you" />}
-                          {block.kind === 'meal' && <span className="status-tag">Meal</span>}
-                          {block.kind === 'relax' && <span className="status-tag">Relax</span>}
-                          {block.kind === 'class' && <span className="status-tag">Class</span>}
-                          {block.kind === 'commute' && <span className="status-tag warn">Commute</span>}
-                          {purposeInfo && block.kind === 'study' && (
-                            <span className={`status-tag ${purposeInfo.tagClass}`}>{purposeInfo.label}</span>
+                          {isNow && <span className="status-tag accent">{t.schedule.now}</span>}
+                          {block.done && <span className="status-tag ok">{t.schedule.done}</span>}
+                          {block.missed && <span className="status-tag bad">{t.schedule.missed}</span>}
+                          {block.pinned && <Lock size={12} className="muted" aria-label={t.schedule.pinnedAria} />}
+                          {block.kind === 'meal' && <span className="status-tag">{t.schedule.kindMeal}</span>}
+                          {block.kind === 'relax' && <span className="status-tag">{t.schedule.kindRelax}</span>}
+                          {block.kind === 'class' && <span className="status-tag">{t.schedule.kindClass}</span>}
+                          {block.kind === 'commute' && <span className="status-tag warn">{t.schedule.kindCommute}</span>}
+                          {pLabel && block.kind === 'study' && (
+                            <span className={`status-tag ${pCls}`}>{pLabel}</span>
                           )}
                           {savedLessonScore !== undefined && (
                             <span className={`status-tag ${getConsequence(savedLessonScore).cls}`}>
@@ -372,7 +386,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       {block.kind === 'study' && blockHref && (
                         <div className="tb-action">
                           <a href={blockHref} className="tb-open-link">
-                            {isAuthored ? 'Open chapter' : 'Open course syllabus'}
+                            {isAuthored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
                           </a>
                           {block.slot !== undefined && day.date <= todayStr && (
                             <button
@@ -380,12 +394,12 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                               className="link-btn"
                               onClick={() => setSessionsDone(day.date, { [lessonKey(block.courseId!, block.chapterId!)]: !block.done })}
                             >
-                              {block.done ? 'Mark as not done' : 'Mark as done'}
+                              {block.done ? t.schedule.markNotDone : t.schedule.markDone}
                             </button>
                           )}
                           {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
                             <button type="button" className="link-btn" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>
-                              Change
+                              {t.schedule.change}
                             </button>
                           )}
                         </div>
@@ -441,6 +455,7 @@ function SessionEditor({
   onPin: (date: string, slot: number, key: string | null) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const { courses, termConfig, getCourse } = useCourseCatalog();
   const { courseExamDate } = buildExamDayMap(courses, termConfig.period.end);
   const key = lessonKey(block.courseId!, block.chapterId!);
@@ -454,7 +469,7 @@ function SessionEditor({
   return (
     <div className="tb-edit">
       <label>
-        <span>Another chapter</span>
+        <span>{t.schedule.anotherChapter}</span>
         <select value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
           {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
@@ -468,7 +483,7 @@ function SessionEditor({
         </select>
       </label>
       <label>
-        <span>Swap with</span>
+        <span>{t.schedule.swapWith}</span>
         <select
           value=""
           onChange={(e) => {
@@ -477,10 +492,10 @@ function SessionEditor({
             apply(() => { onPin(day.date, block.slot!, o.k); onPin(o.d.date, o.b.slot!, key); });
           }}
         >
-          <option value="" disabled>Choose a session…</option>
+          <option value="" disabled>{t.schedule.chooseSession}</option>
           {others.map((o, i) => (
             <option key={o.b.id} value={i}>
-              {formatWeekdayShort(o.d.date)} {formatShortDate(o.d.date)}, {o.b.start}: {getCourse(o.b.courseId!).code} {String(o.b.chapterNum).padStart(2, '0')}
+              {formatWeekdayShort(o.d.date, t.locale)} {formatShortDate(o.d.date, t.locale)}, {o.b.start}: {getCourse(o.b.courseId!).code} {String(o.b.chapterNum).padStart(2, '0')}
             </option>
           ))}
         </select>
@@ -488,16 +503,16 @@ function SessionEditor({
       <div className="tb-edit-actions">
         {block.pinned ? (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
-            Let the plan decide
+            {t.schedule.letPlanDecide}
           </button>
         ) : (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
             <Lock size={13} />
-            Keep it here
+            {t.schedule.keepItHere}
           </button>
         )}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          Cancel
+          {t.common.cancel}
         </button>
       </div>
     </div>
@@ -516,6 +531,12 @@ function DayCheckinPanel({
   chapters: StudyPlan['chapters'];
   onSave: (fb: DayFeedback, studied: Record<string, boolean>) => void;
 }) {
+  const { t } = useI18n();
+  const getConsequence = (score: number): { label: string; cls: string } => {
+    if (score < 50) return { label: t.schedule.consReinforce, cls: 'bad' };
+    if (score < 80) return { label: t.schedule.consReview, cls: 'warn' };
+    return { label: t.schedule.consSolid, cls: 'ok' };
+  };
   const uniqueLessons = useMemo(() => {
     const map = new Map<string, { key: string; courseId: CourseId; chapterId: string; chapterNum?: number; title: string; done: boolean }>();
     for (const b of day.blocks) {
@@ -570,42 +591,42 @@ function DayCheckinPanel({
 
   const feelingPreview =
     dayFeeling < 45
-      ? 'Tomorrow enters recovery pacing: evening block shifts to light recall.'
+      ? t.schedule.feelingLow
       : dayFeeling < 60
-        ? 'Two days under 60% in a row trigger recovery pacing.'
-        : 'Standard energy — tomorrow keeps the full 5-block rhythm.';
+        ? t.schedule.feelingMid
+        : t.schedule.feelingHigh;
 
   if (future)
     return (
       <aside className="checkin-card">
-        <div className="panel-label">End-of-day check-in</div>
+        <div className="panel-label">{t.schedule.checkinTitle}</div>
         <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-          This day can still change with your results. You can check in when it starts.
+          {t.schedule.checkinFuture}
         </p>
       </aside>
     );
 
   return (
-    <aside className="checkin-card" aria-label="End-of-day feedback">
+    <aside className="checkin-card" aria-label={t.schedule.checkinAria}>
       <form onSubmit={handleSubmit}>
         <div className="panel-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>End-of-day check-in (21:40)</span>
+          <span>{t.schedule.checkinTime}</span>
           {day.feedback && (
             <span className="status-tag ok">
               <Check size={11} style={{ marginRight: 3 }} />
-              Logged
+              {t.schedule.logged}
             </span>
           )}
         </div>
 
         <h3 className="serif" style={{ margin: '0 0 14px', fontSize: '1.25rem' }}>
-          How did {formatShortDate(day.date)} go?
+          {fmt(t.schedule.howDidDateGo, { date: formatShortDate(day.date, t.locale) })}
         </h3>
 
         {/* Overall feeling */}
         <div className="ci-block">
           <div className="ci-slider-head">
-            <label htmlFor="ci-feeling">Overall day feeling</label>
+            <label htmlFor="ci-feeling">{t.schedule.overallFeeling}</label>
             <span className="mono ci-score">{dayFeeling}%</span>
           </div>
           <input
@@ -619,13 +640,13 @@ function DayCheckinPanel({
           />
           <div className="preset-row">
             {[
-              [35, 'Tough'],
-              [55, 'Okay'],
-              [75, 'Good'],
-              [90, 'Great'],
+              [35, t.schedule.presetTough],
+              [55, t.schedule.presetOkay],
+              [75, t.schedule.presetGood],
+              [90, t.schedule.presetGreat],
             ].map(([val, lbl]) => (
               <button
-                key={lbl}
+                key={String(val)}
                 type="button"
                 className={`preset-btn ${dayFeeling === val ? 'active' : ''}`}
                 onClick={() => setDayFeeling(val as number)}
@@ -643,7 +664,7 @@ function DayCheckinPanel({
         {uniqueLessons.length > 0 && (
           <div className="ci-block">
             <div className="panel-label" style={{ marginBottom: 10 }}>
-              What did you study?
+              {t.schedule.whatDidYouStudy}
             </div>
             <div className="ci-lessons">
               {uniqueLessons.map((l) => {
@@ -670,7 +691,7 @@ function DayCheckinPanel({
                         aria-pressed={studied}
                         onClick={() => setToggled((p) => ({ ...p, [l.key]: !studied }))}
                       >
-                        {studied ? 'Studied' : 'Not studied'}
+                        {studied ? t.schedule.studied : t.schedule.notStudied}
                       </button>
                     </div>
                     {studied && (<>
@@ -679,7 +700,7 @@ function DayCheckinPanel({
                       min="0"
                       max="100"
                       step="5"
-                      aria-label={`Understanding for ${l.title}`}
+                      aria-label={fmt(t.schedule.understandingAria, { title: l.title })}
                       value={val}
                       onChange={(e) => setScores((prev) => ({ ...prev, [l.key]: Number(e.target.value) }))}
                     />
@@ -702,13 +723,13 @@ function DayCheckinPanel({
         {/* Reflection note */}
         <div className="ci-block">
           <label htmlFor="ci-note" className="panel-label" style={{ display: 'block', marginBottom: 6 }}>
-            Reflection (optional)
+            {t.schedule.reflectionOptional}
           </label>
           <textarea
             id="ci-note"
             className="quiz-textarea"
             style={{ minHeight: 74, margin: 0 }}
-            placeholder="What clicked? What slowed you down today?"
+            placeholder={t.schedule.reflectionPlaceholder}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -718,12 +739,12 @@ function DayCheckinPanel({
           {justSaved ? (
             <>
               <Check size={15} />
-              Saved — schedule updated
+              {t.schedule.savedUpdated}
             </>
           ) : day.feedback ? (
-            'Update check-in'
+            t.schedule.updateCheckin
           ) : (
-            'Save check-in'
+            t.schedule.saveCheckin
           )}
         </button>
       </form>
@@ -733,6 +754,7 @@ function DayCheckinPanel({
 
 /* ---------- Follow-Through & Trends ---------- */
 function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
+  const { t } = useI18n();
   const logged = useMemo(() => plan.filter((d) => !!d.feedback), [plan]);
 
   // Build SVG dual-line chart for Day Feeling % and Avg Lesson %
@@ -772,21 +794,21 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
           <div>
             <h2 className="section-heading" style={{ margin: 0 }}>
-              Energy &amp; Understanding Trend
+              {t.schedule.trendsTitle}
             </h2>
             <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.84rem' }}>
-              Tracked from your daily 21:40 check-ins.
+              {t.schedule.trendsSub}
             </p>
           </div>
           {logged.length > 0 && (
             <div style={{ display: 'flex', gap: 14, fontSize: '0.78rem', alignItems: 'center' }} className="muted">
               <span>
                 <span style={{ display: 'inline-block', width: 12, height: 2, background: 'var(--accent)', verticalAlign: 'middle', marginRight: 5 }} />
-                Day feeling %
+                {t.schedule.trendsDayFeeling}
               </span>
               <span>
                 <span style={{ display: 'inline-block', width: 12, height: 2, background: 'var(--ok)', verticalAlign: 'middle', marginRight: 5 }} />
-                Avg lesson %
+                {t.schedule.trendsAvgLesson}
               </span>
             </div>
           )}
@@ -794,10 +816,10 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
 
         {logged.length === 0 ? (
           <div className="empty-state">
-            No check-ins logged yet. Save your first end-of-day feedback in the <strong>Daily Plan</strong> tab to see your trend.
+            {t.schedule.trendsEmptyPrefix} <strong>{t.schedule.trendsEmptyTab}</strong> {t.schedule.trendsEmptySuffix}
           </div>
         ) : (
-          <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="Energy and lesson understanding trend">
+          <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={t.schedule.trendsChartAria}>
             {[0, 25, 50, 75, 100].map((v) => (
               <g key={v}>
                 <line x1={chart.padL} x2={chart.W - chart.padR} y1={chart.yOf(v)} y2={chart.yOf(v)} stroke="var(--border)" strokeDasharray={v === 0 ? undefined : '3,4'} />
@@ -819,7 +841,7 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
                   <circle cx={p.x} cy={chart.yOf(p.avgLesson)} r="4" fill="var(--ok)" stroke="var(--bg-surface)" strokeWidth="2" />
                 )}
                 <text x={p.x} y={chart.H - 10} textAnchor="middle" fontSize="10" fill="var(--ink-muted)" fontFamily="var(--font-mono)">
-                  {formatShortDate(p.date)}
+                  {formatShortDate(p.date, t.locale)}
                 </text>
               </g>
             ))}
