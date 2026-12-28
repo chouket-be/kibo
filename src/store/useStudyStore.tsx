@@ -25,6 +25,7 @@ import {
 } from './state';
 import {
   collectDueCardKeys,
+  collectNewCardKeys,
   computeChapterStats,
   computeCourseStats,
   type ChapterStats,
@@ -89,6 +90,7 @@ export interface StudyContextValue {
   getChapterStats: (chapter: Chapter) => ChapterStats;
   getCourseStats: (course: CourseMeta) => CourseStats;
   getDueCardKeys: (chapters: Chapter[]) => string[];
+  getNewCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
   importProgressJSON: (json: string) => { ok: boolean; error?: string };
   /** Present after a progress import, until the student works again. */
@@ -341,6 +343,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [state.sm2Cards]
   );
 
+  const getNewCardKeys = useCallback(
+    (chapters: Chapter[]) => collectNewCardKeys(chapters, state.sm2Cards),
+    [state.sm2Cards]
+  );
+
   const exportProgressJSON = useCallback(() => JSON.stringify(state, null, 2), [state]);
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState } | null>(null);
@@ -406,6 +413,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getChapterStats,
       getCourseStats,
       getDueCardKeys,
+      getNewCardKeys,
       exportProgressJSON,
       importProgressJSON,
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
@@ -438,6 +446,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getChapterStats,
       getCourseStats,
       getDueCardKeys,
+      getNewCardKeys,
       exportProgressJSON,
       importProgressJSON,
       canUndoProgress,

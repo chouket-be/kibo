@@ -1,17 +1,18 @@
 import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { EmptyHub } from './EmptyHub';
+import { HubCourses } from './HubCourses';
+import { SessionOverCard } from './SessionOverCard';
 import { useCourseCatalog } from '../store/courseStore';
+import { useActiveCourses } from '../store/useActiveCourses';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
-import { levelLabel } from '../utils/mastery';
-import { formatCountdown } from '../utils/examTime';
+import { isSessionOver, nextExam } from '../utils/examStatus';
 import { routeToHash } from '../utils/router';
 import { studyTarget } from '../utils/studyDay';
 import {
   formatShortDate,
   getTodayDateStr,
-  isTbaExamDate,
   formatLongDate,
 } from '../utils/scheduleEngine';
 
@@ -23,26 +24,19 @@ interface HubViewProps {
 export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const { t } = useI18n();
   const { courses, allChapters, termConfig, getCourse, isCustom } = useCourseCatalog();
-  const countdownLabels = {
-    tba: t.common.tba,
-    daysLeft: t.common.daysLeft,
-    tomorrow: t.common.tomorrow,
-    today: t.common.today,
-    done: t.common.done,
-  };
-  const { state, getDueCardKeys } = useStudyStore();
-  const dueKeys = getDueCardKeys(allChapters);
+  const { active, chapters: activeChapters } = useActiveCourses();
+  const { state, getDueCardKeys, getNewCardKeys } = useStudyStore();
+  const dueCount = getDueCardKeys(activeChapters).length;
+  const newCount = getNewCardKeys(activeChapters).length;
   const periodStart = termConfig.period.start;
-  const periodEnd = termConfig.period.end;
 
   const studyPlan = usePlan();
   const plan = studyPlan.days;
   const now = new Date();
   const todayStr = getTodayDateStr(now);
   const clock = now.toTimeString().slice(0, 5);
-  const todayPlan =
-    plan.find((d) => d.date === todayStr) ??
-    (todayStr < periodStart ? plan[0] : todayStr > periodEnd ? plan[plan.length - 1] : plan[0]);
+  // Before the period, the first planned day stands for today.
+  const todayPlan = plan.find((d) => d.date === todayStr) ?? plan[0];
   const notStarted = todayStr < periodStart;
   const focusBlock = todayPlan?.blocks.find((b) =>
     b.kind === 'study' && b.courseId && !b.done && !b.missed &&
@@ -60,10 +54,12 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     month: 'long',
   }).format(new Date());
 
-  const firstChapter = allChapters[0];
+  // A chapter of a past exam is only proposed when no other course is left.
+  const resumable = active.length ? activeChapters : allChapters;
+  const firstChapter = resumable[0];
   const validLastVisited =
     state.lastVisited &&
-    allChapters.some(
+    resumable.some(
       (ch) => ch.courseId === state.lastVisited!.courseId && ch.id === state.lastVisited!.chapterId
     )
       ? state.lastVisited
@@ -93,6 +89,8 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
   if (!courses.length) return <EmptyHub />;
 
+  const over = isSessionOver(courses, termConfig.period, now);
+
   const scheduleHref = todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule';
 
   return (
@@ -110,59 +108,68 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         </div>
       )}
 
-      <section className="kibo-home-primary" aria-label={t.hub.todayScheduleAria}>
-        <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
-          {focusBlock ? (
-            <>
-              <div className="kb-caption">
-                <span className="kb-num">{focusBlock.start}–{focusBlock.end}</span>
-                {focusBlock.courseId ? ` · ${getCourse(focusBlock.courseId).code}` : ''}
-                {notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
-              </div>
-              <h2 className="kb-title">{focusBlock.title}</h2>
-              {focusBlock.adaptiveReason && <p className="kb-lead">{focusBlock.adaptiveReason}</p>}
-            </>
-          ) : (
-            <>
-              <div className="kb-caption">
-                {continueTarget.courseCode}
-                {todayPlan ? ` · ${formatShortDate(todayPlan.date, t.locale)}` : ''}
-              </div>
-              <h2 className="kb-title">{continueTarget.label}</h2>
-            </>
-          )}
-        </div>
-
-        <div className="kb-row">
-          {target && (
-            <a href={target.href} className="kb-btn">
-              {target.authored ? t.hub.openChapter : t.schedule.openCourseSyllabus}
-            </a>
-          )}
-          {(!target || (validLastVisited && target.href !== continueTarget.href)) && firstChapter && (
-            <a href={continueTarget.href} className={target ? 'kb-btn kb-btn-second' : 'kb-btn'}>
-              {validLastVisited ? `${t.hub.continueStudying} : ${continueTarget.label}` : t.hub.openChapter}
-            </a>
-          )}
-          <a href={scheduleHref} className="kb-btn kb-btn-second">
-            {t.hub.openSchedule}
-          </a>
-        </div>
-
-        {transferBlockToday && (
-          <div className="kb-row kb-split kb-caption">
-            <span>{transferBlockToday.title}</span>
-            <span className="kb-num">{transferBlockToday.start}–{transferBlockToday.end}</span>
+      {over ? (
+        <SessionOverCard
+          ahead={nextExam(courses, now)}
+          resume={validLastVisited ? continueTarget : undefined}
+        />
+      ) : (
+        <section className="kibo-home-primary" aria-label={t.hub.todayScheduleAria}>
+          <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
+            {focusBlock ? (
+              <>
+                <div className="kb-caption">
+                  <span className="kb-num">{focusBlock.start}–{focusBlock.end}</span>
+                  {focusBlock.courseId ? ` · ${getCourse(focusBlock.courseId).code}` : ''}
+                  {notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
+                </div>
+                <h2 className="kb-title">{focusBlock.title}</h2>
+                {focusBlock.adaptiveReason && <p className="kb-lead">{focusBlock.adaptiveReason}</p>}
+              </>
+            ) : (
+              <>
+                <div className="kb-caption">
+                  {continueTarget.courseCode}
+                  {todayPlan ? ` · ${formatShortDate(todayPlan.date, t.locale)}` : ''}
+                </div>
+                <h2 className="kb-title">{continueTarget.label}</h2>
+              </>
+            )}
           </div>
-        )}
-      </section>
 
-      {(dueKeys.length > 0 || hasFormulaSheet) && (
+          <div className="kb-row">
+            {target && (
+              <a href={target.href} className="kb-btn">
+                {target.authored ? t.hub.openChapter : t.schedule.openCourseSyllabus}
+              </a>
+            )}
+            {(!target || (validLastVisited && target.href !== continueTarget.href)) && firstChapter && (
+              <a href={continueTarget.href} className={target ? 'kb-btn kb-btn-second' : 'kb-btn'}>
+                {validLastVisited ? `${t.hub.continueStudying} : ${continueTarget.label}` : t.hub.openChapter}
+              </a>
+            )}
+            <a href={scheduleHref} className="kb-btn kb-btn-second">
+              {t.hub.openSchedule}
+            </a>
+          </div>
+
+          {transferBlockToday && (
+            <div className="kb-row kb-split kb-caption">
+              <span>{transferBlockToday.title}</span>
+              <span className="kb-num">{transferBlockToday.start}–{transferBlockToday.end}</span>
+            </div>
+          )}
+        </section>
+      )}
+
+      {(dueCount > 0 || newCount > 0 || hasFormulaSheet) && (
         <div className="kibo-sync-strip">
-          {dueKeys.length > 0 && (
+          {(dueCount > 0 || newCount > 0) && (
             <a className="kb-link kb-row" href="#/review">
               <Glyph name="flashcards" />
-              {t.hub.reviewCards} · {fmt(t.hub.dueCount, { n: dueKeys.length })}
+              {dueCount > 0
+                ? `${t.hub.reviewCards} · ${fmt(t.hub.dueCount, { n: dueCount })}`
+                : fmt(newCount === 1 ? t.hub.newCardsOne : t.hub.newCards, { n: newCount })}
             </a>
           )}
           {hasFormulaSheet && (
@@ -177,37 +184,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         </div>
       )}
 
-      <section className="kb-stack">
-        <h2 className="kb-heading">{t.hub.courses}</h2>
-        <ul className="kibo-course-list">
-          {courses.map((course) => {
-            const outside = !isTbaExamDate(course.exam.dateIso) && course.exam.dateIso.slice(0, 10) > periodEnd;
-            return (
-              <li key={course.id} data-course={course.id}>
-                <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
-                  <a className="kb-course-name" href={routeToHash({ name: 'course', courseId: course.id })}>
-                    {course.shortTitle || course.title}
-                  </a>
-                  {outside ? (
-                    <span className="kb-caption">{t.hub.outsidePeriod}</span>
-                  ) : (
-                    <div className="kb-segments" aria-hidden="true">
-                      {course.plannedChapters.map((pc) => {
-                        const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
-                        return <i key={pc.id} data-level={m ? levelLabel(m, t.mastery).cls || undefined : undefined} />;
-                      })}
-                    </div>
-                  )}
-                </div>
-                <span className="kb-num kb-caption">{formatCountdown(course.exam.dateIso, now, countdownLabels)}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <div>
-          <a href="#/add-course" className="kb-link">+ {t.hub.addCourse}</a>
-        </div>
-      </section>
+      <HubCourses />
     </>
   );
 }

@@ -29,9 +29,11 @@ function formatMinToClock(totalMin: number): string {
   return `${h}:${m}`;
 }
 
-function parseExamTimes(course: CourseMeta): { timeStart: string; timeEnd: string } {
-  if (course.exam.examDay) {
-    return { timeStart: course.exam.examDay.timeStart, timeEnd: course.exam.examDay.timeEnd };
+/** The times written for an exam, or null when none can be read. */
+export function readExamTimes(course: CourseMeta): { timeStart: string; timeEnd: string } | null {
+  const slot = course.exam.examDay;
+  if (slot) {
+    return /\d{1,2}:\d{2}/.test(slot.timeEnd) ? { timeStart: slot.timeStart, timeEnd: slot.timeEnd } : null;
   }
   const matches = course.exam.timeLabel.match(/\b(\d{1,2}:\d{2})\b/g);
   if (matches && matches.length >= 2) {
@@ -43,7 +45,12 @@ function parseExamTimes(course: CourseMeta): { timeStart: string; timeEnd: strin
     const durMin = course.exam.format === 'Oral' ? 20 : 120;
     return { timeStart: start, timeEnd: formatMinToClock(startMin + durMin) };
   }
-  return { timeStart: '09:00', timeEnd: '12:00' };
+  return null;
+}
+
+function parseExamTimes(course: CourseMeta): { timeStart: string; timeEnd: string } {
+  // The planner keeps an explicit slot as written, and needs one even when nothing is written.
+  return course.exam.examDay ?? readExamTimes(course) ?? { timeStart: '09:00', timeEnd: '12:00' };
 }
 
 export function isTbaExamDate(dateIso: string | undefined): boolean {

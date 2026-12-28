@@ -8,6 +8,7 @@ import { Sidebar } from './components/Sidebar';
 import { UndoToast } from './components/UndoToast';
 import { fmt, useI18n } from './i18n';
 import { useCourseCatalog } from './store/courseStore';
+import { useActiveCourses } from './store/useActiveCourses';
 import { useStudyStore } from './store/useStudyStore';
 import { CourseId } from './types/course';
 import { parseHash, Route, routeToHash } from './utils/router';
@@ -24,7 +25,7 @@ import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, allChapters, getCourse, getChapter, isLoaded, isCustom, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -37,7 +38,7 @@ export function App() {
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [removed, setRemoved] = useState<string | null>(null);
   const closeToast = useCallback(() => setRemoved(null), []);
-  const dueTotal = getDueCardKeys(allChapters).length;
+  const dueTotal = getDueCardKeys(useActiveCourses().chapters).length;
 
   useEffect(() => {
     const ids = new Set(courses.map((c) => c.id));

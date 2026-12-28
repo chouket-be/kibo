@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fmt, useI18n } from '../i18n';
+import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
 import { RichContent } from './RichContent';
 
@@ -13,6 +14,8 @@ export interface DeckCard {
 
 type DeckFilter = 'due' | 'all' | 'unseen';
 
+const isDue = (sm2: Sm2State | undefined, now = Date.now()) => Boolean(sm2) && sm2!.due <= now;
+
 interface FlashcardDeckProps {
   cards: DeckCard[];
   emptyMessage?: string;
@@ -22,7 +25,12 @@ interface FlashcardDeckProps {
 export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: FlashcardDeckProps) {
   const { t } = useI18n();
   const { state, rateCard } = useStudyStore();
-  const [filter, setFilter] = useState<DeckFilter>(defaultFilter);
+  const [picked, setFilter] = useState<DeckFilter | null>(null);
+  // A deck asked to open on due cards shows the new ones when nothing is due. Read at each render
+  // until the student picks or rates: saved progress can arrive after the deck.
+  const onlyNew = defaultFilter === 'due' && !cards.some((c) => isDue(state.sm2Cards[c.key]))
+    && cards.some((c) => !state.sm2Cards[c.key]);
+  const filter = picked ?? (onlyNew ? 'unseen' : defaultFilter);
   const [flipped, setFlipped] = useState(false);
   const [shuffleSeed, setShuffleSeed] = useState(0);
   const [sessionDone, setSessionDone] = useState(0);
@@ -32,7 +40,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
     const now = Date.now();
     let list = cards.filter((c) => {
       const sm2 = state.sm2Cards[c.key];
-      if (filter === 'due') return !sm2 || sm2.due <= now;
+      if (filter === 'due') return isDue(sm2, now);
       if (filter === 'unseen') return !sm2;
       return true;
     });
@@ -56,6 +64,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
     (rating: Sm2Rating) => {
       if (!current) return;
       rateCard(current.key, rating);
+      setFilter(filter);
       setFlipped(false);
       setSessionDone((n) => n + 1);
       if (filter === 'all') {
@@ -87,10 +96,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
 
   const dueCount = useMemo(() => {
     const now = Date.now();
-    return cards.filter((c) => {
-      const sm2 = state.sm2Cards[c.key];
-      return !sm2 || sm2.due <= now;
-    }).length;
+    return cards.filter((c) => isDue(state.sm2Cards[c.key], now)).length;
   }, [cards, state.sm2Cards]);
 
   const unseenCount = useMemo(() => cards.filter((c) => !state.sm2Cards[c.key]).length, [cards, state.sm2Cards]);

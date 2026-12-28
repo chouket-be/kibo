@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
 import { PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
-import { useCourseCatalog } from '../store/courseStore';
+import { useActiveCourses } from '../store/useActiveCourses';
 import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
 import { isOpenError } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
@@ -13,7 +13,7 @@ import { collectErrors } from './ErrorsView';
 
 export function GlobalReviewView() {
   const { t } = useI18n();
-  const { courses, allChapters } = useCourseCatalog();
+  const { active: courses, past, chapters: allChapters } = useActiveCourses();
   const { state } = useStudyStore();
   const errors = collectErrors(state, Date.now(), undefined, allChapters);
   const toRedo = errors.questions.length + errors.exercises.length;
@@ -44,6 +44,9 @@ export function GlobalReviewView() {
     }
     return out;
   }, [allChapters, courses, t.common.chapterShort]);
+
+  // Say why there is nothing when the only cards belong to past exams.
+  const onlyPastCards = past.some((c) => c.chapters.some((ch) => ch.flashcards.length));
 
   const weakCourses = courses
     .map((course) => ({ course, items: weakSections.filter((x) => x.ch.courseId === course.id) }))
@@ -80,7 +83,7 @@ export function GlobalReviewView() {
         </section>
       )}
 
-      <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage={t.review.globalEmpty} />
+      <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage={onlyPastCards ? t.review.globalPast : t.review.globalEmpty} />
     </>
   );
 }
