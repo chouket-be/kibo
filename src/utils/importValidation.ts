@@ -220,10 +220,25 @@ function validateTermPartial(term: unknown, errors: string[]): Partial<TermConfi
   return out;
 }
 
+/** Extracts raw JSON from prose or Markdown ```json fences produced by chat AIs. */
+export function extractJsonPayload(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = /```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```/i.exec(trimmed);
+  if (fenced) return fenced[1].trim();
+  if (trimmed.startsWith('{')) return trimmed;
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace >= 0 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1).trim();
+  }
+  return trimmed;
+}
+
 export function validateImportJson(rawText: string): ValidationResult {
+  const extracted = extractJsonPayload(rawText);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(extracted);
   } catch (err) {
     return { ok: false, errors: [`Invalid JSON syntax: ${err instanceof Error ? err.message : 'parse error'}`] };
   }

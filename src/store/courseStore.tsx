@@ -97,6 +97,10 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     setIsCustom(true);
     if (persist) {
       void writeCatalog({ term: mergedTerm, courses: nextCourses, updatedAt: Date.now() });
+      const bundleJson = JSON.stringify({ kind: 'term-bundle', term: mergedTerm, courses: nextCourses }, null, 2);
+      void window.atelierInstaller?.saveCatalogBundle?.(bundleJson).catch(() => {
+        // Ignore when running outside Electron or if workspace path is not set.
+      });
     }
   }, []);
 

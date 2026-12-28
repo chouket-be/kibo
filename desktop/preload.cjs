@@ -6,4 +6,10 @@ contextBridge.exposeInMainWorld('atelierInstaller', {
   prepareWorkspace: (config) => ipcRenderer.invoke('atelier:prepare-workspace', config),
   openWorkspaceFolder: (dir) => ipcRenderer.invoke('atelier:open-folder', dir),
   launchApp: () => ipcRenderer.invoke('atelier:launch-app'),
+  saveCatalogBundle: (jsonText) => ipcRenderer.invoke('atelier:save-catalog-bundle', jsonText),
+  openCapture: () => ipcRenderer.invoke('atelier:open-capture'),
+  lmsGetCourses: () => ipcRenderer.invoke('atelier:lms-get-courses'),
+  lmsOpen: (url) => ipcRenderer.invoke('atelier:lms-open', url),
+  lmsScan: () => ipcRenderer.invoke('atelier:lms-scan'),
+  lmsDownload: (payload) => ipcRenderer.invoke('atelier:lms-download', payload),
 });

@@ -25,9 +25,12 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "preprocess.cjs",
       "wizard.html",
       "wizard.css",
-      "wizard.js"
+      "wizard.js",
+      "capture.html",
+      "capture.js"
     ],
     "extraResources": [
       {

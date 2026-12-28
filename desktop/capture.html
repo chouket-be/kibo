@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Atelier — Moodle / LMS Capture</title>
+    <link rel="stylesheet" href="./wizard.css" />
+  </head>
+  <body>
+    <main class="wizard">
+      <header class="hero">
+        <div class="mark">A</div>
+        <div>
+          <h1>Capture Course Materials</h1>
+          <p class="subtitle">
+            Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your AI.
+          </p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>1. Sign in to your course platform</h2>
+        <p class="hint" style="margin-bottom: 10px;">
+          Study Atelier <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.
+        </p>
+        <div class="row">
+          <label class="field grow">
+            <span>Moodle / LMS course URL</span>
+            <input id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
+          </label>
+          <button id="open-login-btn" type="button" class="btn primary align-end">Open Login Window</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>2. Detect &amp; pick files to download</h2>
+          <button id="scan-btn" type="button" class="btn secondary small" disabled>Scan Current Page</button>
+        </div>
+        <div id="scan-meta" class="hint">Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.</div>
+        <div id="links-wrap" hidden style="margin-top: 12px;">
+          <div class="row" style="align-items: center; margin-bottom: 10px;">
+            <label class="field grow">
+              <span>Save into course folder</span>
+              <select id="course-select"></select>
+            </label>
+            <button id="toggle-all-btn" type="button" class="btn secondary small align-end">Toggle all</button>
+          </div>
+          <div id="links-list" class="skills-list" style="max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 10px;"></div>
+          <div class="actions">
+            <button id="download-btn" type="button" class="btn primary">Download &amp; Preprocess Selected</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="error-box" class="error-box" hidden></div>
+
+      <section id="done-card" class="card result-card" hidden>
+        <h2>Preprocessing complete</h2>
+        <p id="done-summary"></p>
+        <div class="next-steps">
+          <strong>What to do next</strong>
+          <ol>
+            <li>Open the preprocessed folder below and attach <code>PREPARED-FOR-AI.md</code> (and any PDFs without extracted text) to ChatGPT, Claude, or Gemini.</li>
+            <li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / AI</strong> tab inside Study Atelier.</li>
+            <li>Drop the AI's <code>.json</code> response into Study Atelier to add the chapter!</li>
+          </ol>
+        </div>
+        <div class="actions">
+          <button id="open-pre-btn" type="button" class="btn secondary">Open Preprocessed Folder</button>
+          <button id="close-btn" type="button" class="btn primary">Done</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="./capture.js"></script>
+  </body>
+</html>

@@ -1,8 +1,9 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { preprocessCourseFolder } = require('./preprocess.cjs');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -55,9 +56,14 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 const SLUG_RE = /^[a-z0-9-]+$/;
 
 let mainWindow = null;
+let captureWindow = null;
+let lmsWindow = null;
 let staticServer = null;
 let serverPort = null;
 let servedRoot = null;
+
+const MAX_LMS_FILES = 100;
+const MAX_LMS_FILE_BYTES = 50 * 1024 * 1024;
 
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -484,6 +490,42 @@ async function loadApp() {
   await mainWindow.loadURL(url);
 }
 
+function openCaptureWindow() {
+  if (captureWindow && !captureWindow.isDestroyed()) {
+    captureWindow.focus();
+    return;
+  }
+  captureWindow = new BrowserWindow({
+    width: 820,
+    height: 760,
+    minWidth: 640,
+    minHeight: 500,
+    title: 'Study Atelier — Moodle / LMS Capture',
+    backgroundColor: '#131620',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  captureWindow.loadFile(path.join(__dirname, 'capture.html'));
+  captureWindow.on('closed', () => {
+    captureWindow = null;
+  });
+}
+
+function sanitizeFilename(rawName, fallbackExt = '') {
+  let clean = String(rawName || 'file')
+    .replace(/[\r\n]/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 120);
+  if (!clean) clean = 'download';
+  if (fallbackExt && !path.extname(clean)) clean += fallbackExt;
+  return clean;
+}
+
 function buildMenu() {
   const template = [
     {
@@ -492,6 +534,10 @@ function buildMenu() {
         {
           label: 'Run Setup Wizard / New Term',
           click: () => loadWizard(),
+        },
+        {
+          label: 'Capture Course Materials (Moodle / LMS)…',
+          click: () => openCaptureWindow(),
         },
         {
           label: 'Open Workspace Folder',
@@ -602,6 +648,168 @@ ipcMain.handle('atelier:open-folder', async (_event, dir) => {
 ipcMain.handle('atelier:launch-app', async () => {
   await loadApp();
   return true;
+});
+
+ipcMain.handle('atelier:open-capture', () => {
+  openCaptureWindow();
+  return true;
+});
+
+ipcMain.handle('atelier:save-catalog-bundle', (_event, jsonText) => {
+  const saved = readSavedConfig();
+  if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false };
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || typeof parsed !== 'object' || parsed.kind !== 'term-bundle' || !Array.isArray(parsed.courses)) {
+    throw new Error('Invalid catalog bundle.');
+  }
+  const dest = path.join(saved.workspacePath, 'workspace-bundle.json');
+  fs.mkdirSync(saved.workspacePath, { recursive: true });
+  fs.writeFileSync(dest, JSON.stringify(parsed, null, 2), 'utf8');
+  return { ok: true };
+});
+
+ipcMain.handle('atelier:lms-get-courses', () => {
+  const saved = readSavedConfig();
+  if (!saved.workspacePath) return [];
+  const bundlePath = path.join(saved.workspacePath, 'workspace-bundle.json');
+  if (!fs.existsSync(bundlePath)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
+    return Array.isArray(parsed.courses)
+      ? parsed.courses.map((c) => ({ id: c.id, code: c.code, title: c.title }))
+      : [];
+  } catch {
+    return [];
+  }
+});
+
+ipcMain.handle('atelier:lms-open', async (_event, url) => {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
+    throw new Error('Invalid URL (expected http:// or https://).');
+  }
+  const ephemeralSession = session.fromPartition('lms-capture-ephemeral');
+  if (lmsWindow && !lmsWindow.isDestroyed()) {
+    await lmsWindow.loadURL(url.trim());
+    lmsWindow.focus();
+    return true;
+  }
+  lmsWindow = new BrowserWindow({
+    width: 1080,
+    height: 760,
+    title: 'Sign in to your Course Platform (Ephemeral Session)',
+    webPreferences: {
+      session: ephemeralSession,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  lmsWindow.on('closed', () => {
+    ephemeralSession.clearStorageData().catch(() => {});
+    ephemeralSession.clearCache().catch(() => {});
+    lmsWindow = null;
+  });
+  await lmsWindow.loadURL(url.trim());
+  return true;
+});
+
+ipcMain.handle('atelier:lms-scan', async () => {
+  if (!lmsWindow || lmsWindow.isDestroyed()) {
+    throw new Error('Open the login window first.');
+  }
+  const result = await lmsWindow.webContents.executeJavaScript(`(() => {
+    const seen = new Set();
+    const links = [];
+    const extRe = /\\.(pdf|pptx|ppt|docx|doc|ipynb|md|txt|zip)(\\?|#|$)/i;
+    const modRe = /(mod\\/resource\\/view\\.php|pluginfile\\.php)/i;
+    for (const a of document.querySelectorAll('a[href]')) {
+      const href = a.href;
+      if (!/^https?:\\/\\//i.test(href) || seen.has(href)) continue;
+      if (!extRe.test(href) && !modRe.test(href)) continue;
+      seen.add(href);
+      const label = (a.innerText || a.title || href.split('/').pop() || 'file').replace(/\\s+/g, ' ').trim().slice(0, 120);
+      links.push({ url: href, label: label || href });
+      if (links.length >= ${MAX_LMS_FILES}) break;
+    }
+    const notes = (document.body ? document.body.innerText : '').replace(/\\s+\\n/g, '\\n').trim().slice(0, 4000);
+    return { title: document.title || '', url: location.href, links, notes };
+  })()`, true);
+  return result;
+});
+
+ipcMain.handle('atelier:lms-download', async (_event, payload) => {
+  if (!lmsWindow || lmsWindow.isDestroyed()) {
+    throw new Error('Login window is closed. Re-open it and sign in first.');
+  }
+  const saved = readSavedConfig();
+  if (!saved.workspacePath) {
+    throw new Error('Run the Setup Wizard first to create your workspace folder.');
+  }
+  const courseId = slugifyCourseId(payload?.courseId || 'general');
+  const items = Array.isArray(payload?.items) ? payload.items.slice(0, MAX_LMS_FILES) : [];
+  if (!items.length) throw new Error('No files selected.');
+
+  const rawDir = path.join(saved.workspacePath, 'sources', courseId, 'raw');
+  const preDir = path.join(saved.workspacePath, 'sources', courseId, 'preprocessed');
+  fs.mkdirSync(rawDir, { recursive: true });
+  fs.mkdirSync(preDir, { recursive: true });
+
+  const lmsSession = lmsWindow.webContents.session;
+  const safeRawRoot = path.resolve(rawDir);
+  let downloaded = 0;
+  const failed = [];
+
+  for (const item of items) {
+    const url = String(item?.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) {
+      failed.push(item?.label || url);
+      continue;
+    }
+    try {
+      const res = await lmsSession.fetch(url);
+      if (!res.ok) {
+        failed.push(item.label || url);
+        continue;
+      }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > MAX_LMS_FILE_BYTES) {
+        failed.push(`${item.label || url} (over 50 MB)`);
+        continue;
+      }
+      const cd = res.headers.get('content-disposition') || '';
+      const cdMatch = /filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i.exec(cd);
+      const urlPathName = path.basename(new URL(res.url || url).pathname) || 'download';
+      const rawName = cdMatch ? decodeURIComponent(cdMatch[1]) : urlPathName;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      const fallbackExt = contentType.includes('pdf') ? '.pdf' : contentType.includes('html') ? '.html' : '';
+      const fileName = sanitizeFilename(rawName, fallbackExt);
+      const dest = path.resolve(safeRawRoot, fileName);
+      if (!dest.startsWith(safeRawRoot + path.sep)) {
+        failed.push(item.label || url);
+        continue;
+      }
+      fs.writeFileSync(dest, buf);
+      downloaded++;
+    } catch {
+      failed.push(item.label || url);
+    }
+  }
+
+  const processed = preprocessCourseFolder(rawDir, preDir, {
+    pageTitle: String(payload?.pageTitle || ''),
+    pageUrl: String(payload?.pageUrl || ''),
+    pageNotes: String(payload?.pageNotes || ''),
+  });
+
+  return {
+    ok: true,
+    downloaded,
+    failed,
+    rawDir,
+    preDir,
+    indexFile: processed.indexFile,
+    aiBundleFile: processed.aiBundleFile,
+  };
 });
 
 ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {

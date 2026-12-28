@@ -1,9 +1,12 @@
-import { useRef, useState } from 'react';
-import { Check, Copy, Download, RotateCcw, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
 import { useCourseCatalog } from '../store/courseStore';
+import type { CourseMeta } from '../types/course';
 
-const PROMPT_TERM = `You are generating a valid JSON bundle for Study Atelier (my interactive study app).
-Analyze the lecture files I attach and output ONLY raw JSON (no markdown fences) matching this schema:
+function buildSkeletonPrompt(): string {
+  return `You are creating the SHORT term skeleton for Study Atelier (my interactive study app).
+Keep this response compact (NO full chapter bodies yet — we will add one chapter at a time next).
+Output ONLY raw JSON matching this schema:
 
 {
   "kind": "term-bundle",
@@ -14,7 +17,7 @@ Analyze the lecture files I attach and output ONLY raw JSON (no markdown fences)
     "sessionSubtitle": "Focused study desk",
     "storageKey": "my-term-spring-2027:v1",
     "schedulePreset": "semester",
-    "period": { "start": "2027-01-15", "end": "2027-05-30", "label": "Study schedule" }
+    "period": { "start": "2027-02-01", "end": "2027-06-20", "label": "Study schedule" }
   },
   "courses": [
     {
@@ -26,73 +29,93 @@ Analyze the lecture files I attach and output ONLY raw JSON (no markdown fences)
       "colorVar": "var(--course-1)",
       "softColorVar": "var(--course-1-soft)",
       "exam": {
-        "dateIso": "2027-05-20T09:00:00+02:00",
-        "dateLabel": "Thu 20 May 2027",
-        "timeLabel": "09:00 – 12:00",
-        "durationLabel": "3h",
+        "dateIso": "TBA",
+        "dateLabel": "TBA",
+        "timeLabel": "TBA",
+        "durationLabel": "TBA",
         "format": "Written",
-        "room": "Room A.01",
-        "conditions": "Closed book",
-        "weightSummary": "100% written"
+        "room": "TBA",
+        "conditions": "Check syllabus",
+        "weightSummary": "TBA"
       },
-      "professorAdviceMarkdown": "Key exam tips.",
-      "plannedChapters": [{ "id": "ch00", "num": 0, "title": "Chapter Title", "sourceLabel": "Lecture 0", "description": "Short summary" }],
-      "chapters": [
-        {
-          "id": "ch00",
-          "courseId": "cs101",
-          "num": 0,
-          "title": "Chapter Title",
-          "sources": ["Lecture 0.pdf"],
-          "summary": "Concise summary",
-          "estimatedMinutes": 45,
-          "sections": [{ "id": "s1", "title": "Section Title", "markdown": "Markdown with $inline$ and $$display$$ math.", "keyPoints": ["Key point"] }],
-          "glossary": [{ "id": "g1", "term": "Term", "def": "Definition" }],
-          "flashcards": [{ "id": "fc1", "q": "Question?", "a": "Answer.", "tag": "Core" }],
-          "quiz": [
-            { "id": "q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 1, "explain": "Why B is right." },
-            { "id": "q2", "type": "tf", "q": "Statement.", "answer": true, "explain": "Why." }
-          ],
-          "exercises": [{ "id": "ex1", "title": "Exercise 1", "source": "TD1", "difficulty": "medium", "statement": "...", "hints": ["Hint 1"], "solution": "..." }]
-        }
-      ]
+      "professorAdviceMarkdown": "Summary of grading rules and tips.",
+      "plannedChapters": [
+        { "id": "ch00", "num": 0, "title": "Lecture 0 Title", "sourceLabel": "Lecture 0", "description": "Short summary" }
+      ],
+      "chapters": []
     }
   ]
 }
 
-Rules: use "TBA" for unknown exam dates, keep all IDs unique, balance all $ and $$ delimiters, and use 0-based MCQ answer indices.`;
+Rules: use "TBA" for unknown exam dates, lowercase hyphenated course IDs, and unique chapter IDs.`;
+}
 
-const PROMPT_CHAPTER = `Add this new lecture to my existing Study Atelier course WITHOUT resetting my progress.
-Output ONLY raw JSON matching this schema:
+function buildChapterPrompt(course: CourseMeta): string {
+  const existingIds = course.chapters.map((ch) => ch.id);
+  const nextNum = course.chapters.length ? Math.max(...course.chapters.map((c) => c.num)) + 1 : 0;
+  const nextId = `ch${String(nextNum).padStart(2, '0')}`;
+  const queued = course.plannedChapters.find((p) => !existingIds.includes(p.id));
+  const targetId = queued ? queued.id : nextId;
+  const targetNum = queued ? queued.num : nextNum;
+  const targetTitle = queued ? queued.title : `Lecture ${targetNum} Title`;
+
+  return `Add ONE complete chapter to my existing Study Atelier course WITHOUT resetting my progress.
+Course: ${course.code} — ${course.title} (courseId: "${course.id}")
+Already authored chapter IDs (DO NOT overwrite unless asked): ${existingIds.length ? existingIds.join(', ') : 'none yet'}
+Target chapter: id="${targetId}", num=${targetNum}, title="${targetTitle}"
+
+Output ONLY raw JSON matching this schema (using the lecture PDF / PREPARED-FOR-AI.md I attach):
 
 {
   "kind": "chapter-bundle",
-  "courseId": "<EXISTING_COURSE_ID>",
+  "courseId": "${course.id}",
   "chapter": {
-    "id": "ch01",
-    "courseId": "<EXISTING_COURSE_ID>",
-    "num": 1,
-    "title": "New Chapter Title",
-    "sources": ["Lecture 1.pdf"],
-    "summary": "Concise summary",
+    "id": "${targetId}",
+    "courseId": "${course.id}",
+    "num": ${targetNum},
+    "title": "${targetTitle}",
+    "sources": ["Lecture filename.pdf"],
+    "summary": "Concise 1-2 sentence summary.",
     "estimatedMinutes": 45,
-    "sections": [{ "id": "s1", "title": "Section Title", "markdown": "Markdown + LaTeX ($...$, $$...$$).", "keyPoints": ["..."] }],
-    "glossary": [{ "id": "g1", "term": "Term", "def": "Definition" }],
-    "flashcards": [{ "id": "fc1", "q": "Question?", "a": "Answer.", "tag": "Core" }],
-    "quiz": [{ "id": "q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C"], "answer": 0, "explain": "Why." }],
-    "exercises": [{ "id": "ex1", "title": "Exercise", "source": "Sheet 1", "difficulty": "easy", "statement": "...", "hints": ["..."], "solution": "..." }]
+    "sections": [
+      {
+        "id": "${targetId}-s1",
+        "title": "Section Title",
+        "markdown": "Clear study notes with **bold**, lists, $inline$ and $$display$$ LaTeX, and :::callout tip ... ::: blocks.",
+        "keyPoints": ["Key takeaway 1"]
+      }
+    ],
+    "glossary": [{ "id": "${targetId}-g1", "term": "Term", "def": "Concise definition." }],
+    "flashcards": [{ "id": "${targetId}-fc1", "q": "Question?", "a": "Answer.", "tag": "Core" }],
+    "quiz": [
+      { "id": "${targetId}-q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "Why A is correct." },
+      { "id": "${targetId}-q2", "type": "tf", "q": "Statement.", "answer": true, "explain": "Why." }
+    ],
+    "exercises": [
+      { "id": "${targetId}-ex1", "title": "Exercise 1", "source": "TD / Lecture", "difficulty": "medium", "statement": "...", "hints": ["Hint 1"], "solution": "Step-by-step solution." }
+    ]
   }
 }
 
-Rules: use unique IDs, balance all $ and $$ delimiters, and keep existing chapter/item IDs unchanged.`;
+Rules: keep all IDs unique, balance all $ and $$ math delimiters, and use 0-based MCQ answer indices.`;
+}
 
 export function ImportView() {
   const { courses, termConfig, isCustom, importJsonText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
+  const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; message: string; errors?: string[] } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const selectedCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
+  const skeletonPrompt = useMemo(() => buildSkeletonPrompt(), []);
+  const chapterPrompt = useMemo(
+    () => (selectedCourse ? buildChapterPrompt(selectedCourse) : ''),
+    [selectedCourse]
+  );
+  const canCaptureLms = typeof window !== 'undefined' && typeof window.atelierInstaller?.openCapture === 'function';
 
   const copyText = async (key: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -133,29 +156,67 @@ export function ImportView() {
       <header style={{ marginBottom: 24 }}>
         <h1 className="page-title">Import Courses &amp; AI Prompts</h1>
         <p className="page-lead">
-          Drop a <code>.json</code> file generated by ChatGPT, Claude, or Gemini — no coding, GitHub, or build step required. Everything stays locally in your browser.
+          Two-step workflow for ChatGPT, Claude, or Gemini — no coding, GitHub, or build step required. Markdown code fences around JSON are stripped automatically.
         </p>
       </header>
+
+      {canCaptureLms && (
+        <section className="panel" style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.05rem' }}>Gather &amp; preprocess from Moodle / LMS</h2>
+            <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.88rem' }}>
+              Sign in yourself inside a temporary window, pick which PDFs/slides to download, and generate a clean <code>PREPARED-FOR-AI.md</code> digest locally.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void window.atelierInstaller?.openCapture?.()}
+          >
+            <Globe size={14} /> Capture from Moodle / LMS
+          </button>
+        </section>
+      )}
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>1. Copy a prompt for your AI assistant</h2>
         <p className="muted" style={{ fontSize: '0.9rem' }}>
-          Attach your lecture PDFs or notes in ChatGPT / Claude / Gemini along with one of these prompts:
+          Start with the short <strong>Term Skeleton</strong> once, then generate <strong>one chapter at a time</strong> so chat AIs never truncate your output.
         </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void copyText('term', PROMPT_TERM)}>
-            {copiedKey === 'term' ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copiedKey === 'term' ? 'Copied!' : 'Copy full term prompt'}</span>
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('chapter', PROMPT_CHAPTER)}>
-            {copiedKey === 'chapter' ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copiedKey === 'chapter' ? 'Copied!' : 'Copy weekly chapter prompt'}</span>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('skeleton', skeletonPrompt)}>
+            {copiedKey === 'skeleton' ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copiedKey === 'skeleton' ? 'Copied!' : 'Step 1: Copy term skeleton prompt'}</span>
           </button>
         </div>
+
+        {selectedCourse && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.88rem' }}>
+              <span className="muted">Target course:</span>
+              <select
+                value={selectedCourse.id}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                style={{ padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void copyText('chapter', chapterPrompt)}>
+              {copiedKey === 'chapter' ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copiedKey === 'chapter' ? 'Copied!' : `Step 2: Copy next chapter prompt (${selectedCourse.code})`}</span>
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste the JSON output</h2>
+        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste the AI response</h2>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -181,12 +242,12 @@ export function ImportView() {
           <Upload size={18} style={{ marginBottom: 6 }} />
           <div style={{ fontWeight: 500 }}>Drop a .json file here, or click to browse</div>
           <div className="muted" style={{ fontSize: '0.82rem' }}>
-            Supports full <code>term-bundle</code> and incremental <code>chapter-bundle</code> files
+            Automatically strips surrounding prose and <code>```json</code> fences
           </div>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json,.json"
+            accept="application/json,.json,.txt"
             hidden
             onChange={(e) => {
               handleFile(e.target.files?.[0]);
@@ -198,7 +259,7 @@ export function ImportView() {
         <textarea
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder="Or paste raw JSON from your AI here…"
+          placeholder="Or paste the AI reply directly (prose + ```json fences are fine)…"
           rows={6}
           className="mono"
           style={{ width: '100%', padding: 10, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg-canvas)', color: 'var(--ink-primary)', fontSize: '0.8rem' }}

@@ -10,6 +10,7 @@ const launchExistingBtn = document.getElementById('launch-existing-btn');
 const resultCard = document.getElementById('result-card');
 const resultSummary = document.getElementById('result-summary');
 const openFolderBtn = document.getElementById('open-folder-btn');
+const openCaptureBtn = document.getElementById('open-capture-btn');
 const launchAppBtn = document.getElementById('launch-app-btn');
 
 let lastCreatedDir = null;
@@ -177,6 +178,10 @@ launchExistingBtn.addEventListener('click', () => {
 
 openFolderBtn.addEventListener('click', () => {
   if (lastCreatedDir) window.atelierInstaller.openWorkspaceFolder(lastCreatedDir);
+});
+
+openCaptureBtn.addEventListener('click', () => {
+  window.atelierInstaller.openCapture();
 });
 
 launchAppBtn.addEventListener('click', () => {
