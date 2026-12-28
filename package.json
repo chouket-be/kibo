@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "tsx scripts/test-i18n.ts && tsx scripts/test-planner.ts && tsx scripts/test-sync.ts && tsx scripts/test-import.ts && tsx scripts/test-calendar.ts && tsx scripts/test-workspace.ts && tsx scripts/test-course-form.ts && tsx scripts/test-binary-search.ts && tsx scripts/test-stress.ts",
     "validate": "npm run typecheck && tsx scripts/validate.ts && npm test",
+    "landing:sync": "node scripts/sync-landing.mjs",
     "deploy": "npm run validate && vite build && npx wrangler pages deploy dist",
     "desktop:test": "node --test desktop/scripts/test-bundle-store.cjs",
     "desktop:prepare": "node desktop/scripts/stage-template.mjs",
@@ -22,9 +23,8 @@
     "desktop:build": "npm run build && npm run desktop:prepare && npm --prefix desktop run dist"
   },
   "dependencies": {
-    "@chouket-be/tokens": "^2.7.0",
+    "@chouket-be/tokens": "^2.10.2",
     "katex": "^0.19.4",
-    "lucide-react": "^0.475.0",
     "marked": "^15.0.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

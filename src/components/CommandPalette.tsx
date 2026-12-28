@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, FileText, Hash, Layers, Search } from 'lucide-react';
 import { labsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
 import { useCourseCatalog } from '../store/courseStore';
+import { Glyph, type GlyphName } from './Kibo';
 import { known } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 
@@ -156,62 +156,57 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     }
   };
 
-  const renderIcon = (kind: SearchResult['kind']) => {
-    if (kind === 'course') return <BookOpen size={15} className="muted" />;
-    if (kind === 'chapter') return <FileText size={15} className="muted" />;
-    if (kind === 'flashcard') return <Layers size={15} className="muted" />;
-    return <Hash size={15} className="muted" />;
+  const glyphOf = (item: SearchResult): GlyphName => {
+    if (item.kind === 'course') return 'courses';
+    if (item.kind === 'section') return 'toc';
+    if (item.kind === 'flashcard') return 'flashcards';
+    if (item.kind === 'tool') return item.id.startsWith('l-') ? 'lab' : 'simulator';
+    return item.kind;
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={t.commandPalette.dialogAria}>
-      <div className="palette" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
-        <div className="palette-input-row">
-          <Search size={16} className="muted" />
+    <div role="dialog" aria-modal="true" aria-label={t.commandPalette.dialogAria}>
+      <div className="kb-scrim" onClick={onClose} />
+      <div className="kb-dialog kb-palette" onKeyDown={onKeyDown}>
+        <div className="kb-row kb-palette-head">
           <input
             ref={inputRef}
-            className="palette-input"
+            className="kb-input"
+            aria-label={t.common.search}
             placeholder={t.commandPalette.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="button" className="icon-btn mono" style={{ fontSize: '0.72rem' }} onClick={onClose}>
-            Esc
+          <button type="button" className="kb-btn kb-btn-quiet" onClick={onClose}>
+            {t.common.close}
           </button>
         </div>
 
-        <div className="palette-results">
+        <div className="kb-results">
           {results.length === 0 ? (
-            <div style={{ padding: '24px 16px', textAlign: 'center' }} className="muted">
-              {fmt(t.commandPalette.noMatches, { query })}
-            </div>
+            <p className="kibo-empty">{fmt(t.commandPalette.noMatches, { query })}</p>
           ) : (
             results.map((item, idx) => (
               <button
                 key={item.id}
                 type="button"
-                className={`palette-item ${idx === activeIdx ? 'active' : ''}`}
+                className="kb-result"
+                data-active={idx === activeIdx || undefined}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => go(item)}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  {renderIcon(item.kind)}
-                  <div style={{ minWidth: 0 }}>
-                    <div className="palette-item-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.title}
-                    </div>
-                    <div className="palette-item-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {item.subtitle}
-                    </div>
-                  </div>
-                </div>
-                <span className="status-tag">{item.badge}</span>
+                <Glyph name={glyphOf(item)} />
+                <span className="kb-result-text">
+                  <strong>{item.title}</strong>
+                  <span>{item.subtitle}</span>
+                </span>
+                <span className="kb-caption">{item.badge}</span>
               </button>
             ))
           )}
         </div>
 
-        <div className="palette-foot">
+        <div className="kb-row kb-caption kb-palette-foot">
           <span>{t.commandPalette.navHint}</span>
           <span>{t.commandPalette.openHint}</span>
           <span>{t.commandPalette.closeHint}</span>

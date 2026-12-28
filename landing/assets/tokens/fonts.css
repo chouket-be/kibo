@@ -1,0 +1,6 @@
+@font-face{font-family:CQMono;src:url('./fonts/DMMono_400Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:CQSans;src:url('./fonts/DMSans_400Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:CQSans;src:url('./fonts/DMSans_700Bold.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:CQFraunces;src:url('./fonts/Fraunces_400Regular.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:CQFraunces;src:url('./fonts/Fraunces_400Regular_Italic.woff') format('woff');font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:CQFraunces;src:url('./fonts/Fraunces_700Bold.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}

@@ -1,72 +1,81 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-cq-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kibo — Moodle / LMS Capture</title>
+    <link rel="stylesheet" href="./resources/kibo/tokens/fonts.css" />
+    <link rel="stylesheet" href="./resources/kibo/tokens/tokens.css" />
+    <link rel="stylesheet" href="./resources/kibo/tokens/motion.css" />
+    <link rel="stylesheet" href="./resources/kibo/styles/motion.css" />
+    <link rel="stylesheet" href="./resources/kibo/styles/carnet.css" />
+    <link rel="stylesheet" href="./resources/kibo/styles/pedagogy.css" />
+    <link rel="stylesheet" href="./resources/kibo/styles/lesson.css" />
+    <link rel="stylesheet" href="./resources/kibo/styles/kibo-app.css" />
     <link rel="stylesheet" href="./wizard.css" />
   </head>
   <body>
-    <main class="wizard">
-      <header class="topbar">
-        <div class="hero" style="margin: 0;">
-          <div class="mark">K</div>
-          <div>
-            <h1 data-i18n="title">Capture Course Materials</h1>
-            <p class="subtitle" data-i18n="subtitle">
-              Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your agent.
-            </p>
-          </div>
+    <main class="wizard kb-page">
+      <header class="kb-row kb-split">
+        <div class="wz-brand">
+          <img class="wz-mark wz-mark-light" src="./resources/kibo/kibo/k-pupitre.svg" alt="" width="108" height="112" />
+          <img class="wz-mark wz-mark-dark" src="./resources/kibo/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
+          <span class="kibo-wordmark">Kibo</span>
+          <img class="kibo-bookmark" src="./resources/kibo/kibo/kibo-bookmark.svg" alt="" />
+          <span class="kb-caption">Moodle / LMS</span>
         </div>
-        <div class="topbar-right">
-          <div class="theme-pills" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
-            <button type="button" class="theme-dot-btn" data-set-lang="en" aria-pressed="true">EN</button>
-            <button type="button" class="theme-dot-btn" data-set-lang="fr" aria-pressed="false">FR</button>
+        <div class="kb-row">
+          <div class="kibo-keys" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
+            <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+            <button type="button" data-set-lang="fr" aria-pressed="false">FR</button>
           </div>
         </div>
       </header>
 
-      <section class="card">
-        <h2 data-i18n="step1Title">1. Sign in to your course platform</h2>
-        <p class="hint" style="margin-bottom: 10px;" data-i18n-html="step1Hint">
-          Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.
-        </p>
-        <div class="row">
-          <label class="field grow">
+      <div class="kb-stack">
+        <h1 class="kb-title" data-i18n="title">Capture Course Materials</h1>
+        <p class="kb-lead" data-i18n="subtitle">Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your agent.</p>
+      </div>
+
+      <section class="kb-card">
+        <h2 class="kb-heading" data-i18n="step1Title">1. Sign in to your course platform</h2>
+        <p class="kb-caption" data-i18n-html="step1Hint">Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.</p>
+        <div class="wz-field-row">
+          <label class="kb-field wz-grow">
             <span data-i18n="urlLabel">Moodle / LMS course URL</span>
-            <input id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
+            <input class="kb-input" id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
           </label>
-          <button id="open-login-btn" type="button" class="btn primary align-end" data-i18n="openLoginBtn">Open Login Window</button>
+          <button id="open-login-btn" type="button" class="kb-btn" data-i18n="openLoginBtn">Open Login Window</button>
         </div>
       </section>
 
-      <section class="card">
-        <div class="section-head">
-          <h2 data-i18n="step2Title">2. Detect &amp; pick files to download</h2>
-          <button id="scan-btn" type="button" class="btn secondary small" data-i18n="scanBtn" disabled>Scan Current Page</button>
+      <section class="kb-card">
+        <div class="kb-row kb-split">
+          <h2 class="kb-heading" data-i18n="step2Title">2. Detect &amp; pick files to download</h2>
+          <button id="scan-btn" type="button" class="kb-btn kb-btn-second" data-i18n="scanBtn" disabled>Scan Current Page</button>
         </div>
-        <div id="scan-meta" class="hint" data-i18n-html="scanIdle">Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.</div>
-        <div id="links-wrap" hidden style="margin-top: 12px;">
-          <div class="row" style="align-items: center; margin-bottom: 10px;">
-            <label class="field grow">
+        <div id="scan-meta" class="kb-caption" role="status" data-i18n-html="scanIdle">Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.</div>
+        <div id="links-wrap" class="kb-stack" hidden>
+          <div class="wz-field-row">
+            <label class="kb-field wz-grow">
               <span data-i18n="saveCourseLabel">Save into course folder</span>
-              <select id="course-select"></select>
+              <select class="kb-input" id="course-select"></select>
             </label>
-            <button id="toggle-all-btn" type="button" class="btn secondary small align-end" data-i18n="toggleAllBtn">Toggle all</button>
+            <button id="toggle-all-btn" type="button" class="kb-btn kb-btn-second" data-i18n="toggleAllBtn">Toggle all</button>
           </div>
-          <div id="links-list" class="skills-list" style="max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 10px;"></div>
-          <div class="actions">
-            <button id="download-btn" type="button" class="btn primary" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
+          <div id="links-list" class="wz-files"></div>
+          <div class="kb-row">
+            <button id="download-btn" type="button" class="kb-btn" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
           </div>
         </div>
       </section>
 
-      <div id="error-box" class="error-box" hidden></div>
+      <div id="error-box" class="kibo-error wz-alert" role="alert" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-error" /></svg><span></span></div>
 
-      <section id="done-card" class="card result-card" hidden>
-        <h2 data-i18n="doneTitle">Preprocessing complete</h2>
-        <p id="done-summary"></p>
-        <div class="next-steps">
+      <section id="done-card" class="kb-card" hidden>
+        <h2 class="kb-heading" data-i18n="doneTitle">Preprocessing complete</h2>
+        <div class="kibo-confirm wz-alert"><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-mastered" /></svg><span id="done-summary"></span></div>
+        <div class="kb-stack">
           <strong data-i18n="nextStepsTitle">What to do next</strong>
           <ol data-i18n-html="nextStepsList">
             <li>Open the preprocessed folder below and attach <code>PREPARED-FOR-AI.md</code> (and any PDFs without extracted text) to ChatGPT, Claude, or Gemini.</li>
@@ -74,13 +83,14 @@
             <li>Drop the reply (<code>.json</code>) into Kibo to add the chapter!</li>
           </ol>
         </div>
-        <div class="actions">
-          <button id="open-pre-btn" type="button" class="btn secondary" data-i18n="openPreBtn">Open Preprocessed Folder</button>
-          <button id="close-btn" type="button" class="btn primary" data-i18n="closeBtn">Done</button>
+        <div class="kb-row">
+          <button id="open-pre-btn" type="button" class="kb-btn kb-btn-second" data-i18n="openPreBtn">Open Preprocessed Folder</button>
+          <button id="close-btn" type="button" class="kb-btn" data-i18n="closeBtn">Done</button>
         </div>
       </section>
     </main>
 
+    <script src="./resources/kibo/icons.js"></script>
     <script src="./capture.js"></script>
   </body>
 </html>

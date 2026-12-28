@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img">
+  <title>Recherche dichotomique sur un tableau trié</title>
+  <desc>Huit cases triées d’indices 0 à 7. Les indices 0 à 2 sont éliminés, l’intervalle actif couvre les indices 3 à 7, le milieu se trouve à l’indice 5 et est mis en évidence en cuivre.</desc>
+  <rect width="640" height="200" rx="14" fill="#FFFCF6"/>
+  <rect x="44" y="68" width="66" height="58" rx="8" fill="#F6EDDA" stroke="#76827C" stroke-width="1.25"/>
+  <rect x="114" y="68" width="66" height="58" rx="8" fill="#F6EDDA" stroke="#76827C" stroke-width="1.25"/>
+  <rect x="184" y="68" width="66" height="58" rx="8" fill="#F6EDDA" stroke="#76827C" stroke-width="1.25"/>
+  <rect x="254" y="68" width="66" height="58" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="2"/>
+  <rect x="324" y="68" width="66" height="58" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="2"/>
+  <rect x="394" y="68" width="66" height="58" rx="8" fill="#F8E3D3" stroke="#9B4829" stroke-width="2.5"/>
+  <rect x="464" y="68" width="66" height="58" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="2"/>
+  <rect x="534" y="68" width="66" height="58" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="2"/>
+  <path fill="none" stroke="#9B4829" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M427 42V62M421 56L427 62L433 56"/>
+  <path fill="none" stroke="#175A63" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M287 154V134M281 140L287 134L293 140"/>
+  <path fill="none" stroke="#175A63" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M567 154V134M561 140L567 134L573 140"/>
+  <path fill="none" stroke="#175A63" stroke-width="1.5" stroke-dasharray="4 4" d="M254 166H600"/>
+  <path fill="none" stroke="#76827C" stroke-width="1.5" d="M44 97H250" stroke-opacity="0.35"/>
+</svg>

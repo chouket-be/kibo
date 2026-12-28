@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" role="img">
+  <title>Topologie réseau locale</title>
+  <desc>Trois postes clients reliés à un commutateur central, connecté à un routeur pare-feu qui dessert à la fois un serveur local et une liaison cloud facultative en pointillés.</desc>
+  <rect width="560" height="240" rx="14" fill="#FFFCF6"/>
+  <g fill="none" stroke="#175A63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 58L216 120"/>
+    <path d="M124 120H216"/>
+    <path d="M124 182L216 120"/>
+    <path d="M268 120H328"/>
+    <path d="M380 120L440 168"/>
+  </g>
+  <path fill="none" stroke="#B25841" stroke-width="2" stroke-dasharray="6 4" stroke-linecap="round" d="M380 120L440 72"/>
+  <rect x="44" y="38" width="80" height="40" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="44" y="100" width="80" height="40" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="44" y="162" width="80" height="40" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="216" y="96" width="52" height="48" rx="10" fill="#FFFCF6" stroke="#175A63" stroke-width="2.25"/>
+  <path fill="none" stroke="#175A63" stroke-width="1.5" stroke-linecap="round" d="M228 112H256M228 120H256M228 128H256"/>
+  <polygon points="354,90 384,120 354,150 324,120" fill="#F8E3D3" stroke="#9B4829" stroke-width="2.25"/>
+  <rect x="440" y="144" width="76" height="48" rx="8" fill="#DFECDF" stroke="#26644C" stroke-width="1.75"/>
+  <path fill="none" stroke="#26644C" stroke-width="1.5" stroke-linecap="round" d="M454 162H502M454 174H502"/>
+  <rect x="440" y="48" width="76" height="48" rx="20" fill="#F6EDDA" stroke="#B25841" stroke-width="1.75" stroke-dasharray="5 3"/>
+</svg>

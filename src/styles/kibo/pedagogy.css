@@ -1,0 +1,312 @@
+/* Kibo pedagogy styles: long-form syllabus, KaTeX display styling, callouts,
+   SVG-without-text HTML label contract, highlights, revision sheets and print.
+   Complements lesson.css (kept untouched). Uses only --cq-* tokens. */
+
+.kibo-syllabus {
+  max-width: 68ch;
+  font-family: var(--cq-font-body);
+  font-size: var(--cq-size-reading);
+  line-height: 1.65;
+  color: var(--cq-text);
+  display: grid;
+  gap: var(--cq-space-5);
+  overflow-wrap: anywhere;
+}
+
+.kibo-syllabus :is(h1, h2, h3) {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  line-height: var(--cq-leading-title);
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--cq-text);
+}
+
+.kibo-syllabus h1 { font-size: var(--cq-size-page); }
+.kibo-syllabus h2 { font-size: var(--cq-size-heading); margin-top: var(--cq-space-4); }
+.kibo-syllabus h3 { font-size: 1.25rem; margin-top: var(--cq-space-2); }
+
+.kibo-syllabus :is(p, ul, ol, blockquote) { margin: 0; }
+.kibo-syllabus :is(ul, ol) { padding-left: 1.4rem; display: grid; gap: var(--cq-space-1); }
+
+.kibo-syllabus blockquote {
+  padding: var(--cq-space-3) var(--cq-space-5);
+  border-left: 3px solid var(--cq-line);
+  color: var(--cq-muted);
+  font-style: italic;
+}
+
+.kibo-syllabus table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cq-size-caption);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  border-radius: var(--cq-radius-soft);
+  overflow: hidden;
+}
+
+.kibo-syllabus :is(th, td) {
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+  text-align: left;
+  vertical-align: top;
+}
+
+.kibo-syllabus th {
+  background: var(--cq-well);
+  font-weight: 700;
+}
+
+/* Code and numbered pseudocode blocks. */
+.kibo-code {
+  display: grid;
+  gap: 2px;
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  font-family: var(--cq-font-code);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-x: auto;
+  break-inside: avoid;
+}
+
+.kibo-code-line {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  gap: var(--cq-space-3);
+  padding: 1px var(--cq-space-2);
+  border-radius: var(--cq-radius-control);
+}
+
+.kibo-code-line > .kibo-ln {
+  color: var(--cq-muted);
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+
+.kibo-code-key {
+  background: var(--cq-warning-soft);
+}
+
+/* KaTeX styling only: math engine stays inside Kibo. */
+.kibo-syllabus .katex {
+  font-size: 1.04em;
+}
+
+.kibo-syllabus .katex-display,
+.kibo-eq-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  overflow-x: auto;
+  overflow-y: hidden;
+  break-inside: avoid;
+}
+
+.kibo-eq-tag {
+  margin-left: auto;
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ten pedagogical callout roles: always label + icon + left border, never color alone. */
+.kibo-callout {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-left: 4px solid var(--cq-control);
+  border-radius: 0 var(--cq-radius-soft) var(--cq-radius-soft) 0;
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  break-inside: avoid;
+}
+
+.kibo-callout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cq-text);
+}
+
+.kibo-def { border-left-color: var(--cq-focus); background: var(--cq-selected); color: var(--cq-on-selected); }
+.kibo-def .kibo-callout-label { color: var(--cq-on-selected); }
+.kibo-thm { border-left-color: var(--cq-focus); background: var(--cq-surface); border-top: var(--cq-border-thin) solid var(--cq-hair); border-right: var(--cq-border-thin) solid var(--cq-hair); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
+.kibo-algo { border-left-color: var(--cq-control); background: var(--cq-well); }
+.kibo-ex { border-left-color: var(--cq-success); background: var(--cq-surface); }
+.kibo-intuition { border-left-color: var(--cq-action); background: var(--cq-action-soft); }
+.kibo-intuition .kibo-callout-label { color: var(--cq-action); }
+.kibo-warn { border-left-color: var(--cq-danger); background: var(--cq-danger-soft); }
+.kibo-warn .kibo-callout-label { color: var(--cq-danger); }
+.kibo-exam { border-left-color: var(--cq-warning); background: var(--cq-warning-soft); }
+.kibo-exam .kibo-callout-label { color: var(--cq-warning); }
+.kibo-code-block { border-left-color: var(--cq-control); background: var(--cq-surface); }
+.kibo-note { border-left-color: var(--cq-line); background: var(--cq-well); }
+.kibo-tip { border-left-color: var(--cq-success); background: var(--cq-success-soft); }
+.kibo-tip .kibo-callout-label { color: var(--cq-success); }
+
+/* SVG-without-text + accessible HTML label placement contract. */
+.kibo-figure {
+  display: grid;
+  gap: var(--cq-space-3);
+  margin: var(--cq-space-2) 0;
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  break-inside: avoid;
+}
+
+.kibo-figure-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.kibo-figure-stage {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+  border-radius: var(--cq-radius-soft);
+  overflow: hidden;
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  background: var(--cq-brand-cream);
+}
+
+.kibo-figure-stage > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.kibo-figure-label {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  transform: translate(-50%, var(--ty, 0));
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--cq-brand-night);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kibo-figure-legend {
+  font-size: var(--cq-size-caption);
+  color: var(--cq-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.kibo-figure-source {
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+  text-align: right;
+}
+
+.kibo-figure-zoom {
+  cursor: zoom-in;
+}
+
+/* Highlights, annotations, takeaways and comprehension checks. */
+.kibo-highlight {
+  padding: 1px var(--cq-space-1);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-warning-soft);
+  border-bottom: var(--cq-border-strong) solid var(--cq-warning);
+  color: var(--cq-text);
+}
+
+.kibo-annotation {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border-radius: var(--cq-radius-panel);
+  background: var(--cq-well);
+  font-size: var(--cq-size-caption);
+  color: var(--cq-text);
+}
+
+.kibo-takeaway {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-left: 4px solid var(--cq-success);
+  border-radius: 0 var(--cq-radius-soft) var(--cq-radius-soft) 0;
+  background: var(--cq-success-soft);
+  break-inside: avoid;
+}
+
+.kibo-check {
+  display: grid;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  break-inside: avoid;
+}
+
+.kibo-correction {
+  animation: var(--cq-kibo-reveal, var(--cq-move-open));
+}
+
+.kibo-correction[hidden] {
+  display: none;
+}
+
+/* Visually distinct revision sheet vs full syllabus. */
+.kibo-sheet {
+  max-width: 58ch;
+  display: grid;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-well);
+  border: 1.5px dashed var(--cq-line);
+  font-size: 0.9375rem;
+  line-height: 1.48;
+  break-inside: avoid;
+}
+
+@media print {
+  .kibo-figure-toolbar button,
+  .kibo-figure-zoom {
+    display: none !important;
+  }
+  .kibo-syllabus,
+  .kibo-sheet {
+    max-width: none;
+  }
+  .kibo-figure,
+  .kibo-callout,
+  .kibo-takeaway,
+  .kibo-check,
+  .kibo-code,
+  .kibo-sheet {
+    break-inside: avoid;
+  }
+}

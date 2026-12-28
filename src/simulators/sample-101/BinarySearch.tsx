@@ -46,19 +46,19 @@ export function BinarySearch({ values = VALUES }: { values?: readonly number[] }
   return (
     <Sim title="Binary search" intro="Each comparison with the middle value of a sorted array discards the part that cannot hold the target."
       onReset={() => { setDraft(TARGET); set(0); setAttempt(n => n + 1); }}>
-      <div className="sim-row">
-        <label className="lbl" htmlFor={inputId}>Target</label>
+      <div className="sim-control">
+        <label htmlFor={inputId}>Target</label>
         <input id={inputId} type="number" step="1" value={draft} aria-invalid={!valid} onChange={(e) => setDraft(e.target.value)} />
       </div>
       <div className="sim-scroll">
         <table className="sim-table">
           <caption>Sorted array</caption>
           <tbody>
-            <tr><th scope="row">Index</th>{values.map((_, k) => <td key={k} className="m">{k}</td>)}</tr>
-            <tr><th scope="row">Value</th>{values.map((v, k) => <td key={k} className="m">{v}</td>)}</tr>
+            <tr><th scope="row">Index</th>{values.map((_, k) => <td key={k} className="num">{k}</td>)}</tr>
+            <tr><th scope="row">Value</th>{values.map((v, k) => <td key={k} className="num">{v}</td>)}</tr>
             {valid && <tr><th scope="row">State</th>{values.map((_, k) => {
               const r = role(k);
-              return <td key={k} className={r === 'mid' ? 'hl' : r === 'found' ? 'ok' : r === 'discarded' ? 'muted' : undefined}>{r}</td>;
+              return <td key={k} data-state={r}>{r}</td>;
             })}</tr>}
           </tbody>
         </table>
@@ -77,12 +77,12 @@ export function BinarySearch({ values = VALUES }: { values?: readonly number[] }
               <thead><tr>{['Step', 'low', 'high', 'mid', 'Value at mid', 'Decision'].map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
               <tbody>
                 {steps.map((s, k) => (
-                  <tr key={k} className={k < i ? undefined : 'bs-later'}>
-                    <td className="m">{k + 1}</td><td className="m">{s.low}</td><td className="m">{s.high}</td><td className="m">{s.mid}</td><td className="m">{values[s.mid]}</td>
-                    <td>{explain(values, target, s)}</td>
+                  <tr key={k} className={k < i ? undefined : 'kb-later'}>
+                    <td className="num">{k + 1}</td><td className="num">{s.low}</td><td className="num">{s.high}</td><td className="num">{s.mid}</td><td className="num">{values[s.mid]}</td>
+                    <td className="kb-wide-cell">{explain(values, target, s)}</td>
                   </tr>
                 ))}
-                <tr className={done ? undefined : 'bs-later'}>
+                <tr className={done ? undefined : 'kb-later'}>
                   <th scope="row">Result</th>
                   <td colSpan={5}>{steps.at(-1)?.outcome === 'found' ? `Found at index ${steps.at(-1)!.mid}.` : 'Absent: the interval becomes empty.'}</td>
                 </tr>

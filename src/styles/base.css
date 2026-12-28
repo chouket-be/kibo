@@ -1,0 +1,10 @@
+/* Page defaults, on the Chouket tokens. The components come from the Kibo package. */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body { margin: 0; background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); font-variant-numeric: tabular-nums; overflow-x: hidden; }
+a { color: var(--cq-action); text-underline-offset: 3px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: var(--cq-border-focus) solid var(--cq-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

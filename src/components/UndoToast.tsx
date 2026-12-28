@@ -20,15 +20,15 @@ export function UndoToast({ text, onUndo, onClose }: UndoToastProps) {
   }, [held, failed, onClose]);
   return (
     <div
-      className="undo-toast"
+      className="kb-toast"
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <span>{failed ? t.courseForm.notRestored : text}</span>
+      <span className="kb-toast-text">{failed ? t.courseForm.notRestored : text}</span>
       {!failed && onUndo && (
-        <button type="button" onClick={() => void onUndo().then((done) => (done ? onClose() : setFailed(true)))}>
+        <button type="button" className="kb-link kb-tap" onClick={() => void onUndo().then((done) => (done ? onClose() : setFailed(true)))}>
           {t.sidebar.undoProgress}
         </button>
       )}

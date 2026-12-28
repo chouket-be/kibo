@@ -69,7 +69,7 @@ export default defineConfig({
           if (id.includes('node_modules')) {
             if (/\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
             if (id.includes('/katex/')) return 'vendor-katex';
-            if (id.includes('/lucide-react/') || id.includes('/marked/')) return 'vendor-ui';
+            if (id.includes('/marked/')) return 'vendor-ui';
           }
           if (id.includes('/src/simulators/')) return 'simulators';
           const chapterMatch = /\/src\/data\/([^/]+)\/chapters\/ch(\d+)\.ts/.exec(id);

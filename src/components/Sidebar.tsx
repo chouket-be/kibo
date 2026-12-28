@@ -1,22 +1,6 @@
 import { useRef, useState } from 'react';
-import {
-  BookOpen,
-  Calendar,
-  Cloud,
-  CloudOff,
-  Download,
-  Home,
-  Layers,
-  Monitor,
-  Moon,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  Sun,
-  Type,
-  Upload,
-} from 'lucide-react';
 import { ConfirmDialog } from './ConfirmDialog';
+import { Glyph } from './Kibo';
 import { KiboMark } from './KiboMark';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -96,164 +80,116 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
   const themeLabel = t.themes[state.theme];
 
-  const ThemeIcon = state.theme === 'dark' ? Moon : state.theme === 'light' ? Sun : Monitor;
+  const current = (active: boolean) => (active ? ('page' as const) : undefined);
+  const syncText = syncStatus === 'synced' ? t.sidebar.synced : syncStatus === 'syncing' ? t.sidebar.syncing : t.sidebar.localOnly;
 
   return (
     <>
-      {open && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-      <aside className={`sidebar ${open ? 'open' : ''}`} data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
-        <div className="sidebar-head">
-          <a href="#/" className="brand" onClick={onCloseMobile}>
-            <KiboMark height={22} label="" />
-            <span>{termConfig.appName}</span>
-          </a>
-          <span className="mono muted" style={{ fontSize: '0.7rem' }}>
-            {termConfig.termBadge}
-          </span>
-        </div>
+      {open && <div className="kb-scrim" onClick={onCloseMobile} />}
+      <aside className="kibo-sidebar" data-open={open} data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
+        <a href="#/" className="kibo-brand" style={{ textDecoration: 'none' }} onClick={onCloseMobile}>
+          <KiboMark height={26} label="" />
+          <span className="kibo-wordmark">{termConfig.appName}</span>
+          <img className="kibo-bookmark" src="./kibo/kibo-bookmark.svg" alt="" />
+        </a>
 
-        <button type="button" className="sidebar-search-btn" onClick={onOpenSearch}>
-          <Search size={14} />
-          <span>{t.sidebar.searchEverything}</span>
-          <kbd>⌘K</kbd>
-        </button>
-
-        <div className="sidebar-scroll">
-          <div className="sidebar-section-label">{t.sidebar.workspace}</div>
-          <a
-            href="#/"
-            className={`nav-item ${route.name === 'hub' ? 'active' : ''}`}
-            onClick={onCloseMobile}
-          >
-            <Home size={15} />
+        <nav className="kibo-nav" onClick={(e) => (e.target as HTMLElement).closest('a') && onCloseMobile()}>
+          <a href="#/" className="kibo-nav-item" aria-current={current(route.name === 'hub')}>
+            <Glyph name="resume" />
             <span>{t.common.today}</span>
           </a>
-          <a
-            href="#/review"
-            className={`nav-item ${route.name === 'review' ? 'active' : ''}`}
-            onClick={onCloseMobile}
-          >
-            <Layers size={15} />
-            <span>{t.chapter.needsReview}</span>
-            {dueTotal > 0 && <span className="nav-pill">{dueTotal}</span>}
-          </a>
-          <a
-            href="#/errors"
-            className={`nav-item ${route.name === 'errors' ? 'active' : ''}`}
-            onClick={onCloseMobile}
-          >
-            <RotateCcw size={15} />
-            <span>{t.sidebar.errorNotebook}</span>
-            {errorsCount > 0 && <span className="nav-pill">{errorsCount}</span>}
-          </a>
-          <a
-            href="#/schedule"
-            className={`nav-item ${route.name === 'schedule' ? 'active' : ''}`}
-            onClick={onCloseMobile}
-          >
-            <Calendar size={15} />
+          <a href="#/schedule" className="kibo-nav-item" aria-current={current(route.name === 'schedule')}>
+            <Glyph name="planning" />
             <span>{t.common.schedule}</span>
             {blocusDayNum && (
-              <span className="nav-meta">{fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 })}</span>
+              <span className="kibo-nav-note">{fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 })}</span>
             )}
           </a>
-          <a
-            href="#/import"
-            className={`nav-item ${route.name === 'import' ? 'active' : ''}`}
-            onClick={onCloseMobile}
-          >
-            <Upload size={15} />
+          <a href="#/review" className="kibo-nav-item" aria-current={current(route.name === 'review')}>
+            <Glyph name="review" />
+            <span>{t.chapter.needsReview}</span>
+            {dueTotal > 0 && <span className="kibo-nav-count">{dueTotal}</span>}
+          </a>
+          <a href="#/errors" className="kibo-nav-item" aria-current={current(route.name === 'errors')}>
+            <Glyph name="revisit" />
+            <span>{t.sidebar.errorNotebook}</span>
+            {errorsCount > 0 && <span className="kibo-nav-count">{errorsCount}</span>}
+          </a>
+          <a href="#/import" className="kibo-nav-item" aria-current={current(route.name === 'import')}>
+            <Glyph name="assistant" />
             <span>{t.sidebar.importAgents}</span>
           </a>
 
-          <div className="sidebar-section-label" style={{ marginTop: 10 }}>
-            {t.sidebar.courses}
-          </div>
-          {courses.map((course) => {
-            const isActive = activeCourseId === course.id;
-            return (
-              <a
-                key={course.id}
-                href={routeToHash({ name: 'course', courseId: course.id })}
-                data-course={course.id}
-                className={`nav-item ${isActive && route.name === 'course' ? 'active' : ''}`}
-                onClick={onCloseMobile}
-              >
-                <span className="course-dot" style={{ background: course.colorVar }} />
-                <span>{course.shortTitle || course.code}</span>
-              </a>
-            );
-          })}
+          <div className="kb-nav-label">{t.sidebar.courses}</div>
+          {courses.map((course) => (
+            <a
+              key={course.id}
+              href={routeToHash({ name: 'course', courseId: course.id })}
+              data-course={course.id}
+              className="kibo-nav-item"
+              aria-current={current(activeCourseId === course.id && route.name === 'course')}
+            >
+              <span className="kb-dot" style={{ background: course.colorVar }} />
+              <span className="kb-nav-text">{course.shortTitle || course.code}</span>
+            </a>
+          ))}
 
           {activeCourse && !(route.name === 'chapter' && route.tab === 'study') && (
             <>
-              <div className="sidebar-section-label" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between' }}>
-                <span>{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</span>
-                {activeCourse.chapters.length > 0 && (
-                  <span className="mono" style={{ fontWeight: 400 }}>
-                    {activeCourse.chapters.length}/{activeCourse.plannedChapters.length}
-                  </span>
-                )}
-              </div>
+              <div className="kb-nav-label">{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</div>
               {activeCourse.plannedChapters.map((pc) => {
                 const authored = activeCourse.chapters.find((ch) => ch.id === pc.id);
-                const isCurrent = route.name === 'chapter' && route.courseId === activeCourse.id && route.chapterId === pc.id;
-                if (authored) {
-                  const st = getChapterStats(authored);
+                if (!authored)
                   return (
-                    <a
-                      key={pc.id}
-                      href={routeToHash({ name: 'chapter', courseId: activeCourse.id, chapterId: pc.id, tab: 'study' })}
-                      className={`chapter-nav-item ${isCurrent ? 'active' : ''}`}
-                      onClick={onCloseMobile}
-                    >
-                      <span className="chapter-nav-num">{String(pc.num).padStart(2, '0')}</span>
-                      <span className="chapter-nav-title">{pc.title}</span>
-                      <span className="chapter-nav-right">{st.pct}%</span>
-                    </a>
+                    <span key={pc.id} className="kibo-nav-item" aria-disabled="true" title={pc.selfStudy ? undefined : t.sidebar.queuedTooltip}>
+                      <span className="kb-num">{pc.num}</span>
+                      <span className="kb-nav-text">{pc.title}</span>
+                      {!pc.selfStudy && <span className="kibo-nav-note">{t.common.queued}</span>}
+                    </span>
                   );
-                }
                 return (
-                  <div key={pc.id} className="chapter-nav-item planned" title={pc.selfStudy ? undefined : t.sidebar.queuedTooltip}>
-                    <span className="chapter-nav-num">{String(pc.num).padStart(2, '0')}</span>
-                    <span className="chapter-nav-title">{pc.title}</span>
-                    {!pc.selfStudy && <span className="chapter-nav-right">{t.common.queued}</span>}
-                  </div>
+                  <a
+                    key={pc.id}
+                    href={routeToHash({ name: 'chapter', courseId: activeCourse.id, chapterId: pc.id, tab: 'study' })}
+                    className="kibo-nav-item"
+                    aria-current={current(route.name === 'chapter' && route.chapterId === pc.id)}
+                  >
+                    <span className="kb-num">{pc.num}</span>
+                    <span className="kb-nav-text">{pc.title}</span>
+                    <span className="kibo-nav-note">{getChapterStats(authored).pct}%</span>
+                  </a>
                 );
               })}
-
               {activeCourse.chapters.length > 0 && (
-                <>
-              <div className="sidebar-section-label" style={{ marginTop: 10 }}>
-                {t.sidebar.courseTools}
-              </div>
-              <a
-                href={routeToHash({ name: 'course-exam', courseId: activeCourse.id })}
-                className={`nav-item ${route.name === 'course-exam' ? 'active' : ''}`}
-                onClick={onCloseMobile}
-              >
-                <BookOpen size={14} />
-                <span>{t.sidebar.mockExam}</span>
-              </a>
-                </>
+                <a
+                  href={routeToHash({ name: 'course-exam', courseId: activeCourse.id })}
+                  className="kibo-nav-item"
+                  aria-current={current(route.name === 'course-exam')}
+                >
+                  <Glyph name="mock-exam" />
+                  <span>{t.sidebar.mockExam}</span>
+                </a>
               )}
             </>
           )}
-        </div>
+        </nav>
 
-        <div className="sidebar-foot" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+        <div className="kb-sidebar-foot">
           {undoProgressImport && (
-            <div role="status" style={{ fontSize: '0.82rem' }}>
-              <div>{t.sidebar.progressReplaced}</div>
-              <button type="button" className="icon-btn" onClick={undoProgressImport}>
-                <RotateCcw size={15} />
-                <span>{t.sidebar.undoProgress}</span>
+            <div role="status" className="kb-row kb-caption">
+              <span>{t.sidebar.progressReplaced}</span>
+              <button type="button" className="kb-link" onClick={undoProgressImport}>
+                {t.sidebar.undoProgress}
               </button>
             </div>
           )}
+          <button type="button" className="kibo-nav-item" onClick={onOpenSearch}>
+            <span>{t.common.search}</span>
+            <kbd className="kibo-nav-note">⌘K</kbd>
+          </button>
           <button
             type="button"
-            className={`sync-pill sync-${syncStatus}`}
+            className="kibo-nav-item"
             onClick={() => void syncNow()}
             title={
               syncStatus === 'synced'
@@ -263,71 +199,30 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                   : t.sidebar.localOnlyTitle
             }
           >
-            {syncStatus === 'syncing' ? (
-              <RefreshCw size={12} className="spin" />
-            ) : syncStatus === 'synced' ? (
-              <Cloud size={12} />
-            ) : (
-              <CloudOff size={12} />
-            )}
-            <span>
-              {syncStatus === 'synced' ? t.sidebar.synced : syncStatus === 'syncing' ? t.sidebar.syncing : t.sidebar.localOnly}
-            </span>
+            <span>{syncText}</span>
           </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={cycleTheme}
-              title={fmt(t.sidebar.themeTitle, { theme: themeLabel })}
-              aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}
-            >
-              <ThemeIcon size={15} />
-              <span>{themeLabel}</span>
+          <details>
+            <summary className="kibo-nav-item">{t.sidebar.settings}</summary>
+            <button type="button" className="kibo-nav-item" onClick={cycleTheme} aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}>
+              <span>{t.sidebar.theme}</span>
+              <span className="kibo-nav-note">{themeLabel}</span>
             </button>
-
-            <div style={{ display: 'flex', gap: 2 }}>
-              <button
-                type="button"
-                className="icon-btn mono"
-                onClick={() => setLang(lang === 'en' ? 'fr' : 'en')}
-                title={t.common.language}
-                aria-label={`${t.common.language}: ${lang.toUpperCase()}`}
-                style={{ fontSize: '0.72rem', fontWeight: 600 }}
-              >
-                {lang === 'en' ? 'EN' : 'FR'}
-              </button>
-              <button
-                type="button"
-                className={`icon-btn ${state.readingFont === 'serif' ? 'active' : ''}`}
-                onClick={toggleReadingFont}
-                title={fmt(t.sidebar.bodyFontTitle, { font: state.readingFont })}
-                aria-label={t.sidebar.toggleFontAria}
-              >
-                <Type size={15} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={handleExport}
-                title={t.sidebar.exportTitle}
-                aria-label={t.sidebar.exportAria}
-              >
-                <Download size={15} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => fileRef.current?.click()}
-                title={t.sidebar.importTitle}
-                aria-label={t.sidebar.importAria}
-              >
-                <Upload size={15} />
-              </button>
-              <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
-            </div>
-          </div>
+            <button type="button" className="kibo-nav-item" onClick={() => setLang(lang === 'en' ? 'fr' : 'en')}>
+              <span>{t.common.language}</span>
+              <span className="kibo-nav-note">{lang.toUpperCase()}</span>
+            </button>
+            <button type="button" className="kibo-nav-item" onClick={toggleReadingFont} aria-label={t.sidebar.toggleFontAria}>
+              <span>{t.readingMenu.font}</span>
+              <span className="kibo-nav-note">{state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans}</span>
+            </button>
+            <button type="button" className="kibo-nav-item" onClick={handleExport}>
+              {t.sidebar.exportAria}
+            </button>
+            <button type="button" className="kibo-nav-item" onClick={() => fileRef.current?.click()}>
+              {t.sidebar.importAria}
+            </button>
+            <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
+          </details>
         </div>
       </aside>
       {pendingProgress !== null && (

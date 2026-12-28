@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, ScrollText } from 'lucide-react';
 import { FlashcardDeck } from '../components/FlashcardDeck';
+import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { getSimulator, simulatorsFor } from '../simulators/registry';
@@ -21,10 +21,17 @@ interface ChapterViewProps {
   chapter: Chapter;
   tab: ChapterTab;
   section?: string;
+  /** The formula sheet opens from the header of the app. */
   onOpenFormula: () => void;
 }
 
-export function ChapterView({ course, chapter, tab, section, onOpenFormula }: ChapterViewProps) {
+/** Brings the current tab into its scrolling row, without moving the page. */
+const showTab = (tab: HTMLElement | null) => {
+  const row = tab?.parentElement;
+  if (row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+};
+
+export function ChapterView({ course, chapter, tab, section }: ChapterViewProps) {
   const { t } = useI18n();
   const {
     state,
@@ -60,20 +67,21 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
   const profSims = profSimsFor(course.id, chapter.id);
   const labs = labsFor(course.id, chapter.id);
 
-  const tabs: { id: ChapterTab; label: string; count?: number; show: boolean }[] = [
-    { id: 'study', label: t.chapter.tabStudy, count: chapter.sections.length, show: true },
-    { id: 'flashcards', label: t.chapter.tabFlashcards, count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
-    { id: 'quiz', label: t.chapter.tabQuiz, count: chapter.quiz.length, show: chapter.quiz.length > 0 },
-    { id: 'exercises', label: t.chapter.tabExercises, count: chapter.exercises.length, show: chapter.exercises.length > 0 },
+  const tabs: { id: ChapterTab; label: string; glyph: GlyphName; count?: number; show: boolean }[] = [
+    { id: 'study', glyph: 'syllabus', label: t.chapter.tabStudy, count: chapter.sections.length, show: true },
+    { id: 'flashcards', glyph: 'flashcards', label: t.chapter.tabFlashcards, count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
+    { id: 'quiz', glyph: 'quiz', label: t.chapter.tabQuiz, count: chapter.quiz.length, show: chapter.quiz.length > 0 },
+    { id: 'exercises', glyph: 'exercises', label: t.chapter.tabExercises, count: chapter.exercises.length, show: chapter.exercises.length > 0 },
     {
       id: 'sims',
+      glyph: 'simulator',
       label: t.chapter.tabSims,
       count: sims.length + profSims.length,
       show: sims.length + profSims.length > 0,
     },
-    { id: 'labs', label: t.chapter.tabLabs, count: labs.length, show: labs.length > 0 },
-    { id: 'glossary', label: t.chapter.tabGlossary, count: chapter.glossary.length, show: chapter.glossary.length > 0 },
-    { id: 'notes', label: t.chapter.tabNotes, count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
+    { id: 'labs', glyph: 'lab', label: t.chapter.tabLabs, count: labs.length, show: labs.length > 0 },
+    { id: 'glossary', glyph: 'glossary', label: t.chapter.tabGlossary, count: chapter.glossary.length, show: chapter.glossary.length > 0 },
+    { id: 'notes', glyph: 'notes', label: t.chapter.tabNotes, count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
   ];
 
   const deckCards = useMemo(
@@ -88,50 +96,39 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
   );
 
   return (
-    <div data-course={course.id}>
-      <header className="chapter-header">
-        <span className="kibo-bookmark" aria-hidden="true" />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-          <span className="course-code-pill">
-            {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
-          </span>
-          {chapter.estimatedMinutes && (
-            <span className="muted mono" style={{ fontSize: '0.78rem' }}>
-              {fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}
+    <>
+      <PageHeader
+        title={chapter.title}
+        lead={
+          <>
+            {chapter.summary}
+            <span className="kb-meta kb-caption">
+              {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
+              {chapter.estimatedMinutes ? ` · ${fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}` : ''}
+              {` · ${fmt(t.chapter.progressPct, { pct: stats.pct })}`}
             </span>
-          )}
-          <span className="muted">{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
-          {course.formulaSheetMarkdown && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ marginLeft: 'auto' }}
-              onClick={onOpenFormula}
-            >
-              <ScrollText size={13} />
-              {t.common.formulaSheetKey}
-            </button>
-          )}
-        </div>
-        <h1 className="page-title">{chapter.title}</h1>
-        <p className="page-lead">{chapter.summary}</p>
-      </header>
-
-      <nav className="chapter-tabs" aria-label={t.chapter.chapterSectionsAria}>
-        {tabs
-          .filter((t) => t.show)
-          .map((t) => (
-            <a
-              key={t.id}
-              href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
-              className={`chapter-tab ${tab === t.id ? 'active' : ''}`}
-              aria-current={tab === t.id ? 'page' : undefined}
-            >
-              <span>{t.label}</span>
-              {t.count !== undefined && <span className="tab-count">{t.count}</span>}
-            </a>
-          ))}
-      </nav>
+          </>
+        }
+        tabs={
+          <nav className="kibo-tabs" aria-label={t.chapter.chapterSectionsAria}>
+            {tabs
+              .filter((t) => t.show)
+              .map((t) => (
+                <a
+                  key={t.id}
+                  href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
+                  className="kibo-tab"
+                  ref={tab === t.id ? showTab : undefined}
+                  aria-current={tab === t.id ? 'page' : undefined}
+                >
+                  <Glyph name={t.glyph} />
+                  <span>{t.label}</span>
+                  {t.count !== undefined && <span className="kb-num kb-caption">{t.count}</span>}
+                </a>
+              ))}
+          </nav>
+        }
+      />
 
       {tab === 'study' && (
         <StudyTab
@@ -173,16 +170,16 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
       )}
 
       {tab === 'sims' && (
-        <div>
+        <div className="kb-stack">
           {sims.length + profSims.length > 1 && (
             <div className="sim-row">
               {sims.map((s) => (
-                <button key={s.id} type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' })}>
+                <button key={s.id} type="button" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' })}>
                   {s.title}
                 </button>
               ))}
               {profSims.length > 0 && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById('prof-sims')?.scrollIntoView({ behavior: 'smooth' })}>
+                <button type="button" onClick={() => document.getElementById('prof-sims')?.scrollIntoView({ behavior: 'smooth' })}>
                   {fmt(t.chapter.profSimsBtn, { n: profSims.length })}
                 </button>
               )}
@@ -196,7 +193,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
       {tab === 'labs' && labs.length > 0 && <LabsTab key={`${course.id}:${chapter.id}`} labs={labs} />}
 
       {tab === 'glossary' && <GlossaryTab key={`${course.id}:${chapter.id}`} items={chapter.glossary} />}
-    </div>
+    </>
   );
 }
 
@@ -216,29 +213,47 @@ function ChapterDocuments({ chapter, pdf, onPdf }: {
   }, [pdf]);
 
   return (
-    <details className="chapter-documents">
+    <details className="kb-disclosure">
       <summary>{t.chapter.originalDocuments}</summary>
-      {chapter.sources.map((source, i) => {
-        const link = sourceLink(source);
-        return link ? <a key={i} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i}>{source}</p>;
-      })}
-      <p className="muted">{t.chapter.localPdf}</p>
-      {pdf ? (
-        <>
-          <a href={url} target="_blank" rel="noopener noreferrer">{pdf.name}</a>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPdf(null)}>{t.chapter.removePdf}</button>
-        </>
-      ) : (
-        <>
-          <input ref={picker} type="file" hidden accept="application/pdf" onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file?.type === 'application/pdf') onPdf(file);
-          }} />
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => picker.current?.click()}>{t.chapter.attachPdf}</button>
-        </>
-      )}
+      <div className="kb-stack">
+        {chapter.sources.map((source, i) => {
+          const link = sourceLink(source);
+          return link ? <a key={i} className="kb-link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i} className="kb-lead">{source}</p>;
+        })}
+        <p className="kb-lead kb-caption">{t.chapter.localPdf}</p>
+        {pdf ? (
+          <div className="kb-row">
+            <a className="kb-link" href={url} target="_blank" rel="noopener noreferrer">{pdf.name}</a>
+            <button type="button" className="kb-btn kb-btn-second" onClick={() => onPdf(null)}>{t.chapter.removePdf}</button>
+          </div>
+        ) : (
+          <div>
+            <input ref={picker} type="file" hidden accept="application/pdf" onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file?.type === 'application/pdf') onPdf(file);
+            }} />
+            <button type="button" className="kb-btn kb-btn-second" onClick={() => picker.current?.click()}>{t.chapter.attachPdf}</button>
+          </div>
+        )}
+      </div>
     </details>
   );
+}
+
+/**
+ * Runs once the page has its final height: the header of the app is filled just after the view,
+ * and a reading font that loads late moves the text. Returns the cancel function.
+ */
+function afterLayout(run: () => void) {
+  let live = true;
+  const frame = requestAnimationFrame(() => {
+    void document.body.offsetHeight; // starts the font loads that this layout needs
+    void document.fonts.ready.then(() => live && run());
+  });
+  return () => {
+    live = false;
+    cancelAnimationFrame(frame);
+  };
 }
 
 /* ---------- Study Tab ---------- */
@@ -287,10 +302,9 @@ function StudyTab({
   // Explicit links (including notes) win over the saved position.
   useEffect(() => {
     const i = chapter.sections.findIndex((s) => s.id === section);
-    if (i >= 0) {
-      setCurrent(i);
-      document.getElementById(`sec-${section}`)?.scrollIntoView();
-    }
+    if (i < 0) return;
+    setCurrent(i);
+    return afterLayout(() => document.getElementById(`sec-${section}`)?.scrollIntoView());
   }, [chapter, section]);
 
   useEffect(() => {
@@ -301,8 +315,7 @@ function StudyTab({
   // Restore only on entry or a change of mode, never while the student scrolls.
   useEffect(() => {
     if (stepped || !top.current) return;
-    const sections = Array.from(top.current.querySelectorAll<HTMLElement>('.study-section'));
-    if (current > 0) sections[current]?.scrollIntoView();
+    const sections = Array.from(top.current.querySelectorAll<HTMLElement>('.kb-section'));
     const observer = new IntersectionObserver(() => {
       const first = sections.findIndex((node) => node.getBoundingClientRect().bottom > 100);
       const visible = first < 0 ? sections.length - 1 : first;
@@ -312,8 +325,15 @@ function StudyTab({
       const hash = routeToHash(route);
       if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
     }, { rootMargin: '-100px 0px 0px' });
-    sections.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
+    // The observer starts after the move, so it never records the position before it.
+    const cancel = afterLayout(() => {
+      if (current > 0) sections[current]?.scrollIntoView();
+      sections.forEach((node) => observer.observe(node));
+    });
+    return () => {
+      cancel();
+      observer.disconnect();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter, course.id, stepped]);
 
@@ -340,12 +360,12 @@ function StudyTab({
   const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
   return (
-    <div className="study-grid">
-      <div ref={top} className="study-main">
+    <div className="kb-study">
+      <div ref={top} className="kb-study-main">
         {chapter.sections.length > 0 && (
-          <nav className="step-bar" aria-label={t.chapter.sectionsAria}>
+          <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
             <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReading({ stepped: !stepped })}>
+            <button type="button" className="kb-link kb-touch" onClick={() => setReading({ stepped: !stepped })}>
               {stepped ? t.chapter.continuous : t.chapter.stepped}
             </button>
           </nav>
@@ -354,23 +374,18 @@ function StudyTab({
         {shown.map((sec, i) => {
           const read = isRead(sec.id);
           return (
-            <section key={sec.id} id={`sec-${sec.id}`} className="study-section">
-              <p className="section-position muted">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
-              <div className="study-section-head">
-                <h2>{sec.title}</h2>
-                {read && (
-                  <span className="status-tag ok">
-                    <Check size={12} style={{ marginRight: 4 }} />
-                    {t.chapter.read}
-                  </span>
-                )}
+            <section key={sec.id} id={`sec-${sec.id}`} className="kb-section">
+              <p className="kb-lead kb-caption">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
+              <div className="kb-row kb-split">
+                <h2 className="kb-heading">{sec.title}</h2>
+                {read && <Chip tone="ok" icon="read">{t.chapter.read}</Chip>}
               </div>
 
               <HighlightArea courseId={course.id} chapterId={chapter.id} sectionId={sec.id}>
-                <RichContent markdown={sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
+                <RichContent className="kb-lesson-text" markdown={sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
 
                 {sec.keyPoints && sec.keyPoints.length > 0 && (
-                  <details className="keypoints-box" open>
+                  <details className="kibo-takeaway kb-takeaway" open>
                     <summary>{t.chapter.keyTakeaways}</summary>
                     <ul>
                       {sec.keyPoints.map((kp, i) => (
@@ -381,13 +396,13 @@ function StudyTab({
                 )}
               </HighlightArea>
 
-              {sec.simulatorIds?.map((id) => <div key={id} className="lesson-sim">{getSimulator(id)?.render()}</div>)}
+              {sec.simulatorIds?.map((id) => <div key={id}>{getSimulator(id)?.render()}</div>)}
               {sec.exerciseIds?.map((id) => {
                 const ex = chapter.exercises.find((e) => e.id === id);
                 if (!ex) return null;
                 const key = exerciseKey(course.id, chapter.id, id);
                 return (
-                  <details key={id} className="lesson-practice">
+                  <details key={id} className="kb-disclosure kb-practice">
                     <summary>{t.chapter.tabExercises} · {ex.title}</summary>
                     <ExerciseCard ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
                       onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
@@ -396,21 +411,20 @@ function StudyTab({
               })}
               <QuickQuestion course={course} chapter={chapter} sectionId={sec.id} />
 
-              <div className="section-foot">
+              <div className="kb-row kb-split kb-section-foot">
                 {stepped ? (
                   <>
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={current === 0} onClick={() => goTo(current - 1)}>
-                      <ChevronLeft size={14} />
+                    <button type="button" className="kb-btn kb-btn-second" disabled={current === 0} onClick={() => goTo(current - 1)}>
                       {t.common.previous}
                     </button>
                     {read && (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}>
+                      <button type="button" className="kb-link kb-touch" onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}>
                         {t.chapter.markUnread}
                       </button>
                     )}
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="kb-btn"
                       disabled={read && current === last}
                       onClick={() => {
                         if (!read) toggleSectionRead(course.id, chapter.id, sec.id);
@@ -418,16 +432,14 @@ function StudyTab({
                       }}
                     >
                       {current === last ? (read ? t.chapter.chapterRead : t.chapter.finishChapter) : read ? t.chapter.nextSection : t.chapter.readNextSection}
-                      {current < last && <ChevronRight size={14} />}
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
-                    className={`btn btn-sm ${read ? 'btn-secondary' : 'btn-ok'}`}
+                    className={read ? 'kb-btn kb-btn-second' : 'kb-btn'}
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
-                    <Check size={14} />
                     {read ? t.chapter.markUnread : t.chapter.markRead}
                   </button>
                 )}
@@ -437,22 +449,20 @@ function StudyTab({
         })}
 
         {(!stepped || chapter.sections.length === 0 || current === last) && (
-          <div className="chapter-pager">
+          <div className="kb-row kb-split kb-pager">
             {prevChapter ? (
-              <a href={chapterHref(prevChapter.id)} className="btn btn-secondary btn-sm">
-                <ChevronLeft size={14} />
-                {String(prevChapter.num).padStart(2, '0')}. {prevChapter.title}
+              <a href={chapterHref(prevChapter.id)} className="kb-link kb-touch">
+                {t.common.previous} : {String(prevChapter.num).padStart(2, '0')}. {prevChapter.title}
               </a>
             ) : (
               <span />
             )}
             {nextChapter ? (
-              <a href={chapterHref(nextChapter.id)} className="btn btn-secondary btn-sm">
-                {String(nextChapter.num).padStart(2, '0')}. {nextChapter.title}
-                <ChevronRight size={14} />
+              <a href={chapterHref(nextChapter.id)} className="kb-btn kb-btn-second">
+                {t.common.next} : {String(nextChapter.num).padStart(2, '0')}. {nextChapter.title}
               </a>
             ) : (
-              <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary btn-sm">
+              <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-btn kb-btn-second">
                 {t.chapter.backToSyllabus}
               </a>
             )}
@@ -460,46 +470,51 @@ function StudyTab({
         )}
       </div>
 
-      <aside className="study-toc" aria-label={t.chapter.onThisPage}>
-        <h2 className="study-toc-title">{t.chapter.inChapter}</h2>
+      <aside className="kb-toc" aria-label={t.chapter.onThisPage}>
+        <h2 className="kb-nav-label">{t.chapter.inChapter}</h2>
         {chapter.sections.map((sec, i) => (
           <a
             key={sec.id}
             href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: sec.id })}
-            className={`${isRead(sec.id) ? 'read' : ''} ${i === current ? 'current' : ''}`}
+            className="kibo-nav-item"
             aria-current={i === current ? 'location' : undefined}
             onClick={(e) => {
               e.preventDefault();
               goTo(i);
             }}
           >
-            <span style={{ flex: 1 }}>{i + 1}. {sec.title}</span>
-            {isRead(sec.id) && <Check size={12} />}
+            <span className="kb-nav-text">{i + 1}. {sec.title}</span>
+            {isRead(sec.id) && <span className="kibo-nav-note"><Chip tone="ok" icon="read">{t.chapter.read}</Chip></span>}
           </a>
         ))}
-        <details className="revision-sheet">
+        <details className="kb-disclosure">
           <summary>{t.chapter.revisionSheet}</summary>
-          <p>{chapter.summary}</p>
-          {chapter.sections.map((sec) => sec.keyPoints?.length ? (
-            <div key={sec.id}>
-              <strong>{sec.title}</strong>
-              <ul>{sec.keyPoints.map((point, i) => <li key={i}><RichInline text={point} /></li>)}</ul>
-            </div>
-          ) : null)}
+          <div className="kibo-sheet">
+            <p className="kb-plain">{chapter.summary}</p>
+            {chapter.sections.map((sec) => sec.keyPoints?.length ? (
+              <div key={sec.id}>
+                <strong>{sec.title}</strong>
+                <ul>{sec.keyPoints.map((point, i) => <li key={i}><RichInline text={point} /></li>)}</ul>
+              </div>
+            ) : null)}
+          </div>
         </details>
         {documents}
-        <h2 className="study-toc-title">{t.course.syllabus}</h2>
+        <h2 className="kb-nav-label">{t.course.syllabus}</h2>
         {course.chapters.map((ch) => (
-          <a key={ch.id} href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
-            <span className="mono">{String(ch.num).padStart(2, '0')}</span> {ch.title}
+          <a key={ch.id} className="kibo-nav-item" href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
+            <span className="kb-num">{String(ch.num).padStart(2, '0')}</span>
+            <span className="kb-nav-text">{ch.title}</span>
           </a>
         ))}
-        <details className="practice-links">
+        <details className="kb-disclosure">
           <summary>{t.chapter.nextPractice}</summary>
-          {chapter.flashcards.length > 0 && <a href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
-          {chapter.quiz.length > 0 && <a href={chapterHref(chapter.id, 'quiz')}>{t.chapter.tabQuiz}</a>}
-          <a href="#/review">{t.app.dailyReview}</a>
-          <a href={routeToHash({ name: 'course-exam', courseId: course.id })}>{t.course.mockExam}</a>
+          <div className="kb-stack">
+            {chapter.flashcards.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
+            {chapter.quiz.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'quiz')}>{t.chapter.tabQuiz}</a>}
+            <a className="kb-link kb-touch" href="#/review">{t.app.dailyReview}</a>
+            <a className="kb-link kb-touch" href={routeToHash({ name: 'course-exam', courseId: course.id })}>{t.course.mockExam}</a>
+          </div>
         </details>
       </aside>
     </div>
@@ -517,7 +532,7 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
   });
   if (!questions.length) return null;
   return (
-    <details className="quick-question lesson-practice">
+    <details className="kibo-check kb-practice kb-quick">
       <summary>{t.chapter.checkUnderstanding}</summary>
       {questions.map((question) => (
         <QuizCard
@@ -556,35 +571,27 @@ function QuizTab({
 
   const correctCount = chapter.quiz.filter((q) => quizResults[quizKey(course.id, chapter.id, q.id)]?.correct).length;
 
+  const filters = [
+    ['all', fmt(t.chapter.filterAll, { n: chapter.quiz.length })],
+    ['missed', t.chapter.filterMissed],
+    ['unanswered', t.chapter.filterUnanswered],
+  ] as const;
+
   return (
-    <div className="quiz-list">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div className="filter-pills">
-          <button type="button" className={`filter-pill ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
-            {fmt(t.chapter.filterAll, { n: chapter.quiz.length })}
-          </button>
-          <button
-            type="button"
-            className={`filter-pill ${filter === 'missed' ? 'active' : ''}`}
-            onClick={() => setFilter('missed')}
-          >
-            {t.chapter.filterMissed}
-          </button>
-          <button
-            type="button"
-            className={`filter-pill ${filter === 'unanswered' ? 'active' : ''}`}
-            onClick={() => setFilter('unanswered')}
-          >
-            {t.chapter.filterUnanswered}
-          </button>
+    <div className="kb-stack kb-narrow">
+      <div className="kb-row kb-split">
+        <div className="kibo-keys">
+          {filters.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              {label}
+            </button>
+          ))}
         </div>
-        <span className="mono muted" style={{ fontSize: '0.82rem' }}>
-          {fmt(t.chapter.correctOf, { ok: correctCount, total: chapter.quiz.length })}
-        </span>
+        <span className="kb-num kb-caption">{fmt(t.chapter.correctOf, { ok: correctCount, total: chapter.quiz.length })}</span>
       </div>
 
       {items.length === 0 ? (
-        <div className="empty-state">{t.chapter.noQuizMatch}</div>
+        <div className="kibo-empty">{t.chapter.noQuizMatch}</div>
       ) : (
         items.map((q) => (
           <QuizCard
@@ -644,19 +651,26 @@ export function QuizCard({
     onGrade(ok);
   };
 
-  const cardStatus = submitted ? (localOk ? 'is-correct' : 'is-wrong') : '';
+  /** How a proposed answer reads once the question is checked. */
+  const verdict = (right: boolean, chosen: boolean) => (!submitted ? undefined : right ? 'right' : chosen ? 'miss' : undefined);
+  const verdictChip = (state?: 'right' | 'miss') =>
+    state === 'right' ? (
+      <Chip tone="ok" icon="corrected">{t.chapter.answerRight}</Chip>
+    ) : state === 'miss' ? (
+      <Chip tone="err" icon="error">{t.chapter.answerWrong}</Chip>
+    ) : null;
 
   return (
-    <article className={`quiz-card ${cardStatus}`}>
-      <div className="quiz-head">
-        <span className="mono">
+    <article className="kibo-check">
+      <div className="kb-row kb-split">
+        <span className="kb-caption">
           {fmt(t.chapter.questionNum, { n: index })} ·{' '}
           {question.type === 'mcq' ? (isMulti ? t.chapter.typeMulti : t.chapter.typeMcq) : question.type === 'tf' ? t.chapter.typeTf : t.chapter.typeShort}
         </span>
         {previous && (
-          <span className={`status-tag ${previous.correct ? 'ok' : 'bad'}`}>
+          <Chip tone={previous.correct ? 'ok' : 'warn'} icon={previous.correct ? 'corrected' : 'revisit'}>
             {previous.correct ? t.chapter.passed : t.chapter.needsReview}
-          </span>
+          </Chip>
         )}
       </div>
 
@@ -664,23 +678,18 @@ export function QuizCard({
 
       {question.type === 'mcq' && (
         <>
-          <div className="quiz-options">
+          <div className="kb-options">
             {question.options.map((opt, idx) => {
               const expected = Array.isArray(question.answer) ? question.answer : [question.answer];
               const isSelected = selected.includes(idx);
-              let cls = 'quiz-opt';
-              if (submitted) {
-                if (expected.includes(idx)) cls += ' right';
-                else if (isSelected) cls += ' miss';
-              } else if (isSelected) {
-                cls += ' selected';
-              }
+              const result = verdict(expected.includes(idx), isSelected);
 
               return (
                 <button
                   key={idx}
                   type="button"
-                  className={cls}
+                  className="kb-option"
+                  data-state={result}
                   aria-pressed={isSelected}
                   disabled={submitted}
                   onClick={() => {
@@ -691,51 +700,51 @@ export function QuizCard({
                     }
                   }}
                 >
-                  <span className="mono muted" style={{ minWidth: 18 }}>
-                    {String.fromCharCode(65 + idx)}.
-                  </span>
-                  <span style={{ flex: 1 }}><RichInline text={opt} /></span>
+                  <span className="kb-num">{String.fromCharCode(65 + idx)}.</span>
+                  <span className="kb-grow"><RichInline text={opt} /></span>
+                  {verdictChip(result)}
                 </button>
               );
             })}
           </div>
-          {!submitted ? (
-            <button type="button" className="btn btn-sm" disabled={!selected.length} onClick={checkMcq}>
-              {t.chapter.checkAnswer}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setSubmitted(false);
-                setSelected([]);
-                setLocalOk(null);
-              }}
-            >
-              {t.chapter.tryAgain}
-            </button>
-          )}
+          <div>
+            {!submitted ? (
+              <button type="button" className="kb-btn" disabled={!selected.length} onClick={checkMcq}>
+                {t.chapter.checkAnswer}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="kb-btn kb-btn-second"
+                onClick={() => {
+                  setSubmitted(false);
+                  setSelected([]);
+                  setLocalOk(null);
+                }}
+              >
+                {t.chapter.tryAgain}
+              </button>
+            )}
+          </div>
         </>
       )}
 
       {question.type === 'tf' && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <div className="kb-row">
           {[true, false].map((val) => {
             const label = val ? t.common.trueLabel : t.common.falseLabel;
-            let cls = 'btn btn-secondary btn-sm';
-            if (submitted && val === question.answer) cls = 'btn btn-ok btn-sm';
-            else if (submitted && tfChoice === val && val !== question.answer) cls = 'btn btn-danger btn-sm';
+            const result = verdict(val === question.answer, tfChoice === val);
             return (
-              <button key={String(val)} type="button" className={cls} disabled={submitted} onClick={() => checkTf(val)}>
+              <button key={String(val)} type="button" className="kb-option" data-state={result} disabled={submitted} onClick={() => checkTf(val)}>
                 {label}
+                {verdictChip(result)}
               </button>
             );
           })}
           {submitted && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="kb-link kb-touch"
               onClick={() => {
                 setSubmitted(false);
                 setTfChoice(null);
@@ -749,43 +758,48 @@ export function QuizCard({
       )}
 
       {question.type === 'short' && (
-        <div>
+        <div className="kb-stack">
           <textarea
-            className="quiz-textarea"
+            className="kb-input kb-textarea"
             placeholder={t.chapter.shortPlaceholder}
             value={shortDraft}
             onChange={(e) => setShortDraft(e.target.value)}
           />
           {!submitted ? (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSubmitted(true)}>
-              {t.chapter.revealModel}
-            </button>
-          ) : (
             <div>
-              <div className="disclosure-block solution" style={{ marginBottom: 10 }}>
-                <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
-                  {t.chapter.modelAnswer}
-                </div>
+              <button type="button" className="kb-btn kb-btn-second" onClick={() => setSubmitted(true)}>
+                {t.chapter.revealModel}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="kibo-callout kibo-ex kibo-correction">
+                <div className="kibo-callout-label">{t.chapter.modelAnswer}</div>
                 <RichContent markdown={question.answer} />
               </div>
               {localOk === null && (
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="btn btn-ok btn-sm" onClick={() => selfGrade(true)}>
+                <div className="kb-row">
+                  <button type="button" className="kb-btn" onClick={() => selfGrade(true)}>
                     {t.chapter.iGotIt}
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => selfGrade(false)}>
+                  <button type="button" className="kb-btn kb-btn-second" onClick={() => selfGrade(false)}>
                     {t.chapter.reviewAgain}
                   </button>
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
       )}
 
       {submitted && (
-        <div role="status" className={`quiz-feedback ${localOk === true ? 'ok' : localOk === false ? 'bad' : ''}`}>
-          {localOk !== null && <strong>{localOk ? t.chapter.passed : t.chapter.needsReview}</strong>}
+        <div role="status" className={`kibo-correction kibo-callout ${localOk === true ? 'kibo-tip' : localOk === false ? 'kibo-warn' : 'kibo-note'}`}>
+          {localOk !== null && (
+            <strong className="kibo-callout-label">
+              <StatusIcon name={localOk ? 'corrected' : 'revisit'} />
+              {localOk ? t.chapter.passed : t.chapter.needsReview}
+            </strong>
+          )}
           <RichContent markdown={question.explain} />
         </div>
       )}
@@ -806,7 +820,7 @@ function ExercisesTab({
   onGrade: (exId: string, grade: ExerciseGrade | null) => void;
 }) {
   return (
-    <div className="exercise-list">
+    <div className="kb-stack kb-narrow">
       {chapter.exercises.map((ex) => {
         const key = exerciseKey(course.id, chapter.id, ex.id);
         return (
@@ -823,11 +837,7 @@ function ExercisesTab({
   );
 }
 
-const GRADES: { id: ExerciseGrade; label: string; cls: string }[] = [
-  { id: 'alone', label: 'Alone', cls: 'btn-ok' },
-  { id: 'help', label: 'With help', cls: '' },
-  { id: 'failed', label: 'Failed', cls: 'btn-danger' },
-];
+const GRADES: ExerciseGrade[] = ['alone', 'help', 'failed'];
 
 function ExerciseCard({
   ex,
@@ -844,7 +854,6 @@ function ExerciseCard({
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
 
-  const diffClass = ex.difficulty === 'hard' ? 'bad' : ex.difficulty === 'medium' ? 'warn' : 'ok';
   const diffLabel = ex.difficulty === 'hard' ? t.chapter.diffHard : ex.difficulty === 'medium' ? t.chapter.diffMedium : t.chapter.diffEasy;
   const gradeLabels: Record<ExerciseGrade, string> = {
     alone: t.chapter.gradeAlone,
@@ -853,77 +862,55 @@ function ExerciseCard({
   };
 
   return (
-    <article className={`exercise-card ${solved ? 'solved' : ''}`}>
-      <div className="exercise-head">
-        <div>
-          <h3 className="exercise-title">{ex.title}</h3>
-          <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className={`status-tag ${diffClass}`}>
-              {diffLabel}
-            </span>
-            <span className="muted mono" style={{ fontSize: '0.74rem' }}>
-              {ex.source}
-            </span>
-          </div>
+    <article className="kb-card">
+      <div className="kb-row kb-split">
+        <div className="kb-stack kb-tight">
+          <h3 className="kb-heading">{ex.title}</h3>
+          <span className="kb-caption">{diffLabel} · {ex.source}</span>
         </div>
-        {solved && !grade && (
-          <span className="status-tag ok">
-            <Check size={11} style={{ marginRight: 3 }} />
-            {t.chapter.solved}
-          </span>
-        )}
+        {solved && !grade && <Chip tone="ok" icon="mastered">{t.chapter.solved}</Chip>}
       </div>
 
       <RichContent markdown={ex.statement} />
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+      <div className="kb-row">
         {hintsShown < ex.hints.length && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setHintsShown((h) => h + 1)}>
-            <Lightbulb size={14} />
+          <button type="button" className="kb-btn kb-btn-second" onClick={() => setHintsShown((h) => h + 1)}>
+            <ActivityGlyph name="hint" />
             {fmt(t.chapter.revealHint, { cur: hintsShown + 1, total: ex.hints.length })}
           </button>
         )}
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowSolution((s) => !s)}>
-          <ChevronDown size={14} />
+        <button type="button" className="kb-btn kb-btn-second" aria-expanded={showSolution} onClick={() => setShowSolution((s) => !s)}>
           {showSolution ? t.chapter.hideSolution : t.chapter.showSolution}
         </button>
       </div>
 
       {hintsShown > 0 && (
-        <div className="disclosure-block">
+        <div className="kibo-callout kibo-note">
           {ex.hints.slice(0, hintsShown).map((hint, i) => (
-            <div key={i} style={{ marginTop: i > 0 ? 8 : 0, fontSize: '0.9rem' }}>
-              <strong className="mono" style={{ fontSize: '0.76rem' }}>
-                {fmt(t.chapter.hintNum, { n: i + 1 })}
-              </strong>{' '}
-              <RichInline text={hint} />
+            <div key={i}>
+              <strong>{fmt(t.chapter.hintNum, { n: i + 1 })}</strong> <RichInline text={hint} />
             </div>
           ))}
         </div>
       )}
 
       {showSolution && (
-        <div className="disclosure-block solution">
-          <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 8 }}>
-            {t.chapter.workedSolution}
-          </div>
+        <div className="kibo-callout kibo-ex kibo-correction">
+          <div className="kibo-callout-label">{t.chapter.workedSolution}</div>
           <RichContent markdown={ex.solution} />
         </div>
       )}
 
-      <div className="ex-grade" role="group" aria-label={t.chapter.howDidItGo}>
-        <span className="muted">{t.chapter.howDidItGo}</span>
-        {GRADES.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            className={`btn btn-sm ${grade === g.id ? g.cls : 'btn-secondary'}`}
-            aria-pressed={grade === g.id}
-            onClick={() => onGrade(grade === g.id ? null : g.id)}
-          >
-            {gradeLabels[g.id]}
-          </button>
-        ))}
+      <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
+        <span className="kb-caption">{t.chapter.howDidItGo}</span>
+        <div className="kibo-keys kb-keys-fit">
+          {GRADES.map((g) => (
+            <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
+              {gradeLabels[g]}
+            </button>
+          ))}
+        </div>
       </div>
     </article>
   );
@@ -941,42 +928,40 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
   }, [items, query]);
 
   return (
-    <div>
+    <div className="kb-stack">
       <input
         type="search"
-        className="glossary-search"
+        className="kb-input kb-narrow"
         placeholder={t.chapter.glossaryPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       {filtered.length === 0 ? (
-        <div className="empty-state">{fmt(t.chapter.noGlossaryMatch, { query })}</div>
+        <div className="kibo-empty">{fmt(t.chapter.noGlossaryMatch, { query })}</div>
       ) : (
-        <table className="glossary-table">
-          <thead>
-            <tr>
-              <th style={{ width: '28%' }}>{t.chapter.glossaryTerm}</th>
-              <th>{t.chapter.glossaryDef}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <strong>{item.term}</strong>
-                  {item.badge && (
-                    <span className="status-tag" style={{ marginLeft: 8 }}>
-                      {item.badge}
-                    </span>
-                  )}
-                </td>
-                <td>
-                  <RichContent markdown={item.def} />
-                </td>
+        <div className="kibo-syllabus kb-glossary">
+          <table>
+            <thead>
+              <tr>
+                <th>{t.chapter.glossaryTerm}</th>
+                <th>{t.chapter.glossaryDef}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {filtered.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <strong>{item.term}</strong>
+                    {item.badge && <> <span className="kibo-chip kibo-chip-muted">{item.badge}</span></>}
+                  </td>
+                  <td>
+                    <RichContent markdown={item.def} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

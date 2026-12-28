@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { PageHeader, StatusIcon } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { addCourse, draftOf, minChapters, removeCourse, updateCourse, type CourseDraft } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
@@ -91,106 +92,105 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
   };
 
   return (
-    <div className="desk-form">
-      <a className="desk-link" href={back}>← {t.common.back}</a>
-      <h1 className="page-title">{course ? f.editTitle : f.addTitle}</h1>
-      <form onSubmit={(e) => void submit(e)} noValidate>
-        <div className="desk-form-card">
-          <div className="desk-field">
-            <label htmlFor="cf-code">{f.code} <span className="muted">{f.optional}</span></label>
-            <input id="cf-code" type="text" className="short" maxLength={24} autoComplete="off" value={draft.code} onChange={(e) => set({ code: e.target.value })} />
+    <>
+      <PageHeader title={course ? f.editTitle : f.addTitle} actions={<a className="kb-link kb-tap" href={back}>{t.common.back}</a>} />
+      <form className="kb-form" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="kb-card">
+          <div className="kb-field">
+            <label htmlFor="cf-code">{f.code} {f.optional}</label>
+            <input id="cf-code" type="text" className="kb-input" maxLength={24} autoComplete="off" value={draft.code} onChange={(e) => set({ code: e.target.value })} />
           </div>
-          <div className="desk-field">
+          <div className="kb-field">
             <label htmlFor="cf-title">{f.name}</label>
             <input
-              ref={titleRef} id="cf-title" type="text" maxLength={120} autoComplete="off" required
+              ref={titleRef} id="cf-title" type="text" className="kb-input" maxLength={120} autoComplete="off" required
               aria-invalid={errors.title || undefined} aria-describedby={errors.title ? 'cf-title-error' : undefined}
               value={draft.title}
               onChange={(e) => { set({ title: e.target.value }); setErrors((x) => ({ ...x, title: false })); }}
             />
-            {errors.title && <p className="desk-error" id="cf-title-error" role="alert">{f.nameMissing}</p>}
+            {errors.title && <p className="kb-error" id="cf-title-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
           </div>
 
-          <div className="desk-field">
-            <div className="desk-pair">
-              <div className="desk-field">
-                <label htmlFor="cf-date">{t.course.examDate}</label>
-                <input
-                  ref={dateRef} id="cf-date" type="date" min={today} disabled={unknown}
-                  aria-invalid={errors.date || undefined} aria-describedby={errors.date ? 'cf-date-error' : undefined}
-                  value={draft.date}
-                  onChange={(e) => { set({ date: e.target.value }); setErrors((x) => ({ ...x, date: false })); }}
-                />
-              </div>
-              <div className="desk-field">
-                <label htmlFor="cf-time">{f.time}</label>
-                <input id="cf-time" type="time" disabled={unknown} value={draft.time} onChange={(e) => set({ time: e.target.value })} />
-              </div>
-            </div>
-            {errors.date && <p className="desk-error" id="cf-date-error" role="alert">{f.datePast}</p>}
-            <label className="desk-check">
-              <input type="checkbox" checked={unknown} onChange={(e) => { setUnknown(e.target.checked); setErrors((x) => ({ ...x, date: false })); }} />
-              {f.dateUnknown}
-            </label>
-            {late && (
-              <fieldset className="desk-extend" aria-describedby="cf-extend-why">
-                <legend>{f.lateTitle}</legend>
-                <p id="cf-extend-why">{f.lateBody}</p>
-                <label className="desk-check">
-                  <input type="radio" name="cf-extend" checked={extend} onChange={() => setExtend(true)} />
-                  {fmt(f.lateExtend, { date: formatLongDate(date, t.locale) })}
-                </label>
-                <label className="desk-check">
-                  <input type="radio" name="cf-extend" checked={!extend} onChange={() => setExtend(false)} />
-                  {fmt(f.lateKeep, { date: formatLongDate(termConfig.period.end, t.locale) })}
-                </label>
-              </fieldset>
-            )}
-          </div>
-
-          <div className="desk-field">
-            <label htmlFor="cf-count">{f.chapterCount}</label>
-            <div className="desk-stepper">
-              <button type="button" aria-label={f.chapterLess} disabled={count <= min} onClick={() => changeCount(count - 1)}>−</button>
+          <div className="kb-pair">
+            <div className="kb-field">
+              <label htmlFor="cf-date">{t.course.examDate}</label>
               <input
-                id="cf-count" type="text" inputMode="numeric" value={countText}
+                ref={dateRef} id="cf-date" type="date" className="kb-input" min={today} disabled={unknown}
+                aria-invalid={errors.date || undefined} aria-describedby={errors.date ? 'cf-date-error' : undefined}
+                value={draft.date}
+                onChange={(e) => { set({ date: e.target.value }); setErrors((x) => ({ ...x, date: false })); }}
+              />
+            </div>
+            <div className="kb-field">
+              <label htmlFor="cf-time">{f.time}</label>
+              <input id="cf-time" type="time" className="kb-input" disabled={unknown} value={draft.time} onChange={(e) => set({ time: e.target.value })} />
+            </div>
+          </div>
+          {errors.date && <p className="kb-error" id="cf-date-error" role="alert"><StatusIcon name="error" />{f.datePast}</p>}
+          <label className="kb-check">
+            <input type="checkbox" checked={unknown} onChange={(e) => { setUnknown(e.target.checked); setErrors((x) => ({ ...x, date: false })); }} />
+            {f.dateUnknown}
+          </label>
+          {late && (
+            <fieldset className="kb-fieldset kibo-callout kibo-exam" aria-describedby="cf-extend-why">
+              <legend>{f.lateTitle}</legend>
+              <p className="kb-lead" id="cf-extend-why">{f.lateBody}</p>
+              <label className="kb-check">
+                <input type="radio" name="cf-extend" checked={extend} onChange={() => setExtend(true)} />
+                {fmt(f.lateExtend, { date: formatLongDate(date, t.locale) })}
+              </label>
+              <label className="kb-check">
+                <input type="radio" name="cf-extend" checked={!extend} onChange={() => setExtend(false)} />
+                {fmt(f.lateKeep, { date: formatLongDate(termConfig.period.end, t.locale) })}
+              </label>
+            </fieldset>
+          )}
+
+          <div className="kb-field">
+            <label htmlFor="cf-count">{f.chapterCount}</label>
+            <div className="kb-row">
+              <button type="button" className="kb-btn kb-btn-second" aria-label={f.chapterLess} disabled={count <= min} onClick={() => changeCount(count - 1)}>{f.lessShort}</button>
+              <input
+                id="cf-count" type="text" className="kb-input kb-count" inputMode="numeric" value={countText}
                 onChange={(e) => setCountText(e.target.value.replace(/\D/g, ''))}
                 onBlur={() => changeCount(parseInt(countText, 10))}
                 onKeyDown={(e) => { if (e.key === 'Enter') changeCount(parseInt(countText, 10)); }}
               />
-              <button type="button" aria-label={f.chapterMore} disabled={count >= MAX_CHAPTERS} onClick={() => changeCount(count + 1)}>+</button>
+              <button type="button" className="kb-btn kb-btn-second" aria-label={f.chapterMore} disabled={count >= MAX_CHAPTERS} onClick={() => changeCount(count + 1)}>{f.moreShort}</button>
             </div>
           </div>
 
-          <button type="button" className="desk-link" aria-expanded={details} aria-controls="cf-details" onClick={() => setDetails(!details)}>
-            {details ? '−' : '+'} {f.details}
-          </button>
-          <div className="desk-form-details" id="cf-details" hidden={!details}>
-            <div className="desk-field">
+          <div>
+            <button type="button" className="kb-btn kb-btn-second" aria-expanded={details} aria-controls="cf-details" onClick={() => setDetails(!details)}>
+              {f.details}
+            </button>
+          </div>
+          <div className="kb-stack" id="cf-details" hidden={!details}>
+            <div className="kb-field">
               <label htmlFor="cf-professor">{f.professor}</label>
-              <input id="cf-professor" type="text" maxLength={80} autoComplete="off" value={draft.professor} onChange={(e) => set({ professor: e.target.value })} />
+              <input id="cf-professor" type="text" className="kb-input" maxLength={80} autoComplete="off" value={draft.professor} onChange={(e) => set({ professor: e.target.value })} />
             </div>
-            <div className="desk-field">
+            <div className="kb-field">
               <label htmlFor="cf-room">{f.room}</label>
-              <input id="cf-room" type="text" maxLength={60} autoComplete="off" value={draft.room} onChange={(e) => set({ room: e.target.value })} />
+              <input id="cf-room" type="text" className="kb-input" maxLength={60} autoComplete="off" value={draft.room} onChange={(e) => set({ room: e.target.value })} />
             </div>
-            <fieldset>
+            <fieldset className="kb-fieldset">
               <legend>{f.format}</legend>
-              <div className="desk-segmented">
+              <div className="kb-row">
                 {(['Written', 'Oral'] as const).map((v) => (
-                  <label key={v}>
+                  <label key={v} className="kb-check">
                     <input type="radio" name="cf-format" checked={draft.format === v} onChange={() => set({ format: v })} />
                     {v === 'Oral' ? f.oral : f.written}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <fieldset>
+            <fieldset className="kb-fieldset">
               <legend>{f.chapters}</legend>
-              <div className="desk-form-chapters">
+              <div className="kb-field">
                 {Array.from({ length: count }, (_, i) => (
                   <input
-                    key={i} type="text" maxLength={120} autoComplete="off"
+                    key={i} type="text" className="kb-input" maxLength={120} autoComplete="off"
                     aria-label={fmt(f.chapterNameAria, { n: i + 1 })}
                     placeholder={defaultName(i)}
                     value={titles[i]?.title ?? ''}
@@ -207,16 +207,16 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
         </div>
 
         {errors.save && (
-          <div className="callout callout-warn" role="alert">
-            <div className="callout-label">{f.notSaved}</div>
-            <div className="callout-body">{errors.save.slice(0, 5).map((x, i) => <p key={i}>{x}</p>)}</div>
+          <div className="kibo-error" role="alert">
+            <strong>{f.notSaved}</strong>
+            {errors.save.slice(0, 5).map((x, i) => <span key={i}>{x}</span>)}
           </div>
         )}
-        <div className="desk-form-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>{course ? t.common.save : f.add}</button>
-          {course && <button type="button" className="desk-link danger" disabled={busy} onClick={() => void remove()}>{f.remove}</button>}
+        <div className="kb-row kb-split">
+          <button type="submit" className="kb-btn" disabled={busy}>{course ? t.common.save : f.add}</button>
+          {course && <button type="button" className="kb-btn kb-btn-danger" disabled={busy} onClick={() => void remove()}>{f.remove}</button>}
         </div>
       </form>
-    </div>
+    </>
   );
 }

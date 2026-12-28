@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { PageHeader, StatusIcon } from '../components/Kibo';
 import { useI18n } from '../i18n';
 import { updateSession } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
@@ -34,44 +35,43 @@ export function SessionFormView() {
   };
 
   return (
-    <div className="desk-form">
-      <a className="desk-link" href="#/">← {t.common.back}</a>
-      <h1 className="page-title">{f.title}</h1>
-      <form onSubmit={(e) => void submit(e)} noValidate>
-        <div className="desk-form-card">
-          <div className="desk-field">
+    <>
+      <PageHeader title={f.title} actions={<a className="kb-link kb-tap" href="#/">{t.common.back}</a>} />
+      <form className="kb-form" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="kb-card">
+          <div className="kb-field">
             <label htmlFor="sf-name">{f.name}</label>
             <input
-              ref={nameRef} id="sf-name" type="text" maxLength={80} autoComplete="off" required value={session.name}
+              ref={nameRef} id="sf-name" type="text" className="kb-input" maxLength={80} autoComplete="off" required value={session.name}
               aria-invalid={errors.name || undefined} aria-describedby={errors.name ? 'sf-name-error' : undefined}
               onChange={(e) => set({ name: e.target.value })}
             />
-            {errors.name && <p className="desk-error" id="sf-name-error" role="alert">{f.nameMissing}</p>}
+            {errors.name && <p className="kb-error" id="sf-name-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
           </div>
-          <div className="desk-field">
+          <div className="kb-field">
             <label htmlFor="sf-start">{f.start}</label>
-            <input id="sf-start" type="date" value={session.start} onChange={(e) => set({ start: e.target.value })} />
+            <input id="sf-start" type="date" className="kb-input" value={session.start} onChange={(e) => set({ start: e.target.value })} />
           </div>
-          <div className="desk-field">
+          <div className="kb-field">
             <label htmlFor="sf-end">{f.end}</label>
             <input
-              ref={endRef} id="sf-end" type="date" value={session.end}
+              ref={endRef} id="sf-end" type="date" className="kb-input" value={session.end}
               aria-invalid={errors.dates || undefined} aria-describedby={errors.dates ? 'sf-end-error' : undefined}
               onChange={(e) => set({ end: e.target.value })}
             />
-            {errors.dates && <p className="desk-error" id="sf-end-error" role="alert">{f.datesWrong}</p>}
+            {errors.dates && <p className="kb-error" id="sf-end-error" role="alert"><StatusIcon name="error" />{f.datesWrong}</p>}
           </div>
         </div>
         {errors.save && (
-          <div className="callout callout-warn" role="alert">
-            <div className="callout-label">{t.courseForm.notSaved}</div>
-            <div className="callout-body">{errors.save.slice(0, 5).map((x, i) => <p key={i}>{x}</p>)}</div>
+          <div className="kibo-error" role="alert">
+            <strong>{t.courseForm.notSaved}</strong>
+            {errors.save.slice(0, 5).map((x, i) => <span key={i}>{x}</span>)}
           </div>
         )}
-        <div className="desk-form-actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>{t.common.save}</button>
+        <div>
+          <button type="submit" className="kb-btn" disabled={busy}>{t.common.save}</button>
         </div>
       </form>
-    </div>
+    </>
   );
 }

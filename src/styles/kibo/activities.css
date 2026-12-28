@@ -1,0 +1,508 @@
+/* Kibo simulators, interactive pedagogical activities and laboratories.
+   Autonomous stylesheet with zero React dependency and zero hardcoded colors.
+   Load @chouket-be/tokens (tokens.css, fonts.css, motion.css) before this file.
+   In sandboxed local iframes, load tokens.css + activities.css and pass data-cq-theme explicitly. */
+
+:root,
+[data-cq-theme] {
+  /* Semantic scene, chart and state variables derived from Chouket foundations. */
+  --cq-kibo-axis: var(--cq-control);
+  --cq-kibo-grid: var(--cq-hair);
+  --cq-kibo-series-1: var(--cq-chart-1);
+  --cq-kibo-series-2: var(--cq-chart-2);
+  --cq-kibo-series-3: var(--cq-chart-3);
+  --cq-kibo-series-4: var(--cq-chart-4);
+  --cq-kibo-series-5: var(--cq-chart-5);
+  --cq-kibo-series-6: var(--cq-chart-6);
+  --cq-kibo-point-active: var(--cq-action);
+  --cq-kibo-point-halo: var(--cq-action-soft);
+  --cq-kibo-selection: var(--cq-selected);
+  --cq-kibo-on-selection: var(--cq-on-selected);
+  --cq-kibo-valid: var(--cq-success);
+  --cq-kibo-valid-bg: var(--cq-success-soft);
+  --cq-kibo-invalid: var(--cq-danger);
+  --cq-kibo-invalid-bg: var(--cq-danger-soft);
+  --cq-kibo-warn: var(--cq-warning);
+  --cq-kibo-warn-bg: var(--cq-warning-soft);
+  --cq-kibo-surface: var(--cq-surface);
+  --cq-kibo-well: var(--cq-well);
+  --cq-kibo-line: var(--cq-line);
+}
+
+/* Container and header (preserved Kibo classes). */
+.sim-panel,
+.lab {
+  display: grid;
+  gap: var(--cq-space-5);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-kibo-surface);
+  border: var(--cq-border-thin) solid var(--cq-kibo-line);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  line-height: var(--cq-leading-body);
+  min-width: 0;
+}
+
+.sim-panel :is(button, input, select, textarea, a, summary):focus-visible,
+.lab :is(button, input, select, textarea, a, summary):focus-visible {
+  outline: var(--cq-border-focus) solid var(--cq-focus);
+  outline-offset: var(--cq-border-focus);
+}
+
+.sim-head,
+.lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cq-space-3) var(--cq-space-5);
+  padding-bottom: var(--cq-space-3);
+  border-bottom: var(--cq-border-thin) solid var(--cq-kibo-grid);
+}
+
+.sim-head :is(h2, h3, h4),
+.lab-head :is(h2, h3, h4) {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  line-height: var(--cq-leading-title);
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--cq-text);
+}
+
+.sim-head p,
+.lab-head p {
+  margin: var(--cq-space-1) 0 0;
+  font-size: var(--cq-size-caption);
+  color: var(--cq-muted);
+  max-width: 65ch;
+}
+
+/* Optional desktop two-column split; stacks naturally below 960px. */
+.sim-split {
+  display: grid;
+  gap: var(--cq-space-5);
+  align-items: start;
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .sim-panel[data-layout="split"] > .sim-split,
+  .sim-split {
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+  }
+}
+
+/* Interactive scene container and SVG/Canvas frame. */
+.sim-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: var(--cq-radius-soft);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+  background: var(--cq-kibo-well);
+  padding: var(--cq-space-3);
+}
+
+.sim-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* Legend using distinct stroke/marker patterns + labels (never color alone). */
+.sim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2) var(--cq-space-5);
+  list-style: none;
+  margin: 0;
+  padding: var(--cq-space-2) 0 0;
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.sim-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+}
+
+.sim-legend-swatch {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top: 3px solid var(--cq-kibo-series-1);
+}
+
+.sim-legend-swatch[data-series="2"] { border-top-color: var(--cq-kibo-series-2); border-top-style: dashed; }
+.sim-legend-swatch[data-series="3"] { border-top-color: var(--cq-kibo-series-3); border-top-style: dotted; }
+.sim-legend-swatch[data-series="4"] { border-top-color: var(--cq-kibo-series-4); }
+.sim-legend-swatch[data-series="5"] { border-top-color: var(--cq-kibo-series-5); border-top-style: dashed; }
+.sim-legend-swatch[data-series="6"] { border-top-color: var(--cq-kibo-series-6); border-top-style: dotted; }
+
+/* Parameters grid, controls and inline rows. */
+.sim-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-kibo-well);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+}
+
+.sim-control {
+  display: grid;
+  gap: var(--cq-space-2);
+  align-content: start;
+  font-size: var(--cq-size-caption);
+  color: var(--cq-text);
+  min-width: 0;
+}
+
+.sim-control label {
+  font-weight: 700;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cq-space-2);
+}
+
+.sim-control output,
+.sim-control .sim-value {
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.sim-control :is(input[type="number"], input[type="text"], select, textarea) {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border: var(--cq-border-thin) solid var(--cq-control);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  font-family: inherit;
+  font-size: var(--cq-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-control input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--cq-kibo-point-active);
+  cursor: pointer;
+}
+
+.sim-control :is(input, select, textarea):disabled {
+  background: var(--cq-disabled);
+  color: var(--cq-on-disabled);
+  border-color: var(--cq-control);
+  cursor: not-allowed;
+}
+
+.sim-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2);
+}
+
+.sim-row > button,
+.sim-transport > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cq-space-2);
+  min-height: 38px;
+  padding: 0 var(--cq-space-3);
+  border: var(--cq-border-thin) solid var(--cq-control);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  font-size: var(--cq-size-caption);
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--cq-move-touch);
+}
+
+.sim-row > button:hover:not(:disabled),
+.sim-transport > button:hover:not(:disabled) {
+  background: var(--cq-kibo-well);
+}
+
+.sim-row > button[aria-pressed="true"],
+.sim-transport > button[aria-pressed="true"] {
+  background: var(--cq-kibo-selection);
+  color: var(--cq-kibo-on-selection);
+  border-color: var(--cq-focus);
+}
+
+.sim-row > button:disabled,
+.sim-transport > button:disabled {
+  background: var(--cq-disabled);
+  color: var(--cq-on-disabled);
+  border-color: var(--cq-control);
+  cursor: not-allowed;
+}
+
+/* Transport bar: play, pause, previous, next, reset. */
+.sim-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-kibo-well);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+}
+
+.sim-transport > button[data-role="primary"] {
+  background: var(--cq-action);
+  color: var(--cq-on-action);
+  border-color: var(--cq-action);
+}
+
+.sim-transport > button[data-role="primary"]:hover:not(:disabled) {
+  background: var(--cq-hover);
+  border-color: var(--cq-hover);
+}
+
+.sim-transport svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Quantitative results: metrics, tabular units and comparison tables. */
+.sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: var(--cq-space-3);
+}
+
+.metric-cell {
+  display: grid;
+  gap: var(--cq-space-1);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+  min-width: 0;
+}
+
+.metric-cell > :first-child {
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.metric-cell > strong,
+.metric-cell > output {
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--cq-text);
+}
+
+.metric-cell[data-state="valid"] { background: var(--cq-kibo-valid-bg); border-left: 4px solid var(--cq-kibo-valid); }
+.metric-cell[data-state="invalid"] { background: var(--cq-kibo-invalid-bg); border-left: 4px solid var(--cq-kibo-invalid); }
+.metric-cell[data-state="warning"] { background: var(--cq-kibo-warn-bg); border-left: 4px solid var(--cq-kibo-warn); }
+
+.sim-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cq-size-caption);
+  font-variant-numeric: tabular-nums;
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+  border-radius: var(--cq-radius-soft);
+  overflow: hidden;
+}
+
+.sim-table :is(th, td) {
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border-bottom: var(--cq-border-thin) solid var(--cq-kibo-grid);
+  text-align: left;
+  vertical-align: top;
+}
+
+.sim-table th {
+  background: var(--cq-kibo-well);
+  font-weight: 700;
+  color: var(--cq-text);
+}
+
+.sim-table td.num,
+.sim-table th.num {
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.sim-table tr[data-state="valid"] { background: var(--cq-kibo-valid-bg); }
+.sim-table tr[data-state="invalid"] { background: var(--cq-kibo-invalid-bg); }
+.sim-table tr[data-state="warning"] { background: var(--cq-kibo-warn-bg); }
+
+/* Pedagogical blocks: prediction before manipulation, notes and hints. */
+.predict,
+.sim-note {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: 0 var(--cq-radius-soft) var(--cq-radius-soft) 0;
+  border-left: 4px solid var(--cq-kibo-axis);
+  background: var(--cq-kibo-well);
+  color: var(--cq-text);
+  font-size: var(--cq-size-caption);
+  break-inside: avoid;
+}
+
+.predict {
+  border-left-color: var(--cq-kibo-point-active);
+  background: var(--cq-kibo-point-halo);
+}
+
+.sim-note[data-state="valid"],
+.predict[data-state="valid"] {
+  border-left-style: solid;
+  border-left-color: var(--cq-kibo-valid);
+  background: var(--cq-kibo-valid-bg);
+}
+
+.sim-note[data-state="invalid"],
+.predict[data-state="invalid"] {
+  border-left-style: double;
+  border-left-width: 5px;
+  border-left-color: var(--cq-kibo-invalid);
+  background: var(--cq-kibo-invalid-bg);
+}
+
+.sim-note[data-state="warning"],
+.predict[data-state="warning"] {
+  border-left-style: dashed;
+  border-left-color: var(--cq-kibo-warn);
+  background: var(--cq-kibo-warn-bg);
+}
+
+/* Readable math formulas inside activities. */
+.sim-panel .katex-display,
+.lab .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: var(--cq-space-2);
+}
+
+/* Laboratory protocol steps and observations. */
+.lab {
+  counter-reset: kibo-lab-step;
+}
+
+.lab-step {
+  counter-increment: kibo-lab-step;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: var(--cq-space-3);
+  align-items: start;
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) solid var(--cq-kibo-grid);
+  break-inside: avoid;
+}
+
+.lab-step::before {
+  content: counter(kibo-lab-step);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-kibo-selection);
+  color: var(--cq-kibo-on-selection);
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-observation {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-kibo-well);
+  border: var(--cq-border-thin) dashed var(--cq-kibo-line);
+  font-size: var(--cq-size-caption);
+  break-inside: avoid;
+}
+
+.lab-observation[data-state="valid"] {
+  border-style: solid;
+  border-color: var(--cq-kibo-valid);
+  background: var(--cq-kibo-valid-bg);
+}
+
+.lab-observation[data-state="invalid"] {
+  border-style: solid;
+  border-color: var(--cq-kibo-invalid);
+  background: var(--cq-kibo-invalid-bg);
+}
+
+.lab-observation[data-state="warning"] {
+  border-style: dashed;
+  border-color: var(--cq-kibo-warn);
+  background: var(--cq-kibo-warn-bg);
+}
+
+/* Static printable representation and accessible text alternative. */
+.sim-print {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) dashed var(--cq-kibo-line);
+  font-size: var(--cq-size-caption);
+  color: var(--cq-muted);
+  break-inside: avoid;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-panel *,
+  .lab * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media print {
+  .sim-controls-grid,
+  .sim-transport,
+  .sim-row > button {
+    display: none !important;
+  }
+  .sim-panel,
+  .lab {
+    border: var(--cq-border-thin) solid var(--cq-kibo-line);
+    background: var(--cq-canvas);
+    break-inside: avoid;
+  }
+  .sim-split {
+    display: block !important;
+  }
+  .sim-print {
+    display: grid !important;
+    border-style: solid;
+    color: var(--cq-text);
+  }
+}

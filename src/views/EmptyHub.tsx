@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CalendarPlus, Plus } from 'lucide-react';
+import { Glyph, PageHeader } from '../components/Kibo';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 
@@ -21,23 +21,14 @@ export function EmptyHub() {
   };
 
   return (
-    <div className="desk-hub">
-      <header className="hub-header">
-        <div className="desk-title-row">
-          <h1 className="page-title">{termConfig.sessionTitle}</h1>
-          <a className="desk-link" href="#/session">{t.hub.editSession}</a>
-        </div>
-      </header>
-      <section className="hub-today-visit">
-        <div style={{ minWidth: 0 }}>
-          <div className="hub-visit-title">{t.hub.emptyTitle}</div>
-        </div>
-        <div className="hub-visit-actions">
-          <a href="#/add-course" className="btn">
-            <Plus size={16} aria-hidden="true" /> {t.hub.addCourse}
-          </a>
-          <button type="button" className="btn btn-plain" onClick={() => fileRef.current?.click()}>
-            <CalendarPlus size={16} aria-hidden="true" /> {t.hub.emptyTimetable}
+    <>
+      <PageHeader title={termConfig.sessionTitle} actions={<a className="kb-link" href="#/session">{t.hub.editSession}</a>} />
+      <section className="kibo-home-primary">
+        <h2 className="kb-title">{t.hub.emptyTitle}</h2>
+        <div className="kb-row">
+          <a href="#/add-course" className="kb-btn">{t.hub.addCourse}</a>
+          <button type="button" className="kb-btn kb-btn-second" onClick={() => fileRef.current?.click()}>
+            <Glyph name="planning" /> {t.hub.emptyTimetable}
           </button>
           <input
             ref={fileRef}
@@ -49,15 +40,17 @@ export function EmptyHub() {
               e.target.value = '';
             }}
           />
-          <a href="#/import" className="desk-link">{t.calendars.emptyHub}</a>
-          <a href="#/import" className="desk-link">{t.hub.emptyAskAgent}</a>
+        </div>
+        <div className="kb-row">
+          <a href="#/import" className="kb-link">{t.calendars.emptyHub}</a>
+          <a href="#/import" className="kb-link">{t.hub.emptyAskAgent}</a>
         </div>
       </section>
       {notice && (
-        <div className={`callout ${notice.ok ? 'callout-tip' : 'callout-warn'}`} role={notice.ok ? 'status' : 'alert'}>
-          <div className="callout-body">{notice.text}</div>
+        <div className={notice.ok ? 'kibo-confirm' : 'kibo-error'} role={notice.ok ? 'status' : 'alert'}>
+          {notice.text}
         </div>
       )}
-    </div>
+    </>
   );
 }

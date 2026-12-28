@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" role="img">
+  <title>Fonction et tangente en un point</title>
+  <desc>Courbe convexe f(x) dans un repère quadrillé, droite tangente passant au point de tangence et triangle de pente illustrant le rapport entre variation verticale et horizontale.</desc>
+  <rect width="480" height="240" rx="14" fill="#FFFCF6"/>
+  <g stroke="#76827C" stroke-width="0.75" stroke-opacity="0.28">
+    <line x1="80" y1="24" x2="80" y2="208"/>
+    <line x1="140" y1="24" x2="140" y2="208"/>
+    <line x1="200" y1="24" x2="200" y2="208"/>
+    <line x1="260" y1="24" x2="260" y2="208"/>
+    <line x1="320" y1="24" x2="320" y2="208"/>
+    <line x1="380" y1="24" x2="380" y2="208"/>
+    <line x1="44" y1="56" x2="444" y2="56"/>
+    <line x1="44" y1="104" x2="444" y2="104"/>
+    <line x1="44" y1="152" x2="444" y2="152"/>
+  </g>
+  <g fill="none" stroke="#175A63" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 200H444M437 195L444 200L437 205"/>
+    <path d="M80 216V24M75 31L80 24L85 31"/>
+  </g>
+  <polygon points="260,128 360,128 360,72" fill="#F8E3D3" fill-opacity="0.7" stroke="#9B4829" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path fill="none" stroke="#175A63" stroke-width="2.75" stroke-linecap="round" d="M86 190Q176 178 260 128T420 34"/>
+  <line x1="130" y1="201" x2="412" y2="43" stroke="#B25841" stroke-width="2.25" stroke-linecap="round"/>
+  <g fill="none" stroke="#76827C" stroke-width="1.25" stroke-dasharray="4 4">
+    <line x1="260" y1="128" x2="260" y2="200"/>
+    <line x1="80" y1="128" x2="260" y2="128"/>
+  </g>
+  <circle cx="260" cy="128" r="5.5" fill="#B25841" stroke="#FFFCF6" stroke-width="2"/>
+  <circle cx="360" cy="72" r="3.5" fill="#9B4829"/>
+</svg>
