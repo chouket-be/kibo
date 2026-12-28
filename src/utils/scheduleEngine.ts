@@ -198,6 +198,7 @@ export function computePersonalDay(
     const startMin = parseClockToMin(ev.start);
     const endMin = parseClockToMin(ev.end);
     if (endMin <= startMin) return;
+    const site = (ev.campus?.trim() || 'Campus');
     fixed.push({
       startMin,
       endMin,
@@ -208,65 +209,140 @@ export function computePersonalDay(
         durationMin: endMin - startMin,
         kind: 'class',
         title: ev.title,
-        subtitle: ev.location === 'home' ? 'Online / at home' : ev.location === 'other' ? 'Fixed commitment' : 'On campus',
+        subtitle: ev.location === 'home' ? 'Online / at home' : ev.location === 'other' ? 'Fixed commitment' : ev.campus?.trim() ? site : 'On campus',
       },
     });
   });
 
-  // Cluster consecutive campus events so back-to-back lectures share one round-trip commute.
-  const commute = Math.max(0, Math.round(ps.commuteMin || 0));
-  if (commute > 0) {
-    const campus = matching
-      .filter((ev) => (ev.location ?? 'campus') === 'campus')
-      .map((ev) => ({ startMin: parseClockToMin(ev.start), endMin: parseClockToMin(ev.end) }))
-      .filter((ev) => ev.endMin > ev.startMin)
-      .sort((a, b) => a.startMin - b.startMin);
-
-    const stayGapThreshold = Math.max(2 * commute + 30, 60);
-    const clusters: { startMin: number; endMin: number }[] = [];
-    for (const ev of campus) {
-      const prev = clusters[clusters.length - 1];
-      if (prev && ev.startMin - prev.endMin < stayGapThreshold) {
-        prev.endMin = Math.max(prev.endMin, ev.endMin);
-      } else {
-        clusters.push({ startMin: ev.startMin, endMin: ev.endMin });
+  // Case-insensitive lookup helpers for per-campus commute and symmetric inter-campus transfer times.
+  const normalizeCampus = (name: string) => name.trim().toLowerCase();
+  const commuteFor = (campus: string): number => {
+    const norm = normalizeCampus(campus);
+    if (ps.commuteByCampus) {
+      for (const [k, v] of Object.entries(ps.commuteByCampus)) {
+        if (normalizeCampus(k) === norm && Number.isFinite(v) && v >= 0) return Math.round(v);
       }
     }
-
-    clusters.forEach((cl, idx) => {
-      const goStart = Math.max(0, cl.startMin - commute);
-      const backEnd = Math.min(23 * 60 + 59, cl.endMin + commute);
-      if (cl.startMin > goStart) {
-        fixed.push({
-          startMin: goStart,
-          endMin: cl.startMin,
-          block: {
-            id: `${date}-cmt-go-${idx}`,
-            start: formatMinToClock(goStart),
-            end: formatMinToClock(cl.startMin),
-            durationMin: cl.startMin - goStart,
-            kind: 'commute',
-            title: 'Commute to campus',
-            subtitle: `${commute}m travel buffer`,
-          },
-        });
+    return Math.max(0, Math.round(ps.commuteMin || 0));
+  };
+  const transferBetween = (fromCampus: string, toCampus: string): number => {
+    const a = normalizeCampus(fromCampus);
+    const b = normalizeCampus(toCampus);
+    if (ps.campusTransfers) {
+      for (const [k, v] of Object.entries(ps.campusTransfers)) {
+        const parts = k.split('->').map(normalizeCampus);
+        if (parts.length === 2 && ((parts[0] === a && parts[1] === b) || (parts[0] === b && parts[1] === a))) {
+          if (Number.isFinite(v) && v >= 0) return Math.round(v);
+        }
       }
-      if (backEnd > cl.endMin) {
+    }
+    return Math.max(commuteFor(fromCampus), commuteFor(toCampus));
+  };
+
+  // Multi-campus journey tracking:
+  // - Home -> Campus: emit outbound commute using campus-specific duration.
+  // - Campus A -> Campus A (even across a 4h gap!): ZERO commute — student stays on campus.
+  // - Campus A -> Campus B: emit one direct inter-campus transfer.
+  // - Campus -> Home (explicit home event or end of day): emit return commute.
+  let currentCampus: string | null = null;
+  let lastCampusEndMin = 0;
+  let commuteIdx = 0;
+
+  for (const ev of matching) {
+    const startMin = parseClockToMin(ev.start);
+    const endMin = parseClockToMin(ev.end);
+    if (endMin <= startMin) continue;
+    const locKind = ev.location ?? 'campus';
+
+    if (locKind === 'campus') {
+      const site = ev.campus?.trim() || 'Campus';
+      if (currentCampus === null) {
+        const dur = commuteFor(site);
+        if (dur > 0) {
+          const goStart = Math.max(0, startMin - dur);
+          if (startMin > goStart) {
+            fixed.push({
+              startMin: goStart,
+              endMin: startMin,
+              block: {
+                id: `${date}-cmt-${commuteIdx++}`,
+                start: formatMinToClock(goStart),
+                end: formatMinToClock(startMin),
+                durationMin: startMin - goStart,
+                kind: 'commute',
+                title: `Commute to ${site}`,
+                subtitle: `${dur}m travel buffer`,
+              },
+            });
+          }
+        }
+      } else if (normalizeCampus(currentCampus) !== normalizeCampus(site)) {
+        const dur = transferBetween(currentCampus, site);
+        if (dur > 0) {
+          const tStart = Math.max(lastCampusEndMin, startMin - dur);
+          if (startMin > tStart) {
+            fixed.push({
+              startMin: tStart,
+              endMin: startMin,
+              block: {
+                id: `${date}-cmt-${commuteIdx++}`,
+                start: formatMinToClock(tStart),
+                end: formatMinToClock(startMin),
+                durationMin: startMin - tStart,
+                kind: 'commute',
+                title: `Transfer: ${currentCampus} → ${site}`,
+                subtitle: `${startMin - tStart}m inter-campus transfer`,
+              },
+            });
+          }
+        }
+      }
+      currentCampus = site;
+      lastCampusEndMin = Math.max(lastCampusEndMin, endMin);
+    } else if (locKind === 'home' && currentCampus !== null) {
+      const dur = commuteFor(currentCampus);
+      if (dur > 0 && lastCampusEndMin < startMin) {
+        const backEnd = Math.min(startMin, lastCampusEndMin + dur);
+        if (backEnd > lastCampusEndMin) {
+          fixed.push({
+            startMin: lastCampusEndMin,
+            endMin: backEnd,
+            block: {
+              id: `${date}-cmt-${commuteIdx++}`,
+              start: formatMinToClock(lastCampusEndMin),
+              end: formatMinToClock(backEnd),
+              durationMin: backEnd - lastCampusEndMin,
+              kind: 'commute',
+              title: `Commute home from ${currentCampus}`,
+              subtitle: `${backEnd - lastCampusEndMin}m travel buffer`,
+            },
+          });
+        }
+      }
+      currentCampus = null;
+    }
+  }
+
+  if (currentCampus !== null) {
+    const dur = commuteFor(currentCampus);
+    if (dur > 0) {
+      const backEnd = Math.min(23 * 60 + 59, lastCampusEndMin + dur);
+      if (backEnd > lastCampusEndMin) {
         fixed.push({
-          startMin: cl.endMin,
+          startMin: lastCampusEndMin,
           endMin: backEnd,
           block: {
-            id: `${date}-cmt-back-${idx}`,
-            start: formatMinToClock(cl.endMin),
+            id: `${date}-cmt-${commuteIdx++}`,
+            start: formatMinToClock(lastCampusEndMin),
             end: formatMinToClock(backEnd),
-            durationMin: backEnd - cl.endMin,
+            durationMin: backEnd - lastCampusEndMin,
             kind: 'commute',
-            title: 'Commute home',
-            subtitle: `${commute}m travel buffer`,
+            title: `Commute home from ${currentCampus}`,
+            subtitle: `${backEnd - lastCampusEndMin}m travel buffer`,
           },
         });
       }
-    });
+    }
   }
 
   // Add protected meal windows only if they don't overlap any class or commute.
@@ -300,15 +376,18 @@ export function computePersonalDay(
   const winEnd = parseClockToMin(ps.dayEnd);
   const blockMin = Math.max(30, ps.blockMin ?? 90);
   const breakMin = Math.max(0, ps.breakMin ?? 15);
+  const transitionMin = Math.max(0, Math.min(30, ps.transitionMin ?? 10));
   const minSlotMin = 45;
 
-  // Build free intervals inside [winStart, winEnd] excluding fixed blocks.
+  // Build free intervals inside [winStart, winEnd], leaving `transitionMin` breathing room around every fixed block.
   const freeWindows: { startMin: number; endMin: number }[] = [];
   let cursor = winStart;
   for (const f of fixed) {
-    if (f.endMin <= cursor || f.startMin >= winEnd) continue;
-    if (f.startMin > cursor) freeWindows.push({ startMin: cursor, endMin: Math.min(f.startMin, winEnd) });
-    cursor = Math.max(cursor, f.endMin);
+    const padStart = Math.max(0, f.startMin - transitionMin);
+    const padEnd = Math.min(23 * 60 + 59, f.endMin + transitionMin);
+    if (padEnd <= cursor || padStart >= winEnd) continue;
+    if (padStart > cursor) freeWindows.push({ startMin: cursor, endMin: Math.min(padStart, winEnd) });
+    cursor = Math.max(cursor, padEnd);
   }
   if (cursor < winEnd) freeWindows.push({ startMin: cursor, endMin: winEnd });
 
@@ -336,6 +415,17 @@ export function computePersonalDay(
   let used = 0;
   for (const slot of allSlots) {
     if (slots.length > 0 && used + slot.durationMin > budget) break;
+    if (slots.length === 0 && slot.durationMin > budget && budget >= 30) {
+      const startMin = parseClockToMin(slot.start);
+      const trimmedDur = Math.floor(budget);
+      slots.push({
+        ...slot,
+        end: formatMinToClock(startMin + trimmedDur),
+        durationMin: trimmedDur,
+      });
+      used += trimmedDur;
+      break;
+    }
     slots.push(slot);
     used += slot.durationMin;
   }
@@ -350,20 +440,24 @@ export function assemblePersonalBlocks(
   dayEnd: string
 ): ScheduleBlock[] {
   const endMin = parseClockToMin(dayEnd);
-  const checkinStart = formatMinToClock(Math.max(0, endMin - 15));
+  const rawLatest = Math.max(endMin - 15, ...fixedBlocks.map((b) => parseClockToMin(b.end)));
   const merged: ScheduleBlock[] = [
     ...fixedBlocks,
     ...studyBlocks.filter((b): b is ScheduleBlock => !!b),
-    {
+  ];
+  if (rawLatest < 23 * 60 + 59) {
+    const checkinStart = Math.max(0, rawLatest);
+    const checkinEnd = Math.min(23 * 60 + 59, checkinStart + 15);
+    merged.push({
       id: `${date}-ci`,
-      start: checkinStart,
-      end: dayEnd,
-      durationMin: 15,
+      start: formatMinToClock(checkinStart),
+      end: formatMinToClock(checkinEnd),
+      durationMin: checkinEnd - checkinStart,
       kind: 'checkin',
       title: 'End-of-day check-in',
       subtitle: 'Rate day feeling & lessons studied',
-    },
-  ];
+    });
+  }
   return merged.sort((a, b) => parseClockToMin(a.start) - parseClockToMin(b.start));
 }
 
@@ -594,15 +688,40 @@ export function buildExamDayBlocks(
   const endMin = parseClockToMin(cfg.timeEnd);
 
   if (startMin < 12 * 60) {
-    return [
-      examBlock,
-      { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Post-exam breakfast', subtitle: `Take a breath after ${cfg.courseCode}` },
-      { id: `${date}-r1`, start: '10:30', end: '12:30', durationMin: 120, kind: 'relax', title: 'Recovery & rest', subtitle: 'Close your notes and recharge' },
-      { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Well earned' },
-      { id: `${date}-r2`, start: '13:30', end: '19:15', durationMin: 345, kind: 'relax', title: 'Free afternoon', subtitle: 'Enjoy the break' },
-      { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: 'Dinner', subtitle: 'No timers tonight' },
-      { id: `${date}-ci`, start: '20:15', end: '22:00', durationMin: 105, kind: 'checkin', title: 'End-of-day wrap-up', subtitle: 'Record a quick reflection if you want' },
-    ];
+    const blocks: ScheduleBlock[] = [examBlock];
+    let cursor = Math.max(endMin, 10 * 60);
+    const pushIfValid = (
+      id: string,
+      s: number,
+      e: number,
+      kind: ScheduleBlock['kind'],
+      title: string,
+      subtitle: string
+    ) => {
+      const start = Math.max(cursor, s);
+      if (e > start) {
+        blocks.push({
+          id,
+          start: formatMinToClock(start),
+          end: formatMinToClock(e),
+          durationMin: e - start,
+          kind,
+          title,
+          subtitle,
+        });
+        cursor = e;
+      }
+    };
+    const m1End = Math.min(23 * 60 + 59, cursor + 30);
+    if (cursor < 12 * 60 + 30) {
+      pushIfValid(`${date}-m1`, cursor, m1End, 'meal', 'Post-exam breakfast', `Take a breath after ${cfg.courseCode}`);
+    }
+    pushIfValid(`${date}-r1`, 10 * 60 + 30, 12 * 60 + 30, 'relax', 'Recovery & rest', 'Close your notes and recharge');
+    pushIfValid(`${date}-m2`, 12 * 60 + 30, 13 * 60 + 30, 'meal', 'Lunch break', 'Well earned');
+    pushIfValid(`${date}-r2`, 13 * 60 + 30, 19 * 60 + 15, 'relax', 'Free afternoon', 'Enjoy the break');
+    pushIfValid(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', 'Dinner', 'No timers tonight');
+    pushIfValid(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', 'End-of-day wrap-up', 'Record a quick reflection if you want');
+    return blocks;
   }
 
   const isLateAfternoon = startMin >= 15 * 60 + 30;

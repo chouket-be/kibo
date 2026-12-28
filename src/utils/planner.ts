@@ -84,7 +84,7 @@ export function buildPlan(
   courses: CourseMeta[],
   state: PlannerState,
   nowMs: number,
-  config: Pick<TermConfig, 'period' | 'schedulePreset' | 'personalSchedule'> = TERM_CONFIG
+  config: Pick<TermConfig, 'period' | 'schedulePreset' | 'personalSchedule' | 'chapterWeights'> = TERM_CONFIG
 ): StudyPlan {
   const period = config.period;
   const preset = config.schedulePreset ?? 'blocus';
@@ -194,6 +194,14 @@ export function buildPlan(
         if (isNew && newSeen) continue;
         if (isNew) newSeen = true;
         if (used.has(s.key) || (recallOnly && isNew)) continue;
+        if (
+          levelOn(s, date) >= TARGET &&
+          s.last &&
+          daysBetween(s.last, date) < Math.min(7, 2 + s.studyDays) &&
+          daysBetween(date, examDateOf(id)) > 3
+        ) {
+          continue;
+        }
         let score: number;
         if (isNew) score = slot.isEvening ? 0.55 : 0.9;
         else {
@@ -201,7 +209,10 @@ export function buildPlan(
           const spacing = gone < 1 ? 0.15 : gone === 1 ? 0.8 : gone <= 4 ? 1.3 : 1.2;
           const gap = Math.max(0, TARGET - levelOn(s, date)) / TARGET;
           const difficult = s.real.difficult && s.planned === 0;
-          score = (1.5 * gap * (s.studyDays <= 1 ? 1.6 : 1) + (100 - levelOn(s, date)) / 1000) * spacing * chapterWeight(id, s.chapter.id, s.chapter.weight);
+          score =
+            (1.5 * gap * (s.studyDays <= 1 ? 1.6 : 1) + (100 - levelOn(s, date)) / 1000) *
+            spacing *
+            chapterWeight(id, s.chapter.id, s.chapter.weight, config.chapterWeights);
           if (difficult) score *= 1.5;
           if (slot.isEvening) score *= 1.5;
         }
@@ -341,7 +352,7 @@ export function buildPlan(
   }));
   const outlook = courses.map((c): CourseOutlook => {
     const list = chapters.filter((x) => x.courseId === c.id);
-    const weight = (x: ChapterOutlook) => chapterWeight(c.id, x.chapter.id, x.chapter.weight);
+    const weight = (x: ChapterOutlook) => chapterWeight(c.id, x.chapter.id, x.chapter.weight, config.chapterWeights);
     const totalWeight = list.reduce((a, x) => a + weight(x), 0);
     const mean = (f: (x: ChapterOutlook) => number) =>
       totalWeight === 0 ? 0 : Math.round(list.reduce((a, x) => a + weight(x) * f(x), 0) / totalWeight);

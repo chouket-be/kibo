@@ -7,6 +7,7 @@ export function daysUntil(dateIso: string, now = new Date()): number {
 
 export function formatCountdown(dateIso: string, now = new Date()): string {
   const d = daysUntil(dateIso, now);
+  if (Number.isNaN(d)) return 'TBA';
   if (d > 1) return `${d}d left`;
   if (d === 1) return 'Tomorrow';
   if (d === 0) return 'Today';

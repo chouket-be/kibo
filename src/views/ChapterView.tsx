@@ -248,12 +248,12 @@ function StudyTab({
     [chapter, course.id]
   );
 
-  const shown = stepped ? [chapter.sections[current]] : chapter.sections;
+  const shown = stepped ? (chapter.sections[current] ? [chapter.sections[current]] : []) : chapter.sections;
 
   return (
     <div className="study-grid">
       <div ref={top} className="study-main">
-        {stepped && (
+        {stepped && chapter.sections.length > 0 && (
           <nav className="step-bar" aria-label="Sections">
             <span className="mono muted">
               Section {current + 1} / {last + 1}
@@ -345,7 +345,7 @@ function StudyTab({
           );
         })}
 
-        {(!stepped || current === last) && (
+        {(!stepped || chapter.sections.length === 0 || current === last) && (
           <div className="chapter-pager">
             {prevChapter ? (
               <a href={chapterHref(prevChapter.id)} className="btn btn-secondary btn-sm">

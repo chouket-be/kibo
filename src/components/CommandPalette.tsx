@@ -103,7 +103,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       }
     }
     return out;
-  }, []);
+  }, [courses]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

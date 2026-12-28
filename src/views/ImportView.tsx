@@ -9,19 +9,23 @@ function buildSchedulePrompt(): string {
   return `You are helping me configure a realistic, commute-aware personal study timetable for Study Atelier.
 
 TASK:
-1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, and location ("campus", "home", or "other").
-2. BEFORE outputting any JSON, ask me these 5 short personalization questions and wait for my reply:
-   - What is your one-way commute time to/from campus (in minutes)? Do you stay on campus between close classes?
+1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, location ("campus", "home", or "other"), and exact "campus" name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN").
+2. BEFORE outputting any JSON, ask me these 6 short personalization questions and wait for my reply:
+   - Which campuses do you attend, and what is your one-way commute time (minutes) between home and each campus?
+   - If you switch campuses during the same day (e.g. Solbosch → Erasme), how many minutes does that transfer take?
    - What is your earliest daily study start (HH:MM) and evening cutoff (HH:MM)?
    - Which meal windows (HH:MM–HH:MM) should be protected whenever you are not in class?
-   - Do you have recurring sport, work, commuting, or personal commitments not on the timetable?
-   - What is your max target study time per day (hours), preferred block length (e.g. 60/90/120 min), and preferred weekly rest day?
+   - Do you have recurring sport, work, or personal commitments not on the timetable?
+   - What is your max target study time per day, preferred block length (e.g. 60/90/120 min), breathing buffer between events (5–10 min), and preferred weekly rest day?
 3. Once I answer, output ONLY valid JSON matching this schema (no invented classes):
 
 {
   "kind": "schedule-bundle",
   "personalSchedule": {
     "commuteMin": 30,
+    "commuteByCampus": { "ULB Solbosch": 25, "ULB Erasme": 40, "UCL LLN": 50 },
+    "campusTransfers": { "ULB Solbosch->ULB Erasme": 35 },
+    "transitionMin": 10,
     "dayStart": "08:30",
     "dayEnd": "21:30",
     "blockMin": 90,
@@ -33,13 +37,14 @@ TASK:
       { "start": "19:00", "end": "20:00", "title": "Dinner" }
     ],
     "busyEvents": [
-      { "day": 1, "start": "09:00", "end": "11:00", "title": "ALGO301 Lecture", "location": "campus" },
+      { "day": 1, "start": "09:00", "end": "11:00", "title": "ALGO301 Lecture", "location": "campus", "campus": "ULB Solbosch" },
+      { "day": 1, "start": "14:00", "end": "16:00", "title": "BIO201 Lab", "location": "campus", "campus": "ULB Erasme" },
       { "day": 3, "start": "18:00", "end": "19:30", "title": "Sport", "location": "other" }
     ]
   }
 }
 
-Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commuteMin 0..240, location in "campus"|"home"|"other".`;
+Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commute/transfer times 0..240, transitionMin 0..30, location in "campus"|"home"|"other".`;
 }
 
 function buildSkeletonPrompt(): string {

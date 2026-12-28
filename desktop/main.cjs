@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 
 const MIME_TYPES = {
@@ -58,12 +59,148 @@ const SLUG_RE = /^[a-z0-9-]+$/;
 let mainWindow = null;
 let captureWindow = null;
 let lmsWindow = null;
+let lmsInitialOrigin = null;
 let staticServer = null;
 let serverPort = null;
 let servedRoot = null;
+const allowedSessionDirs = new Set();
+
+const WIZARD_URL = pathToFileURL(path.join(__dirname, 'wizard.html')).href;
+const CAPTURE_URL = pathToFileURL(path.join(__dirname, 'capture.html')).href;
 
 const MAX_LMS_FILES = 100;
 const MAX_LMS_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_CATALOG_BUNDLE_BYTES = 5 * 1024 * 1024;
+const MAX_JSON_DEPTH = 25;
+const UNSAFE_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function rememberAllowedDir(dir) {
+  try {
+    allowedSessionDirs.add(fs.realpathSync(dir));
+  } catch {
+    // Ignore non-existent or inaccessible paths
+  }
+}
+
+function openExternalIfSafe(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      shell.openExternal(parsed.href);
+    }
+  } catch {
+    // Ignore malformed URLs
+  }
+}
+
+function assertSafeJsonObject(value, depth = 0) {
+  if (depth > MAX_JSON_DEPTH) {
+    throw new Error('Catalog bundle exceeds maximum nesting depth.');
+  }
+  if (value === null || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      assertSafeJsonObject(value[i], depth + 1);
+    }
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    if (UNSAFE_JSON_KEYS.has(key)) {
+      throw new Error(`Unsafe key "${key}" is not allowed in catalog bundle.`);
+    }
+    assertSafeJsonObject(value[key], depth + 1);
+  }
+}
+
+function isPrivateOrLocalHost(host) {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0') {
+    return true;
+  }
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    const ipv4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
+    return isPrivateOrLocalHost(ipv4);
+  }
+  if (h.startsWith('::ffff:')) {
+    return isPrivateOrLocalHost(h.slice('::ffff:'.length));
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+  return false;
+}
+
+function isBlockedLmsUrl(rawUrl, allowedOrigin) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return true;
+  }
+  if (
+    allowedOrigin &&
+    parsed.origin === allowedOrigin &&
+    (parsed.protocol === 'https:' || parsed.protocol === 'http:')
+  ) {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') {
+    return true;
+  }
+  return isPrivateOrLocalHost(parsed.hostname);
+}
+
+async function readResponseBounded(res, maxBytes) {
+  const contentLengthHeader = res.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declared = Number(contentLengthHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      if (res.body && typeof res.body.cancel === 'function') {
+        await res.body.cancel().catch(() => {});
+      }
+      throw new Error('FILE_TOO_LARGE');
+    }
+  }
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > maxBytes) {
+      throw new Error('FILE_TOO_LARGE');
+    }
+    return Buffer.from(ab);
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new Error('FILE_TOO_LARGE');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if reader already released or errored
+    }
+  }
+  return Buffer.concat(chunks, total);
+}
 
 function configPath() {
   return path.join(app.getPath('userData'), 'config.json');
@@ -120,9 +257,16 @@ function startStaticServer(rootDir) {
     closeOld().then(() => {
       const safeRoot = path.resolve(rootDir);
       const server = http.createServer((req, res) => {
-        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        const expectedHost = serverPort ? `127.0.0.1:${serverPort}` : null;
+        if (!expectedHost || req.headers.host !== expectedHost) {
+          res.writeHead(403);
+          res.end('Forbidden');
+          return;
+        }
+        let reqUrl;
         let pathname;
         try {
+          reqUrl = new URL(req.url || '/', `http://${expectedHost}`);
           pathname = decodeURIComponent(reqUrl.pathname);
         } catch {
           res.writeHead(400);
@@ -168,13 +312,29 @@ function startStaticServer(rootDir) {
           filePath = path.join(safeRoot, 'index.html');
         }
 
-        fs.readFile(filePath, (err, content) => {
+        let realRoot;
+        let realFile;
+        try {
+          realRoot = fs.realpathSync(safeRoot);
+          realFile = fs.realpathSync(filePath);
+        } catch {
+          res.writeHead(404);
+          res.end('Not Found');
+          return;
+        }
+        if (!realFile.startsWith(realRoot + path.sep)) {
+          res.writeHead(403);
+          res.end('Forbidden');
+          return;
+        }
+
+        fs.readFile(realFile, (err, content) => {
           if (err) {
             res.writeHead(404);
             res.end('Not Found');
             return;
           }
-          const ext = path.extname(filePath).toLowerCase();
+          const ext = path.extname(realFile).toLowerCase();
           res.writeHead(200, {
             'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
             'X-Content-Type-Options': 'nosniff',
@@ -251,6 +411,40 @@ export interface TermPeriodConfig {
 
 export type SchedulePreset = 'blocus' | 'early' | 'semester';
 
+export interface BusyEvent {
+  /** ISO weekday (1 = Mon .. 7 = Sun) or exact date (\`YYYY-MM-DD\`). */
+  day: number | string;
+  /** Start time (\`HH:MM\`). */
+  start: string;
+  /** End time (\`HH:MM\`). */
+  end: string;
+  /** Short label (e.g. "ALGO301 Lecture", "Football practice"). */
+  title: string;
+  /** Campus events automatically get round-trip commute buffers when \`commuteMin > 0\`. */
+  location?: 'campus' | 'home' | 'other';
+}
+
+export interface PersonalScheduleConfig {
+  /** One-way commute time to/from campus in minutes. */
+  commuteMin: number;
+  /** Earliest study window start (\`HH:MM\`). */
+  dayStart: string;
+  /** Latest study window end (\`HH:MM\`). */
+  dayEnd: string;
+  /** Protected meal breaks skipped only if they overlap a class/commute. */
+  meals?: { start: string; end: string; title: string }[];
+  /** Preferred study block length in minutes (default 90). */
+  blockMin?: number;
+  /** Short pause between carved study blocks in minutes (default 15). */
+  breakMin?: number;
+  /** Optional cap on total study minutes per day. */
+  maxDailyStudyMin?: number;
+  /** ISO weekdays (1..7) defaulted to rest unless overridden. */
+  restWeekdays?: number[];
+  /** Fixed classes, labs, work shifts, sports, or appointments. */
+  busyEvents: BusyEvent[];
+}
+
 export interface TermConfig {
   appName: string;
   termBadge: string;
@@ -259,6 +453,7 @@ export interface TermConfig {
   storageKey: string;
   period: TermPeriodConfig;
   schedulePreset?: SchedulePreset;
+  personalSchedule?: PersonalScheduleConfig;
   chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
 }
 
@@ -285,7 +480,7 @@ function buildCourseMetaTs(course, index) {
   const isTba = course.examDate === 'TBA';
   const durationLabel = isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd);
   const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
-  const dateIso = isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00+01:00`;
+  const dateIso = isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00`;
   const timeLabel = isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`;
 
   return `import { CourseMeta } from '../../types/course';
@@ -325,6 +520,15 @@ export const ${exportName}: CourseMeta = {
 }
 
 function buildStarterChapterTs(course) {
+  const isTba = course.examDate === 'TBA';
+  const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
+  const glossaryDef = isTba
+    ? `${course.format} exam (date TBA) in ${course.room}.`
+    : `${course.format} exam on ${dateLabel} (${course.timeStart} – ${course.timeEnd}) in ${course.room}.`;
+  const flashcardAnswer = isTba
+    ? `TBA (${course.room}, ${course.format}).`
+    : `${dateLabel}, ${course.timeStart} – ${course.timeEnd} (${course.room}, ${course.format}).`;
+
   return `import { Chapter } from '../../../types/course';
 
 export const ch00: Chapter = {
@@ -351,14 +555,14 @@ Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, 
     {
       id: 'g-exam',
       term: 'Exam format',
-      def: ${JSON.stringify(`${course.format} exam on ${formatReadableDate(course.examDate)} (${course.timeStart} – ${course.timeEnd}) in ${course.room}.`)},
+      def: ${JSON.stringify(glossaryDef)},
     },
   ],
   flashcards: [
     {
       id: 'fc-01',
       q: ${JSON.stringify(`When is the ${course.code} exam?`)},
-      a: ${JSON.stringify(`${formatReadableDate(course.examDate)}, ${course.timeStart} – ${course.timeEnd} (${course.room}, ${course.format}).`)},
+      a: ${JSON.stringify(flashcardAnswer)},
       tag: 'Logistics',
     },
   ],
@@ -528,6 +732,19 @@ function openCaptureWindow() {
       sandbox: true,
     },
   });
+  captureWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  captureWindow.webContents.on('will-navigate', (event, url) => {
+    let allowed = false;
+    try {
+      const parsed = new URL(url);
+      allowed = parsed.href === CAPTURE_URL;
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      event.preventDefault();
+    }
+  });
   captureWindow.loadFile(path.join(__dirname, 'capture.html'));
   captureWindow.on('closed', () => {
     captureWindow = null;
@@ -609,18 +826,26 @@ function createWindow() {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) {
-      shell.openExternal(url);
-    }
+    openExternalIfSafe(url);
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    const isLocalFile = url.startsWith('file://');
-    const isLocalServer = serverPort && url.startsWith(`http://127.0.0.1:${serverPort}`);
-    if (!isLocalFile && !isLocalServer) {
+    let allowed = false;
+    try {
+      const parsed = new URL(url);
+      const isWizard = parsed.href === WIZARD_URL;
+      const isLocalServer =
+        Boolean(serverPort) &&
+        parsed.protocol === 'http:' &&
+        parsed.origin === `http://127.0.0.1:${serverPort}`;
+      allowed = isWizard || isLocalServer;
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
       event.preventDefault();
-      if (/^https?:/i.test(url)) shell.openExternal(url);
+      openExternalIfSafe(url);
     }
   });
 
@@ -653,15 +878,36 @@ ipcMain.handle('atelier:pick-folder', async () => {
     properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || !result.filePaths.length) return null;
-  return result.filePaths[0];
+  const picked = result.filePaths[0];
+  rememberAllowedDir(picked);
+  return picked;
 });
 
 ipcMain.handle('atelier:open-folder', async (_event, dir) => {
-  if (typeof dir === 'string' && path.isAbsolute(dir) && fs.existsSync(dir)) {
-    await shell.openPath(dir);
-    return true;
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) return false;
+  let realDir;
+  try {
+    realDir = fs.realpathSync(dir);
+    if (!fs.statSync(realDir).isDirectory()) return false;
+  } catch {
+    return false;
   }
-  return false;
+  const saved = readSavedConfig();
+  const candidates = [...allowedSessionDirs];
+  if (saved.workspacePath && typeof saved.workspacePath === 'string') {
+    candidates.push(saved.workspacePath);
+  }
+  const allowed = candidates.some((root) => {
+    try {
+      const realRoot = fs.realpathSync(root);
+      return realDir === realRoot || realDir.startsWith(realRoot + path.sep);
+    } catch {
+      return false;
+    }
+  });
+  if (!allowed) return false;
+  await shell.openPath(realDir);
+  return true;
 });
 
 ipcMain.handle('atelier:launch-app', async () => {
@@ -677,10 +923,14 @@ ipcMain.handle('atelier:open-capture', () => {
 ipcMain.handle('atelier:save-catalog-bundle', (_event, jsonText) => {
   const saved = readSavedConfig();
   if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false };
+  if (Buffer.byteLength(jsonText, 'utf8') > MAX_CATALOG_BUNDLE_BYTES) {
+    throw new Error('Catalog bundle exceeds 5 MB limit.');
+  }
   const parsed = JSON.parse(jsonText);
   if (!parsed || typeof parsed !== 'object' || parsed.kind !== 'term-bundle' || !Array.isArray(parsed.courses)) {
     throw new Error('Invalid catalog bundle.');
   }
+  assertSafeJsonObject(parsed);
   const dest = path.join(saved.workspacePath, 'workspace-bundle.json');
   fs.mkdirSync(saved.workspacePath, { recursive: true });
   fs.writeFileSync(dest, JSON.stringify(parsed, null, 2), 'utf8');
@@ -703,12 +953,23 @@ ipcMain.handle('atelier:lms-get-courses', () => {
 });
 
 ipcMain.handle('atelier:lms-open', async (_event, url) => {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) {
+  if (typeof url !== 'string') {
     throw new Error('Invalid URL (expected http:// or https://).');
   }
+  let parsed;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    throw new Error('Invalid URL (expected http:// or https://).');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('Invalid URL (expected http:// or https://).');
+  }
+  const trimmedUrl = parsed.href;
+  lmsInitialOrigin = parsed.origin;
   const ephemeralSession = session.fromPartition('lms-capture-ephemeral');
   if (lmsWindow && !lmsWindow.isDestroyed()) {
-    await lmsWindow.loadURL(url.trim());
+    await lmsWindow.loadURL(trimmedUrl);
     lmsWindow.focus();
     return true;
   }
@@ -723,12 +984,33 @@ ipcMain.handle('atelier:lms-open', async (_event, url) => {
       sandbox: true,
     },
   });
+  lmsWindow.webContents.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
+    if (disposition === 'foreground-tab' || disposition === 'background-tab' || disposition === 'new-window') {
+      openExternalIfSafe(targetUrl);
+    }
+    return { action: 'deny' };
+  });
+  lmsWindow.webContents.on('will-navigate', (event, navUrl) => {
+    let allowed = false;
+    try {
+      const navParsed = new URL(navUrl);
+      allowed =
+        navParsed.protocol === 'https:' ||
+        (lmsInitialOrigin !== null && navParsed.origin === lmsInitialOrigin);
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      event.preventDefault();
+    }
+  });
   lmsWindow.on('closed', () => {
     ephemeralSession.clearStorageData().catch(() => {});
     ephemeralSession.clearCache().catch(() => {});
     lmsWindow = null;
+    lmsInitialOrigin = null;
   });
-  await lmsWindow.loadURL(url.trim());
+  await lmsWindow.loadURL(trimmedUrl);
   return true;
 });
 
@@ -780,26 +1062,74 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
 
   for (const item of items) {
     const url = String(item?.url || '').trim();
-    if (!/^https?:\/\//i.test(url)) {
+    if (isBlockedLmsUrl(url, lmsInitialOrigin)) {
       failed.push(item?.label || url);
       continue;
     }
     try {
-      const res = await lmsSession.fetch(url);
+      const isModResource = /mod\/resource\/view\.php/i.test(url);
+      let fetchUrl = url;
+      if (isModResource) {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('redirect') !== '1') {
+          parsed.searchParams.set('redirect', '1');
+          fetchUrl = parsed.toString();
+        }
+      }
+      if (isBlockedLmsUrl(fetchUrl, lmsInitialOrigin)) {
+        failed.push(item.label || url);
+        continue;
+      }
+      let resolvedUrl = fetchUrl;
+      let res = await lmsSession.fetch(fetchUrl);
       if (!res.ok) {
         failed.push(item.label || url);
         continue;
       }
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length > MAX_LMS_FILE_BYTES) {
-        failed.push(`${item.label || url} (over 50 MB)`);
+      if (res.url && isBlockedLmsUrl(res.url, lmsInitialOrigin)) {
+        if (res.body && typeof res.body.cancel === 'function') {
+          await res.body.cancel().catch(() => {});
+        }
+        failed.push(item.label || url);
         continue;
+      }
+      let contentType = (res.headers.get('content-type') || '').toLowerCase();
+      let buf;
+      if (isModResource && contentType.includes('text/html')) {
+        const htmlBuf = await readResponseBounded(res, MAX_LMS_FILE_BYTES);
+        const html = htmlBuf.toString('utf8');
+        const match = /https?:\/\/[^"'\s<>]+pluginfile\.php[^"'\s<>]+/i.exec(html);
+        const directUrl = match ? match[0].replace(/&amp;/gi, '&') : '';
+        if (directUrl) {
+          if (isBlockedLmsUrl(directUrl, lmsInitialOrigin)) {
+            failed.push(item.label || url);
+            continue;
+          }
+          resolvedUrl = directUrl;
+          res = await lmsSession.fetch(directUrl);
+          if (!res.ok) {
+            failed.push(item.label || url);
+            continue;
+          }
+          if (res.url && isBlockedLmsUrl(res.url, lmsInitialOrigin)) {
+            if (res.body && typeof res.body.cancel === 'function') {
+              await res.body.cancel().catch(() => {});
+            }
+            failed.push(item.label || url);
+            continue;
+          }
+          contentType = (res.headers.get('content-type') || '').toLowerCase();
+          buf = await readResponseBounded(res, MAX_LMS_FILE_BYTES);
+        } else {
+          buf = htmlBuf;
+        }
+      } else {
+        buf = await readResponseBounded(res, MAX_LMS_FILE_BYTES);
       }
       const cd = res.headers.get('content-disposition') || '';
       const cdMatch = /filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i.exec(cd);
-      const urlPathName = path.basename(new URL(res.url || url).pathname) || 'download';
+      const urlPathName = path.basename(new URL(res.url || resolvedUrl).pathname) || 'download';
       const rawName = cdMatch ? decodeURIComponent(cdMatch[1]) : urlPathName;
-      const contentType = (res.headers.get('content-type') || '').toLowerCase();
       const fallbackExt = contentType.includes('pdf') ? '.pdf' : contentType.includes('html') ? '.html' : '';
       const fileName = sanitizeFilename(rawName, fallbackExt);
       const dest = path.resolve(safeRawRoot, fileName);
@@ -809,8 +1139,12 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
       }
       fs.writeFileSync(dest, buf);
       downloaded++;
-    } catch {
-      failed.push(item.label || url);
+    } catch (err) {
+      if (err && err.message === 'FILE_TOO_LARGE') {
+        failed.push(`${item.label || url} (over 50 MB)`);
+      } else {
+        failed.push(item.label || url);
+      }
     }
   }
 
@@ -839,6 +1173,7 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
   }
 
   fs.mkdirSync(cfg.workspaceDir, { recursive: true });
+  rememberAllowedDir(cfg.workspaceDir);
   fs.cpSync(templateDir, cfg.workspaceDir, { recursive: true });
 
   // Remove starter sample course and create configured courses
@@ -902,7 +1237,7 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
         colorVar,
         softColorVar,
         exam: {
-          dateIso: isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00+01:00`,
+          dateIso: isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00`,
           dateLabel,
           timeLabel: isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`,
           durationLabel: isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd),

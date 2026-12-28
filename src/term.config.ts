@@ -11,13 +11,21 @@ export interface BusyEvent {
   end: string;
   /** Short label (e.g. "ALGO301 Lecture", "Football practice"). */
   title: string;
-  /** Campus events automatically get round-trip commute buffers when `commuteMin > 0`. */
+  /** Campus events automatically get commute/transfer buffers when configured. */
   location?: 'campus' | 'home' | 'other';
+  /** Optional campus name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN"). */
+  campus?: string;
 }
 
 export interface PersonalScheduleConfig {
-  /** One-way commute time to/from campus in minutes. */
+  /** Default one-way commute time to/from campus in minutes (fallback if `campus` isn't listed in `commuteByCampus`). */
   commuteMin: number;
+  /** Optional per-campus one-way commute time in minutes (e.g. `{ "ULB Solbosch": 25, "UCL LLN": 50 }`). */
+  commuteByCampus?: Record<string, number>;
+  /** Optional inter-campus transfer durations in minutes keyed `"CampusA->CampusB"` (matched symmetrically). */
+  campusTransfers?: Record<string, number>;
+  /** Breathing buffer in minutes left before/after fixed events before starting study blocks (default 10). */
+  transitionMin?: number;
   /** Earliest study window start (`HH:MM`). */
   dayStart: string;
   /** Latest study window end (`HH:MM`). */
@@ -63,7 +71,7 @@ export interface TermConfig {
   period: TermPeriodConfig;
   /** Daily rhythm preset: 'blocus' (10:00–22:00), 'early' (08:00–19:30), or 'semester' (evenings + weekends). */
   schedulePreset?: SchedulePreset;
-  /** Optional scanned personal timetable with commute buffers. Overrides `schedulePreset` when present. */
+  /** Optional scanned personal timetable with multi-campus commute buffers. Overrides `schedulePreset` when present. */
   personalSchedule?: PersonalScheduleConfig;
   /** Optional relative exam importance weights per chapter (default: 1.0). */
   chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;

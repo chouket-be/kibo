@@ -30,11 +30,13 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const todayPlan =
     plan.find((d) => d.date === todayStr) ??
     (todayStr < periodStart ? plan[0] : todayStr > periodEnd ? plan[plan.length - 1] : plan[0]);
-  const currentBlock = todayPlan.blocks.find((b) => isBlockCurrentNow(todayPlan.date, b.start, b.end));
-  const studyBlocksToday = todayPlan.blocks.filter((b) => b.kind === 'study');
+  const currentBlock = todayPlan?.blocks.find((b) => isBlockCurrentNow(todayPlan.date, b.start, b.end));
+  const studyBlocksToday = todayPlan ? todayPlan.blocks.filter((b) => b.kind === 'study') : [];
   const notStarted = todayStr < periodStart;
   // The session of now, or the next one to do
   const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
+  const nextCourse = courses[0];
+  const hasFormulaSheet = courses.some((c) => Boolean(c.formulaSheetMarkdown));
 
   const todayFormatted = new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
@@ -83,33 +85,37 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
       {/* Mobile Companion Dashboard (visible <= 720px) */}
       <section className="mobile-companion" aria-label="Mobile quick dashboard">
-        <div className="mc-top">
-          <div>
-            <div className="mono muted" style={{ fontSize: '0.72rem' }}>
-              Next exam · {courses[0].code}
+        {nextCourse && (
+          <div className="mc-top">
+            <div>
+              <div className="mono muted" style={{ fontSize: '0.72rem' }}>
+                Next exam · {nextCourse.code}
+              </div>
+              <div className="serif" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
+                {nextCourse.shortTitle}
+              </div>
             </div>
-            <div className="serif" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
-              {courses[0].shortTitle}
-            </div>
+            <span className="status-tag accent">{formatCountdown(nextCourse.exam.dateIso)}</span>
           </div>
-          <span className="status-tag accent">{formatCountdown(courses[0].exam.dateIso)}</span>
-        </div>
+        )}
 
-        <div className="mc-now">
-          <div className="mono muted" style={{ fontSize: '0.7rem', marginBottom: 2 }}>
-            {notStarted ? `Starts on ${formatShortDate(todayPlan.date)}` : `Today · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays}`}
-          </div>
-          {focusBlock ? (
-            <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>
-              <span className="mono muted" style={{ marginRight: 6 }}>
-                {focusBlock.start}–{focusBlock.end}
-              </span>
-              {focusBlock.title}
+        {todayPlan && (
+          <div className="mc-now">
+            <div className="mono muted" style={{ fontSize: '0.7rem', marginBottom: 2 }}>
+              {notStarted ? `Starts on ${formatShortDate(todayPlan.date)}` : `Today · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays}`}
             </div>
-          ) : (
-            <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Rest &amp; recovery day</div>
-          )}
-        </div>
+            {focusBlock ? (
+              <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>
+                <span className="mono muted" style={{ marginRight: 6 }}>
+                  {focusBlock.start}–{focusBlock.end}
+                </span>
+                {focusBlock.title}
+              </div>
+            ) : (
+              <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Rest &amp; recovery day</div>
+            )}
+          </div>
+        )}
 
         <div className="mobile-quick-grid">
           <a href="#/review" className="mq-tile">
@@ -122,16 +128,18 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
             <span className="mq-title">Fast Lookup</span>
             <span className="mq-sub">Search notes &amp; terms</span>
           </button>
-          <button type="button" className="mq-tile" onClick={onOpenFormula}>
-            <ScrollText size={18} />
-            <span className="mq-title">2241 Formulas</span>
-            <span className="mq-sub">Official sheet</span>
-          </button>
-          <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="mq-tile">
+          {hasFormulaSheet && (
+            <button type="button" className="mq-tile" onClick={onOpenFormula}>
+              <ScrollText size={18} />
+              <span className="mq-title">Formula sheet</span>
+              <span className="mq-sub">Official sheet</span>
+            </button>
+          )}
+          <a href={todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule'} className="mq-tile">
             <Calendar size={18} />
             <span className="mq-title">Day Check-in</span>
             <span className="mq-sub">
-              {todayPlan.feedback ? `Logged ${todayPlan.feedback.dayFeeling}%` : 'Pending 21:40'}
+              {todayPlan?.feedback ? `Logged ${todayPlan.feedback.dayFeeling}%` : 'Pending 21:40'}
             </span>
           </a>
         </div>
@@ -208,51 +216,53 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
       </section>
 
       {/* Today's Blocus Schedule strip */}
-      <section className="panel hub-schedule-strip" aria-label="Today's blocus schedule">
-        <div style={{ minWidth: 0 }}>
-          <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Calendar size={13} />
-            <span>
-              {notStarted ? `Your plan starts on ${formatLongDate(todayPlan.date)}` : `Blocus schedule · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays} (${formatShortDate(todayPlan.date)})`}
-            </span>
-            {todayPlan.feedback ? (
-              <span className="status-tag ok">Check-in logged ({todayPlan.feedback.dayFeeling}%)</span>
-            ) : (
-              !notStarted && <span className="status-tag warn">Check-in pending</span>
-            )}
-          </div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 4 }}>
-            {focusBlock ? (
-              <>
-                <span className="mono muted" style={{ fontSize: '0.84rem', marginRight: 8 }}>
-                  {focusBlock.start}–{focusBlock.end}
-                </span>
-                {focusBlock.courseId && (
-                  <span style={{ color: getCourse(focusBlock.courseId).colorVar, marginRight: 6 }}>
-                    {getCourse(focusBlock.courseId).code}
+      {todayPlan && (
+        <section className="panel hub-schedule-strip" aria-label="Today's blocus schedule">
+          <div style={{ minWidth: 0 }}>
+            <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Calendar size={13} />
+              <span>
+                {notStarted ? `Your plan starts on ${formatLongDate(todayPlan.date)}` : `Blocus schedule · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays} (${formatShortDate(todayPlan.date)})`}
+              </span>
+              {todayPlan.feedback ? (
+                <span className="status-tag ok">Check-in logged ({todayPlan.feedback.dayFeeling}%)</span>
+              ) : (
+                !notStarted && <span className="status-tag warn">Check-in pending</span>
+              )}
+            </div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 4 }}>
+              {focusBlock ? (
+                <>
+                  <span className="mono muted" style={{ fontSize: '0.84rem', marginRight: 8 }}>
+                    {focusBlock.start}–{focusBlock.end}
                   </span>
-                )}
-                {focusBlock.title}
-              </>
-            ) : (
-              'Rest & recovery day'
+                  {focusBlock.courseId && (
+                    <span style={{ color: getCourse(focusBlock.courseId).colorVar, marginRight: 6 }}>
+                      {getCourse(focusBlock.courseId).code}
+                    </span>
+                  )}
+                  {focusBlock.title}
+                </>
+              ) : (
+                'Rest & recovery day'
+              )}
+            </div>
+            <div className="muted" style={{ fontSize: '0.82rem' }}>
+              {focusBlock?.adaptiveReason ?? `${studyBlocksToday.length} study blocks`}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
+            <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-secondary">
+              Open schedule
+            </a>
+            {!notStarted && (
+              <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn">
+                {todayPlan.feedback ? 'Update check-in' : 'Log today’s feedback'}
+              </a>
             )}
           </div>
-          <div className="muted" style={{ fontSize: '0.82rem' }}>
-            {focusBlock?.adaptiveReason ?? `${studyBlocksToday.length} study blocks`}
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
-          <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-secondary">
-            Open schedule
-          </a>
-          {!notStarted && (
-            <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn">
-              {todayPlan.feedback ? 'Update check-in' : 'Log today’s feedback'}
-            </a>
-          )}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Courses Overview */}
       <section>

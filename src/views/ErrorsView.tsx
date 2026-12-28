@@ -49,7 +49,7 @@ export function ErrorsView() {
   // The list of a round does not move while the student answers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const list = useMemo(() => live.questions.slice(0, PAGE), [course, round]);
-  const answered = list.filter((x) => state.quizResults[x.key].lastAnswered !== x.at).length;
+  const answered = list.filter((x) => state.quizResults[x.key]?.lastAnswered !== x.at).length;
   const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · Ch ${String(ch.num).padStart(2, '0')}`;
 
   return (

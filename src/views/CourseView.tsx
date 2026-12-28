@@ -20,14 +20,16 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
   const tools = [
     ...SIMULATORS.filter((s) => s.courseId === course.id).map((s) => {
-      const ch = s.chapters?.[0] ?? course.chapters.find((c) => c.simulatorIds?.includes(s.id))?.id ?? course.chapters[0].id;
+      const ch = s.chapters?.[0] ?? course.chapters.find((c) => c.simulatorIds?.includes(s.id))?.id ?? course.chapters[0]?.id;
       return { key: s.id, title: s.title, note: s.description, kind: 'Simulator', ch, tab: 'sims' as const };
     }),
     ...Object.entries(courseProfSims(course.id)).flatMap(([ch, list]) =>
       list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: `External simulator for ${course.code}`, kind: 'Professor', ch, tab: 'sims' as const }))
     ),
     ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, kind: 'Notebook', ch: l.chapterId, tab: 'labs' as const })),
-  ].sort((a, b) => num(a.ch) - num(b.ch));
+  ]
+    .filter((t): t is typeof t & { ch: string } => Boolean(t.ch))
+    .sort((a, b) => num(a.ch) - num(b.ch));
 
   return (
     <div data-course={course.id}>

@@ -135,6 +135,9 @@ function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalSchedu
       if (ev.location !== undefined && (typeof ev.location !== 'string' || !VALID_LOCATIONS.has(ev.location))) {
         errors.push(`busyEvents[${idx}].location must be "campus", "home", or "other".`);
       }
+      if (ev.campus !== undefined && typeof ev.campus !== 'string') {
+        errors.push(`busyEvents[${idx}].campus must be a string.`);
+      }
       if (validDay && TIME_RE.test(start) && TIME_RE.test(end) && start < end && typeof ev.title === 'string' && ev.title.trim()) {
         busyEvents.push({
           day: ev.day as number | string,
@@ -142,14 +145,59 @@ function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalSchedu
           end,
           title: ev.title.trim(),
           location: (ev.location as BusyEvent['location']) ?? 'campus',
+          ...(typeof ev.campus === 'string' && ev.campus.trim() ? { campus: ev.campus.trim() } : {}),
         });
       }
     });
   }
 
+  let commuteByCampus: Record<string, number> | undefined;
+  if (ps.commuteByCampus !== undefined) {
+    if (!isPlainObject(ps.commuteByCampus)) {
+      errors.push('personalSchedule.commuteByCampus must be an object mapping campus names to minutes.');
+    } else {
+      commuteByCampus = {};
+      for (const [k, v] of Object.entries(ps.commuteByCampus)) {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 240) {
+          errors.push(`commuteByCampus["${k}"] must be a number between 0 and 240.`);
+        } else {
+          commuteByCampus[k] = Math.round(v);
+        }
+      }
+    }
+  }
+
+  let campusTransfers: Record<string, number> | undefined;
+  if (ps.campusTransfers !== undefined) {
+    if (!isPlainObject(ps.campusTransfers)) {
+      errors.push('personalSchedule.campusTransfers must be an object mapping "A->B" to minutes.');
+    } else {
+      campusTransfers = {};
+      for (const [k, v] of Object.entries(ps.campusTransfers)) {
+        if (!k.includes('->') || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 240) {
+          errors.push(`campusTransfers["${k}"] must use "CampusA->CampusB" and a value between 0 and 240.`);
+        } else {
+          campusTransfers[k] = Math.round(v);
+        }
+      }
+    }
+  }
+
+  let transitionMin: number | undefined;
+  if (ps.transitionMin !== undefined) {
+    if (typeof ps.transitionMin === 'number' && Number.isFinite(ps.transitionMin) && ps.transitionMin >= 0 && ps.transitionMin <= 30) {
+      transitionMin = Math.round(ps.transitionMin);
+    } else {
+      errors.push('personalSchedule.transitionMin must be between 0 and 30.');
+    }
+  }
+
   if (errors.length) return undefined;
   return {
     commuteMin: Math.round(commuteMin),
+    ...(commuteByCampus ? { commuteByCampus } : {}),
+    ...(campusTransfers ? { campusTransfers } : {}),
+    ...(transitionMin !== undefined ? { transitionMin } : {}),
     dayStart,
     dayEnd,
     ...(meals ? { meals } : {}),
@@ -166,7 +214,8 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 function hasUnsafeKeys(value: unknown, depth = 0): boolean {
-  if (depth > 25 || value === null || typeof value !== 'object') return false;
+  if (depth > 25) return true;
+  if (value === null || typeof value !== 'object') return false;
   if (Array.isArray(value)) return value.some((item) => hasUnsafeKeys(item, depth + 1));
   for (const key of Object.keys(value)) {
     if (UNSAFE_KEYS.has(key)) return true;
@@ -246,6 +295,28 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
       checkMathBalance(s.markdown, `${prefix}:section:${String(s.id ?? '?')}`, errors);
     }
   }
+  for (const g of glossary) {
+    if (
+      !isPlainObject(g) ||
+      typeof g.term !== 'string' ||
+      !g.term.trim() ||
+      typeof g.def !== 'string' ||
+      !g.def.trim()
+    ) {
+      errors.push(`[${prefix}:glossary] Each glossary item needs non-empty "term" and "def".`);
+    }
+  }
+  for (const fc of flashcards) {
+    if (
+      !isPlainObject(fc) ||
+      typeof fc.q !== 'string' ||
+      !fc.q.trim() ||
+      typeof fc.a !== 'string' ||
+      !fc.a.trim()
+    ) {
+      errors.push(`[${prefix}:flashcards] Each flashcard needs non-empty "q" and "a".`);
+    }
+  }
   for (const q of quiz) {
     if (!isPlainObject(q)) {
       errors.push(`[${prefix}:quiz] Each quiz item must be an object.`);
@@ -315,6 +386,16 @@ function validateCourse(c: unknown, errors: string[]): c is CourseMeta {
   if (!Array.isArray(c.chapters)) errors.push(`[${id}] "chapters" must be an array.`);
   assertUnique(planned, `${id}:plannedChapters`, errors);
   assertUnique(chapters, `${id}:chapters`, errors);
+  for (const p of planned) {
+    if (
+      !isPlainObject(p) ||
+      typeof p.title !== 'string' ||
+      !p.title.trim() ||
+      typeof p.description !== 'string'
+    ) {
+      errors.push(`[${id}:plannedChapters] Each planned chapter needs non-empty "title" and string "description".`);
+    }
+  }
   for (const ch of chapters) validateChapter(ch, id, errors);
   return errors.length === 0;
 }

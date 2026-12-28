@@ -151,4 +151,29 @@ test('parseIcsToBusyEvents handles folded lines, weekly RRULE, UTC/local times, 
   assert.equal(zoom.location, 'home');
 });
 
+test('parseIcsToBusyEvents expands weekly RRULE with UNTIL, skips EXDATE, and computes end time from DURATION', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Europe/Brussels:20270104T090000',
+    'DURATION:PT1H30M',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270112T000000Z',
+    'EXDATE:20270111T090000',
+    'SUMMARY:INFO101 Lab',
+    'LOCATION:Room B.02',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-31' });
+  assert.deepEqual(
+    res.events.map((e) => ({ day: e.day, start: e.start, end: e.end, title: e.title, location: e.location })),
+    [{ day: '2027-01-04', start: '09:00', end: '10:30', title: 'INFO101 Lab', location: 'campus' }]
+  );
+  assert.ok(res.events.some((e) => e.day === '2027-01-04'));
+  assert.ok(!res.events.some((e) => e.day === '2027-01-11'));
+  assert.ok(!res.events.some((e) => e.day === '2027-01-18'));
+});
+
 console.log(`${n} import tests passed`);

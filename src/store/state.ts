@@ -200,9 +200,9 @@ export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersiste
   return out;
 }
 
-export function loadState(): StudyPersistedState {
+export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<StudyPersistedState>;
     return withDefaults(parsed);
@@ -211,9 +211,9 @@ export function loadState(): StudyPersistedState {
   }
 }
 
-export function saveState(state: StudyPersistedState): void {
+export function saveState(state: StudyPersistedState, storageKey: string = STORAGE_KEY): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }

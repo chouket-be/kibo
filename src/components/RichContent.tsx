@@ -16,7 +16,7 @@ function escapeAttr(str: string): string {
 }
 
 function isSafeUrl(raw: string): boolean {
-  const href = raw.trim();
+  const href = raw.replace(/[\u0000-\u0020\u007f]+/g, '');
   if (!href) return false;
   // Relative paths, fragments, and query links are safe.
   if (/^(\/|\.\/|\.\.\/|#|\?)/.test(href)) return true;
@@ -176,6 +176,7 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
   const html = renderRichHtml(placeFigures(markdown, figures).markdown);
   return html.replace(/(?:<p>\s*)?\uE010(\d+)\uE011(?:\s*<\/p>)?/g, (_m, i: string) => {
     const f = figures[Number(i)];
+    if (!f) return '';
     const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">Try it in the simulator →</a>` : '';
     return `<figure class="fig"><div class="fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption>${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });

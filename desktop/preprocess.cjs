@@ -38,7 +38,7 @@ function convertNotebookToMarkdown(rawJson) {
 
 function tryExtractPdfText(pdfPath, outTxtPath) {
   try {
-    execFileSync('pdftotext', ['-layout', pdfPath, outTxtPath], {
+    execFileSync('pdftotext', ['-layout', '--', pdfPath, outTxtPath], {
       timeout: 15_000,
       stdio: 'ignore',
     });

@@ -54,10 +54,11 @@ function getAuthenticatedUser(request: Request): SyncUser | null {
 
 function isSameOriginMutation(request: Request): boolean {
   const secFetchSite = request.headers.get('sec-fetch-site');
+  const origin = request.headers.get('origin');
+  if (!secFetchSite && !origin) return false;
   if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
     return false;
   }
-  const origin = request.headers.get('origin');
   if (origin) {
     try {
       return origin === new URL(request.url).origin;
@@ -69,7 +70,8 @@ function isSameOriginMutation(request: Request): boolean {
 }
 
 function hasUnsafeKeys(value: unknown, depth = 0): boolean {
-  if (depth > 20 || value === null || typeof value !== 'object') return false;
+  if (depth > 20) return true;
+  if (value === null || typeof value !== 'object') return false;
   if (Array.isArray(value)) {
     return value.some((item) => hasUnsafeKeys(item, depth + 1));
   }
@@ -130,7 +132,7 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
   let body: unknown;
   try {
     const rawBody = await context.request.text();
-    if (rawBody.length > MAX_PAYLOAD_BYTES) {
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_PAYLOAD_BYTES) {
       return json({ ok: false, error: 'Payload too large' }, 413);
     }
     body = JSON.parse(rawBody) as unknown;

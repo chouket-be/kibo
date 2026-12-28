@@ -7,24 +7,30 @@ interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string 
 
 const SAFE_ID_RE = /^[\w-]+$/;
 
-function useText(url: string): string | null | undefined {
+function useText(url: string | null): string | null | undefined {
   const [state, setState] = useState<{ url: string | null; text?: string | null }>({ url: null });
   useEffect(() => {
+    if (!url) return;
     let live = true;
     fetch(url)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
       .then((text) => live && setState({ url, text }), () => live && setState({ url, text: null }));
     return () => { live = false; };
   }, [url]);
+  if (!url) return null;
   return state.url === url ? state.text : undefined;
 }
 
 function NotebookCell({ cell }: { cell: Cell }) {
   if (cell.t === 'md') return <RichContent markdown={cell.s} />;
   const code = <pre className="nb-code"><code>{cell.s}</code></pre>;
-  const outputs = cell.o?.map((o, i) =>
-    o.img ? <img key={i} className="nb-img" src={`labs/${o.img}`} alt="Output of the cell: plot" loading="lazy" /> : <pre key={i} className="nb-out">{o.text}</pre>
-  );
+  const outputs = cell.o?.map((o, i) => {
+    if (o.img) {
+      const isSafeImg = !/^[a-z]+:/i.test(o.img) && !o.img.includes('..') && !o.img.startsWith('/');
+      return isSafeImg ? <img key={i} className="nb-img" src={`labs/${o.img}`} alt="Output of the cell: plot" loading="lazy" /> : null;
+    }
+    return <pre key={i} className="nb-out">{o.text}</pre>;
+  });
   if (cell.k === 'plot') return <div className="nb-cell">{outputs}<details className="nb-plot"><summary>Code of the plot</summary>{code}</details></div>;
   if (cell.fold) return <details className={`nb-fold ${cell.k ?? ''}`}><summary>{cell.fold}</summary>{code}{outputs}</details>;
   return (
@@ -37,10 +43,16 @@ function NotebookCell({ cell }: { cell: Cell }) {
 }
 
 function LabView({ lab }: { lab: Lab }) {
-  const raw = useText(`labs/${lab.id}.json`);
+  const hasSafeId = SAFE_ID_RE.test(lab.id);
+  const raw = useText(hasSafeId ? `labs/${lab.id}.json` : null);
   const cells = useMemo<Cell[] | null>(() => {
     if (!raw) return null;
-    try { return JSON.parse(raw) as Cell[]; } catch { return null; }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as Cell[]) : null;
+    } catch {
+      return null;
+    }
   }, [raw]);
   const hasColab = Boolean(lab.colab && SAFE_ID_RE.test(lab.colab));
 
@@ -50,7 +62,9 @@ function LabView({ lab }: { lab: Lab }) {
         <h2 className="serif">{lab.title}</h2>
         <p>{lab.goal}</p>
         <div className="sim-row">
-          <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> Download the notebook</a>
+          {hasSafeId && (
+            <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> Download the notebook</a>
+          )}
           {hasColab && (
             <a
               className="btn btn-secondary btn-sm"
@@ -75,13 +89,15 @@ function LabView({ lab }: { lab: Lab }) {
 }
 
 export function LabsTab({ labs }: { labs: Lab[] }) {
-  const [id, setId] = useState(labs[0].id);
-  const lab = labs.find((l) => l.id === id) ?? labs[0];
+  const safeLabs = labs.filter((l) => SAFE_ID_RE.test(l.id));
+  const [id, setId] = useState(safeLabs[0]?.id ?? '');
+  if (!safeLabs.length) return null;
+  const lab = safeLabs.find((l) => l.id === id) ?? safeLabs[0];
   return (
     <div className="lab">
-      {labs.length > 1 && (
+      {safeLabs.length > 1 && (
         <div className="sim-row" role="group" aria-label="Notebooks of this chapter">
-          {labs.map((l) => <button key={l.id} type="button" className={`preset-btn ${l.id === lab.id ? 'active' : ''}`} onClick={() => setId(l.id)}>{l.title}</button>)}
+          {safeLabs.map((l) => <button key={l.id} type="button" className={`preset-btn ${l.id === lab.id ? 'active' : ''}`} onClick={() => setId(l.id)}>{l.title}</button>)}
         </div>
       )}
       <LabView key={lab.id} lab={lab} />

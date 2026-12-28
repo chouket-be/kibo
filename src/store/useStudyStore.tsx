@@ -1,8 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { dateOf, nextQuizResult } from '../utils/mastery';
 import { computeNextSm2 } from '../utils/sm2';
+import { useCourseCatalog } from './courseStore';
 import { stampChanges } from './merge';
 import {
   DEFAULT_STATE,
@@ -95,7 +96,10 @@ export interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
-  const [state, setRawState] = useState<StudyPersistedState>(loadState);
+  const { termConfig } = useCourseCatalog();
+  const storageKey = termConfig.storageKey;
+  const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
+  const prevKeyRef = useRef(storageKey);
 
   /** Every student mutation passes through here so it gets stamped for cross-device merge. */
   const setState = useCallback(
@@ -108,8 +112,13 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { syncStatus, syncUser, syncNow } = useCloudSync(state, setRawState);
 
   useEffect(() => {
-    saveState(state);
-  }, [state]);
+    if (prevKeyRef.current !== storageKey) {
+      prevKeyRef.current = storageKey;
+      setRawState(loadState(storageKey));
+      return;
+    }
+    saveState(state, storageKey);
+  }, [state, storageKey]);
 
   // Apply theme & reading preferences on <html>
   useEffect(() => {

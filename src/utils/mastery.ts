@@ -1,4 +1,4 @@
-import { TERM_CONFIG } from '../term.config';
+import { TERM_CONFIG, type TermConfig } from '../term.config';
 import { Chapter, CourseId } from '../types/course';
 import { DayFeedback, DayPlan } from '../types/schedule';
 import type { ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
@@ -177,10 +177,14 @@ export const chapterMinutes = (ch: Chapter): number =>
   Math.round((ch.estimatedMinutes ?? 45) * 1.5 + ch.quiz.length * 1.5 + ch.exercises.length * 8 + ch.flashcards.length);
 
 /**
- * Weight of a chapter at the exam. Falls back to TERM_CONFIG.chapterWeights, then 1.
+ * Weight of a chapter at the exam. Falls back to passed weights, then TERM_CONFIG.chapterWeights, then 1.
  */
-export const chapterWeight = (courseId: CourseId, chapterId: string, explicitWeight?: number): number =>
-  explicitWeight ?? TERM_CONFIG.chapterWeights?.[courseId]?.[chapterId] ?? 1;
+export const chapterWeight = (
+  courseId: CourseId,
+  chapterId: string,
+  explicitWeight?: number,
+  weights?: TermConfig['chapterWeights']
+): number => explicitWeight ?? weights?.[courseId]?.[chapterId] ?? TERM_CONFIG.chapterWeights?.[courseId]?.[chapterId] ?? 1;
 
 export function levelLabel(m: Pick<Mastery, 'level' | 'started'>): { label: string; cls: string } {
   if (!m.started) return { label: 'Not started', cls: '' };

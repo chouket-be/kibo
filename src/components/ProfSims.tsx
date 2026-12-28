@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 const SAFE_ID_RE = /^[\w-]+$/;
@@ -10,15 +10,19 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
   const [height, setHeight] = useState(900);
   const frame = useRef<HTMLIFrameElement>(null);
 
-  if (!safeSims.length || !id) return null;
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return;
+      const data = event.data as { type?: unknown; height?: unknown } | null;
+      if (!data || typeof data !== 'object' || data.type !== 'atelier-resize') return;
+      if (typeof data.height !== 'number' || !Number.isFinite(data.height)) return;
+      setHeight(Math.min(4000, Math.max(320, Math.round(data.height))));
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
-  const follow = () => {
-    const doc = frame.current?.contentDocument;
-    if (!doc?.body) return;
-    const measure = () => setHeight(Math.max(420, doc.body.scrollHeight + 48));
-    measure();
-    new ResizeObserver(measure).observe(doc.body);
-  };
+  if (!safeSims.length || !id) return null;
 
   return (
     <div className="sim-panel">
@@ -44,11 +48,10 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
         key={id}
         ref={frame}
         className="prof-frame"
-        sandbox="allow-scripts allow-same-origin"
+        sandbox="allow-scripts"
         title={safeSims.find((s) => s[0] === id)?.[1]}
         src={`cnp3/${id}.html`}
         style={{ height }}
-        onLoad={follow}
       />
     </div>
   );

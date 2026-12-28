@@ -70,7 +70,7 @@ test('semester preset uses evening weekday slots and weekend daytime slots', () 
     id,
     code: id.toUpperCase(),
     exam: { ...base.exam, dateIso: `2027-01-1${idx + 1}T09:00:00+01:00` },
-    chapters: [{ ...base.chapters[0], courseId: id }],
+    chapters: ['ch-1', 'ch-2', 'ch-3'].map((cid) => ({ ...base.chapters[0], courseId: id, id: cid })),
   }));
   const plan = buildPlan(threeCourses, empty(), +new Date('2027-01-03T20:00:00'), {
     period: { start: '2027-01-04', end: '2027-01-10', label: 'Semester' }, // Mon Jan 4 -> Sun Jan 10
@@ -159,6 +159,147 @@ test('personalSchedule clusters close campus classes with one round-trip commute
   for (const s of studies) {
     for (const f of busy) {
       assert.ok(!(s.start < f.end && f.start < s.end), `Study ${s.start}-${s.end} overlaps ${f.title} ${f.start}-${f.end}`);
+    }
+  }
+});
+
+test('custom chapterWeights in config drive weighted course mean and scheduling priority', () => {
+  const base = COURSES[0];
+  const chA = { ...base.chapters[0], courseId: 'w-course', id: 'ch-a', weight: undefined };
+  const chB = { ...base.chapters[0], courseId: 'w-course', id: 'ch-b', weight: undefined };
+  const course: CourseMeta = {
+    ...base,
+    id: 'w-course',
+    code: 'W101',
+    exam: { ...base.exam, dateIso: '2027-01-20T09:00:00+01:00' },
+    chapters: [chA, chB],
+  };
+
+  const stateA = empty();
+  const nowMs = +new Date('2027-01-03T20:00:00');
+  for (const sec of chA.sections) stateA.readSections[`w-course:ch-a:${sec.id}`] = true;
+  for (const q of chA.quiz) stateA.quizResults[`w-course:ch-a:${q.id}`] = { correct: true, attempts: 1, lastAnswered: nowMs };
+  for (const ex of chA.exercises) stateA.exerciseGrades[`w-course:ch-a:${ex.id}`] = { grade: 'alone', at: nowMs };
+  for (const c of chA.flashcards) {
+    stateA.sm2Cards[`w-course:ch-a:${c.id}`] = { reps: 3, lapses: 0, interval: 10, ease: 2.5, lastReviewed: nowMs, due: nowMs + 86400_000 };
+  }
+
+  const heavyA = buildPlan([course], stateA, nowMs, {
+    period: { start: '2027-01-04', end: '2027-01-10', label: 'Weights' },
+    schedulePreset: 'semester',
+    chapterWeights: { 'w-course': { 'ch-a': 3, 'ch-b': 1 } },
+  });
+  const heavyB = buildPlan([course], stateA, nowMs, {
+    period: { start: '2027-01-04', end: '2027-01-10', label: 'Weights' },
+    schedulePreset: 'semester',
+    chapterWeights: { 'w-course': { 'ch-a': 1, 'ch-b': 3 } },
+  });
+  assert.ok(heavyA.courses[0].level > heavyB.courses[0].level, `Expected heavyA (${heavyA.courses[0].level}) > heavyB (${heavyB.courses[0].level})`);
+
+  // Verify scheduling priority between two started chapters with identical level (>= 10 so neither is treated as new)
+  const stateSame = empty();
+  for (const sec of chA.sections) stateSame.readSections[`w-course:ch-a:${sec.id}`] = true;
+  for (const sec of chB.sections) stateSame.readSections[`w-course:ch-b:${sec.id}`] = true;
+  stateSame.activity['w-course:ch-a'] = { '2027-01-02': 4 };
+  stateSame.activity['w-course:ch-b'] = { '2027-01-02': 4 };
+  const prioB = buildPlan([course], stateSame, nowMs, {
+    period: { start: '2027-01-04', end: '2027-01-10', label: 'Priority' },
+    schedulePreset: 'semester',
+    chapterWeights: { 'w-course': { 'ch-a': 1, 'ch-b': 5 } },
+  });
+  const firstStudy = prioB.days[0].blocks.find((b) => b.kind === 'study');
+  assert.equal(firstStudy?.chapterId, 'ch-b', 'Higher-weighted chapter should be scheduled first');
+});
+
+test('progressive semester spaces out a mastered chapter instead of scheduling it every day', () => {
+  const base = COURSES[0];
+  const course: CourseMeta = {
+    ...base,
+    id: 'single',
+    code: 'S101',
+    exam: { ...base.exam, dateIso: '2027-01-26T09:00:00+01:00' },
+    chapters: [{ ...base.chapters[0], courseId: 'single', id: 'ch-1' }],
+  };
+  const plan = buildPlan([course], empty(), +new Date('2026-12-31T20:00:00'), {
+    period: { start: '2027-01-01', end: '2027-01-25', label: '25-day semester' },
+    schedulePreset: 'semester',
+  });
+  const sessionCount = plan.days.reduce((sum, d) => sum + d.blocks.filter((b) => b.kind === 'study' && b.chapterId === 'ch-1').length, 0);
+  assert.ok(sessionCount > 0 && sessionCount < 15, `Expected 0 < sessions < 15 across 25 days, got ${sessionCount}`);
+});
+
+test('late personalSchedule event pushes end-of-day check-in after the event without overlap', () => {
+  const plan = buildPlan(COURSES, empty(), +new Date('2027-01-03T20:00:00'), {
+    period: { start: '2027-01-04', end: '2027-01-04', label: 'Late event' }, // Mon Jan 4
+    personalSchedule: {
+      commuteMin: 0,
+      dayStart: '08:00',
+      dayEnd: '21:30',
+      busyEvents: [{ day: 1, start: '20:30', end: '22:00', title: 'Late sport', location: 'other' }],
+    },
+  });
+  const mon = plan.days[0];
+  const checkin = mon.blocks.find((b) => b.kind === 'checkin');
+  assert.ok(checkin, 'Expected check-in block');
+  assert.ok(checkin.start >= '22:00', `Expected checkin.start >= 22:00, got ${checkin.start}`);
+  const fixed = mon.blocks.filter((b) => b.kind === 'class' || b.kind === 'commute' || b.kind === 'meal');
+  for (const f of fixed) {
+    assert.ok(!(checkin.start < f.end && f.start < checkin.end), `Check-in ${checkin.start}-${checkin.end} overlaps ${f.title} ${f.start}-${f.end}`);
+  }
+});
+
+test('multi-campus: ULB Solbosch vs UCL LLN on different days, transfer Solbosch->Erasme, 4h gap same campus = 0 commute + 10m buffer', () => {
+  const plan = buildPlan(COURSES, empty(), +new Date('2027-01-03T20:00:00'), {
+    period: { start: '2027-01-04', end: '2027-01-06', label: 'Multi-Campus' }, // Mon Jan 4, Tue Jan 5, Wed Jan 6
+    personalSchedule: {
+      commuteMin: 30,
+      commuteByCampus: { 'ULB Solbosch': 25, 'ULB Erasme': 40, 'UCL LLN': 50 },
+      campusTransfers: { 'ULB Solbosch->ULB Erasme': 35 },
+      transitionMin: 10,
+      dayStart: '08:00',
+      dayEnd: '21:30',
+      blockMin: 90,
+      breakMin: 15,
+      busyEvents: [
+        // Mon: Solbosch morning -> Erasme afternoon (inter-campus transfer)
+        { day: 1, start: '09:00', end: '11:00', title: 'Lecture Solbosch', location: 'campus', campus: 'ULB Solbosch' },
+        { day: 1, start: '14:00', end: '16:00', title: 'Lab Erasme', location: 'campus', campus: 'ULB Erasme' },
+        // Tue: UCL LLN (50m commute each way)
+        { day: 2, start: '10:00', end: '12:00', title: 'Lecture UCL', location: 'campus', campus: 'UCL LLN' },
+        // Wed: ULB Solbosch morning + 4h gap + ULB Solbosch afternoon -> NO commute in the 4h gap!
+        { day: 3, start: '09:00', end: '11:00', title: 'Morning Solbosch', location: 'campus', campus: 'ULB Solbosch' },
+        { day: 3, start: '15:00', end: '17:00', title: 'Afternoon Solbosch', location: 'campus', campus: 'ULB Solbosch' },
+      ],
+    },
+  });
+
+  const mon = plan.days[0];
+  const monCommutes = mon.blocks.filter((b) => b.kind === 'commute');
+  assert.equal(monCommutes.length, 3, 'Mon: outbound Solbosch + transfer Solbosch->Erasme + return Erasme');
+  assert.equal(monCommutes[0].durationMin, 25);
+  assert.equal(monCommutes[1].durationMin, 35);
+  assert.equal(monCommutes[1].title, 'Transfer: ULB Solbosch → ULB Erasme');
+  assert.equal(monCommutes[2].durationMin, 40);
+
+  const tue = plan.days[1];
+  const tueCommutes = tue.blocks.filter((b) => b.kind === 'commute');
+  assert.equal(tueCommutes.length, 2);
+  assert.equal(tueCommutes[0].durationMin, 50);
+  assert.equal(tueCommutes[1].durationMin, 50);
+
+  const wed = plan.days[2];
+  const wedCommutes = wed.blocks.filter((b) => b.kind === 'commute');
+  assert.equal(wedCommutes.length, 2, 'Wed: 4h gap on same campus must NOT trigger a commute');
+  assert.equal(wedCommutes[0].start, '08:35');
+  assert.equal(wedCommutes[1].start, '17:00');
+  // Verify >= 10 min breathing room between fixed blocks and carved study blocks
+  const fixed = wed.blocks.filter((b) => b.kind === 'class' || b.kind === 'commute');
+  const studies = wed.blocks.filter((b) => b.kind === 'study');
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  for (const s of studies) {
+    for (const f of fixed) {
+      const gap = Math.max(toMin(f.start) - toMin(s.end), toMin(s.start) - toMin(f.end));
+      assert.ok(gap >= 10, `Expected >= 10m buffer between study ${s.start}-${s.end} and ${f.title} ${f.start}-${f.end}, got ${gap}m`);
     }
   }
 });
