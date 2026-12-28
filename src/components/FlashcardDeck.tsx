@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RotateCcw, Shuffle } from 'lucide-react';
 import { fmt, useI18n } from '../i18n';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
 import { RichContent } from './RichContent';
@@ -97,88 +96,71 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
   const unseenCount = useMemo(() => cards.filter((c) => !state.sm2Cards[c.key]).length, [cards, state.sm2Cards]);
 
   if (!cards.length) {
-    return <div className="empty-state">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
+    return <div className="kibo-empty">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
   }
 
+  const filters: [DeckFilter, string, number][] = [
+    ['due', t.flashcardDeck.due, dueCount],
+    ['all', t.flashcardDeck.all, cards.length],
+    ['unseen', t.flashcardDeck.unseen, unseenCount],
+  ];
+
   return (
-    <div className="fc-wrap">
-      <div className="fc-toolbar">
-        <div className="filter-pills" role="tablist" aria-label={t.flashcardDeck.filterAria}>
-          <button
-            type="button"
-            className={`filter-pill ${filter === 'due' ? 'active' : ''}`}
-            onClick={() => {
-              setFilter('due');
-              setIndex(0);
-              setFlipped(false);
-            }}
-          >
-            {fmt(t.flashcardDeck.due, { n: dueCount })}
-          </button>
-          <button
-            type="button"
-            className={`filter-pill ${filter === 'all' ? 'active' : ''}`}
-            onClick={() => {
-              setFilter('all');
-              setIndex(0);
-              setFlipped(false);
-            }}
-          >
-            {fmt(t.flashcardDeck.all, { n: cards.length })}
-          </button>
-          <button
-            type="button"
-            className={`filter-pill ${filter === 'unseen' ? 'active' : ''}`}
-            onClick={() => {
-              setFilter('unseen');
-              setIndex(0);
-              setFlipped(false);
-            }}
-          >
-            {fmt(t.flashcardDeck.unseen, { n: unseenCount })}
-          </button>
+    <div className="kb-stack kb-measure">
+      <div className="kb-row kb-split">
+        <div className="sim-row kb-filter" role="group" aria-label={t.flashcardDeck.filterAria}>
+          {filters.map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => {
+                setFilter(id);
+                setIndex(0);
+                setFlipped(false);
+              }}
+            >
+              {fmt(label, { n })}
+            </button>
+          ))}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="muted mono" style={{ fontSize: '0.76rem' }}>
-            {fmt(t.flashcardDeck.ratedToday, { n: sessionDone })}
-          </span>
+        <div className="kb-row">
+          <span className="kb-caption">{fmt(t.flashcardDeck.ratedToday, { n: sessionDone })}</span>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="kb-btn kb-btn-second"
             onClick={() => {
               setShuffleSeed((s) => s + 1);
               setIndex(0);
               setFlipped(false);
             }}
           >
-            <Shuffle size={13} />
             {t.flashcardDeck.shuffle}
           </button>
         </div>
       </div>
 
       {!current ? (
-        <div className="empty-state">
-          <p style={{ margin: '0 0 14px', color: 'var(--ink-primary)', fontWeight: 500 }}>
-            {filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}
-          </p>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              setFilter('all');
-              setIndex(0);
-            }}
-          >
-            <RotateCcw size={13} />
-            {t.flashcardDeck.browseAll}
-          </button>
+        <div className="kibo-empty">
+          <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
+          <div>
+            <button
+              type="button"
+              className="kb-btn kb-btn-second"
+              onClick={() => {
+                setFilter('all');
+                setIndex(0);
+              }}
+            >
+              {t.flashcardDeck.browseAll}
+            </button>
+          </div>
         </div>
       ) : (
         <>
           <div
-            className="fc-stage"
+            className="kibo-check kb-flashcard"
             role="button"
             tabIndex={0}
             aria-label={flipped ? t.flashcardDeck.answerAria : t.flashcardDeck.questionAria}
@@ -190,47 +172,43 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               }
             }}
           >
-            <div className="fc-side-label">
-              {flipped ? t.flashcardDeck.answerLabel : t.flashcardDeck.promptLabel}
-              {current.contextLabel ? ` · ${current.contextLabel}` : ''}
-              {current.tag ? ` · ${current.tag}` : ''}
-            </div>
-            <div className="fc-counter">
-              {(index % filtered.length) + 1} / {filtered.length}
+            <div className="kb-row kb-split kb-caption">
+              <span>
+                {flipped ? t.flashcardDeck.answerLabel : t.flashcardDeck.promptLabel}
+                {current.contextLabel ? ` · ${current.contextLabel}` : ''}
+                {current.tag ? ` · ${current.tag}` : ''}
+              </span>
+              <span className="kb-num">
+                {(index % filtered.length) + 1} / {filtered.length}
+              </span>
             </div>
 
-            <div className="fc-content">
+            <div key={`${current.key}-${flipped}`} className={flipped ? 'kb-flashcard-body kibo-correction' : 'kb-flashcard-body'}>
               <RichContent markdown={flipped ? current.a : current.q} />
             </div>
 
-            {!flipped && <div className="fc-prompt-hint">{t.flashcardDeck.revealHint}</div>}
+            <div className="kb-caption">{!flipped && t.flashcardDeck.revealHint}</div>
           </div>
 
           {flipped ? (
-            <div className="sm2-bar" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
+            <div className="kibo-keys kb-ratings" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
               {([
                 [1, t.flashcardDeck.again],
                 [2, t.flashcardDeck.hard],
                 [3, t.flashcardDeck.good],
                 [4, t.flashcardDeck.easy],
               ] as [Sm2Rating, string][]).map(([rating, label]) => (
-                <button
-                  key={rating}
-                  type="button"
-                  className="sm2-btn"
-                  data-rating={rating}
-                  onClick={() => handleRate(rating)}
-                >
-                  <span className="sm2-label">
-                    {label} <span className="mono muted" style={{ fontWeight: 400, fontSize: '0.72rem' }}>[{rating}]</span>
+                <button key={rating} type="button" onClick={() => handleRate(rating)}>
+                  <span>{label}</span>
+                  <span className="kb-caption kb-num">
+                    {intervals[rating]} <kbd className="kb-num">[{rating}]</kbd>
                   </span>
-                  <span className="sm2-interval">{intervals[rating]}</span>
                 </button>
               ))}
             </div>
           ) : (
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
-              <button type="button" className="btn" onClick={() => setFlipped(true)}>
+            <div className="kb-row">
+              <button type="button" className="kb-btn" onClick={() => setFlipped(true)}>
                 {t.flashcardDeck.revealAnswer}
               </button>
             </div>

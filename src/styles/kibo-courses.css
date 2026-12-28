@@ -13,10 +13,6 @@
 .kb-disclosure > :not(summary) { padding: 0 var(--cq-space-4) var(--cq-space-4); overflow-wrap: anywhere; }
 
 /* ---- Readiness: level now over the level expected at the exam ---- */
-.kb-coverage { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--cq-space-4); align-items: start; }
-.kb-outlook { position: relative; display: block; height: 8px; border-radius: var(--cq-radius-pill); background: var(--cq-quiet); overflow: hidden; }
-.kb-outlook > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: color-mix(in srgb, var(--cq-action) 35%, var(--cq-quiet)); }
-.kb-outlook > i + i { background: var(--cq-action); }
 
 /* ---- Forms ---- */
 .kb-form { display: grid; gap: var(--cq-space-5); width: 100%; max-width: 560px; }

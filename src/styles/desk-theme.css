@@ -256,15 +256,6 @@ html, body {
   margin-bottom: 12px;
 }
 
-.hub-date-line {
-  font-family: var(--cq-font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: capitalize;
-  color: var(--cq-muted);
-  margin-bottom: 6px;
-}
-
 /* ---------- Desk Buttons (no harsh borders) ---------- */
 .btn {
   display: inline-flex;

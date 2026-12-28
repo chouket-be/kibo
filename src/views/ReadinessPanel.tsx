@@ -1,4 +1,4 @@
-import { Chip, type ChipTone, type StatusName } from '../components/Kibo';
+import { Chip, ChipTone, StatusName } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { ChapterTab } from '../types/course';
@@ -8,21 +8,29 @@ import { routeToHash } from '../utils/router';
 import { isSelfStudy } from '../utils/selfStudy';
 import { formatShortDate } from '../utils/scheduleEngine';
 
-const STATUS_CHIP: Record<CourseOutlook['status'], [ChipTone, StatusName]> = {
-  done: ['muted', 'read'],
-  'on-track': ['ok', 'mastered'],
-  tight: ['warn', 'revisit'],
-  late: ['err', 'error'],
+type Tag = { tone: ChipTone; icon: StatusName };
+
+const STATUS_TAGS: Record<CourseOutlook['status'], Tag> = {
+  done: { tone: 'muted', icon: 'read' },
+  'on-track': { tone: 'ok', icon: 'mastered' },
+  tight: { tone: 'warn', icon: 'revisit' },
+  late: { tone: 'err', icon: 'error' },
 };
 
-/** Chip of a mastery level, by the class `levelLabel` gives it. */
-const LEVEL_CHIP: Record<string, [ChipTone, StatusName]> = {
-  '': ['muted', 'todo'],
-  ok: ['ok', 'mastered'],
-  accent: ['info', 'progress'],
-  warn: ['warn', 'revisit'],
-  bad: ['err', 'error'],
+const LEVEL_TAGS: Record<string, Tag> = {
+  ok: { tone: 'ok', icon: 'mastered' },
+  accent: { tone: 'act', icon: 'progress' },
+  warn: { tone: 'warn', icon: 'revisit' },
+  bad: { tone: 'err', icon: 'error' },
+  '': { tone: 'muted', icon: 'todo' },
 };
+
+const bar = (level: number, projected: number) => (
+  <>
+    <i className="kb-bar-expected" style={{ width: `${projected}%` }} />
+    <i style={{ width: `${level}%` }} />
+  </>
+);
 
 export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
   const { t } = useI18n();
@@ -60,28 +68,29 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
       ? routeToHash({ name: 'course', courseId: x.courseId })
       : routeToHash({ name: 'chapter', courseId: x.courseId, chapterId: x.chapter.id, tab });
   return (
-    <div className="kb-stack">
-      <div className="kb-coverage">
+    <>
+      <div className="kb-cards">
         {plan.courses.map((c) => {
           const course = getCourse(c.courseId);
-          const [tone, icon] = STATUS_CHIP[c.status];
           return (
             <section key={c.courseId} className="kb-card" data-course={c.courseId}>
               <div className="kb-row kb-split">
-                <span className="kb-caption">{course.code}</span>
-                <Chip tone={tone} icon={icon}>{statusLabel[c.status]}</Chip>
+                <strong className="kb-row">
+                  <span className="kb-dot" style={{ background: course.colorVar }} />
+                  {course.code}
+                </strong>
+                <Chip {...STATUS_TAGS[c.status]}>{statusLabel[c.status]}</Chip>
               </div>
-              <strong>{course.shortTitle || course.title}</strong>
-              <div className="kb-outlook" role="img" aria-label={fmt(t.readiness.barAria, { level: c.level, projected: c.projected })}>
-                <i style={{ width: `${c.projected}%` }} />
-                <i style={{ width: `${c.level}%` }} />
+              <div>{course.shortTitle || course.title}</div>
+              <div className="kb-bar" role="img" aria-label={fmt(t.readiness.barAria, { level: c.level, projected: c.projected })}>
+                {bar(c.level, c.projected)}
               </div>
               <div className="kb-row kb-split kb-caption">
                 <span>{t.readiness.now} <strong className="kb-num">{c.level}%</strong></span>
                 <span>{t.readiness.expectedAtExam} <strong className="kb-num">{c.projected}%</strong></span>
               </div>
               {c.status !== 'done' && (
-                <p className="kb-lead kb-caption">
+                <p className="kb-caption kb-flat">
                   {fmt(t.readiness.courseSummary, {
                     days: c.daysLeft,
                     need: hours(c.needMin),
@@ -96,7 +105,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
         })}
       </div>
 
-      <p className="kb-lead kb-caption">{t.readiness.explanation}</p>
+      <p className="kb-lead">{t.readiness.explanation}</p>
 
       {plan.courses.map((c) => {
         const course = getCourse(c.courseId);
@@ -106,22 +115,21 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
             <ul className="kibo-course-list">
               {plan.chapters.filter((x) => x.courseId === c.courseId).map((x) => {
                 const l = levelLabel(x.mastery, t.mastery);
-                const [tone, icon] = LEVEL_CHIP[l.cls];
                 return (
                   <li key={x.key}>
-                    <div className="kb-entry">
-                      <span className="kb-num kb-caption">{String(x.chapter.num).padStart(2, '0')}</span>
-                      <a className="kb-course-name" href={link(x)}>{x.chapter.title}</a>
+                    <div className="kb-stack kb-tight">
+                      <a href={link(x)} className="kb-course-name">
+                        <span className="kb-num">{String(x.chapter.num).padStart(2, '0')}</span> {x.chapter.title}
+                      </a>
                       {weakPoint(x) && <span className="kb-caption">{weakPoint(x)}</span>}
-                      <span className="kb-outlook" aria-hidden="true">
-                        <i style={{ width: `${x.projected}%` }} />
-                        <i style={{ width: `${x.mastery.level}%` }} />
-                      </span>
-                      <span className="kb-num kb-caption">
-                        {[`${x.mastery.level}%`, x.nextDate && formatShortDate(x.nextDate, t.locale)].filter(Boolean).join(' · ')}
+                      <div className="kb-bar" aria-hidden="true">{bar(x.mastery.level, x.projected)}</div>
+                    </div>
+                    <div className="kb-stack kb-tight kb-end">
+                      <Chip {...LEVEL_TAGS[l.cls]}>{l.label}</Chip>
+                      <span className="kb-caption kb-num">
+                        {x.mastery.level}%{x.nextDate ? ` · ${formatShortDate(x.nextDate, t.locale)}` : ''}
                       </span>
                     </div>
-                    <Chip tone={tone} icon={icon}>{l.label}</Chip>
                   </li>
                 );
               })}
@@ -129,6 +137,6 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
           </section>
         );
       })}
-    </div>
+    </>
   );
 }

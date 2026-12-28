@@ -14,6 +14,7 @@ import './styles/kibo/activities.css';
 import './styles/kibo/lesson.css';
 import './styles/kibo-app.css';
 import './styles/kibo-courses.css';
+import './styles/kibo-planning.css';
 import { App } from './App';
 import { I18nProvider } from './i18n';
 import { CourseProvider } from './store/courseStore';

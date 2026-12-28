@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
+import { PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
@@ -44,33 +45,43 @@ export function GlobalReviewView() {
     return out;
   }, [allChapters, courses, t.common.chapterShort]);
 
+  const weakCourses = courses
+    .map((course) => ({ course, items: weakSections.filter((x) => x.ch.courseId === course.id) }))
+    .filter((g) => g.items.length);
+
   return (
-    <div>
-      <header style={{ marginBottom: 24 }}>
-        <h1 className="page-title">{t.review.globalTitle}</h1>
-        {weakSections.length > 0 && (
-          <section>
-            <h2 className="section-heading">{t.chapter.revisit}</h2>
-            <div className="rd-list">
-              {weakSections.map(({ ch, section }) => (
-                <a className="err-ex" key={`${ch.courseId}:${ch.id}:${section.id}`}
+    <>
+      <PageHeader
+        title={t.review.globalTitle}
+        actions={
+          <a href="#/errors" className="kb-btn kb-btn-second">
+            {toRedo ? fmt(t.review.errorNotebookLink, { n: toRedo }) : t.app.errorNotebook}
+          </a>
+        }
+      />
+
+      {weakCourses.length > 0 && (
+        <section className="kb-stack kb-measure">
+          <h2 className="kb-heading">{t.chapter.revisit}</h2>
+          {weakCourses.map(({ course, items }) => (
+            <div className="kibo-review-group" key={course.id} data-course={course.id}>
+              <h3 className="kb-row kb-group-title">
+                <span className="kb-dot" style={{ background: course.colorVar }} />
+                {course.code}
+              </h3>
+              {items.map(({ ch, section }) => (
+                <a className="kb-link kb-tap" key={`${ch.id}:${section.id}`}
                   href={routeToHash({ name: 'chapter', courseId: ch.courseId, chapterId: ch.id, tab: 'study', section: section.id })}>
-                  <span>{ch.title} · <strong>{section.title}</strong></span>
+                  {ch.title} · {section.title}
                 </a>
               ))}
             </div>
-          </section>
-        )}
-        <p className="page-lead">
-          {t.review.globalLeadPrefix} <kbd className="mono">Space</kbd> {t.review.globalLeadMid}{' '}
-          <kbd className="mono">1</kbd>–<kbd className="mono">4</kbd> {t.review.globalLeadSuffix}
-        </p>
-        <a href="#/errors" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}>
-          {toRedo ? fmt(t.review.errorNotebookLink, { n: toRedo }) : t.app.errorNotebook}
-        </a>
-      </header>
+          ))}
+        </section>
+      )}
+
       <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage={t.review.globalEmpty} />
-    </div>
+    </>
   );
 }
 
@@ -93,16 +104,10 @@ export function CourseFlashcardsView({ course }: { course: CourseMeta }) {
   }, [course, t.common.chapterShort]);
 
   return (
-    <div data-course={course.id}>
-      <header style={{ marginBottom: 24 }}>
-        <span className="course-code-pill">{course.code}</span>
-        <h1 className="page-title" style={{ marginTop: 8 }}>
-          {t.review.courseFlashcardsTitle}
-        </h1>
-        <p className="page-lead">{fmt(t.review.courseFlashcardsLead, { code: course.code })}</p>
-      </header>
+    <>
+      <PageHeader title={t.review.courseFlashcardsTitle} />
       <FlashcardDeck cards={cards} defaultFilter="all" emptyMessage={fmt(t.review.courseFlashcardsEmpty, { code: course.code })} />
-    </div>
+    </>
   );
 }
 
@@ -122,19 +127,13 @@ export function CourseGlossaryView({ course }: { course: CourseMeta }) {
   );
 
   return (
-    <div data-course={course.id}>
-      <header style={{ marginBottom: 24 }}>
-        <span className="course-code-pill">{course.code}</span>
-        <h1 className="page-title" style={{ marginTop: 8 }}>
-          {t.review.courseGlossaryTitle}
-        </h1>
-        <p className="page-lead">{fmt(t.review.courseGlossaryLead, { code: course.code })}</p>
-      </header>
+    <>
+      <PageHeader title={t.review.courseGlossaryTitle} />
       {items.length ? (
         <GlossaryTab items={items} />
       ) : (
-        <div className="empty-state">{fmt(t.review.courseGlossaryEmpty, { code: course.code })}</div>
+        <div className="kibo-empty">{fmt(t.review.courseGlossaryEmpty, { code: course.code })}</div>
       )}
-    </div>
+    </>
   );
 }
