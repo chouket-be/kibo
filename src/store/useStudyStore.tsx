@@ -91,6 +91,8 @@ export interface StudyContextValue {
   getDueCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
   importProgressJSON: (json: string) => { ok: boolean; error?: string };
+  /** Present after a progress import, until the student works again. */
+  undoProgressImport: (() => void) | null;
   resetAllProgress: () => void;
 }
 
@@ -341,18 +343,31 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const exportProgressJSON = useCallback(() => JSON.stringify(state, null, 2), [state]);
 
+  const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState } | null>(null);
+
   const importProgressJSON = useCallback((json: string) => {
     try {
       const parsed = JSON.parse(json) as Partial<StudyPersistedState>;
       if (parsed.version !== 1) {
         return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
       }
-      setState({ ...withDefaults(parsed), updatedAt: Date.now() });
+      const at = Date.now();
+      setBeforeImport({ key: storageKey, at, state });
+      setState({ ...withDefaults(parsed), updatedAt: at });
       return { ok: true };
     } catch {
       return { ok: false, error: lang === 'fr' ? 'Fichier JSON invalide.' : 'Invalid JSON file.' };
     }
-  }, [lang, setState]);
+  }, [lang, setState, state, storageKey]);
+
+  // Restored as a new change, so that another device does not bring the imported answers back.
+  // Not offered after new work, here or on another device: it would be erased.
+  const canUndoProgress = beforeImport?.key === storageKey && beforeImport.at === state.updatedAt;
+  const undoProgressImport = useCallback(() => {
+    if (!beforeImport || !canUndoProgress) return;
+    setState({ ...beforeImport.state, updatedAt: Date.now() });
+    setBeforeImport(null);
+  }, [beforeImport, canUndoProgress, setState]);
 
   const resetAllProgress = useCallback(() => {
     setState((prev) => ({
@@ -393,6 +408,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       exportProgressJSON,
       importProgressJSON,
+      undoProgressImport: canUndoProgress ? undoProgressImport : null,
       resetAllProgress,
     }),
     [
@@ -424,6 +440,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       exportProgressJSON,
       importProgressJSON,
+      canUndoProgress,
+      undoProgressImport,
       resetAllProgress,
     ]
   );

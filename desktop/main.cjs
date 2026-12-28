@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
+const { saveBundle } = require('./bundle-store.cjs');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -1204,10 +1205,10 @@ ipcMain.handle('atelier:open-capture', (event) => {
   return true;
 });
 
-ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText) => {
+ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText, expectedText) => {
   assertSender(event, (ev) => isAppSender(ev) || isWizardSender(ev));
   const saved = readSavedConfig();
-  if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false };
+  if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false, reason: 'no-workspace' };
   if (Buffer.byteLength(jsonText, 'utf8') > MAX_CATALOG_BUNDLE_BYTES) {
     throw new Error('Catalog bundle exceeds 5 MB limit.');
   }
@@ -1216,10 +1217,8 @@ ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText) => {
     throw new Error('Invalid catalog bundle.');
   }
   assertSafeJsonObject(parsed);
-  const dest = path.join(saved.workspacePath, 'workspace-bundle.json');
-  fs.mkdirSync(saved.workspacePath, { recursive: true });
-  fs.writeFileSync(dest, JSON.stringify(parsed, null, 2), 'utf8');
-  return { ok: true };
+  // Without a string, the app saw no workspace file.
+  return saveBundle(saved.workspacePath, jsonText, typeof expectedText === 'string' ? expectedText : null);
 });
 
 ipcMain.handle('atelier:lms-get-courses', (event) => {

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   BookOpen,
   Calendar,
@@ -16,6 +16,7 @@ import {
   Type,
   Upload,
 } from 'lucide-react';
+import { ConfirmDialog } from './ConfirmDialog';
 import { KiboMark } from './KiboMark';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -48,8 +49,11 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     getDueCardKeys,
     exportProgressJSON,
     importProgressJSON,
+    undoProgressImport,
   } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const [pendingProgress, setPendingProgress] = useState<string | null>(null);
 
   const dueTotal = getDueCardKeys(allChapters).length;
   const errors = collectErrors(state, Date.now(), undefined, allChapters);
@@ -77,10 +81,17 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     const file = e.target.files?.[0];
     if (!file) return;
     file.text().then((txt) => {
-      const res = importProgressJSON(txt);
-      if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
+      // Nothing to lose on a device that has no progress yet.
+      if (state.updatedAt > 0) setPendingProgress(txt);
+      else applyProgress(txt);
     });
     e.target.value = '';
+  };
+
+  const applyProgress = (txt: string) => {
+    setPendingProgress(null);
+    const res = importProgressJSON(txt);
+    if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
   };
 
   const themeLabel = t.themes[state.theme];
@@ -225,6 +236,15 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
         </div>
 
         <div className="sidebar-foot" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+          {undoProgressImport && (
+            <div role="status" style={{ fontSize: '0.82rem' }}>
+              <div>{t.sidebar.progressReplaced}</div>
+              <button type="button" className="icon-btn" onClick={undoProgressImport}>
+                <RotateCcw size={15} />
+                <span>{t.sidebar.undoProgress}</span>
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className={`sync-pill sync-${syncStatus}`}
@@ -304,6 +324,16 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           </div>
         </div>
       </aside>
+      {pendingProgress !== null && (
+        <ConfirmDialog
+          title={t.sidebar.replaceProgressTitle}
+          confirmLabel={t.sidebar.replaceProgress}
+          onCancel={() => setPendingProgress(null)}
+          onConfirm={() => applyProgress(pendingProgress)}
+        >
+          <p>{t.sidebar.replaceProgressBody}</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

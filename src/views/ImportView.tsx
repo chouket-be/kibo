@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -29,19 +30,24 @@ function buildChapterPromptText(template: string, noneYet: string, course: Cours
 
 export function ImportView() {
   const { t } = useI18n();
-  const { courses, termConfig, isCustom, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
+  const { courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
   const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; message: string; errors?: string[] } | null>(null);
+  const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
+  const [askSample, setAskSample] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
   const schedulePrompt = t.importView.promptSchedule;
-  const skeletonPrompt = t.importView.promptSkeleton;
+  // A new key would hide the progress already made: an existing desk keeps its own.
+  const skeletonPrompt = isCustom
+    ? t.importView.promptSkeleton.replace(/"storageKey": "[^"]*"/, () => `"storageKey": ${JSON.stringify(termConfig.storageKey)}`)
+    : t.importView.promptSkeleton;
   const chapterPrompt = useMemo(
     () => (selectedCourse ? buildChapterPromptText(t.importView.promptChapter, t.importView.noneYet, selectedCourse) : ''),
     [selectedCourse, t.importView.promptChapter, t.importView.noneYet]
@@ -58,17 +64,20 @@ export function ImportView() {
     }
   };
 
-  const applyImport = (text: string, fileName?: string) => {
+  const applyImport = async (text: string, fileName?: string, acceptedLosses: string[] = []) => {
     const trimmed = text.trim();
     const isIcs =
       /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
       (Boolean(fileName && /\.ics$/i.test(fileName)) && !trimmed.startsWith('{'));
     const res = isIcs
-      ? importIcsText(text, commuteMin)
-      : importJsonText(text);
+      ? await importIcsText(text, commuteMin)
+      : await importJsonText(text, acceptedLosses);
     if (res.ok) {
       setStatus({ kind: 'ok', message: res.message });
       setRawText('');
+    } else if ('losses' in res) {
+      setStatus(null);
+      setAtRisk({ text, losses: res.losses });
     } else {
       setStatus({ kind: 'error', message: t.importView.validationFailed, errors: res.errors });
     }
@@ -80,7 +89,7 @@ export function ImportView() {
       .text()
       .then((txt) => {
         setRawText(txt);
-        applyImport(txt, file.name);
+        return applyImport(txt, file.name);
       })
       .catch(() => {
         setStatus({ kind: 'error', message: t.importView.readError });
@@ -236,7 +245,7 @@ export function ImportView() {
             type="button"
             className="btn btn-primary btn-sm"
             disabled={!rawText.trim()}
-            onClick={() => applyImport(rawText)}
+            onClick={() => void applyImport(rawText)}
           >
             {t.importView.validateBtn}
           </button>
@@ -245,7 +254,20 @@ export function ImportView() {
         {status?.kind === 'ok' && (
           <div className="callout callout-tip" style={{ marginTop: 14 }}>
             <div className="callout-label">{t.importView.importedLabel}</div>
-            <div className="callout-body">{status.message}</div>
+            <div className="callout-body">
+              <p>{status.message}</p>
+              {undoImport && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void undoImport().then((done) =>
+                    setStatus(done ? { kind: 'ok', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
+                  )}
+                >
+                  <RotateCcw size={14} /> {t.importView.undo}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -311,8 +333,8 @@ export function ImportView() {
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleExport}>
               <Download size={14} /> {t.importView.exportJson}
             </button>
-            {isCustom && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={resetToBuiltIn}>
+            {canShowSample && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAskSample(true)}>
                 <RotateCcw size={14} /> {t.importView.resetBuiltIn}
               </button>
             )}
@@ -326,6 +348,38 @@ export function ImportView() {
           ))}
         </ul>
       </section>
+
+      {atRisk && (
+        <ConfirmDialog
+          title={t.importView.lossTitle}
+          confirmLabel={t.importView.lossConfirm}
+          onCancel={() => setAtRisk(null)}
+          onConfirm={() => {
+            setAtRisk(null);
+            void applyImport(atRisk.text, undefined, atRisk.losses);
+          }}
+        >
+          <p>{t.importView.lossBody}</p>
+          <ul>
+            {atRisk.losses.map((loss) => (
+              <li key={loss}>{loss}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
+      {askSample && (
+        <ConfirmDialog
+          title={t.importView.sampleTitle}
+          confirmLabel={t.importView.resetBuiltIn}
+          onCancel={() => setAskSample(false)}
+          onConfirm={() => {
+            setAskSample(false);
+            void showSample().then(() => setStatus({ kind: 'ok', message: t.importView.sampleShown }));
+          }}
+        >
+          <p>{t.importView.sampleBody}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

@@ -31,6 +31,7 @@
       "preload.cjs",
       "preload-app.cjs",
       "preprocess.cjs",
+      "bundle-store.cjs",
       "wizard.html",
       "wizard.css",
       "wizard.js",
