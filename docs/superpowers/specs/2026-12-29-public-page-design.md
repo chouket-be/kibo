@@ -1,6 +1,6 @@
 # Public page for students
 
-Status: mock-up reviewed by Matteo on 29 December 2026; this document is to approve before the plan.
+Status: approved by Matteo on 29 December 2026.
 
 ## Why
 

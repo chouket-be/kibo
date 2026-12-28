@@ -1,6 +1,6 @@
 # One complete setup, on the web and in the desktop app
 
-Status: screens approved by Matteo on a mock-up on 29 December 2026; this document is to approve before the plan.
+Status: approved by Matteo on 29 December 2026.
 
 ## Why
 
@@ -89,9 +89,10 @@ One pull request each, with a preview to open on a phone:
 
 1. Automatic deployment, with the present page unchanged.
 2. Profile and planner changes, nothing visible.
-3. The setup in the web version, not linked from the page yet.
-4. The setup in the desktop app, and the old wizard removed.
-5. The new public page. It is merged after the new release, as its buttons need the new files.
+3. The French texts of the whole app say « tu » and « ton assistant », like the page and the setup.
+4. The setup in the web version, not linked from the page yet.
+5. The setup in the desktop app, the old wizard removed, and the notice of a newer version.
+6. The new public page. It is merged after the new release, as its buttons need the new files.
 
 ## Tests
 
