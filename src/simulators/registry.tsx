@@ -1,7 +1,14 @@
 import { Chapter, SimulatorDefinition } from '../types/course';
+import { RetentionCurve } from './sample-101/RetentionCurve';
 
 /** Register interactive course simulators here. */
-export const SIMULATORS: SimulatorDefinition[] = [];
+export const SIMULATORS: SimulatorDefinition[] = [{
+  id: 'retention-curve',
+  courseId: 'sample-101',
+  title: 'The forgetting curve',
+  description: 'Compare elapsed time and memory stability to predict recall.',
+  render: () => <RetentionCurve />,
+}];
 
 export function getSimulator(id: string): SimulatorDefinition | undefined {
   return SIMULATORS.find((s) => s.id === id);

@@ -2,7 +2,7 @@ import { BookOpen, ChevronDown, Download, FileText, Layers, ScrollText } from 'l
 import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
-import { SIMULATORS } from '../simulators/registry';
+import { simulatorsFor } from '../simulators/registry';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { formatCountdown } from '../utils/examTime';
@@ -28,16 +28,15 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
   const tools = [
-    ...SIMULATORS.filter((s) => s.courseId === course.id).map((s) => {
-      const ch = s.chapters?.[0] ?? course.chapters.find((c) => c.simulatorIds?.includes(s.id))?.id ?? course.chapters[0]?.id;
-      return { key: s.id, title: s.title, note: s.description, kind: t.course.kindSimulator, ch, tab: 'sims' as const };
-    }),
+    ...course.chapters.flatMap((chapter) => simulatorsFor(chapter).map((s) => ({
+      key: `${chapter.id}-${s.id}`, title: s.title, note: s.description,
+      kind: t.course.kindSimulator, ch: chapter.id, tab: 'sims' as const,
+    }))),
     ...Object.entries(courseProfSims(course.id)).flatMap(([ch, list]) =>
       list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: fmt(t.course.externalSimNote, { code: course.code }), kind: t.course.kindProfessor, ch, tab: 'sims' as const }))
     ),
     ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, kind: t.course.kindNotebook, ch: l.chapterId, tab: 'labs' as const })),
   ]
-    .filter((t): t is typeof t & { ch: string } => Boolean(t.ch))
     .sort((a, b) => num(a.ch) - num(b.ch));
 
   return (

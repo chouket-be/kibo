@@ -9,14 +9,17 @@ export const ch00: Chapter = {
     'Lecture 0 — Sample slides',
     '[Roediger & Karpicke (2006) — Test-enhanced learning](https://pubmed.ncbi.nlm.nih.gov/16507066/)',
   ],
-  summary: 'Minimal starter chapter demonstrating Kibo content types (Markdown, LaTeX, flashcards, quiz, exercises).',
+  summary: 'Practice retrieving an answer, then use a forgetting curve to understand why the timing of the next review matters.',
+  simulatorIds: ['retention-curve'],
   estimatedMinutes: 30,
   sections: [
     {
       id: 'active-recall',
       title: 'Active Recall',
       markdown: `
-Testing yourself retrieves knowledge from memory and strengthens retention more effectively than passive re-reading.
+Reading a familiar solution can feel like knowing how to solve the problem. Close the page instead. Can you reconstruct the first step, explain why it works and finish without a hint? That effort to produce an answer from memory is **active recall**.
+
+Try it with a definition. Write what “active recall” means without looking back. Compare your answer with the paragraph above. If you wrote only “review the material”, add the missing distinction: produce an answer **before** consulting the source. Try again later without the correction in sight.
 
 :::tip
 Use the **Quiz** and **Flashcards** tabs right after reading a section instead of highlighting everything.
@@ -32,7 +35,13 @@ Under a simple exponential forgetting model, retention decays over elapsed time 
 
 $$R(t) = e^{-t / S}$$
 
-where $S$ is memory stability, which increases each time you recall a concept before forgetting it.
+Here $t$ is the time since practice and $S$ is a positive time scale called **memory stability**. Use the same unit for both. The model starts at $R(0)=1$ and predicts a probability, not a deadline or a personal grade.
+
+:::example Choosing a review interval
+For $S=4$ days, waiting two days gives $R(2)=e^{-2/4}\\approx 0.61$. Waiting four days gives $R(4)=e^{-1}\\approx 0.37$. For a more stable memory with $S=8$ days, those same four days give $e^{-4/8}\\approx 0.61$ again. What matters is the ratio $t/S$.
+:::
+
+[Experiment with the forgetting curve](#/course/sample-101/ch00/sims). Keep the delay fixed and double stability. Then double the delay too. Explain why the two changes cancel out.
 
 :::example Reading recall times
 Suppose the time to recall an answer in a practice session is approximately normal, with mean $\\mu = 20$ seconds and standard deviation $\\sigma = 4$ seconds.
@@ -42,7 +51,7 @@ Suppose the time to recall an answer in a practice session is approximately norm
 **Recall time (seconds).** The horizontal axis measures time and the vertical axis shows probability density. About 68% of answers fall within one standard deviation of the mean: $20 - 4 = 16$ to $20 + 4 = 24$ seconds. This describes response speed, not the probability of remembering.
 :::
 `.trim(),
-      keyPoints: ['Review right before forgetting to grow stability $S$.'],
+      keyPoints: ['At a fixed delay, greater stability means better recall. Equal ratios $t/S$ give equal predictions.'],
     },
   ],
   glossary: [

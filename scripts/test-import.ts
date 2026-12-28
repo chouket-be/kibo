@@ -35,6 +35,16 @@ const sampleChapter = {
   },
 };
 
+test('chapters can reuse installed simulators but cannot supply code or broken references', () => {
+  for (const [simulatorIds, valid] of [
+    [['retention-curve'], true], ['retention-curve', false], [['unknown'], false],
+    [['retention-curve', 'retention-curve'], false], [[{ render: 'alert(1)' }], false],
+  ] as const) {
+    const chapter = { ...sampleChapter.chapter, simulatorIds };
+    assert.equal(validateImportJson(JSON.stringify({ ...sampleChapter, chapter })).ok, valid);
+  }
+});
+
 test('extracts JSON from markdown code fence', () => {
   const wrapped = `Sure! Here is your bundle:\n\n\`\`\`json\n${JSON.stringify(sampleChapter, null, 2)}\n\`\`\`\n\nGood luck!`;
   const res = validateImportJson(wrapped);

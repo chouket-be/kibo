@@ -78,7 +78,7 @@ Export `chNN: Chapter` with:
   - `{ id, type: 'tf', q, answer: boolean, explain }`
   - `{ id, type: 'short', q, answer: string, explain }`
 - `exercises`: `{ id, title, source, difficulty: 'easy'|'medium'|'hard', statement, hints, solution }[]`
-- `simulatorIds?`: optional IDs registered in `src/simulators/registry.tsx`.
+- `simulatorIds?`: unique IDs registered in `src/simulators/registry.tsx`, e.g. `["retention-curve"]`. Imports select installed activities, never executable code. Keep a worked example in the section and link to `#/course/<courseId>/<chapterId>/sims`.
 
 ## 4. Runtime JSON import bundles (`src/utils/importValidation.ts`)
 

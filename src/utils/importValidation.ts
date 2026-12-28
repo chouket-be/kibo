@@ -1,6 +1,7 @@
 import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
 import { checkStandalone } from './standalone';
+import { getSimulator } from '../simulators/registry';
 
 export type ImportBundle =
   | {
@@ -278,6 +279,10 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   }
   if (!Array.isArray(ch.sources) || ch.sources.some((source) => typeof source !== 'string')) {
     errors.push(`[${prefix}] "sources" must be an array of strings.`);
+  }
+  const ids = ch.simulatorIds;
+  if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !getSimulator(id)) || new Set(ids).size !== ids.length)) {
+    errors.push(`[${prefix}] "simulatorIds" must contain unique, installed simulator IDs.`);
   }
   if (typeof ch.summary !== 'string') errors.push(`[${prefix}] "summary" must be a string.`);
 
