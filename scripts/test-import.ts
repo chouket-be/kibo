@@ -4,6 +4,7 @@ import { DEFAULT_STATE } from '../src/store/state';
 import { parseIcsToBusyEvents } from '../src/utils/icsParser';
 import { extractJsonPayload, validateImportJson } from '../src/utils/importValidation';
 import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
+import { sourceLink } from '../src/utils/sourceLink';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -67,6 +68,18 @@ test('lessons and answers must stand alone, but source citations remain valid', 
   bundle.chapter.exercises[0].solution = 'Refer to slide 2.';
   assert.equal(validateImportJson(JSON.stringify(bundle)).ok, false);
 });
+
+test('original documents are optional and only HTTPS addresses become links', () => {
+  const href = 'https://example.edu/lecture(1).pdf#page=8';
+  assert.deepEqual(sourceLink(`[Lecture 1, p. 8](${href})`), { label: 'Lecture 1, p. 8', href });
+  assert.equal(sourceLink(href)?.href, href);
+  for (const citation of ['Cours.pdf (p. 7)', '[x](file:///tmp/x)', '[x](javascript:alert(1))', 'https://', 'https://user:pass@example.edu/x']) {
+    assert.equal(sourceLink(citation), null);
+  }
+  const bad = { ...sampleChapter.chapter, sources: [{ label: 'Lecture' }] };
+  assert.equal(validateImportJson(JSON.stringify({ ...sampleChapter, chapter: bad })).ok, false);
+});
+
 test('rejects unbalanced math delimiters', () => {
   const bad = JSON.parse(JSON.stringify(sampleChapter));
   bad.chapter.sections[0].markdown = 'Broken math $x + y';

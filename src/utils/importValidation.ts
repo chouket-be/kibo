@@ -276,7 +276,9 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   if (typeof ch.title !== 'string' || !ch.title.trim()) {
     errors.push(`[${prefix}] Chapter "title" is required.`);
   }
-  if (!Array.isArray(ch.sources)) errors.push(`[${prefix}] "sources" must be an array of strings.`);
+  if (!Array.isArray(ch.sources) || ch.sources.some((source) => typeof source !== 'string')) {
+    errors.push(`[${prefix}] "sources" must be an array of strings.`);
+  }
   if (typeof ch.summary !== 'string') errors.push(`[${prefix}] "summary" must be a string.`);
 
   const sections = Array.isArray(ch.sections) ? ch.sections : [];

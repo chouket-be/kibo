@@ -5,7 +5,10 @@ export const ch00: Chapter = {
   courseId: 'sample-101',
   num: 0,
   title: 'Spaced Repetition & Active Recall',
-  sources: ['Lecture 0 — Sample slides'],
+  sources: [
+    'Lecture 0 — Sample slides',
+    '[Roediger & Karpicke (2006) — Test-enhanced learning](https://pubmed.ncbi.nlm.nih.gov/16507066/)',
+  ],
   summary: 'Minimal starter chapter demonstrating Kibo content types (Markdown, LaTeX, flashcards, quiz, exercises).',
   estimatedMinutes: 30,
   sections: [

@@ -8,6 +8,19 @@
    - 12px controls, 18px cards, 28px mobile drawer, 44px touch targets
    ========================================================================== */
 
+.chapter-documents {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+.chapter-documents summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.chapter-documents li {
+  margin-block: 6px;
+}
 /* ---------- Base typography & focus ---------- */
 html, body {
   background: var(--cq-canvas);

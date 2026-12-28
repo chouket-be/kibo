@@ -266,6 +266,7 @@ export const fr: TranslationDict = {
     externalSimNote: 'Simulateur externe pour {code}',
   },
   chapter: {
+    originalDocuments: 'Documents originaux',
     tabStudy: 'Étude',
     tabFlashcards: 'Flashcards',
     tabQuiz: 'Quiz',
@@ -629,6 +630,7 @@ Chapitre cible : id="{targetId}", num={targetNum}, title="{targetTitle}"
 
 EXIGENCE DE QUALITÉ ET RIGUEUR (au moins au niveau des slides/TD joints) :
 Le cours doit se suffire à lui-même. Ne renvoie jamais l’étudiant aux diapositives : inclus les énoncés, formules LaTeX et corrections, et recrée les figures utiles avec légende, axes, unités et explication. Garde les références dans "sources".
+Rédige le syllabus complet en sections progressives, pas une synthèse. Explique chaque notion, déroule des exemples et dégage les points clés. Si l’étudiant fournit une adresse HTTPS stable pour un original, utilise "[Titre et pages](URL)" dans "sources". N’invente aucun lien et n’inclus ni identifiants ni liens d’accès temporaires.
 1. COUVERTURE EXHAUSTIVE : couvre 100 % des slides, pages, figures, tableaux, formules, algorithmes et exercices de TD joints. Ne saute aucun cas limite et ne résume pas superficiellement. Reconstruis proprement le pseudocode et les schémas en Markdown ou blocs de code.
 2. HONNÊTETÉ SCIENTIFIQUE : n’invente jamais de formules, chiffres ou références. Cite les fichiers et pages exacts dans "sources". Indique explicitement "[Derived solution]" pour toute réponse absente des sources et "[Beyond slides]" pour toute intuition utile au-delà des slides.
 3. OBJECTIFS DE QUANTITÉ (à adapter à la densité des sources) :

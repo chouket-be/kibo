@@ -64,6 +64,7 @@ Export `chNN: Chapter` with:
 - `courseId`: matches parent `CourseMeta.id`.
 - `num`: integer matching order.
 - `title`, `sources` (exact filenames/page ranges), `summary`, optional `estimatedMinutes`, optional `weight`.
+- `sections` contain the full syllabus, not just revision notes. `sources` may include an optional stable HTTPS link as `[Lecture 1, pp. 1–8](https://example.edu/lecture.pdf#page=1)` or a bare HTTPS URL. Other entries are plain citations. Never include credentials or temporary signed URLs: citations travel with the exported course.
 - Keep explanations and solutions self-contained. Slide directions such as “see slide 8” are rejected. Keep citations in `sources` or exercise `source`. Include the actual formulas and illustrate them with a captioned local figure or Markdown image with descriptive alt text.
 - `sections`: `{ id, title, markdown, keyPoints? }[]`
   - Supports GFM Markdown, inline `$...$`, display `$$...$$`, and these **exact 10 callout tags**:

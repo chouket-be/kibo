@@ -76,6 +76,7 @@ Read `<workspace>/kibo/SCHEMA.md` before writing course data.
 2. Map every TD/exercise sheet/lab file to exactly one owning chapter (split multi-chapter sheets by problem number).
 3. Author available chapters (in parallel subagents if supported, one per chapter, following `SCHEMA.md`):
    - **Exhaustive coverage:** cover 100% of every slide, page, figure, table, formula, algorithm, and TD/lab problem (never summarize superficially).
+   - Write the full syllabus in progressive sections with explanations, worked examples and key points. Keep revision sheets separate. In `sources`, link original documents only when a verified stable HTTPS address is provided, using `[Document and pages](URL)`. Never guess links or export signed URLs.
    - **Dense chapters:** 25–40 flashcards, 25–45 quiz questions (mix `mcq` single/multi, `tf`, `short` — explain why distractors fail), 8–15 exercises with progressive hints & full step-by-step solutions with units, 15–30 glossary terms.
    - **Light/intro chapters:** ~12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
    - **Scientific honesty:** never fabricate formulas or constants; cite exact slide/page numbers in `sources`; explicitly label `[Derived solution]` and `[Beyond slides]`.

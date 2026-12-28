@@ -14,6 +14,7 @@ import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
 import { routeToHash } from '../utils/router';
 import { questionsBySection } from '../utils/sectionQuestions';
 import { NotesTab } from './NotesTab';
+import { sourceLink } from '../utils/sourceLink';
 
 interface ChapterViewProps {
   course: CourseMeta;
@@ -106,6 +107,21 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
         </div>
         <h1 className="page-title">{chapter.title}</h1>
         <p className="page-lead">{chapter.summary}</p>
+        {chapter.sources.length > 0 && (
+          <details className="chapter-documents">
+            <summary>{t.chapter.originalDocuments} ({chapter.sources.length})</summary>
+            <ul>
+              {chapter.sources.map((source, i) => {
+                const link = sourceLink(source);
+                return (
+                  <li key={i}>
+                    {link ? <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : source}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
       </header>
 
       <nav className="chapter-tabs" aria-label={t.chapter.chapterSectionsAria}>
