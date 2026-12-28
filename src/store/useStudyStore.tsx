@@ -25,6 +25,7 @@ import {
 } from './state';
 import {
   collectDueCardKeys,
+  collectNewCardKeys,
   computeChapterStats,
   computeCourseStats,
   type ChapterStats,
@@ -88,7 +89,10 @@ export interface StudyContextValue {
   setLastVisited: (info: Omit<LastVisited, 'timestamp'>) => void;
   getChapterStats: (chapter: Chapter) => ChapterStats;
   getCourseStats: (course: CourseMeta) => CourseStats;
+  /** Storage key of the progress in `state`: it changes once the progress of a loaded catalog is there. */
+  progressKey: string;
   getDueCardKeys: (chapters: Chapter[]) => string[];
+  getNewCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
   importProgressJSON: (json: string) => { ok: boolean; error?: string };
   /** Present after a progress import, until the student works again. */
@@ -341,6 +345,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [state.sm2Cards]
   );
 
+  const getNewCardKeys = useCallback(
+    (chapters: Chapter[]) => collectNewCardKeys(chapters, state.sm2Cards),
+    [state.sm2Cards]
+  );
+
   const exportProgressJSON = useCallback(() => JSON.stringify(state, null, 2), [state]);
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState } | null>(null);
@@ -381,6 +390,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<StudyContextValue>(
     () => ({
       state,
+      progressKey: activeKey,
       syncStatus,
       syncUser,
       syncNow,
@@ -406,6 +416,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getChapterStats,
       getCourseStats,
       getDueCardKeys,
+      getNewCardKeys,
       exportProgressJSON,
       importProgressJSON,
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
@@ -413,6 +424,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       state,
+      activeKey,
       syncStatus,
       syncUser,
       syncNow,
@@ -438,6 +450,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getChapterStats,
       getCourseStats,
       getDueCardKeys,
+      getNewCardKeys,
       exportProgressJSON,
       importProgressJSON,
       canUndoProgress,

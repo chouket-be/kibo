@@ -4,8 +4,9 @@ import { Glyph } from './Kibo';
 import { KiboMark } from './KiboMark';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { useActiveCourses } from '../store/useActiveCourses';
 import { useStudyStore } from '../store/useStudyStore';
-import { CourseId } from '../types/course';
+import { CourseId, CourseMeta } from '../types/course';
 import { collectErrors } from '../views/ErrorsView';
 import { Route, routeToHash } from '../utils/router';
 import { getTodayDateStr } from '../utils/scheduleEngine';
@@ -21,7 +22,8 @@ interface SidebarProps {
 
 export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSearch }: SidebarProps) {
   const { lang, setLang, t } = useI18n();
-  const { courses, allChapters, termConfig } = useCourseCatalog();
+  const { courses, termConfig } = useCourseCatalog();
+  const { active, past, chapters } = useActiveCourses();
   const {
     state,
     syncStatus,
@@ -39,8 +41,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
 
-  const dueTotal = getDueCardKeys(allChapters).length;
-  const errors = collectErrors(state, Date.now(), undefined, allChapters);
+  const dueTotal = getDueCardKeys(chapters).length;
+  const errors = collectErrors(state, Date.now(), undefined, chapters);
   const errorsCount = errors.questions.length + errors.exercises.length;
   const activeCourse = activeCourseId ? courses.find((c) => c.id === activeCourseId) : null;
   const todayStr = getTodayDateStr();
@@ -83,6 +85,19 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
   const current = (active: boolean) => (active ? ('page' as const) : undefined);
   const syncText = syncStatus === 'synced' ? t.sidebar.synced : syncStatus === 'syncing' ? t.sidebar.syncing : t.sidebar.localOnly;
 
+  const courseLink = (course: CourseMeta) => (
+    <a
+      key={course.id}
+      href={routeToHash({ name: 'course', courseId: course.id })}
+      data-course={course.id}
+      className="kibo-nav-item"
+      aria-current={current(activeCourseId === course.id && route.name === 'course')}
+    >
+      <span className="kb-dot" style={{ background: course.colorVar }} />
+      <span className="kb-nav-text">{course.shortTitle || course.code}</span>
+    </a>
+  );
+
   return (
     <>
       {open && <div className="kb-scrim" onClick={onCloseMobile} />}
@@ -121,18 +136,13 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           </a>
 
           <div className="kb-nav-label">{t.sidebar.courses}</div>
-          {courses.map((course) => (
-            <a
-              key={course.id}
-              href={routeToHash({ name: 'course', courseId: course.id })}
-              data-course={course.id}
-              className="kibo-nav-item"
-              aria-current={current(activeCourseId === course.id && route.name === 'course')}
-            >
-              <span className="kb-dot" style={{ background: course.colorVar }} />
-              <span className="kb-nav-text">{course.shortTitle || course.code}</span>
-            </a>
-          ))}
+          {active.map(courseLink)}
+          {past.length > 0 && (
+            <details>
+              <summary className="kibo-nav-item">{t.common.pastExams}</summary>
+              {past.map(courseLink)}
+            </details>
+          )}
 
           {activeCourse && !(route.name === 'chapter' && route.tab === 'study') && (
             <>

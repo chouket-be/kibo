@@ -8,7 +8,10 @@ export interface ChapterStats {
   quizTotal: number;
   exercisesDone: number;
   exercisesTotal: number;
+  /** Rated at least once, and its date has come. */
   cardsDue: number;
+  /** Never rated. */
+  cardsNew: number;
   cardsSeen: number;
   cardsTotal: number;
   pct: number;
@@ -20,6 +23,7 @@ export interface CourseStats {
   masteredChapters: number;
   pct: number;
   cardsDue: number;
+  cardsNew: number;
   cardsTotal: number;
   quizCorrect: number;
   quizTotal: number;
@@ -47,8 +51,6 @@ export function computeChapterStats(chapter: Chapter, state: ProgressSlices, now
     if (sm2) {
       cardsSeen++;
       if (sm2.due <= now) cardsDue++;
-    } else {
-      cardsDue++;
     }
   }
 
@@ -64,6 +66,7 @@ export function computeChapterStats(chapter: Chapter, state: ProgressSlices, now
     exercisesDone,
     exercisesTotal: chapter.exercises.length,
     cardsDue,
+    cardsNew: chapter.flashcards.length - cardsSeen,
     cardsSeen,
     cardsTotal: chapter.flashcards.length,
     pct,
@@ -72,6 +75,7 @@ export function computeChapterStats(chapter: Chapter, state: ProgressSlices, now
 
 export function computeCourseStats(course: CourseMeta, state: ProgressSlices, now = Date.now()): CourseStats {
   let cardsDue = 0;
+  let cardsNew = 0;
   let cardsTotal = 0;
   let quizCorrect = 0;
   let quizTotal = 0;
@@ -83,6 +87,7 @@ export function computeCourseStats(course: CourseMeta, state: ProgressSlices, no
   for (const ch of course.chapters) {
     const st = computeChapterStats(ch, state, now);
     cardsDue += st.cardsDue;
+    cardsNew += st.cardsNew;
     cardsTotal += st.cardsTotal;
     quizCorrect += st.quizCorrect;
     quizTotal += st.quizTotal;
@@ -99,6 +104,7 @@ export function computeCourseStats(course: CourseMeta, state: ProgressSlices, no
     masteredChapters,
     pct,
     cardsDue,
+    cardsNew,
     cardsTotal,
     quizCorrect,
     quizTotal,
@@ -107,18 +113,12 @@ export function computeCourseStats(course: CourseMeta, state: ProgressSlices, no
   };
 }
 
-export function collectDueCardKeys(
-  chapters: Chapter[],
-  sm2Cards: StudyPersistedState['sm2Cards'],
-  now = Date.now()
-): string[] {
-  const due: string[] = [];
-  for (const ch of chapters) {
-    for (const c of ch.flashcards) {
-      const k = cardKey(ch.courseId, ch.id, c.id);
-      const sm2 = sm2Cards[k];
-      if (!sm2 || sm2.due <= now) due.push(k);
-    }
-  }
-  return due;
+function collectCardKeys(chapters: Chapter[], keep: (key: string) => boolean): string[] {
+  return chapters.flatMap((ch) => ch.flashcards.map((c) => cardKey(ch.courseId, ch.id, c.id)).filter(keep));
 }
+
+export const collectDueCardKeys = (chapters: Chapter[], sm2Cards: StudyPersistedState['sm2Cards'], now = Date.now()) =>
+  collectCardKeys(chapters, (k) => Boolean(sm2Cards[k]) && sm2Cards[k].due <= now);
+
+export const collectNewCardKeys = (chapters: Chapter[], sm2Cards: StudyPersistedState['sm2Cards']) =>
+  collectCardKeys(chapters, (k) => !sm2Cards[k]);

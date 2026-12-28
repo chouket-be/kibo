@@ -7,6 +7,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { usePlan } from '../store/usePlan';
+import { isExamPast } from '../utils/examStatus';
 import { formatCountdown, known } from '../utils/examTime';
 import { levelLabel } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
@@ -69,7 +70,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
     <>
       <PageHeader
         title={course.title}
-        lead={[course.code !== course.title && course.code, formatCountdown(course.exam.dateIso, new Date(), countdownLabels), examLine].filter(Boolean).join(' · ')}
+        lead={[course.code !== course.title && course.code, isExamPast(course, new Date()) ? t.common.done : formatCountdown(course.exam.dateIso, new Date(), countdownLabels), examLine].filter(Boolean).join(' · ')}
         actions={isCustom && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
       />
 

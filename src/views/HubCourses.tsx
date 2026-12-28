@@ -1,0 +1,66 @@
+import { useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
+import { useActiveCourses } from '../store/useActiveCourses';
+import { usePlan } from '../store/usePlan';
+import type { CourseMeta } from '../types/course';
+import { formatCountdown } from '../utils/examTime';
+import { levelLabel } from '../utils/mastery';
+import { routeToHash } from '../utils/router';
+import { isTbaExamDate } from '../utils/scheduleEngine';
+
+/** Courses of the home: those still to pass first, the past exams folded away. */
+export function HubCourses() {
+  const { t } = useI18n();
+  const { termConfig } = useCourseCatalog();
+  const { active, past } = useActiveCourses();
+  const studyPlan = usePlan();
+  const countdownLabels = {
+    tba: t.common.tba,
+    daysLeft: t.common.daysLeft,
+    tomorrow: t.common.tomorrow,
+    today: t.common.today,
+    done: t.common.done,
+  };
+
+  const row = (course: CourseMeta, isPast: boolean) => {
+    const outside = !isTbaExamDate(course.exam.dateIso) && course.exam.dateIso.slice(0, 10) > termConfig.period.end;
+    return (
+      <li key={course.id} data-course={course.id}>
+        <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
+          <a className="kb-course-name" href={routeToHash({ name: 'course', courseId: course.id })}>
+            {course.shortTitle || course.title}
+          </a>
+          {isPast ? null : outside ? (
+            <span className="kb-caption">{t.hub.outsidePeriod}</span>
+          ) : (
+            <div className="kb-segments" aria-hidden="true">
+              {course.plannedChapters.map((pc) => {
+                const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
+                return <i key={pc.id} data-level={m ? levelLabel(m, t.mastery).cls || undefined : undefined} />;
+              })}
+            </div>
+          )}
+        </div>
+        <span className="kb-num kb-caption">
+          {isPast ? t.common.done : formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
+        </span>
+      </li>
+    );
+  };
+
+  return (
+    <section className="kb-stack">
+      <h2 className="kb-heading">{t.hub.courses}</h2>
+      {active.length > 0 && <ul className="kibo-course-list">{active.map((c) => row(c, false))}</ul>}
+      {past.length > 0 && (
+        <details className="kb-disclosure">
+          <summary>{t.common.pastExams}</summary>
+          <ul className="kibo-course-list">{past.map((c) => row(c, true))}</ul>
+        </details>
+      )}
+      <div>
+        <a href="#/add-course" className="kb-link">+ {t.hub.addCourse}</a>
+      </div>
+    </section>
+  );
+}

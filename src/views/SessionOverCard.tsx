@@ -1,0 +1,37 @@
+import { fmt, useI18n } from '../i18n';
+import type { CourseMeta } from '../types/course';
+import { formatCountdown } from '../utils/examTime';
+
+interface SessionOverCardProps {
+  /** Course whose exam is still ahead, when the period ended before it. */
+  ahead?: CourseMeta;
+  resume?: { label: string; href: string };
+}
+
+/** Main card of the home once the session is over. */
+export function SessionOverCard({ ahead, resume }: SessionOverCardProps) {
+  const { t } = useI18n();
+  return (
+    <section className="kibo-home-primary" aria-label={t.hub.sessionOver}>
+      <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
+        <h2 className="kb-title">{t.hub.sessionOver}</h2>
+        {ahead && (
+          <p className="kb-lead">
+            {fmt(t.hub.examAhead, {
+              course: ahead.shortTitle || ahead.title,
+              when: formatCountdown(ahead.exam.dateIso, new Date(), t.common),
+            })}
+          </p>
+        )}
+      </div>
+      <div className="kb-row">
+        <a href="#/session" className="kb-btn">{ahead ? t.hub.extendSession : t.hub.nextSession}</a>
+        {resume && (
+          <a href={resume.href} className="kb-btn kb-btn-second">
+            {t.hub.continueStudying} : {resume.label}
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}

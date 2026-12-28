@@ -3,6 +3,7 @@ import { Chip, PageHeader } from '../components/Kibo';
 import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { useActiveCourses } from '../store/useActiveCourses';
 import { exerciseKey, quizKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
 import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
@@ -46,13 +47,15 @@ export function collectErrors(
 export function ErrorsView() {
   const { t } = useI18n();
   const { courses, allChapters, getCourse } = useCourseCatalog();
-  const { state, recordQuizAnswer } = useStudyStore();
+  const { state, progressKey, recordQuizAnswer } = useStudyStore();
+  const { chapters: activeChapters } = useActiveCourses();
   const [course, setCourse] = useState<CourseId | 'all'>('all');
   const [round, setRound] = useState(0);
-  const live = collectErrors(state, Date.now(), course, allChapters);
-  // The list of a round does not move while the student answers.
+  // "All" holds the active courses; a past one is read through its own button.
+  const live = collectErrors(state, Date.now(), course, course === 'all' ? activeChapters : allChapters);
+  // The list of a round does not move while the student answers. It is made again when their progress is loaded.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const list = useMemo(() => live.questions.slice(0, PAGE), [course, round, allChapters]);
+  const list = useMemo(() => live.questions.slice(0, PAGE), [course, round, allChapters, activeChapters, progressKey]);
   const answered = list.filter((x) => {
     const r = state.quizResults[x.key];
     return Boolean(r && r.lastAnswered !== x.at);
