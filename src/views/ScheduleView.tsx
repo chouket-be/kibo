@@ -1,18 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Calendar,
-  Check,
-  Coffee,
-  Flame,
-  Gauge,
-  GraduationCap,
-  Lock,
-  Navigation,
-  RefreshCw,
-  Sparkles,
-  TrendingUp,
-  Utensils,
-} from 'lucide-react';
+import { Chip, ChipTone, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
 import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
@@ -38,14 +25,20 @@ interface ScheduleViewProps {
   initialDate?: string;
 }
 
-const PURPOSE_CLASSES: Record<StudyPurpose, string> = {
-  learn: 'accent',
-  practice: 'accent',
-  reinforce: 'bad',
-  review: 'warn',
-  'oral-prep': 'accent',
-  'exam-warmup': 'ok',
+type Tag = { tone: ChipTone; icon: StatusName };
+
+const PURPOSE_TAGS: Record<StudyPurpose, Tag> = {
+  learn: { tone: 'muted', icon: 'todo' },
+  practice: { tone: 'muted', icon: 'todo' },
+  reinforce: { tone: 'err', icon: 'revisit' },
+  review: { tone: 'warn', icon: 'revisit' },
+  'oral-prep': { tone: 'muted', icon: 'todo' },
+  'exam-warmup': { tone: 'warn', icon: 'exam' },
 };
+
+/** What a score of understanding leads to. */
+const consequenceTag = (score: number): Tag =>
+  score < 50 ? { tone: 'err', icon: 'error' } : score < 80 ? { tone: 'warn', icon: 'revisit' } : { tone: 'ok', icon: 'mastered' };
 
 export function ScheduleView({ initialDate }: ScheduleViewProps) {
   const { t } = useI18n();
@@ -62,11 +55,6 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     normal: t.schedule.modeNormal,
     light: t.schedule.modeLight,
     rest: t.schedule.modeRest,
-  };
-  const getConsequence = (score: number): { label: string; cls: string } => {
-    if (score < 50) return { label: t.schedule.consReinforce, cls: 'bad' };
-    if (score < 80) return { label: t.schedule.consReview, cls: 'warn' };
-    return { label: t.schedule.consSolid, cls: 'ok' };
   };
   const periodStart = termConfig.period.start;
   const periodEnd = termConfig.period.end;
@@ -103,7 +91,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
   const ribbonRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const activeEl = ribbonRef.current?.querySelector('.date-pill.active') as HTMLElement | null;
+    const activeEl = ribbonRef.current?.querySelector('[aria-selected="true"]') as HTMLElement | null;
     activeEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [selectedDate]);
 
@@ -112,179 +100,132 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     window.history.replaceState(null, '', routeToHash({ name: 'schedule', date }));
   };
 
+  const title = termConfig.period.label === 'Study schedule' ? t.app.blocusSchedule : termConfig.period.label;
+
   if (!day) {
     return (
-      <div>
-        <header className="schedule-header">
-          <div>
-            <h1 className="page-title">{termConfig.period.label === 'Study schedule' ? t.app.blocusSchedule : termConfig.period.label}</h1>
-            <p className="page-lead">{t.schedule.emptyLead}</p>
-          </div>
-        </header>
-        <div className="empty-state">
-          {t.schedule.emptyBody}
-        </div>
-      </div>
+      <>
+        <PageHeader title={title} lead={t.schedule.emptyLead} />
+        <div className="kibo-empty">{t.schedule.emptyBody}</div>
+      </>
     );
   }
 
+  const hours = planTerm.personalSchedule
+    ? fmt(t.schedule.personalLine, { start: planTerm.personalSchedule.dayStart, end: planTerm.personalSchedule.dayEnd, commute: planTerm.personalSchedule.commuteMin })
+    : termConfig.schedulePreset === 'semester'
+      ? t.schedule.semesterLine
+      : termConfig.schedulePreset === 'early'
+        ? t.schedule.earlyLine
+        : t.schedule.blocusLine;
+  const tabs: ['daily' | 'readiness' | 'trends', string][] = [
+    ['daily', t.schedule.tabDaily],
+    ['readiness', t.schedule.tabReadiness],
+    ['trends', t.schedule.tabTrends],
+  ];
+
   return (
-    <div>
-      <header className="schedule-header">
-        <div>
-          <div className="hub-date-line">
-            {planTerm.personalSchedule
-              ? fmt(t.schedule.personalLine, { start: planTerm.personalSchedule.dayStart, end: planTerm.personalSchedule.dayEnd, commute: planTerm.personalSchedule.commuteMin })
-              : termConfig.schedulePreset === 'semester'
-                ? t.schedule.semesterLine
-                : termConfig.schedulePreset === 'early'
-                  ? t.schedule.earlyLine
-                  : t.schedule.blocusLine}{' '}
-            {t.schedule.adaptsSuffix}
+    <>
+      <PageHeader
+        title={title}
+        lead={`${hours}${todayStr < periodStart ? ` · ${fmt(t.schedule.startsOnSentence, { date: formatLongDate(periodStart, t.locale) })}` : ''}`}
+        tabs={
+          <div className="kibo-tabs" role="tablist">
+            {tabs.map(([id, label]) => (
+              <button key={id} type="button" role="tab" className="kibo-tab" aria-selected={viewTab === id} onClick={() => setViewTab(id)}>
+                {label}
+                {id === 'trends' && loggedDays.length > 0 && <span className="kibo-nav-count">{loggedDays.length}</span>}
+              </button>
+            ))}
           </div>
-          <h1 className="page-title">{termConfig.period.label === 'Study schedule' ? t.app.blocusSchedule : termConfig.period.label}</h1>
-          <p className="page-lead">
-            {t.schedule.lead}
-            {todayStr < periodStart && ` ${fmt(t.schedule.startsOnSentence, { date: formatLongDate(periodStart, t.locale) })}`}
-          </p>
-        </div>
+        }
+      />
 
-        <div className="schedule-kpis">
-          <div className="kpi-cell">
-            <span className="fact-label">{t.schedule.kpiDay}</span>
-            <span className="kpi-val">
-              {day.dayIndex + 1} / {day.totalDays}
-            </span>
-          </div>
-          <div className="kpi-cell">
-            <span className="fact-label">{t.schedule.kpiLogged}</span>
-            <span className="kpi-val">{loggedDays.length}</span>
-          </div>
-          <div className="kpi-cell">
-            <span className="fact-label">{t.schedule.kpiEnergy}</span>
-            <span className="kpi-val">{avgEnergy !== null ? `${avgEnergy}%` : '—'}</span>
-          </div>
-        </div>
-      </header>
-
-      <div className="chapter-tabs" style={{ marginTop: 12, marginBottom: 20 }}>
-        <button
-          type="button"
-          className={`chapter-tab btn-tab-reset ${viewTab === 'daily' ? 'active' : ''}`}
-          onClick={() => setViewTab('daily')}
-        >
-          <Calendar size={15} />
-          <span>{t.schedule.tabDaily}</span>
-        </button>
-        <button
-          type="button"
-          className={`chapter-tab btn-tab-reset ${viewTab === 'readiness' ? 'active' : ''}`}
-          onClick={() => setViewTab('readiness')}
-        >
-          <Gauge size={15} />
-          <span>{t.schedule.tabReadiness}</span>
-        </button>
-        <button
-          type="button"
-          className={`chapter-tab btn-tab-reset ${viewTab === 'trends' ? 'active' : ''}`}
-          onClick={() => setViewTab('trends')}
-        >
-          <TrendingUp size={15} />
-          <span>{t.schedule.tabTrends}</span>
-          {loggedDays.length > 0 && <span className="tab-count">{loggedDays.length}</span>}
-        </button>
+      <div className="kb-row kb-caption">
+        <span>{t.schedule.kpiDay} <strong className="kb-num">{day.dayIndex + 1} / {day.totalDays}</strong></span>
+        <span>{t.schedule.kpiLogged} <strong className="kb-num">{loggedDays.length}</strong></span>
+        {avgEnergy !== null && <span>{t.schedule.kpiEnergy} <strong className="kb-num">{avgEnergy}%</strong></span>}
       </div>
 
       {viewTab === 'daily' ? (
         <>
           {studyPlan.courses.filter((c) => c.status === 'late').map((c) => (
-            <button key={c.courseId} type="button" className="late-banner" onClick={() => setViewTab('readiness')}>
-              {fmt(t.schedule.lateBanner, { code: getCourse(c.courseId).code, projected: c.projected, count: c.atRisk.length })}
+            <button key={c.courseId} type="button" className="kibo-error kb-late" onClick={() => setViewTab('readiness')}>
+              <Chip tone="err" icon="error">{t.readiness.statusLate}</Chip>
+              <span>{fmt(t.schedule.lateBanner, { code: getCourse(c.courseId).code, projected: c.projected, count: c.atRisk.length })}</span>
             </button>
           ))}
 
           {/* Horizontal date ribbon */}
-          <div className="ribbon-wrap">
-            <div className="date-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
+          <div className="kb-row kb-ribbon-wrap">
+            <div className="kb-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
               {plan.map((d) => {
-                const isSelected = d.date === day.date;
-                const isToday = d.date === todayStr;
                 const examCourse = d.examCourseId ? getCourse(d.examCourseId) : null;
                 return (
                   <button
                     key={d.date}
                     type="button"
                     role="tab"
-                    aria-selected={isSelected}
-                    className={`date-pill ${isSelected ? 'active' : ''} ${isToday ? 'today' : ''} ${d.isExamDay ? 'exam' : ''}`}
+                    aria-selected={d.date === day.date}
+                    aria-current={d.date === todayStr ? 'date' : undefined}
+                    className="kb-day"
                     onClick={() => selectDate(d.date)}
                   >
-                    <span className="dp-weekday">{formatWeekdayShort(d.date, t.locale)}</span>
-                    <span className="dp-day">{d.date.slice(8)}</span>
-                    <span className="dp-month">{formatShortDate(d.date, t.locale).split(' ')[1]}</span>
-                    <span className="dp-dots">
-                      {examCourse && (
-                        <span className="course-dot" style={{ background: examCourse.colorVar }} title={fmt(t.schedule.examDotTitle, { code: examCourse.code })} />
-                      )}
-                      {d.feedback && <span className="dp-logged-dot" title={t.schedule.feedbackDotTitle} />}
-                      {d.mode !== 'normal' && !d.isExamDay && <span className="dp-mode-dot" title={fmt(t.schedule.modeDotTitle, { mode: modeLabel[d.mode] })} />}
-                    </span>
+                    <span>{formatWeekdayShort(d.date, t.locale)}</span>
+                    <span className="kb-day-num kb-num">{d.date.slice(8)}</span>
+                    <span>{formatShortDate(d.date, t.locale).split(' ')[1]}</span>
+                    {examCourse && (
+                      <span className="kb-day-mark" title={fmt(t.schedule.examDotTitle, { code: examCourse.code })}>
+                        <StatusIcon name="exam" />
+                        {examCourse.code}
+                      </span>
+                    )}
+                    {d.mode !== 'normal' && !d.isExamDay && (
+                      <span className="kb-day-mark" title={fmt(t.schedule.modeDotTitle, { mode: modeLabel[d.mode] })}>{modeLabel[d.mode]}</span>
+                    )}
+                    {d.feedback && (
+                      <span className="kb-day-mark" role="img" aria-label={t.schedule.feedbackDotTitle} title={t.schedule.feedbackDotTitle}>
+                        <StatusIcon name="corrected" />
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
 
             {todayStr >= periodStart && todayStr <= periodEnd && day.date !== todayStr && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => selectDate(todayStr)}>
+              <button type="button" className="kb-btn kb-btn-second" onClick={() => selectDate(todayStr)}>
                 {t.common.today}
               </button>
             )}
           </div>
 
           {/* Day toolbar */}
-          <div className="day-toolbar">
-            <div>
-              <h2 className="serif" style={{ margin: 0, fontSize: '1.45rem', fontWeight: 600 }}>
-                {formatLongDate(day.date, t.locale)}
-              </h2>
-              {day.adaptiveNote && (
-                <div className="adaptive-banner">
-                  <Sparkles size={14} style={{ flexShrink: 0 }} />
-                  <span>{day.adaptiveNote}</span>
-                </div>
-              )}
-            </div>
-
+          <div className="kb-row kb-split">
+            <h2 className="kb-heading">{formatLongDate(day.date, t.locale)}</h2>
             {!day.isExamDay && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  {t.schedule.dayPacing}
-                </span>
-                <div className="filter-pills" role="group" aria-label={t.schedule.dayModeAria}>
+              <div className="kb-row">
+                <span className="kb-caption">{t.schedule.dayPacing}</span>
+                <div className="kibo-keys kb-pacing" role="group" aria-label={t.schedule.dayModeAria}>
                   {(['normal', 'light', 'rest'] as DayMode[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className={`filter-pill ${day.mode === m ? 'active' : ''}`}
-                      onClick={() => setDayMode(day.date, m)}
-                    >
+                    <button key={m} type="button" aria-pressed={day.mode === m} onClick={() => setDayMode(day.date, m)}>
                       {modeLabel[m]}
                     </button>
                   ))}
                 </div>
                 {day.date === todayStr && day.mode !== 'rest' && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => replanDay(day.date)} title={t.schedule.replanTitle}>
-                    <RefreshCw size={13} />
+                  <button type="button" className="kb-link kb-tap" onClick={() => replanDay(day.date)} title={t.schedule.replanTitle}>
                     {t.schedule.replanToday}
                   </button>
                 )}
               </div>
             )}
           </div>
+          {day.adaptiveNote && <div className="kibo-annotation">{day.adaptiveNote}</div>}
 
           {/* Main 2-column grid: Timetable | Check-in */}
-          <div className="schedule-grid">
-            <div className="timetable" aria-label={t.schedule.timetableAria}>
+          <div className="kibo-bilan">
+            <ol className="kibo-plan-list" aria-label={t.schedule.timetableAria}>
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
@@ -296,92 +237,68 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     ? day.feedback?.lessons[lessonKey(block.courseId, block.chapterId)]?.score
                     : undefined;
 
-                const pLabel = block.purpose ? purposeLabel[block.purpose] : null;
-                const pCls = block.purpose ? PURPOSE_CLASSES[block.purpose] : '';
+                const kindLabel =
+                  block.kind === 'meal' ? t.schedule.kindMeal
+                  : block.kind === 'relax' ? t.schedule.kindRelax
+                  : block.kind === 'class' ? t.schedule.kindClass
+                  : block.kind === 'commute' ? t.schedule.kindCommute
+                  : null;
+                const variant =
+                  block.kind === 'meal' || block.kind === 'relax' ? 'kibo-plan-break'
+                  : block.kind === 'commute' ? 'kibo-plan-commute'
+                  : block.purpose === 'review' || block.purpose === 'reinforce' ? 'kibo-plan-revoir'
+                  : '';
 
                 return (
-                  <article
-                    key={block.id}
-                    className={`tb-row tb-${block.kind} ${isNow ? 'is-now' : ''} ${block.done ? 'is-done' : ''} ${block.missed ? 'is-missed' : ''}`}
-                    style={course ? ({ ['--tb-accent' as string]: course.colorVar } as React.CSSProperties) : undefined}
-                  >
-                    <div className="tb-time">
-                      <span className="mono">{block.start}</span>
-                      <span className="tb-time-end mono">{block.end}</span>
-                      <span className="tb-dur mono">{block.durationMin}m</span>
+                  <li key={block.id} className={`kibo-plan-slot ${variant} ${isNow ? 'kb-now' : ''}`} data-course={block.courseId}>
+                    <div className="kibo-plan-time">
+                      <div>{block.start}</div>
+                      <div>{block.end}</div>
+                      <div>{block.durationMin}m</div>
                     </div>
 
-                    <div className="tb-body">
-                      <div className="tb-top">
-                        <div className="tb-title-wrap">
-                          {block.kind === 'meal' && <Utensils size={14} className="muted" />}
-                          {block.kind === 'relax' && <Coffee size={14} className="muted" />}
-                          {block.kind === 'class' && <GraduationCap size={14} className="muted" />}
-                          {block.kind === 'commute' && <Navigation size={13} className="muted" />}
-                          {block.kind === 'exam' && <Flame size={15} style={{ color: 'var(--tb-accent, var(--bad))' }} />}
-
-                          {course && (
-                            <span
-                              className="tb-course-tag"
-                              style={{ color: course.colorVar, borderColor: `color-mix(in srgb, ${course.colorVar} 35%, transparent)`, background: `color-mix(in srgb, ${course.colorVar} 10%, transparent)` }}
-                            >
-                              {course.code}
-                              {block.chapterNum !== undefined ? ` · ${String(block.chapterNum).padStart(2, '0')}` : ''}
-                            </span>
-                          )}
-
-                          {blockHref && block.kind !== 'exam' ? (
-                            <a href={blockHref} className="tb-title-link">
-                              {block.title}
-                            </a>
-                          ) : (
-                            <span className="tb-title">{block.title}</span>
-                          )}
-                        </div>
-
-                        <div className="tb-badges">
-                          {isNow && <span className="status-tag accent">{t.schedule.now}</span>}
-                          {block.done && <span className="status-tag ok">{t.schedule.done}</span>}
-                          {block.missed && <span className="status-tag bad">{t.schedule.missed}</span>}
-                          {block.pinned && <Lock size={12} className="muted" aria-label={t.schedule.pinnedAria} />}
-                          {block.kind === 'meal' && <span className="status-tag">{t.schedule.kindMeal}</span>}
-                          {block.kind === 'relax' && <span className="status-tag">{t.schedule.kindRelax}</span>}
-                          {block.kind === 'class' && <span className="status-tag">{t.schedule.kindClass}</span>}
-                          {block.kind === 'commute' && <span className="status-tag warn">{t.schedule.kindCommute}</span>}
-                          {pLabel && block.kind === 'study' && (
-                            <span className={`status-tag ${pCls}`}>{pLabel}</span>
-                          )}
-                          {savedLessonScore !== undefined && (
-                            <span className={`status-tag ${getConsequence(savedLessonScore).cls}`}>
-                              {savedLessonScore}%
-                            </span>
-                          )}
-                        </div>
+                    <div className="kb-stack kb-tight">
+                      <div className="kb-row">
+                        {course && (
+                          <strong className="kb-row kb-tight">
+                            <span className="kb-dot" style={{ background: course.colorVar }} />
+                            {course.code}
+                            {block.chapterNum !== undefined ? ` · ${String(block.chapterNum).padStart(2, '0')}` : ''}
+                          </strong>
+                        )}
+                        {kindLabel && <span>{kindLabel}</span>}
+                        {block.pinned && <span>{t.schedule.pinnedAria}</span>}
+                        {isNow && <Chip tone="act" icon="progress">{t.schedule.now}</Chip>}
+                        {block.done && <Chip tone="ok" icon="corrected">{t.schedule.done}</Chip>}
+                        {block.missed && <Chip tone="err" icon="error">{t.schedule.missed}</Chip>}
+                        {block.kind === 'exam' && course && <Chip tone="warn" icon="exam">{fmt(t.schedule.examDotTitle, { code: course.code })}</Chip>}
+                        {block.purpose && block.kind === 'study' && <Chip {...PURPOSE_TAGS[block.purpose]}>{purposeLabel[block.purpose]}</Chip>}
+                        {savedLessonScore !== undefined && <Chip {...consequenceTag(savedLessonScore)}>{savedLessonScore}%</Chip>}
                       </div>
 
-                      {block.subtitle && <div className="tb-sub">{block.subtitle}</div>}
-                      {block.adaptiveReason && (
-                        <div className="tb-reason">
-                          <Sparkles size={12} />
-                          <span>{block.adaptiveReason}</span>
-                        </div>
+                      {blockHref && block.kind !== 'exam' ? (
+                        <a href={blockHref} className="kb-slot-title">{block.title}</a>
+                      ) : (
+                        <span className="kb-slot-title">{block.title}</span>
                       )}
+                      {block.subtitle && <span className="kb-caption">{block.subtitle}</span>}
+                      {block.adaptiveReason && <span className="kb-caption">{block.adaptiveReason}</span>}
                       {block.kind === 'study' && blockHref && (
-                        <div className="tb-action">
-                          <a href={blockHref} className="tb-open-link">
+                        <div className="kb-row">
+                          <a href={blockHref} className="kb-link kb-tap">
                             {target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
                           </a>
                           {block.slot !== undefined && day.date <= todayStr && (
                             <button
                               type="button"
-                              className="link-btn"
+                              className="kb-link kb-tap"
                               onClick={() => setSessionsDone(day.date, { [lessonKey(block.courseId!, block.chapterId!)]: !block.done })}
                             >
                               {block.done ? t.schedule.markNotDone : t.schedule.markDone}
                             </button>
                           )}
                           {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
-                            <button type="button" className="link-btn" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>
+                            <button type="button" className="kb-link kb-tap" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>
                               {t.schedule.change}
                             </button>
                           )}
@@ -397,10 +314,10 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                         />
                       )}
                     </div>
-                  </article>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
 
             {/* End-of-day check-in card */}
             <DayCheckinPanel
@@ -420,7 +337,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
       ) : (
         <TrendsPanel plan={plan} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -450,10 +367,10 @@ function SessionEditor({
   const apply = (f: () => void) => { f(); onClose(); };
 
   return (
-    <div className="tb-edit">
-      <label>
+    <div className="kb-stack">
+      <label className="kb-field">
         <span>{t.schedule.anotherChapter}</span>
-        <select value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
+        <select className="kb-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
           {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
               {studyChapters(c).map((ch) => (
@@ -465,9 +382,10 @@ function SessionEditor({
           ))}
         </select>
       </label>
-      <label>
+      <label className="kb-field">
         <span>{t.schedule.swapWith}</span>
         <select
+          className="kb-input"
           value=""
           onChange={(e) => {
             const o = others[Number(e.target.value)];
@@ -483,18 +401,17 @@ function SessionEditor({
           ))}
         </select>
       </label>
-      <div className="tb-edit-actions">
+      <div className="kb-row">
         {block.pinned ? (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
+          <button type="button" className="kb-btn kb-btn-second" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
             {t.schedule.letPlanDecide}
           </button>
         ) : (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
-            <Lock size={13} />
+          <button type="button" className="kb-btn kb-btn-second" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
             {t.schedule.keepItHere}
           </button>
         )}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+        <button type="button" className="kb-btn kb-btn-quiet" onClick={onClose}>
           {t.common.cancel}
         </button>
       </div>
@@ -515,11 +432,8 @@ function DayCheckinPanel({
   onSave: (fb: DayFeedback, studied: Record<string, boolean>) => void;
 }) {
   const { t } = useI18n();
-  const getConsequence = (score: number): { label: string; cls: string } => {
-    if (score < 50) return { label: t.schedule.consReinforce, cls: 'bad' };
-    if (score < 80) return { label: t.schedule.consReview, cls: 'warn' };
-    return { label: t.schedule.consSolid, cls: 'ok' };
-  };
+  const consequenceLabel = (score: number) =>
+    score < 50 ? t.schedule.consReinforce : score < 80 ? t.schedule.consReview : t.schedule.consSolid;
   const { state: { activity, chapterNotes } } = useStudyStore();
   const uniqueLessons = useMemo(
     () => checkinLessons(day, chapters, { activity, chapterNotes }),
@@ -580,37 +494,30 @@ function DayCheckinPanel({
 
   if (future)
     return (
-      <aside className="checkin-card">
-        <div className="panel-label">{t.schedule.checkinTitle}</div>
-        <p className="muted" style={{ margin: 0, fontSize: '0.88rem' }}>
-          {t.schedule.checkinFuture}
-        </p>
+      <aside className="kibo-tomorrow">
+        <h3 className="kb-heading">{t.schedule.checkinTitle}</h3>
+        <p className="kb-caption kb-flat">{t.schedule.checkinFuture}</p>
       </aside>
     );
 
   return (
-    <aside className="checkin-card" aria-label={t.schedule.checkinAria}>
-      <form onSubmit={handleSubmit}>
-        <div className="panel-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>{t.schedule.checkinTitle}{checkinTime && ` (${checkinTime})`}</span>
-          {day.feedback && (
-            <span className="status-tag ok">
-              <Check size={11} style={{ marginRight: 3 }} />
-              {t.schedule.logged}
-            </span>
-          )}
+    <aside className="kibo-tomorrow" aria-label={t.schedule.checkinAria}>
+      <form className="kb-stack" onSubmit={handleSubmit}>
+        <div className="kb-row kb-split kb-caption">
+          <strong>{t.schedule.checkinTitle}{checkinTime && ` (${checkinTime})`}</strong>
+          {day.feedback && <Chip tone="ok" icon="corrected">{t.schedule.logged}</Chip>}
         </div>
 
-        <h3 className="serif" style={{ margin: '0 0 14px', fontSize: '1.25rem' }}>
+        <h3 className="kb-heading">
           {fmt(t.schedule.howDidDateGo, { date: formatShortDate(day.date, t.locale) })}
         </h3>
 
         {/* Overall feeling */}
-        <div className="ci-block">
-          <div className="ci-slider-head">
-            <label htmlFor="ci-feeling">{t.schedule.overallFeeling}</label>
-            <span className="mono ci-score">{dayFeeling}%</span>
-          </div>
+        <div className="sim-control">
+          <label htmlFor="ci-feeling">
+            <span>{t.schedule.overallFeeling}</span>
+            <output>{dayFeeling}%</output>
+          </label>
           <input
             id="ci-feeling"
             type="range"
@@ -620,119 +527,96 @@ function DayCheckinPanel({
             value={dayFeeling}
             onChange={(e) => setDayFeeling(Number(e.target.value))}
           />
-          <div className="preset-row">
+          <div className="kibo-keys kb-two-lines">
             {[
               [35, t.schedule.presetTough],
               [55, t.schedule.presetOkay],
               [75, t.schedule.presetGood],
               [90, t.schedule.presetGreat],
             ].map(([val, lbl]) => (
-              <button
-                key={String(val)}
-                type="button"
-                className={`preset-btn ${dayFeeling === val ? 'active' : ''}`}
-                onClick={() => setDayFeeling(val as number)}
-              >
-                {val}% {lbl}
+              <button key={String(val)} type="button" aria-pressed={dayFeeling === val} onClick={() => setDayFeeling(val as number)}>
+                <span>{lbl}</span>
+                <span className="kb-num">{val}%</span>
               </button>
             ))}
           </div>
-          <p className="muted" style={{ fontSize: '0.78rem', margin: '8px 0 0' }}>
-            {feelingPreview}
-          </p>
+          <p className="kb-caption kb-flat">{feelingPreview}</p>
         </div>
 
         {/* Per-lesson sliders */}
         {uniqueLessons.length > 0 && (
-          <div className="ci-block">
-            <div className="panel-label" style={{ marginBottom: 10 }}>
-              {t.schedule.whatDidYouStudy}
-            </div>
-            <div className="ci-lessons">
-              {uniqueLessons.map((l) => {
-                const course = getCourse(l.courseId);
-                const score = scoreOf(l.key);
-                const val = score ?? measured(l.key);
-                const studied = isStudied(l);
-                const cons = getConsequence(val);
-                return (
-                  <div key={l.key} className="ci-lesson-row">
-                    <div className="ci-lesson-top">
-                      <span className="ci-lesson-name">
-                        <span className="course-dot" style={{ background: course.colorVar }} />
-                        <span>
-                          <span className="mono muted" style={{ fontSize: '0.74rem', marginRight: 5 }}>
-                            {course.code}
-                            {l.chapterNum !== undefined ? `·${String(l.chapterNum).padStart(2, '0')}` : ''}
-                            {!l.planned && ` · ${t.schedule.offPlan}`}
-                          </span>
-                          {l.title}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        className={`preset-btn ci-studied ${studied ? 'active' : ''}`}
-                        aria-pressed={studied}
-                        onClick={() => setToggled((p) => ({ ...p, [l.key]: !studied }))}
-                      >
-                        {studied ? t.schedule.studied : t.schedule.notStudied}
+          <div className="kb-stack">
+            <strong className="kb-caption">{t.schedule.whatDidYouStudy}</strong>
+            {uniqueLessons.map((l) => {
+              const course = getCourse(l.courseId);
+              const score = scoreOf(l.key);
+              const val = score ?? measured(l.key);
+              const studied = isStudied(l);
+              return (
+                <div key={l.key} className="sim-control kb-lesson">
+                  <span className="kb-caption">
+                    <span className="kb-dot kb-inline-dot" style={{ background: course.colorVar }} />
+                    {course.code}
+                    {l.chapterNum !== undefined ? `·${String(l.chapterNum).padStart(2, '0')}` : ''}
+                    {!l.planned && ` · ${t.schedule.offPlan}`}
+                  </span>
+                  <span>{l.title}</span>
+                  <button
+                    type="button"
+                    className="kb-btn kb-btn-second kb-start"
+                    aria-pressed={studied}
+                    onClick={() => setToggled((p) => ({ ...p, [l.key]: !studied }))}
+                  >
+                    <StatusIcon name={studied ? 'corrected' : 'todo'} />
+                    {studied ? t.schedule.studied : t.schedule.notStudied}
+                  </button>
+                  {studied && (<>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    aria-label={fmt(t.schedule.understandingAria, { title: l.title })}
+                    aria-valuetext={score === undefined ? t.schedule.unrated : `${score}%`}
+                    value={val}
+                    onChange={(e) => setScores((prev) => ({ ...prev, [l.key]: Number(e.target.value) }))}
+                  />
+                  {score === undefined ? (
+                    <div className="kb-row">
+                      <span className="kb-caption">{t.schedule.unrated}</span>
+                      <button type="button" className="kb-link kb-tap" onClick={() => setScores((prev) => ({ ...prev, [l.key]: val }))}>
+                        {fmt(t.schedule.confirmScore, { pct: val })}
                       </button>
                     </div>
-                    {studied && (<>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="5"
-                      aria-label={fmt(t.schedule.understandingAria, { title: l.title })}
-                      aria-valuetext={score === undefined ? t.schedule.unrated : `${score}%`}
-                      value={val}
-                      onChange={(e) => setScores((prev) => ({ ...prev, [l.key]: Number(e.target.value) }))}
-                    />
-                    {score === undefined ? (
-                      <div className="preset-row">
-                        <span className="muted">{t.schedule.unrated}</span>
-                        <button type="button" className="preset-btn" onClick={() => setScores((prev) => ({ ...prev, [l.key]: val }))}>
-                          {fmt(t.schedule.confirmScore, { pct: val })}
-                        </button>
-                      </div>
-                    ) : (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className={`status-tag ${cons.cls}`} style={{ fontSize: '0.68rem', padding: '1px 6px' }}>
-                        {cons.label}
-                      </span>
-                      <span className="muted mono" style={{ fontSize: '0.68rem' }}>
-                        {val}%
-                      </span>
+                  ) : (
+                    <div className="kb-row kb-split">
+                      <Chip {...consequenceTag(val)}>{consequenceLabel(val)}</Chip>
+                      <span className="kb-caption kb-num">{val}%</span>
                     </div>
-                    )}
-                    </>)}
-                  </div>
-                );
-              })}
-            </div>
+                  )}
+                  </>)}
+                </div>
+              );
+            })}
           </div>
         )}
 
         {/* Reflection note */}
-        <div className="ci-block">
-          <label htmlFor="ci-note" className="panel-label" style={{ display: 'block', marginBottom: 6 }}>
-            {t.schedule.reflectionOptional}
-          </label>
+        <div className="kb-field">
+          <label htmlFor="ci-note">{t.schedule.reflectionOptional}</label>
           <textarea
             id="ci-note"
-            className="quiz-textarea"
-            style={{ minHeight: 74, margin: 0 }}
+            className="kb-input kb-textarea"
             placeholder={t.schedule.reflectionPlaceholder}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
-        <button type="submit" className={`btn ${justSaved ? 'btn-ok' : ''}`} style={{ width: '100%' }}>
+        <button type="submit" className="kb-btn">
           {justSaved ? (
             <>
-              <Check size={15} />
+              <StatusIcon name="corrected" />
               {t.schedule.savedUpdated}
             </>
           ) : day.feedback ? (
@@ -782,66 +666,53 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
   }, [logged]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* Dual-line chart */}
-      <section className="panel">
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-          <div>
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              {t.schedule.trendsTitle}
-            </h2>
-            <p className="muted" style={{ margin: '2px 0 0', fontSize: '0.84rem' }}>
-              {t.schedule.trendsSub}
-            </p>
-          </div>
-          {logged.length > 0 && (
-            <div style={{ display: 'flex', gap: 14, fontSize: '0.78rem', alignItems: 'center' }} className="muted">
-              <span>
-                <span style={{ display: 'inline-block', width: 12, height: 2, background: 'var(--accent)', verticalAlign: 'middle', marginRight: 5 }} />
-                {t.schedule.trendsDayFeeling}
-              </span>
-              <span>
-                <span style={{ display: 'inline-block', width: 12, height: 2, background: 'var(--ok)', verticalAlign: 'middle', marginRight: 5 }} />
-                {t.schedule.trendsAvgLesson}
-              </span>
-            </div>
-          )}
-        </div>
+    <section className="kb-card">
+      <div className="kb-stack kb-tight">
+        <h2 className="kb-heading">{t.schedule.trendsTitle}</h2>
+        <p className="kb-caption kb-flat">{t.schedule.trendsSub}</p>
+      </div>
+      {logged.length > 0 && (
+        <ul className="sim-legend">
+          <li><span className="sim-legend-swatch" />{t.schedule.trendsDayFeeling}</li>
+          <li><span className="sim-legend-swatch" data-series="2" />{t.schedule.trendsAvgLesson}</li>
+        </ul>
+      )}
 
         {logged.length === 0 ? (
-          <div className="empty-state">
+          <div className="kibo-empty">
             {t.schedule.trendsEmptyPrefix} <strong>{t.schedule.trendsEmptyTab}</strong> {t.schedule.trendsEmptySuffix}
           </div>
         ) : (
-          <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={t.schedule.trendsChartAria}>
+          <div className="sim-scroll">
+          <svg className="sim-svg kb-chart" viewBox={`0 0 ${chart.W} ${chart.H}`} role="img" aria-label={t.schedule.trendsChartAria}>
             {[0, 25, 50, 75, 100].map((v) => (
               <g key={v}>
-                <line x1={chart.padL} x2={chart.W - chart.padR} y1={chart.yOf(v)} y2={chart.yOf(v)} stroke="var(--border)" strokeDasharray={v === 0 ? undefined : '3,4'} />
-                <text x={chart.padL - 8} y={chart.yOf(v) + 4} textAnchor="end" fontSize="11" fill="var(--ink-muted)" fontFamily="var(--font-mono)">
+                <line x1={chart.padL} x2={chart.W - chart.padR} y1={chart.yOf(v)} y2={chart.yOf(v)} stroke="var(--cq-hair)" strokeDasharray={v === 0 ? undefined : '3,4'} />
+                <text x={chart.padL - 8} y={chart.yOf(v) + 4} textAnchor="end" fontSize="11" fill="var(--cq-muted)" fontFamily="var(--cq-font-mono)">
                   {v}%
                 </text>
               </g>
             ))}
             {chart.points.length > 1 && (
               <>
-                <path d={chart.feelingPath} fill="none" stroke="var(--accent)" strokeWidth="2.4" />
-                {chart.lessonPts.length > 1 && <path d={chart.lessonPath} fill="none" stroke="var(--ok)" strokeWidth="2.2" strokeDasharray="5,3" />}
+                <path d={chart.feelingPath} fill="none" stroke="var(--cq-chart-1)" strokeWidth="2.4" />
+                {chart.lessonPts.length > 1 && <path d={chart.lessonPath} fill="none" stroke="var(--cq-chart-2)" strokeWidth="2.2" strokeDasharray="5,3" />}
               </>
             )}
             {chart.points.map((p) => (
               <g key={p.date}>
-                <circle cx={p.x} cy={chart.yOf(p.feeling)} r="4.5" fill="var(--accent)" stroke="var(--bg-surface)" strokeWidth="2" />
+                <circle cx={p.x} cy={chart.yOf(p.feeling)} r="4.5" fill="var(--cq-chart-1)" stroke="var(--cq-surface)" strokeWidth="2" />
                 {p.avgLesson !== null && (
-                  <circle cx={p.x} cy={chart.yOf(p.avgLesson)} r="4" fill="var(--ok)" stroke="var(--bg-surface)" strokeWidth="2" />
+                  <circle cx={p.x} cy={chart.yOf(p.avgLesson)} r="4" fill="var(--cq-chart-2)" stroke="var(--cq-surface)" strokeWidth="2" />
                 )}
-                <text x={p.x} y={chart.H - 10} textAnchor="middle" fontSize="10" fill="var(--ink-muted)" fontFamily="var(--font-mono)">
+                <text x={p.x} y={chart.H - 10} textAnchor="middle" fontSize="10" fill="var(--cq-muted)" fontFamily="var(--cq-font-mono)">
                   {formatShortDate(p.date, t.locale)}
                 </text>
               </g>
             ))}
           </svg>
+          </div>
         )}
-      </section>
-    </div>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Chip, PageHeader } from '../components/Kibo';
 import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -59,34 +60,29 @@ export function ErrorsView() {
   const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · ${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`;
 
   return (
-    <div style={{ maxWidth: 800 }}>
-      <header style={{ marginBottom: 20 }}>
-        <h1 className="page-title">{t.errors.title}</h1>
-        <p className="page-lead">
-          {t.errors.lead}
-        </p>
-      </header>
+    <>
+      <PageHeader title={t.errors.title} lead={t.errors.lead} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
-        <div className="filter-pills" role="group" aria-label={t.errors.courseAria}>
+      <div className="kb-row kb-split kb-measure">
+        <div className="sim-row kb-filter" role="group" aria-label={t.errors.courseAria}>
           {(['all', ...courses.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
-            <button key={id} type="button" className={`filter-pill ${course === id ? 'active' : ''}`} onClick={() => setCourse(id)}>
+            <button key={id} type="button" aria-pressed={course === id} onClick={() => setCourse(id)}>
               {id === 'all' ? t.common.all : getCourse(id).code}
             </button>
           ))}
         </div>
-        <span className="mono muted" style={{ fontSize: '0.82rem' }}>
+        <span className="kb-caption">
           {fmt(t.errors.counts, { redo: live.questions.length, waiting: live.waiting })}
         </span>
       </div>
 
       {list.length === 0 ? (
-        <div className="empty-state">{t.errors.empty}</div>
+        <div className="kibo-empty kb-measure">{t.errors.empty}</div>
       ) : (
-        <div className="quiz-list">
+        <div className="kb-stack kb-measure">
           {list.map((x, i) => (
-            <div key={`${round}-${x.key}`} data-course={x.chapter.courseId}>
-              <a className="err-source mono" href={routeToHash({
+            <div className="kb-stack kb-tight" key={`${round}-${x.key}`} data-course={x.chapter.courseId}>
+              <a className="kb-link kb-tap kb-caption" href={routeToHash({
                 name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'study',
                 section: sectionForQuestion(x.chapter, x.question),
               })}>
@@ -96,29 +92,35 @@ export function ErrorsView() {
             </div>
           ))}
           {answered > 0 && live.questions.length > 0 && (
-            <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
-              {fmt(t.errors.nextQuestions, { n: live.questions.length })}
-            </button>
+            <div>
+              <button type="button" className="kb-btn" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
+                {fmt(t.errors.nextQuestions, { n: live.questions.length })}
+              </button>
+            </div>
           )}
         </div>
       )}
 
       {live.exercises.length > 0 && (
-        <section style={{ marginTop: 36 }}>
-          <h2 className="section-heading">{t.errors.exercisesTitle}</h2>
-          <div className="rd-list">
+        <section className="kb-stack kb-measure">
+          <h2 className="kb-heading">{t.errors.exercisesTitle}</h2>
+          <ul className="kibo-course-list">
             {live.exercises.map((x) => (
-              <a key={x.key} className="err-ex" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
-                <span>
-                  <span className="mono muted" style={{ display: 'block', fontSize: '0.74rem' }}>{code(x.chapter)}</span>
-                  {x.exercise.title}
-                </span>
-                <span className={`status-tag ${x.failed ? 'bad' : 'warn'}`}>{x.failed ? t.errors.failed : t.errors.withHelp}</span>
-              </a>
+              <li key={x.key} data-course={x.chapter.courseId}>
+                <div className="kb-stack kb-tight">
+                  <span className="kb-caption">{code(x.chapter)}</span>
+                  <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
+                    {x.exercise.title}
+                  </a>
+                </div>
+                <Chip tone={x.failed ? 'err' : 'warn'} icon={x.failed ? 'error' : 'revisit'}>
+                  {x.failed ? t.errors.failed : t.errors.withHelp}
+                </Chip>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }
