@@ -1,5 +1,6 @@
 import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
+import { checkStandalone } from './standalone';
 
 export type ImportBundle =
   | {
@@ -264,6 +265,7 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   }
   const id = typeof ch.id === 'string' ? ch.id.trim() : '';
   const prefix = `${expectedCourseId}/${id || '?'}`;
+  checkStandalone(ch, prefix, errors);
   if (!id) errors.push(`[${prefix}] Chapter "id" is required.`);
   if (typeof ch.courseId !== 'string' || ch.courseId !== expectedCourseId) {
     errors.push(`[${prefix}] Chapter "courseId" must equal "${expectedCourseId}".`);
@@ -394,6 +396,7 @@ function validateCourse(c: unknown, errors: string[]): c is CourseMeta {
       errors.push(`[${id}] exam.format must be "Written" or "Oral".`);
     }
   }
+  checkStandalone([c.professorAdviceMarkdown, c.formulaSheetMarkdown, c.plannedChapters], id, errors);
   const planned = Array.isArray(c.plannedChapters) ? c.plannedChapters : [];
   const chapters = Array.isArray(c.chapters) ? c.chapters : [];
   if (!Array.isArray(c.plannedChapters)) errors.push(`[${id}] "plannedChapters" must be an array.`);

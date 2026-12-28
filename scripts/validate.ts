@@ -8,6 +8,7 @@ import { fitIssues } from '../src/figures/draw';
 import { SIMULATOR_IDS, SIMULATORS } from '../src/simulators/registry';
 import { TERM_CONFIG } from '../src/term.config';
 import { buildPlan } from '../src/utils/planner';
+import { checkStandalone } from '../src/utils/standalone';
 import { addDays, enumerateDates, lessonKey } from '../src/utils/scheduleEngine';
 
 function checkMathBalance(text: string, label: string, errors: string[]) {
@@ -39,6 +40,7 @@ function main() {
   const simSet = new Set(SIMULATOR_IDS);
 
   for (const course of COURSES) {
+    checkStandalone(course, course.id, errors);
     if (course.formulaSheetMarkdown) {
       checkMathBalance(course.formulaSheetMarkdown, `${course.id}:formulaSheet`, errors);
     }

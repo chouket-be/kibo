@@ -7,6 +7,7 @@ import '@chouket-be/tokens/motion.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/desk-theme.css';
+import './styles/lesson.css';
 import { App } from './App';
 import { I18nProvider } from './i18n';
 import { CourseProvider } from './store/courseStore';

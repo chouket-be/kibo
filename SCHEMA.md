@@ -64,6 +64,7 @@ Export `chNN: Chapter` with:
 - `courseId`: matches parent `CourseMeta.id`.
 - `num`: integer matching order.
 - `title`, `sources` (exact filenames/page ranges), `summary`, optional `estimatedMinutes`, optional `weight`.
+- Keep explanations and solutions self-contained. Slide directions such as “see slide 8” are rejected. Keep citations in `sources` or exercise `source`. Include the actual formulas and illustrate them with a captioned local figure or Markdown image with descriptive alt text.
 - `sections`: `{ id, title, markdown, keyPoints? }[]`
   - Supports GFM Markdown, inline `$...$`, display `$$...$$`, and these **exact 10 callout tags**:
     `:::def`, `:::theorem`, `:::algo`, `:::example`, `:::intuition`, `:::warn`, `:::exam`, `:::code`, `:::note`, `:::tip`

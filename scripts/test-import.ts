@@ -55,6 +55,18 @@ test('rejects __proto__ keys inside fenced JSON', () => {
   if (!res.ok) assert.ok(res.errors.some((e) => e.includes('forbidden keys')));
 });
 
+test('lessons and answers must stand alone, but source citations remain valid', () => {
+  const bundle = structuredClone(sampleChapter);
+  bundle.chapter.sources = ['Lecture 1.pdf, slide 8'];
+  assert.equal(validateImportJson(JSON.stringify(bundle)).ok, true);
+  for (const text of ['voir slide x', 'Voir la **diapositive 8**.', 'See slides 4–6', 'Cf. diapo 7']) {
+    bundle.chapter.sections[0].markdown = text;
+    assert.equal(validateImportJson(JSON.stringify(bundle)).ok, false, text);
+  }
+  bundle.chapter.sections[0].markdown = 'A complete explanation.';
+  bundle.chapter.exercises[0].solution = 'Refer to slide 2.';
+  assert.equal(validateImportJson(JSON.stringify(bundle)).ok, false);
+});
 test('rejects unbalanced math delimiters', () => {
   const bad = JSON.parse(JSON.stringify(sampleChapter));
   bad.chapter.sections[0].markdown = 'Broken math $x + y';

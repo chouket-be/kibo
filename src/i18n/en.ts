@@ -626,6 +626,7 @@ Already authored chapter IDs (DO NOT overwrite unless asked): {existingIds}
 Target chapter: id="{targetId}", num={targetNum}, title="{targetTitle}"
 
 QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
+The course must stand alone. Never direct students back to slides: include statements, LaTeX formulas and solutions, and recreate useful figures with captions, axes, units and explanations. Keep references in "sources".
 1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
 2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
 3. QUANTITY TARGETS (scale to source density):

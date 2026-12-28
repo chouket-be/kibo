@@ -81,6 +81,7 @@ Read `<workspace>/kibo/SCHEMA.md` before writing course data.
    - **Scientific honesty:** never fabricate formulas or constants; cite exact slide/page numbers in `sources`; explicitly label `[Derived solution]` and `[Beyond slides]`.
    - Use the 10 valid callout tags (`:::def`, `:::theorem`, `:::algo`, `:::example`, `:::intuition`, `:::warn`, `:::exam`, `:::code`, `:::note`, `:::tip`).
    - Build interactive React simulators in `src/simulators/<courseId>/` (reusing `src/simulators/kit.tsx`) and inline SVG figures in `src/figures/<courseId>.ts` where they add genuine intuition.
+   - Make every lesson and answer self-contained. Never redirect the reader to slides. Recreate instructional illustrations as local diagrams or embed a cleared local image with meaningful alt text. Include the axes, units, interpretation and accessible text equivalent. Use LaTeX for notation and reserve slide references for source metadata.
 4. Register all authored chapters in each course's `meta.ts`.
 
 ### Step 5: Verify & report
