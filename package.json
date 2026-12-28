@@ -13,7 +13,7 @@
     "deploy": "npm run validate && vite build && npx wrangler pages deploy dist"
   },
   "dependencies": {
-    "katex": "^0.16.21",
+    "katex": "^0.19.4",
     "lucide-react": "^0.475.0",
     "marked": "^15.0.7",
     "react": "^19.0.0",

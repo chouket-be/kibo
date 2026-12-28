@@ -2,6 +2,8 @@
 
 A reusable, config-driven **multi-course exam study platform** built with React 19, TypeScript, Vite, and KaTeX — packaged with a portable AI skill (`skills/study-atelier/SKILL.md`) so anyone can generate, update weekly, and deploy their own personalized study desk with any AI coding assistant.
 
+> **New to web development or don't want to deploy online?** Follow the step-by-step **[Local Usage Guide (LOCAL-GUIDE.md)](./LOCAL-GUIDE.md)** — everything works locally on your computer in 5 minutes, with no hosting account or credit card required.
+
 ## What You Get
 
 - **Adaptive multi-course schedule** — Normal, light, and rest days, recovery mode, pinned sessions, and automatic exam-day timelines ordered by exam date.

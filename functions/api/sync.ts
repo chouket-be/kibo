@@ -32,6 +32,8 @@ interface SyncStatePayload {
 }
 
 const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024; // 2 MiB safety cap (KV limit is 25 MiB)
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -46,8 +48,36 @@ function json(data: unknown, status = 200): Response {
 
 function getAuthenticatedUser(request: Request): SyncUser | null {
   const email = request.headers.get('Cf-Access-Authenticated-User-Email')?.trim();
-  if (!email) return null;
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) return null;
   return { email, key: `study-state:${email.toLowerCase()}` };
+}
+
+function isSameOriginMutation(request: Request): boolean {
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+  const origin = request.headers.get('origin');
+  if (origin) {
+    try {
+      return origin === new URL(request.url).origin;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasUnsafeKeys(value: unknown, depth = 0): boolean {
+  if (depth > 20 || value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasUnsafeKeys(item, depth + 1));
+  }
+  for (const key of Object.keys(value)) {
+    if (UNSAFE_KEYS.has(key)) return true;
+    if (hasUnsafeKeys((value as Record<string, unknown>)[key], depth + 1)) return true;
+  }
+  return false;
 }
 
 function authorize(context: PagesContext): { kv: KVNamespace; user: SyncUser } | Response {
@@ -88,6 +118,10 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
   const auth = authorize(context);
   if (auth instanceof Response) return auth;
 
+  if (!isSameOriginMutation(context.request)) {
+    return json({ ok: false, error: 'Forbidden' }, 403);
+  }
+
   const contentLength = Number(context.request.headers.get('content-length') ?? 0);
   if (Number.isFinite(contentLength) && contentLength > MAX_PAYLOAD_BYTES) {
     return json({ ok: false, error: 'Payload too large' }, 413);
@@ -102,6 +136,10 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
     body = JSON.parse(rawBody) as unknown;
   } catch {
     return json({ ok: false, error: 'Invalid JSON body' }, 400);
+  }
+
+  if (hasUnsafeKeys(body)) {
+    return json({ ok: false, error: 'Invalid payload keys' }, 400);
   }
 
   const candidate =

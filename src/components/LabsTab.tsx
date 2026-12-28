@@ -5,6 +5,8 @@ import { RichContent, RichInline } from './RichContent';
 
 interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string }[]; fold?: string; k?: 'setup' | 'data' | 'fold' | 'todo' | 'solution' | 'plot' }
 
+const SAFE_ID_RE = /^[\w-]+$/;
+
 function useText(url: string): string | null | undefined {
   const [state, setState] = useState<{ url: string | null; text?: string | null }>({ url: null });
   useEffect(() => {
@@ -40,6 +42,7 @@ function LabView({ lab }: { lab: Lab }) {
     if (!raw) return null;
     try { return JSON.parse(raw) as Cell[]; } catch { return null; }
   }, [raw]);
+  const hasColab = Boolean(lab.colab && SAFE_ID_RE.test(lab.colab));
 
   return (
     <div>
@@ -48,7 +51,16 @@ function LabView({ lab }: { lab: Lab }) {
         <p>{lab.goal}</p>
         <div className="sim-row">
           <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> Download the notebook</a>
-          <a className="btn btn-secondary btn-sm" href={`https://colab.research.google.com/drive/${lab.colab}`} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Professor's original</a>
+          {hasColab && (
+            <a
+              className="btn btn-secondary btn-sm"
+              href={`https://colab.research.google.com/drive/${lab.colab}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={14} /> Professor's original
+            </a>
+          )}
         </div>
         <div className="keypoints-box">
           <strong>What to remember</strong>

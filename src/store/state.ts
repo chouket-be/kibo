@@ -106,7 +106,39 @@ export const DEFAULT_STATE: StudyPersistedState = {
   readingFont: 'sans',
 };
 
-const KNOWN_KEYS = new Set<string>(Object.keys(DEFAULT_STATE));
+const MAP_FIELDS = [
+  'readSections',
+  'quizResults',
+  'exercisesDone',
+  'sm2Cards',
+  'dayFeedbacks',
+  'dayModes',
+  'exerciseGrades',
+  'activity',
+  'dayPlans',
+  'pins',
+  'highlights',
+  'chapterNotes',
+  'stamps',
+] as const;
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_THEMES = new Set<ThemeMode>(['light', 'sepia', 'dark', 'system']);
+const VALID_WIDTHS = new Set<ReadingSettings['width']>(['narrow', 'normal', 'wide']);
+const VALID_SPACINGS = new Set<ReadingSettings['spacing']>(['compact', 'normal', 'airy']);
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function sanitizeRecord(value: unknown): Record<string, unknown> {
+  if (!isPlainObject(value)) return {};
+  const clean: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    if (!UNSAFE_KEYS.has(key)) clean[key] = value[key];
+  }
+  return clean;
+}
 
 export const sectionKey = (courseId: CourseId, chapterId: string, sectionId: string) =>
   `${courseId}:${chapterId}:${sectionId}`;
@@ -117,14 +149,55 @@ export const exerciseKey = (courseId: CourseId, chapterId: string, exId: string)
 export const cardKey = (courseId: CourseId, chapterId: string, cId: string) =>
   `${courseId}:${chapterId}:${cId}`;
 
-/** Backfills fields missing from older saves and drops unknown keys. */
+/** Backfills fields missing from older saves, drops unknown/unsafe keys, and checks value shapes. */
 export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersistedState {
-  const out = { ...DEFAULT_STATE } as unknown as Record<string, unknown>;
-  for (const [k, v] of Object.entries(saved)) {
-    if (!KNOWN_KEYS.has(k)) continue;
-    if (v !== undefined && (v !== null || k === 'lastVisited')) out[k] = v;
+  if (!isPlainObject(saved)) return DEFAULT_STATE;
+  const raw = saved as Record<string, unknown>;
+  const out: StudyPersistedState = {
+    ...DEFAULT_STATE,
+    reading: { ...DEFAULT_STATE.reading },
+  };
+
+  for (const field of MAP_FIELDS) {
+    if (field in raw) {
+      (out as unknown as Record<string, unknown>)[field] = sanitizeRecord(raw[field]);
+    }
   }
-  return out as unknown as StudyPersistedState;
+
+  if (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)) {
+    out.updatedAt = raw.updatedAt;
+  }
+  if (typeof raw.theme === 'string' && VALID_THEMES.has(raw.theme as ThemeMode)) {
+    out.theme = raw.theme as ThemeMode;
+  }
+  if (raw.readingFont === 'sans' || raw.readingFont === 'serif') {
+    out.readingFont = raw.readingFont;
+  }
+  if (typeof raw.focusMode === 'boolean') {
+    out.focusMode = raw.focusMode;
+  }
+  if (raw.lastVisited === null) {
+    out.lastVisited = null;
+  } else if (isPlainObject(raw.lastVisited)) {
+    out.lastVisited = sanitizeRecord(raw.lastVisited) as unknown as LastVisited;
+  }
+  if (isPlainObject(raw.reading)) {
+    const r = raw.reading;
+    if (typeof r.size === 'number' && Number.isFinite(r.size) && r.size >= 50 && r.size <= 200) {
+      out.reading.size = r.size;
+    }
+    if (typeof r.width === 'string' && VALID_WIDTHS.has(r.width as ReadingSettings['width'])) {
+      out.reading.width = r.width as ReadingSettings['width'];
+    }
+    if (typeof r.spacing === 'string' && VALID_SPACINGS.has(r.spacing as ReadingSettings['spacing'])) {
+      out.reading.spacing = r.spacing as ReadingSettings['spacing'];
+    }
+    if (typeof r.stepped === 'boolean') {
+      out.reading.stepped = r.stepped;
+    }
+  }
+
+  return out;
 }
 
 export function loadState(): StudyPersistedState {

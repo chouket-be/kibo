@@ -4,16 +4,58 @@ import { marked } from 'marked';
 import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
 
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeAttr(str: string): string {
+  return escapeHtml(str).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function isSafeUrl(raw: string): boolean {
+  const href = raw.trim();
+  if (!href) return false;
+  // Relative paths, fragments, and query links are safe.
+  if (/^(\/|\.\/|\.\.\/|#|\?)/.test(href)) return true;
+  // Explicit scheme check: allow only http, https, mailto.
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(href);
+  if (!scheme) return true;
+  const proto = scheme[1].toLowerCase();
+  return proto === 'http' || proto === 'https' || proto === 'mailto';
+}
+
 marked.setOptions({
   gfm: true,
   breaks: false,
 });
 
 // "~174k (~288 nodes)" means "about": only ~~double tildes~~ are strikethrough.
+// Escape raw HTML and validate URLs inside Markdown links/images.
 marked.use({
   tokenizer: {
     del(src) {
       return /^~(?!~)/.test(src) ? undefined : false;
+    },
+  },
+  renderer: {
+    html({ text }) {
+      return escapeHtml(text);
+    },
+    link({ href, title, tokens }) {
+      const label = this.parser.parseInline(tokens);
+      if (!href || !isSafeUrl(href)) return label;
+      const isExternal = /^https?:/i.test(href.trim());
+      const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
+      const relAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a href="${escapeAttr(href)}"${titleAttr}${relAttr}>${label}</a>`;
+    },
+    image({ href, title, text }) {
+      if (!href || !isSafeUrl(href)) return escapeHtml(text);
+      const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
+      return `<img src="${escapeAttr(href)}" alt="${escapeAttr(text)}"${titleAttr} loading="lazy" />`;
     },
   },
 });
@@ -37,17 +79,11 @@ function renderMathSafe(tex: string, displayMode: boolean): string {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
+      trust: false,
     });
   } catch {
     return `<code>${escapeHtml(tex)}</code>`;
   }
-}
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
 
 function renderMarkdownWithMath(input: string): string {
@@ -140,8 +176,8 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
   const html = renderRichHtml(placeFigures(markdown, figures).markdown);
   return html.replace(/(?:<p>\s*)?\uE010(\d+)\uE011(?:\s*<\/p>)?/g, (_m, i: string) => {
     const f = figures[Number(i)];
-    const link = f.sim && simHref ? ` <a href="${simHref}">Try it in the simulator →</a>` : '';
-    return `<figure class="fig"><div class="fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeHtml(f.caption).replace(/"/g, '&quot;')}" `)}</div><figcaption>${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
+    const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">Try it in the simulator →</a>` : '';
+    return `<figure class="fig"><div class="fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption>${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });
 }
 
