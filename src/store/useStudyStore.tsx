@@ -89,6 +89,8 @@ export interface StudyContextValue {
   setLastVisited: (info: Omit<LastVisited, 'timestamp'>) => void;
   getChapterStats: (chapter: Chapter) => ChapterStats;
   getCourseStats: (course: CourseMeta) => CourseStats;
+  /** Storage key of the progress in `state`: it changes once the progress of a loaded catalog is there. */
+  progressKey: string;
   getDueCardKeys: (chapters: Chapter[]) => string[];
   getNewCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
@@ -388,6 +390,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<StudyContextValue>(
     () => ({
       state,
+      progressKey: activeKey,
       syncStatus,
       syncUser,
       syncNow,
@@ -421,6 +424,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       state,
+      activeKey,
       syncStatus,
       syncUser,
       syncNow,

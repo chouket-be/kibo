@@ -42,6 +42,18 @@ test('one written time ends after the usual length of the format', () => {
   assert.equal(isExamPast(c, at('2027-01-14', '14:20')), true);
 });
 
+test('a welcome time before the exam does not end it early', () => {
+  const c = course('a', { timeLabel: '08:30 accueil, 09:00 – 12:00' });
+  assert.equal(isExamPast(c, at('2027-01-14', '09:00')), false);
+  assert.equal(isExamPast(c, at('2027-01-14', '12:00')), true);
+});
+
+test('an end written before the start is ignored until the next day', () => {
+  const c = course('a', { examDay: { timeStart: '14:00', timeEnd: '09:00' } as ExamInfo['examDay'] });
+  assert.equal(isExamPast(c, at('2027-01-14', '15:00')), false);
+  assert.equal(isExamPast(c, at('2027-01-15', '00:00')), true);
+});
+
 test('explicit exam day slot wins over the label', () => {
   const c = course('a', { examDay: { timeStart: '15:00', timeEnd: '17:00' } });
   assert.equal(isExamPast(c, at('2027-01-14', '12:00')), false);
