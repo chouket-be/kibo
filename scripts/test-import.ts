@@ -5,6 +5,8 @@ import { parseIcsToBusyEvents } from '../src/utils/icsParser';
 import { extractJsonPayload, validateImportJson } from '../src/utils/importValidation';
 import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
 import { sourceLink } from '../src/utils/sourceLink';
+import { questionsBySection } from '../src/utils/sectionQuestions';
+import type { Chapter } from '../src/types/course';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -43,6 +45,51 @@ test('chapters can reuse installed simulators but cannot supply code or broken r
     const chapter = { ...sampleChapter.chapter, simulatorIds };
     assert.equal(validateImportJson(JSON.stringify({ ...sampleChapter, chapter })).ok, valid);
   }
+});
+
+const tf = (id: string, q: string) => ({ id, type: 'tf' as const, q, answer: true, explain: 'Because.' });
+const linkedChapter = {
+  ...sampleChapter.chapter,
+  simulatorIds: ['retention-curve'],
+  quiz: [tf('qa', 'Dijkstra relaxation'), tf('qb', 'Dijkstra priority queue'), tf('qc', 'Dijkstra shortest paths')],
+  sections: [
+    { id: 's1', title: 'Dijkstra', markdown: 'Dijkstra shortest paths.', questionIds: ['qb', 'qa'], simulatorIds: ['retention-curve'], exerciseIds: ['ex1'] },
+    { id: 's2', title: 'Nothing', markdown: 'Dijkstra priority queue relaxation.', questionIds: [] },
+    { id: 's3', title: 'Automatic', markdown: 'Dijkstra.' },
+  ],
+};
+
+test('explicit section references survive an import and replace automatic matching', () => {
+  const res = validateImportJson(JSON.stringify({ ...sampleChapter, chapter: linkedChapter }));
+  assert.ok(res.ok && res.bundle.kind === 'chapter-bundle', res.ok ? '' : res.errors.join('\n'));
+  const { chapter } = res.bundle;
+  assert.deepEqual(chapter.sections, linkedChapter.sections);
+  const found = questionsBySection(chapter);
+  assert.deepEqual(Object.values(found).map((list) => list.map((q) => q.id)), [['qb', 'qa'], [], ['qc']]);
+});
+
+test('sections without explicit questions keep automatic matching', () => {
+  const legacy: Chapter = {
+    ...sampleChapter.chapter,
+    courseId: 'cs101',
+    quiz: [tf('qa', 'Dijkstra relaxation')],
+    sections: [{ id: 's1', title: 'Trees', markdown: 'Spanning trees.' }, { id: 's2', title: 'Dijkstra', markdown: 'Edge relaxation.' }],
+  };
+  assert.deepEqual(questionsBySection(legacy).s2.map((q) => q.id), ['qa']);
+  assert.deepEqual(questionsBySection(legacy).s1, []);
+});
+
+test('section references must be unique IDs of items the chapter owns', () => {
+  for (const field of ['questionIds', 'exerciseIds', 'simulatorIds'] as const) {
+    const own = { questionIds: 'qa', exerciseIds: 'ex1', simulatorIds: 'retention-curve' }[field];
+    for (const value of [own, null, ['unknown'], ['constructor'], [own, own], [1], [{ id: own }]]) {
+      const sections = [{ id: 's1', title: 'T', markdown: 'Text.', [field]: value }];
+      const res = validateImportJson(JSON.stringify({ ...sampleChapter, chapter: { ...linkedChapter, sections } }));
+      assert.ok(!res.ok && res.errors.some((e) => e.includes(`"${field}"`)), `${field}: ${JSON.stringify(value)}`);
+    }
+  }
+  const { simulatorIds: _, ...noSims } = linkedChapter;
+  assert.equal(validateImportJson(JSON.stringify({ ...sampleChapter, chapter: noSims })).ok, false, 'installed but not listed by the chapter');
 });
 
 test('extracts JSON from markdown code fence', () => {

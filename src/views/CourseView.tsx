@@ -73,7 +73,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         {/* Segmented readiness bar */}
         <div style={{ marginTop: 18 }}>
           <div className="course-metric-line" style={{ marginBottom: 6 }}>
-            <span className="mono">{stats.pct}%</span>
+            <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
             <span className="muted mono">{stats.authoredCount}/{stats.plannedCount}</span>
           </div>
           <div className="segmented-bar" aria-label={t.course.segmentsAria}>

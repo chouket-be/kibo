@@ -43,6 +43,7 @@ export const en = {
     },
   },
   mastery: {
+    unchecked: 'Not checked',
     notStarted: 'Not started',
     weak: 'Weak',
     fragile: 'Fragile',
@@ -187,6 +188,7 @@ export const en = {
     plotCode: 'Code of the plot',
     toComplete: 'To complete',
     downloadNotebook: 'Download the notebook',
+    downloadError: 'The notebook file is unavailable. Reconnect and try again.',
     profOriginal: 'Professor’s original',
     whatToRemember: 'What to remember',
     loading: 'Loading the notebook…',
@@ -194,8 +196,6 @@ export const en = {
     groupAria: 'Notebooks of this chapter',
   },
   profSims: {
-    title: 'External simulators',
-    subtitlePrefix: 'Embedded interactive simulators served from',
     fullPage: 'Full page',
     groupAria: 'Simulators',
   },
@@ -246,8 +246,8 @@ export const en = {
     weighting: 'Weighting',
     coveragePrefix: 'Syllabus coverage:',
     coverageMiddle: 'of {total} chapters authored',
-    masteryMeta: '{pct}% mastery on authored chapters · {due} cards due',
-    segmentsAria: 'Chapter mastery segments',
+    masteryMeta: '{pct}% complete · {due} cards due',
+    segmentsAria: 'Chapter progress',
     mockExam: 'Mock exam',
     courseFlashcards: 'Course flashcards ({n})',
     courseGlossary: 'Course glossary',
@@ -264,6 +264,17 @@ export const en = {
   },
   chapter: {
     originalDocuments: 'Original documents',
+    revisionSheet: 'Revision sheet',
+    localPdf: 'Attach a PDF for this chapter visit only. Nothing is uploaded.',
+    attachPdf: 'Choose a PDF',
+    removePdf: 'Remove PDF',
+    continuous: 'Continuous reading',
+    stepped: 'Section by section',
+    sectionsRead: '{read} / {total} sections read',
+    inChapter: 'In this chapter',
+    checkUnderstanding: 'Check my understanding',
+    nextPractice: 'Keep practising',
+    revisit: 'Review the explanation',
     tabStudy: 'Study',
     tabFlashcards: 'Flashcards',
     tabQuiz: 'Quiz',
@@ -273,12 +284,11 @@ export const en = {
     tabGlossary: 'Glossary',
     tabNotes: 'My notes',
     minRead: '~{n} min read',
-    masteredPct: '{pct}% mastered',
+    progressPct: '{pct}% complete',
     chapterSectionsAria: 'Chapter sections',
     profSimsBtn: 'Professor’s simulators ({n})',
     sectionsAria: 'Sections',
     sectionOf: 'Section {cur} / {total}',
-    sectionLabel: 'Section {num}: {title}',
     read: 'Read',
     keyTakeaways: 'Key takeaways',
     markUnread: 'Mark as unread',
@@ -289,8 +299,6 @@ export const en = {
     readNextSection: 'Read, next section',
     backToSyllabus: 'Back to syllabus',
     onThisPage: 'On this page',
-    sectionsTitle: 'Sections',
-    quickCheck: 'Quick check',
     filterAll: 'All ({n})',
     filterMissed: 'Missed',
     filterUnanswered: 'Unanswered',
@@ -338,7 +346,7 @@ export const en = {
     removeAria: 'Remove this highlight',
   },
   review: {
-    globalTitle: 'Daily Spaced-Repetition Review',
+    globalTitle: 'To review',
     globalLeadPrefix: 'Cross-course SM-2 flashcard queue. Use',
     globalLeadMid: 'to reveal and keys',
     globalLeadSuffix: 'to rate recall.',
@@ -409,7 +417,9 @@ export const en = {
     toRedo: '{n} to redo',
     failedEx: '{n} failed ex.',
     ratedPct: 'rated {pct}%',
-    explanation: 'The level uses your quiz answers, flashcards, exercises, reading and check-ins. It goes down when you do not review a chapter.',
+    checkFirst: 'Studied but not checked: {n}. Try the quiz or an exercise to see where you stand.',
+    recurring: 'Recurring difficulties: {n}',
+    explanation: 'Your level reflects quiz answers, flashcards and exercises. It falls without review. Reading, completed sessions and check-ins guide the plan but never raise your level.',
   },
   schedule: {
     purposeLearn: 'Deep study',
@@ -636,6 +646,7 @@ Write the full syllabus as progressive teaching sections, not a digest. Explain 
    - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
    - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
 4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
+5. Link sections to this chapter’s questionIds and exerciseIds. Only use installed simulator IDs, listed in simulatorIds on both the chapter and the relevant section. Include a worked alternative for print. Never embed executable code.
 
 Output ONLY valid JSON matching this schema:
 
@@ -655,7 +666,9 @@ Output ONLY valid JSON matching this schema:
         "id": "{targetId}-s1",
         "title": "Section Title",
         "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::algo / :::example / :::intuition / :::warn / :::exam / :::code / :::note / :::tip callout blocks.",
-        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"]
+        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"],
+        "questionIds": ["{targetId}-q1", "{targetId}-q2"],
+        "exerciseIds": ["{targetId}-ex1"]
       }
     ],
     "glossary": [{ "id": "{targetId}-g1", "term": "Term", "def": "Precise definition." }],

@@ -45,6 +45,7 @@ export const fr: TranslationDict = {
     },
   },
   mastery: {
+    unchecked: 'Non vérifié',
     notStarted: 'Non commencé',
     weak: 'Faible',
     fragile: 'Fragile',
@@ -189,6 +190,7 @@ export const fr: TranslationDict = {
     plotCode: 'Code du graphique',
     toComplete: 'À compléter',
     downloadNotebook: 'Télécharger le notebook',
+    downloadError: 'Le fichier est indisponible. Reconnectez-vous et réessayez.',
     profOriginal: 'Original du professeur',
     whatToRemember: 'À retenir',
     loading: 'Chargement du notebook…',
@@ -196,8 +198,6 @@ export const fr: TranslationDict = {
     groupAria: 'Notebooks de ce chapitre',
   },
   profSims: {
-    title: 'Simulateurs externes',
-    subtitlePrefix: 'Simulateurs interactifs intégrés servis depuis',
     fullPage: 'Pleine page',
     groupAria: 'Simulateurs',
   },
@@ -248,8 +248,8 @@ export const fr: TranslationDict = {
     weighting: 'Pondération',
     coveragePrefix: 'Avancement du programme\u00a0:',
     coverageMiddle: 'sur {total} chapitres rédigés',
-    masteryMeta: '{pct}\u00a0% de maîtrise sur les chapitres rédigés · {due} cartes à revoir',
-    segmentsAria: 'Segments de maîtrise des chapitres',
+    masteryMeta: '{pct}\u00a0% du parcours effectué · {due} cartes à revoir',
+    segmentsAria: 'Avancement par chapitre',
     mockExam: 'Examen blanc',
     courseFlashcards: 'Flashcards du cours ({n})',
     courseGlossary: 'Glossaire du cours',
@@ -266,6 +266,17 @@ export const fr: TranslationDict = {
   },
   chapter: {
     originalDocuments: 'Documents originaux',
+    revisionSheet: 'Fiche de révision',
+    localPdf: 'PDF associé le temps de la visite de ce chapitre. Aucun envoi.',
+    attachPdf: 'Associer un PDF',
+    removePdf: 'Retirer le PDF',
+    continuous: 'Lecture continue',
+    stepped: 'Section par section',
+    sectionsRead: '{read} / {total} sections lues',
+    inChapter: 'Dans ce chapitre',
+    checkUnderstanding: 'Vérifier ma compréhension',
+    nextPractice: 'Poursuivre l’entraînement',
+    revisit: 'Relire l’explication',
     tabStudy: 'Étude',
     tabFlashcards: 'Flashcards',
     tabQuiz: 'Quiz',
@@ -275,12 +286,11 @@ export const fr: TranslationDict = {
     tabGlossary: 'Glossaire',
     tabNotes: 'Mes notes',
     minRead: '~{n}\u00a0min de lecture',
-    masteredPct: '{pct}\u00a0% maîtrisé',
+    progressPct: '{pct}\u00a0% du parcours effectué',
     chapterSectionsAria: 'Sections du chapitre',
     profSimsBtn: 'Simulateurs du professeur ({n})',
     sectionsAria: 'Sections',
     sectionOf: 'Section {cur} / {total}',
-    sectionLabel: 'Section {num}\u00a0: {title}',
     read: 'Lu',
     keyTakeaways: 'Points clés à retenir',
     markUnread: 'Marquer comme non lu',
@@ -291,8 +301,6 @@ export const fr: TranslationDict = {
     readNextSection: 'Lu, section suivante',
     backToSyllabus: 'Retour au programme',
     onThisPage: 'Sur cette page',
-    sectionsTitle: 'Sections',
-    quickCheck: 'Vérification rapide',
     filterAll: 'Toutes ({n})',
     filterMissed: 'Ratées',
     filterUnanswered: 'Sans réponse',
@@ -340,7 +348,7 @@ export const fr: TranslationDict = {
     removeAria: 'Retirer ce surlignage',
   },
   review: {
-    globalTitle: 'Révision quotidienne (répétition espacée)',
+    globalTitle: 'À revoir',
     globalLeadPrefix: 'File de flashcards SM-2 multi-cours. Utilisez',
     globalLeadMid: 'pour révéler et les touches',
     globalLeadSuffix: 'pour évaluer votre mémorisation.',
@@ -411,7 +419,9 @@ export const fr: TranslationDict = {
     toRedo: '{n} à refaire',
     failedEx: '{n} ex. échoués',
     ratedPct: 'noté {pct}\u00a0%',
-    explanation: 'Le niveau utilise vos réponses aux quiz, flashcards, exercices, lectures et bilans. Il baisse si vous ne révisez pas un chapitre.',
+    checkFirst: 'Chapitres étudiés mais non vérifiés : {n}. Faites un quiz ou un exercice pour vous situer.',
+    recurring: 'Difficultés récurrentes : {n}',
+    explanation: 'Le niveau repose sur les réponses aux quiz, les cartes et les exercices. Il baisse sans révision. La lecture, les séances et les bilans orientent le planning sans jamais augmenter le niveau.',
   },
   schedule: {
     purposeLearn: 'Étude de fond',
@@ -638,6 +648,7 @@ Rédige le syllabus complet en sections progressives, pas une synthèse. Expliqu
    - Chapitre dense (20+ slides ou avec TD/labo) : 25–40 flashcards, 25–45 questions de quiz (mélanger "mcq" simple/multiple, "tf" et "short"), 8–15 exercices (reproduire TOUS les problèmes de TD avec indices progressifs + résolutions détaillées), 15–30 termes de glossaire.
    - Chapitre léger/introductif : 12–20 flashcards, 12–20 questions de quiz, 4–6 exercices, 10–15 termes de glossaire.
 4. EXPLICATIONS PÉDAGOGIQUES : chaque champ "explain" doit expliquer POURQUOI la bonne réponse est vraie ET pourquoi les pièges courants sont faux. Chaque solution d’exercice doit montrer les étapes intermédiaires et les unités.
+5. Relie chaque section aux questionIds et exerciseIds de ce chapitre. Utilise uniquement des simulateurs installés, listés dans simulatorIds au niveau du chapitre et de la section concernée. Prévois un exemple résolu pour l’impression. N’intègre jamais de code exécutable.
 
 Renvoie UNIQUEMENT du JSON valide correspondant à ce schéma :
 
@@ -657,7 +668,9 @@ Renvoie UNIQUEMENT du JSON valide correspondant à ce schéma :
         "id": "{targetId}-s1",
         "title": "Titre de la section",
         "markdown": "Texte d’étude complet avec **gras**, tableaux, blocs de code, LaTeX $en ligne$ et $$bloc$$, et blocs :::def / :::theorem / :::algo / :::example / :::intuition / :::warn / :::exam / :::code / :::note / :::tip.",
-        "keyPoints": ["Point clé examen 1", "Point clé examen 2"]
+        "keyPoints": ["Point clé examen 1", "Point clé examen 2"],
+        "questionIds": ["{targetId}-q1", "{targetId}-q2"],
+        "exerciseIds": ["{targetId}-ex1"]
       }
     ],
     "glossary": [{ "id": "{targetId}-g1", "term": "Terme", "def": "Définition précise." }],

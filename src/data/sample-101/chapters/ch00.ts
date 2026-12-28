@@ -16,13 +16,14 @@ export const ch00: Chapter = {
     {
       id: 'active-recall',
       title: 'Active Recall',
+      questionIds: ['q-recall'],
       markdown: `
 Reading a familiar solution can feel like knowing how to solve the problem. Close the page instead. Can you reconstruct the first step, explain why it works and finish without a hint? That effort to produce an answer from memory is **active recall**.
 
 Try it with a definition. Write what “active recall” means without looking back. Compare your answer with the paragraph above. If you wrote only “review the material”, add the missing distinction: produce an answer **before** consulting the source. Try again later without the correction in sight.
 
 :::tip
-Use the **Quiz** and **Flashcards** tabs right after reading a section instead of highlighting everything.
+Use the **Quiz** and **Flashcards** tabs right after reading a section instead of highlighting everything. In the SM-2 review schedule, choosing **Again** means retrieval failed. The repetition count starts over so you can practise again soon rather than wait through a long interval.
 :::
 `.trim(),
       keyPoints: ['Retrieval practice beats passive review.'],
@@ -30,6 +31,9 @@ Use the **Quiz** and **Flashcards** tabs right after reading a section instead o
     {
       id: 'spaced-repetition',
       title: 'Spaced Repetition',
+      simulatorIds: ['retention-curve'],
+      questionIds: ['q-01'],
+      exerciseIds: ['ex-01'],
       markdown: `
 Under a simple exponential forgetting model, retention decays over elapsed time $t$:
 
@@ -41,7 +45,7 @@ Here $t$ is the time since practice and $S$ is a positive time scale called **me
 For $S=4$ days, waiting two days gives $R(2)=e^{-2/4}\\approx 0.61$. Waiting four days gives $R(4)=e^{-1}\\approx 0.37$. For a more stable memory with $S=8$ days, those same four days give $e^{-4/8}\\approx 0.61$ again. What matters is the ratio $t/S$.
 :::
 
-[Experiment with the forgetting curve](#/course/sample-101/ch00/sims). Keep the delay fixed and double stability. Then double the delay too. Explain why the two changes cancel out.
+In the experiment below, keep the delay fixed and double stability. Then double the delay too. Explain why the two changes cancel out.
 
 :::example Reading recall times
 Suppose the time to recall an answer in a practice session is approximately normal, with mean $\\mu = 20$ seconds and standard deviation $\\sigma = 4$ seconds.
@@ -96,6 +100,14 @@ Suppose the time to recall an answer in a practice session is approximately norm
       answer: false,
       explain: 'Progress keys embed `${courseId}:${chapterId}:${itemId}`, so IDs must stay stable.',
     },
+    {
+      id: 'q-recall',
+      type: 'mcq',
+      q: 'Which action tests active recall?',
+      options: ['Read a solution twice', 'Reconstruct the first step with the solution hidden', 'Underline the answer'],
+      answer: 1,
+      explain: 'Reconstruction requires retrieval. Rereading and underlining leave the answer in sight, so familiarity can mask a gap.',
+    },
   ],
   exercises: [
     {
@@ -104,7 +116,7 @@ Suppose the time to recall an answer in a practice session is approximately norm
       source: 'Sample sheet',
       difficulty: 'easy',
       statement: 'Assuming $S = 4$ days, compute $R(2)$ using $R(t) = e^{-t/S}$.',
-      hints: ['Substitute $t = 2$ and $S = 4$ into the exponent.'],
+      hints: ['Express the delay and stability in the same unit.', 'Substitute $t = 2$ and $S = 4$ into the exponent.'],
       solution: '$$R(2) = e^{-2/4} = e^{-0.5} \\approx 0.607 \\text{ (60.7\\%)}.$$',
     },
   ],

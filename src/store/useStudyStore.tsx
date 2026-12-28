@@ -307,7 +307,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         prev.lastVisited &&
         prev.lastVisited.courseId === info.courseId &&
         prev.lastVisited.chapterId === info.chapterId &&
-        prev.lastVisited.tab === info.tab
+        prev.lastVisited.tab === info.tab &&
+        prev.lastVisited.section === info.section
       ) {
         return prev;
       }

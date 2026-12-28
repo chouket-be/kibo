@@ -1,4 +1,5 @@
 import { Chapter, SimulatorDefinition } from '../types/course';
+import { BinarySearch } from './sample-101/BinarySearch';
 import { RetentionCurve } from './sample-101/RetentionCurve';
 
 /** Register interactive course simulators here. */
@@ -8,6 +9,12 @@ export const SIMULATORS: SimulatorDefinition[] = [{
   title: 'The forgetting curve',
   description: 'Compare elapsed time and memory stability to predict recall.',
   render: () => <RetentionCurve />,
+}, {
+  id: 'binary-search',
+  courseId: 'sample-101',
+  title: 'Binary search',
+  description: 'Predict which half of a sorted array survives each comparison.',
+  render: () => <BinarySearch />,
 }];
 
 export function getSimulator(id: string): SimulatorDefinition | undefined {

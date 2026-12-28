@@ -3,7 +3,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, ScrollText } 
 import { FlashcardDeck } from '../components/FlashcardDeck';
 import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
-import { simulatorsFor } from '../simulators/registry';
+import { getSimulator, simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
 import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
@@ -34,14 +34,21 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
     getChapterStats,
   } = useStudyStore();
 
+  const [bookmark, setBookmark] = useState(() => {
+    const visit = state.lastVisited;
+    return visit?.courseId === course.id && visit.chapterId === chapter.id ? visit.section : undefined;
+  });
+  const [pdf, setPdf] = useState<File | null>(null);
+
   useEffect(() => {
     setLastVisited({
       courseId: course.id,
       chapterId: chapter.id,
       tab,
+      section: bookmark,
       label: `${String(chapter.num).padStart(2, '0')}. ${chapter.title}`,
     });
-  }, [course.id, chapter.id, chapter.num, chapter.title, tab, setLastVisited]);
+  }, [course.id, chapter.id, chapter.num, chapter.title, tab, bookmark, setLastVisited]);
 
   const stats = getChapterStats(chapter);
 
@@ -83,6 +90,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
   return (
     <div data-course={course.id}>
       <header className="chapter-header">
+        <span className="kibo-bookmark" aria-hidden="true" />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
           <span className="course-code-pill">
             {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
@@ -92,7 +100,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
               {fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}
             </span>
           )}
-          <span className={`status-tag ${stats.pct >= 85 ? 'ok' : 'accent'}`}>{fmt(t.chapter.masteredPct, { pct: stats.pct })}</span>
+          <span className="muted">{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
           {course.formulaSheetMarkdown && (
             <button
               type="button"
@@ -107,21 +115,6 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
         </div>
         <h1 className="page-title">{chapter.title}</h1>
         <p className="page-lead">{chapter.summary}</p>
-        {chapter.sources.length > 0 && (
-          <details className="chapter-documents">
-            <summary>{t.chapter.originalDocuments} ({chapter.sources.length})</summary>
-            <ul>
-              {chapter.sources.map((source, i) => {
-                const link = sourceLink(source);
-                return (
-                  <li key={i}>
-                    {link ? <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : source}
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        )}
       </header>
 
       <nav className="chapter-tabs" aria-label={t.chapter.chapterSectionsAria}>
@@ -132,6 +125,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
               key={t.id}
               href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
               className={`chapter-tab ${tab === t.id ? 'active' : ''}`}
+              aria-current={tab === t.id ? 'page' : undefined}
             >
               <span>{t.label}</span>
               {t.count !== undefined && <span className="tab-count">{t.count}</span>}
@@ -145,6 +139,10 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
           course={course}
           chapter={chapter}
           section={section}
+          bookmark={bookmark}
+          sectionsRead={stats.sectionsRead}
+          onBookmark={setBookmark}
+          documents={<ChapterDocuments chapter={chapter} pdf={pdf} onPdf={setPdf} />}
           prevChapter={prevChapter}
           nextChapter={nextChapter}
         />
@@ -202,28 +200,76 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
   );
 }
 
+function ChapterDocuments({ chapter, pdf, onPdf }: {
+  chapter: Chapter;
+  pdf: File | null;
+  onPdf: (pdf: File | null) => void;
+}) {
+  const { t } = useI18n();
+  const picker = useRef<HTMLInputElement>(null);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!pdf) return;
+    const href = URL.createObjectURL(pdf);
+    setUrl(href);
+    return () => URL.revokeObjectURL(href);
+  }, [pdf]);
+
+  return (
+    <details className="chapter-documents">
+      <summary>{t.chapter.originalDocuments}</summary>
+      {chapter.sources.map((source, i) => {
+        const link = sourceLink(source);
+        return link ? <a key={i} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i}>{source}</p>;
+      })}
+      <p className="muted">{t.chapter.localPdf}</p>
+      {pdf ? (
+        <>
+          <a href={url} target="_blank" rel="noopener noreferrer">{pdf.name}</a>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onPdf(null)}>{t.chapter.removePdf}</button>
+        </>
+      ) : (
+        <>
+          <input ref={picker} type="file" hidden accept="application/pdf" onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file?.type === 'application/pdf') onPdf(file);
+          }} />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => picker.current?.click()}>{t.chapter.attachPdf}</button>
+        </>
+      )}
+    </details>
+  );
+}
+
 /* ---------- Study Tab ---------- */
 function StudyTab({
   course,
   chapter,
   section,
+  bookmark,
+  sectionsRead,
+  onBookmark,
+  documents,
   prevChapter,
   nextChapter,
 }: {
   course: CourseMeta;
   chapter: Chapter;
   section?: string;
+  bookmark?: string;
+  sectionsRead: number;
+  onBookmark: (id: string) => void;
+  documents: React.ReactNode;
   prevChapter: Chapter | null;
   nextChapter: Chapter | null;
 }) {
   const { t } = useI18n();
-  const { state, toggleSectionRead } = useStudyStore();
+  const { state, toggleSectionRead, setReading, gradeExercise } = useStudyStore();
   const stepped = state.reading.stepped;
   const last = chapter.sections.length - 1;
   const isRead = (id: string) => !!state.readSections[sectionKey(course.id, chapter.id, id)];
-  // Opens the section of the address, or the first one that is not read
   const [current, setCurrent] = useState(() => {
-    const asked = chapter.sections.findIndex((s) => s.id === section);
+    const asked = chapter.sections.findIndex((s) => s.id === (section ?? bookmark));
     return asked >= 0 ? asked : Math.max(0, chapter.sections.findIndex((s) => !isRead(s.id)));
   });
   const top = useRef<HTMLDivElement>(null);
@@ -235,17 +281,41 @@ function StudyTab({
     window.history.replaceState(null, '', routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: id }));
     setCurrent(i);
     if (stepped) requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: 'auto', block: 'start' }));
-    else document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth' });
+    else document.getElementById(`sec-${id}`)?.scrollIntoView();
   };
 
-  // A link to a section, from the notes
+  // Explicit links (including notes) win over the saved position.
   useEffect(() => {
     const i = chapter.sections.findIndex((s) => s.id === section);
-    if (i < 0) return;
-    setCurrent(i);
-    if (!stepped) document.getElementById(`sec-${section}`)?.scrollIntoView();
+    if (i >= 0) {
+      setCurrent(i);
+      document.getElementById(`sec-${section}`)?.scrollIntoView();
+    }
+  }, [chapter, section]);
+
+  useEffect(() => {
+    const id = chapter.sections[current]?.id;
+    if (id) onBookmark(id);
+  }, [chapter, current, onBookmark]);
+
+  // Restore only on entry or a change of mode, never while the student scrolls.
+  useEffect(() => {
+    if (stepped || !top.current) return;
+    const sections = Array.from(top.current.querySelectorAll<HTMLElement>('.study-section'));
+    if (current > 0) sections[current]?.scrollIntoView();
+    const observer = new IntersectionObserver(() => {
+      const first = sections.findIndex((node) => node.getBoundingClientRect().bottom > 100);
+      const visible = first < 0 ? sections.length - 1 : first;
+      if (visible < 0) return;
+      setCurrent(visible);
+      const route = { name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: chapter.sections[visible].id } as const;
+      const hash = routeToHash(route);
+      if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
+    }, { rootMargin: '-100px 0px 0px' });
+    sections.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [section]);
+  }, [chapter, course.id, stepped]);
 
   // Left and right arrows
   const go = useRef(goTo);
@@ -272,31 +342,20 @@ function StudyTab({
   return (
     <div className="study-grid">
       <div ref={top} className="study-main">
-        {stepped && chapter.sections.length > 0 && (
+        {chapter.sections.length > 0 && (
           <nav className="step-bar" aria-label={t.chapter.sectionsAria}>
-            <span className="mono muted">
-              {fmt(t.chapter.sectionOf, { cur: safeCurrent + 1, total: last + 1 })}
-            </span>
-            <span className="step-dots">
-              {chapter.sections.map((s, i) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`step-dot ${isRead(s.id) ? 'read' : ''} ${i === current ? 'current' : ''}`}
-                  aria-label={fmt(t.chapter.sectionLabel, { num: i + 1, title: s.title })}
-                  aria-current={i === current}
-                  title={s.title}
-                  onClick={() => goTo(i)}
-                />
-              ))}
-            </span>
+            <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReading({ stepped: !stepped })}>
+              {stepped ? t.chapter.continuous : t.chapter.stepped}
+            </button>
           </nav>
         )}
 
-        {shown.map((sec) => {
+        {shown.map((sec, i) => {
           const read = isRead(sec.id);
           return (
             <section key={sec.id} id={`sec-${sec.id}`} className="study-section">
+              <p className="section-position muted">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
               <div className="study-section-head">
                 <h2>{sec.title}</h2>
                 {read && (
@@ -322,6 +381,19 @@ function StudyTab({
                 )}
               </HighlightArea>
 
+              {sec.simulatorIds?.map((id) => <div key={id} className="lesson-sim">{getSimulator(id)?.render()}</div>)}
+              {sec.exerciseIds?.map((id) => {
+                const ex = chapter.exercises.find((e) => e.id === id);
+                if (!ex) return null;
+                const key = exerciseKey(course.id, chapter.id, id);
+                return (
+                  <details key={id} className="lesson-practice">
+                    <summary>{t.chapter.tabExercises} · {ex.title}</summary>
+                    <ExerciseCard ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
+                      onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
+                  </details>
+                );
+              })}
               <QuickQuestion course={course} chapter={chapter} sectionId={sec.id} />
 
               <div className="section-foot">
@@ -389,46 +461,74 @@ function StudyTab({
       </div>
 
       <aside className="study-toc" aria-label={t.chapter.onThisPage}>
-        <div className="study-toc-title">{stepped ? t.chapter.sectionsTitle : t.chapter.onThisPage}</div>
+        <h2 className="study-toc-title">{t.chapter.inChapter}</h2>
         {chapter.sections.map((sec, i) => (
           <a
             key={sec.id}
             href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: sec.id })}
-            className={`${isRead(sec.id) ? 'read' : ''} ${stepped && i === current ? 'current' : ''}`}
+            className={`${isRead(sec.id) ? 'read' : ''} ${i === current ? 'current' : ''}`}
+            aria-current={i === current ? 'location' : undefined}
             onClick={(e) => {
               e.preventDefault();
               goTo(i);
             }}
           >
-            <span style={{ flex: 1 }}>{sec.title}</span>
+            <span style={{ flex: 1 }}>{i + 1}. {sec.title}</span>
             {isRead(sec.id) && <Check size={12} />}
           </a>
         ))}
+        <details className="revision-sheet">
+          <summary>{t.chapter.revisionSheet}</summary>
+          <p>{chapter.summary}</p>
+          {chapter.sections.map((sec) => sec.keyPoints?.length ? (
+            <div key={sec.id}>
+              <strong>{sec.title}</strong>
+              <ul>{sec.keyPoints.map((point, i) => <li key={i}><RichInline text={point} /></li>)}</ul>
+            </div>
+          ) : null)}
+        </details>
+        {documents}
+        <h2 className="study-toc-title">{t.course.syllabus}</h2>
+        {course.chapters.map((ch) => (
+          <a key={ch.id} href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
+            <span className="mono">{String(ch.num).padStart(2, '0')}</span> {ch.title}
+          </a>
+        ))}
+        <details className="practice-links">
+          <summary>{t.chapter.nextPractice}</summary>
+          {chapter.flashcards.length > 0 && <a href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
+          {chapter.quiz.length > 0 && <a href={chapterHref(chapter.id, 'quiz')}>{t.chapter.tabQuiz}</a>}
+          <a href="#/review">{t.app.dailyReview}</a>
+          <a href={routeToHash({ name: 'course-exam', courseId: course.id })}>{t.course.mockExam}</a>
+        </details>
       </aside>
     </div>
   );
 }
 
-/** One question of the quiz about the section; the answer counts like in the quiz. */
+/** Authored checks stay in order. Legacy chapters get one relevant question at a time. */
 function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; chapter: Chapter; sectionId: string }) {
   const { t } = useI18n();
   const { state, recordQuizAnswer } = useStudyStore();
-  // Chosen when the section opens, so that it does not change after the answer
-  const [question] = useState(() => {
+  const [questions] = useState(() => {
     const list = questionsBySection(chapter)[sectionId] ?? [];
-    return list.find((q) => !state.quizResults[quizKey(course.id, chapter.id, q.id)]?.correct) ?? list[0];
+    if (!list.length || chapter.sections.find((s) => s.id === sectionId)?.questionIds) return list;
+    return [list.find((q) => !state.quizResults[quizKey(course.id, chapter.id, q.id)]?.correct) ?? list[0]];
   });
-  if (!question) return null;
+  if (!questions.length) return null;
   return (
-    <div className="quick-question">
-      <div className="panel-label">{t.chapter.quickCheck}</div>
-      <QuizCard
-        question={question}
-        index={chapter.quiz.indexOf(question) + 1}
-        previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
-        onGrade={(ok) => recordQuizAnswer(course.id, chapter.id, question.id, ok)}
-      />
-    </div>
+    <details className="quick-question lesson-practice">
+      <summary>{t.chapter.checkUnderstanding}</summary>
+      {questions.map((question) => (
+        <QuizCard
+          key={question.id}
+          question={question}
+          index={chapter.quiz.indexOf(question) + 1}
+          previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
+          onGrade={(ok) => recordQuizAnswer(course.id, chapter.id, question.id, ok)}
+        />
+      ))}
+    </details>
   );
 }
 
@@ -581,6 +681,7 @@ export function QuizCard({
                   key={idx}
                   type="button"
                   className={cls}
+                  aria-pressed={isSelected}
                   disabled={submitted}
                   onClick={() => {
                     if (isMulti) {
@@ -683,7 +784,8 @@ export function QuizCard({
       )}
 
       {submitted && (
-        <div className={`quiz-feedback ${localOk === true ? 'ok' : localOk === false ? 'bad' : ''}`}>
+        <div role="status" className={`quiz-feedback ${localOk === true ? 'ok' : localOk === false ? 'bad' : ''}`}>
+          {localOk !== null && <strong>{localOk ? t.chapter.passed : t.chapter.needsReview}</strong>}
           <RichContent markdown={question.explain} />
         </div>
       )}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { COURSES } from '../src/data';
 import { TERM_CONFIG } from '../src/term.config';
 import type { CourseMeta } from '../src/types/course';
+import { chapterMastery, levelLabel, nextQuizResult } from '../src/utils/mastery';
 import { buildPlan, PlannerState } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
 import { checkinLessons, studyTarget } from '../src/utils/studyDay';
@@ -57,6 +58,10 @@ test('session links open the planned activity, falling back to the syllabus for 
   for (const [purpose, tab] of [['practice', 'exercises'], ['reinforce', 'quiz'], ['review', 'flashcards'], ['learn', 'study']] as const) {
     assert.equal(studyTarget({ ...block, purpose }, course).href, `#/course/${course.id}/${chapterId}/${tab}`);
   }
+  const quizOnly = { ...course, chapters: [{ ...course.chapters[0], exercises: [], flashcards: [] }] };
+  assert.equal(studyTarget({ ...block, purpose: 'practice' }, quizOnly).href, `#/course/${course.id}/${chapterId}/quiz`);
+  const readingOnly = { ...course, chapters: [{ ...quizOnly.chapters[0], quiz: [] }] };
+  assert.equal(studyTarget({ ...block, purpose: 'review' }, readingOnly).href, `#/course/${course.id}/${chapterId}/study`);
   assert.equal(studyTarget({ ...block, chapterId: 'not-authored' }, course).href, `#/course/${course.id}`);
 });
 
@@ -330,6 +335,84 @@ test('multi-campus: ULB Solbosch vs UCL LLN on different days, transfer Solbosch
       assert.ok(gap >= 10, `Expected >= 10m buffer between study ${s.start}-${s.end} and ${f.title} ${f.start}-${f.end}, got ${gap}m`);
     }
   }
+});
+
+const studyCourse = COURSES[0];
+const studyChapter = studyCourse.chapters[0];
+const chapterKey = `${studyCourse.id}:${studyChapter.id}`;
+const noon = (date: string) => +new Date(`${date}T12:00:00`);
+const readAll = (s: PlannerState) => {
+  for (const sec of studyChapter.sections) s.readSections[`${chapterKey}:${sec.id}`] = true;
+  return s;
+};
+const checkin = (date: string, dayFeeling: number, score?: number) => ({
+  date, dayFeeling, note: '', savedAt: noon(date),
+  lessons: score === undefined ? {} : { [chapterKey]: { key: chapterKey, courseId: studyCourse.id, chapterId: studyChapter.id, chapterTitle: studyChapter.title, score } },
+});
+
+test('reading, completed sessions and self-rating never raise the demonstrated level', () => {
+  const s = readAll(empty());
+  s.activity[chapterKey] = { '2027-01-02': 20 };
+  s.dayPlans['2027-01-02'] = { frozen: true, slots: [{ slot: 0, key: chapterKey, purpose: 'learn', done: true }] };
+  s.dayFeedbacks['2027-01-02'] = checkin('2027-01-02', 80, 100);
+  const m = chapterMastery(studyChapter, s, noon('2027-01-03'));
+  assert.deepEqual([m.level, m.started, m.checked, m.toCheck, m.rating], [0, true, false, true, 100]);
+  assert.equal(levelLabel(m).label, 'Not checked');
+});
+
+test('passive work does not restore forgotten knowledge, and a failed exercise or lapsed card proves nothing', () => {
+  const s = empty();
+  s.exerciseGrades[`${chapterKey}:${studyChapter.exercises[0].id}`] = { grade: 'alone', at: noon('2027-01-01') };
+  const before = chapterMastery(studyChapter, s, noon('2027-01-20')).level;
+  readAll(s).activity[chapterKey] = { '2027-01-20': 20 };
+  assert.ok(before > 0);
+  assert.equal(chapterMastery(studyChapter, s, noon('2027-01-20')).level, before);
+  const failed = empty();
+  failed.exerciseGrades[`${chapterKey}:${studyChapter.exercises[0].id}`] = { grade: 'failed', at: noon('2027-01-01') };
+  failed.sm2Cards[`${chapterKey}:${studyChapter.flashcards[0].id}`] = { reps: 0, lapses: 1, interval: 0, ease: 2.3, lastReviewed: noon('2027-01-01'), due: 0 };
+  assert.equal(chapterMastery(studyChapter, failed, noon('2027-01-01')).level, 0);
+});
+
+test('solutions marked before grades existed still count', () => {
+  const s = empty();
+  s.exercisesDone[`${chapterKey}:${studyChapter.exercises[0].id}`] = true;
+  assert.ok(chapterMastery(studyChapter, s, noon('2027-01-03')).level > 0);
+});
+
+test('read but unchecked chapters are planned as practice, with the reason', () => {
+  const plan = buildPlan([studyCourse], readAll(empty()), beforeStart);
+  const block = plan.days.flatMap((d) => d.blocks).find((b) => b.kind === 'study' && b.chapterId === studyChapter.id)!;
+  assert.equal(block.purpose, 'practice');
+  assert.match(block.adaptiveReason!, /not checked yet/i);
+});
+
+test('a first miss after successes is not a recurring mistake, nor is an early correction', () => {
+  const s = empty();
+  const key = `${chapterKey}:${studyChapter.quiz[0].id}`;
+  for (const correct of [true, true, false, true]) {
+    s.quizResults[key] = nextQuizResult(s.quizResults[key], correct, beforeStart);
+  }
+  assert.equal(chapterMastery(studyChapter, s, beforeStart).recurring, 0);
+  s.quizResults[key] = nextQuizResult(s.quizResults[key], false, beforeStart);
+  assert.equal(chapterMastery(studyChapter, s, beforeStart).recurring, 1);
+  s.quizResults[key] = nextQuizResult(s.quizResults[key], true, beforeStart + 12 * 3600_000);
+  assert.equal(chapterMastery(studyChapter, s, beforeStart + 12 * 3600_000).recurring, 0);
+});
+
+test('points that keep coming back mark the chapter difficult', () => {
+  const s = empty();
+  for (const c of studyChapter.flashcards.slice(0, 2))
+    s.sm2Cards[`${chapterKey}:${c.id}`] = { reps: 0, lapses: 3, interval: 0, ease: 1.9, lastReviewed: beforeStart, due: beforeStart };
+  const m = chapterMastery(studyChapter, s, beforeStart);
+  assert.deepEqual([m.recurring, m.difficult], [2, true]);
+});
+
+test('a low check-in triggers recovery for two days, then expires', () => {
+  const s = empty();
+  const start = TERM_CONFIG.period.start;
+  s.dayFeedbacks[start] = checkin(start, 20);
+  const plan = buildPlan(COURSES, s, noon(start));
+  assert.deepEqual(plan.days.slice(1, 4).map((d) => d.recoveryMode), [true, true, false]);
 });
 
 console.log(`${n} planner tests passed`);

@@ -115,7 +115,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Home size={15} />
-            <span>{t.sidebar.studyHub}</span>
+            <span>{t.common.today}</span>
           </a>
           <a
             href="#/review"
@@ -123,7 +123,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Layers size={15} />
-            <span>{t.sidebar.dailyReview}</span>
+            <span>{t.chapter.needsReview}</span>
             {dueTotal > 0 && <span className="nav-pill">{dueTotal}</span>}
           </a>
           <a
@@ -141,7 +141,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Calendar size={15} />
-            <span>{termConfig.period.label}</span>
+            <span>{t.common.schedule}</span>
             {blocusDayNum && (
               <span className="nav-meta">{fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 })}</span>
             )}
@@ -174,7 +174,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             );
           })}
 
-          {activeCourse && (
+          {activeCourse && !(route.name === 'chapter' && route.tab === 'study') && (
             <>
               <div className="sidebar-section-label" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between' }}>
                 <span>{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</span>

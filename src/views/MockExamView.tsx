@@ -6,6 +6,7 @@ import { CourseMeta, QuizQuestion } from '../types/course';
 import { useStudyStore } from '../store/useStudyStore';
 import { formatTimerMMSS } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
+import { sectionForQuestion } from '../utils/sectionQuestions';
 
 interface ExamItem {
   chapterId: string;
@@ -391,6 +392,12 @@ export function MockExamView({ course }: MockExamViewProps) {
               {isGraded && (
                 <div className={`quiz-feedback ${ok ? 'ok' : 'bad'}`}>
                   <RichContent markdown={q.explain} />
+                  {!ok && (
+                    <a href={routeToHash({
+                      name: 'chapter', courseId: course.id, chapterId: item.chapterId, tab: 'study',
+                      section: sectionForQuestion(course.chapters.find((ch) => ch.id === item.chapterId)!, q),
+                    })}>{t.chapter.revisit}</a>
+                  )}
                 </div>
               )}
             </article>

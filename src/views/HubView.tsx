@@ -128,6 +128,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
             <>
               <div className="hub-visit-time">{focusBlock.start}</div>
               <div className="hub-visit-title">{focusBlock.title}</div>
+              {focusBlock.adaptiveReason && <div className="hub-visit-sub">{focusBlock.adaptiveReason}</div>}
               <div className="hub-visit-sub">
                 {focusBlock.courseId ? `${getCourse(focusBlock.courseId).code} · ` : ''}
                 {focusBlock.start}–{focusBlock.end}

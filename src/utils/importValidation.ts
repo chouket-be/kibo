@@ -1,6 +1,7 @@
 import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
 import { checkStandalone } from './standalone';
+import { checkSectionRefs } from './sectionQuestions';
 import { getSimulator } from '../simulators/registry';
 
 export type ImportBundle =
@@ -303,6 +304,7 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   assertUnique(flashcards, `${prefix}:flashcards`, errors);
   assertUnique(quiz, `${prefix}:quiz`, errors);
   assertUnique(exercises, `${prefix}:exercises`, errors);
+  checkSectionRefs(ch, prefix, errors);
 
   for (const s of sections) {
     if (!isPlainObject(s) || typeof s.markdown !== 'string' || !s.markdown.trim()) {

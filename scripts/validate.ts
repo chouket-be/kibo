@@ -9,6 +9,7 @@ import { SIMULATOR_IDS, SIMULATORS } from '../src/simulators/registry';
 import { TERM_CONFIG } from '../src/term.config';
 import { buildPlan } from '../src/utils/planner';
 import { checkStandalone } from '../src/utils/standalone';
+import { checkSectionRefs } from '../src/utils/sectionQuestions';
 import { addDays, enumerateDates, lessonKey } from '../src/utils/scheduleEngine';
 
 function checkMathBalance(text: string, label: string, errors: string[]) {
@@ -85,6 +86,7 @@ function main() {
       `${prefix}:exercises`,
       errors
     );
+    checkSectionRefs(ch, prefix, errors);
 
     for (const s of ch.sections) {
       if (!s.markdown.trim()) errors.push(`[${prefix}:section:${s.id}] Empty markdown`);

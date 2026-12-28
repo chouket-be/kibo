@@ -14,7 +14,12 @@ const startTab: Record<StudyPurpose, ChapterTab> = {
 export function studyTarget(block: ScheduleBlock, course: CourseMeta) {
   const chapter = course.chapters.find((ch) => ch.id === block.chapterId);
   if (!chapter) return { href: routeToHash({ name: 'course', courseId: course.id }), authored: false };
-  const tab = block.purpose ? startTab[block.purpose] : 'study';
+  let tab = block.purpose ? startTab[block.purpose] : 'study';
+  if ((tab === 'exercises' && !chapter.exercises.length) ||
+      (tab === 'quiz' && !chapter.quiz.length) ||
+      (tab === 'flashcards' && !chapter.flashcards.length)) {
+    tab = chapter.quiz.length ? 'quiz' : chapter.exercises.length ? 'exercises' : chapter.flashcards.length ? 'flashcards' : 'study';
+  }
   return { href: routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab }), authored: true };
 }
 

@@ -32,6 +32,8 @@ export default defineConfig({
   ],
   build: {
     outDir: 'dist',
+    // Keep even small KaTeX fonts on the same origin allowed by the production CSP.
+    assetsInlineLimit: (path) => /\.(woff2?|ttf)$/i.test(path) ? false : undefined,
     emptyOutDir: true,
     rollupOptions: {
       output: {

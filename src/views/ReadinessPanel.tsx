@@ -25,6 +25,8 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
   const hours = (min: number) => fmt(t.readiness.hoursUnit, { n: Math.round(min / 60) });
   const advice = (c: CourseOutlook): string => {
     if (c.status === 'done') return '';
+    const unchecked = plan.chapters.filter((x) => x.courseId === c.courseId && x.mastery.toCheck).length;
+    if (unchecked) return fmt(t.readiness.checkFirst, { n: unchecked });
     if (!c.atRisk.length) return t.readiness.allReady;
     const names = c.atRisk.slice(0, 3).map((x) => `${String(x.chapter.num).padStart(2, '0')}`).join(', ') + (c.atRisk.length > 3 ? '…' : '');
     return fmt(c.atRisk.length > 1 ? t.readiness.atRiskMany : t.readiness.atRiskOne, { n: c.atRisk.length, names });
@@ -36,6 +38,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
     if (m.quizAccuracy !== undefined) out.push(fmt(t.readiness.quizPct, { pct: m.quizAccuracy }));
     if (m.openErrors) out.push(fmt(t.readiness.toRedo, { n: m.openErrors }));
     if (m.failedExercises) out.push(fmt(t.readiness.failedEx, { n: m.failedExercises }));
+    if (m.recurring) out.push(fmt(t.readiness.recurring, { n: m.recurring }));
     if (m.rating !== undefined) out.push(fmt(t.readiness.ratedPct, { pct: m.rating }));
     return out.join(' · ');
   };

@@ -41,6 +41,8 @@ export interface QuizResult {
   lastAnswered: number;
   /** Last miss, kept until the question is answered correctly on another day. */
   missedAt?: number;
+  /** Incorrect answers since the last confirmed correction, not total attempts. */
+  misses?: number;
 }
 
 export type ExerciseGrade = 'alone' | 'help' | 'failed';
@@ -53,6 +55,7 @@ export interface LastVisited {
   courseId: CourseId;
   chapterId: string;
   tab: string;
+  section?: string;
   label: string;
   timestamp: number;
 }
