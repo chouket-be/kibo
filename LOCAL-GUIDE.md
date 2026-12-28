@@ -81,6 +81,7 @@ Open **`http://localhost:5173`** in Chrome, Firefox, Safari, or Edge.
 
 In local mode:
 - **Study progress** (read sections, quiz answers, SM-2 flashcards, notes, highlights, and schedule check-ins) is saved automatically in **`localStorage`**.
+- **Courses and exams** can be added, edited and removed on the home page, without an agent. Chapters without content are scheduled too; the daily check-in sets their level.
 - **Custom imported courses/timetables** are saved in **`IndexedDB`** (`study-atelier-catalog`, and written to `workspace-bundle.json` inside the Desktop app, where that file is the reference). The version it replaces stays in `workspace-bundle.previous.json`.
 
 > **Tip:** Always open the same origin (Desktop app keeps port `47321` automatically; web dev uses `http://localhost:5173`).

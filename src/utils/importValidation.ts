@@ -405,8 +405,10 @@ function validateCourse(c: unknown, errors: string[]): c is CourseMeta {
       errors.push(`[${id}] exam.format must be "Written" or "Oral".`);
     }
   }
-  checkStandalone([c.professorAdviceMarkdown, c.formulaSheetMarkdown, c.plannedChapters], id, errors);
   const planned = Array.isArray(c.plannedChapters) ? c.plannedChapters : [];
+  // The student names their own chapters freely.
+  const fromAgent = planned.filter((p) => !(isPlainObject(p) && p.selfStudy === true));
+  checkStandalone([c.professorAdviceMarkdown, c.formulaSheetMarkdown, fromAgent], id, errors);
   const chapters = Array.isArray(c.chapters) ? c.chapters : [];
   if (!Array.isArray(c.plannedChapters)) errors.push(`[${id}] "plannedChapters" must be an array.`);
   if (!Array.isArray(c.chapters)) errors.push(`[${id}] "chapters" must be an array.`);

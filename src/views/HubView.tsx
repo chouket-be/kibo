@@ -11,6 +11,7 @@ import { studyTarget } from '../utils/studyDay';
 import {
   formatShortDate,
   getTodayDateStr,
+  isTbaExamDate,
   formatLongDate,
 } from '../utils/scheduleEngine';
 
@@ -85,7 +86,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
           href: routeToHash({ name: 'chapter', courseId: firstChapter.courseId, chapterId: firstChapter.id, tab: 'study' }),
         }
       : {
-          label: t.hub.openSchedule,
+          label: t.hub.noSession,
           courseCode: termConfig.termBadge,
           href: '#/schedule',
         };
@@ -96,7 +97,10 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     <div className="desk-hub">
       <header className="hub-header">
         <div className="hub-date-line">{todayFormatted}</div>
-        <h1 className="page-title">{termConfig.sessionTitle}</h1>
+        <div className="desk-title-row">
+          <h1 className="page-title">{termConfig.sessionTitle}</h1>
+          {isCustom && <a className="desk-link" href="#/session">{t.hub.editSession}</a>}
+        </div>
         {!isCustom && (
           <p className="page-lead">
             {t.hub.sampleNotice} <a href="#/import">{t.hub.sampleImport}</a>
@@ -191,6 +195,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         <div className="course-list">
           {courses.map((course) => {
             const outlook = studyPlan.courses.find((c) => c.courseId === course.id)!;
+            const outside = !isTbaExamDate(course.exam.dateIso) && course.exam.dateIso.slice(0, 10) > periodEnd;
             const tintTone =
               outlook.projected >= 75 ? 'tone-ok' : outlook.projected < 50 ? 'tone-warn' : 'tone-sel';
             return (
@@ -205,7 +210,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                 </span>
                 <div className="course-row-main">
                   <h3 className="course-row-title">{course.shortTitle || course.title}</h3>
-                  <div className="segmented-bar" aria-hidden="true">
+                  {outside ? <span className="course-row-out">{t.hub.outsidePeriod}</span> : <div className="segmented-bar" aria-hidden="true">
                     {course.plannedChapters.map((pc) => {
                       const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
                       return (
@@ -215,7 +220,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                         />
                       );
                     })}
-                  </div>
+                  </div>}
                 </div>
                 <div className="mono course-row-countdown">
                   {formatCountdown(course.exam.dateIso, now, countdownLabels)}
@@ -224,6 +229,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
             );
           })}
         </div>
+        <a href="#/add-course" className="desk-link">+ {t.hub.addCourse}</a>
       </section>
     </div>
   );

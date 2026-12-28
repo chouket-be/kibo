@@ -189,9 +189,11 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             <>
               <div className="sidebar-section-label" style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between' }}>
                 <span>{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</span>
-                <span className="mono" style={{ fontWeight: 400 }}>
-                  {activeCourse.chapters.length}/{activeCourse.plannedChapters.length}
-                </span>
+                {activeCourse.chapters.length > 0 && (
+                  <span className="mono" style={{ fontWeight: 400 }}>
+                    {activeCourse.chapters.length}/{activeCourse.plannedChapters.length}
+                  </span>
+                )}
               </div>
               {activeCourse.plannedChapters.map((pc) => {
                 const authored = activeCourse.chapters.find((ch) => ch.id === pc.id);
@@ -212,14 +214,16 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                   );
                 }
                 return (
-                  <div key={pc.id} className="chapter-nav-item planned" title={t.sidebar.queuedTooltip}>
+                  <div key={pc.id} className="chapter-nav-item planned" title={pc.selfStudy ? undefined : t.sidebar.queuedTooltip}>
                     <span className="chapter-nav-num">{String(pc.num).padStart(2, '0')}</span>
                     <span className="chapter-nav-title">{pc.title}</span>
-                    <span className="chapter-nav-right">{t.common.queued}</span>
+                    {!pc.selfStudy && <span className="chapter-nav-right">{t.common.queued}</span>}
                   </div>
                 );
               })}
 
+              {activeCourse.chapters.length > 0 && (
+                <>
               <div className="sidebar-section-label" style={{ marginTop: 10 }}>
                 {t.sidebar.courseTools}
               </div>
@@ -231,6 +235,8 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                 <BookOpen size={14} />
                 <span>{t.sidebar.mockExam}</span>
               </a>
+                </>
+              )}
             </>
           )}
         </div>

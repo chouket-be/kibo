@@ -26,6 +26,8 @@ export interface PlannedChapter {
   title: string;
   sourceLabel: string;
   description: string;
+  /** Added by the student without content: planned right away, studied from their own notes. */
+  selfStudy?: boolean;
 }
 
 export interface ChapterSection {

@@ -109,7 +109,14 @@ export function applyTermImport(current: Catalog, term: Partial<TermConfig> | un
   const sameDesk = current.isCustom && (known.size === 0 || courses.some((c) => known.has(c.id)));
   return {
     term: sameDesk ? { ...current.term, ...(term ?? {}), storageKey: current.term.storageKey } : withTermDefaults(term),
-    courses,
+    courses: sameDesk ? courses.map((c) => keepSelfStudy(c, current.courses.find((x) => x.id === c.id))) : courses,
     isCustom: true,
   };
+}
+
+/** A chapter the student added stays in the schedule when a file lists it again without its mark. */
+function keepSelfStudy(next: CourseMeta, before: CourseMeta | undefined): CourseMeta {
+  const own = new Set(before?.plannedChapters.filter((p) => p.selfStudy).map((p) => p.id));
+  if (!own.size) return next;
+  return { ...next, plannedChapters: next.plannedChapters.map((p) => (own.has(p.id) ? { ...p, selfStudy: true } : p)) };
 }

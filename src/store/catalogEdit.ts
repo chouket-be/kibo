@@ -1,0 +1,193 @@
+import { TERM_CONFIG as BUILTIN_TERM } from '../term.config';
+import type { CourseMeta, ExamInfo, PlannedChapter } from '../types/course';
+import { known } from '../utils/examTime';
+import { addDays, isTbaExamDate, type ScheduleLang } from '../utils/scheduleEngine';
+import type { Catalog } from './catalog';
+
+/** What the course form shows. Empty text means "not known yet". */
+export interface CourseDraft {
+  code: string;
+  title: string;
+  /** `YYYY-MM-DD` */
+  date: string;
+  /** `HH:MM` */
+  time: string;
+  professor: string;
+  room: string;
+  format: ExamInfo['format'];
+  /** `id` is missing for a chapter added in the form. */
+  chapters: { id?: string; title: string }[];
+}
+
+const COLORS = [1, 2, 3, 4, 5, 6];
+const CODE_LENGTH = 24;
+const TBA = 'TBA';
+
+/** Tags need a code: the name stands in when the student gives none. */
+const codeFor = (code: string, title: string) => code.trim() || title.trim().slice(0, CODE_LENGTH).trim();
+
+const examDate = (exam: ExamInfo) => (isTbaExamDate(exam.dateIso) ? '' : exam.dateIso.trim().slice(0, 10));
+const clocks = (exam: ExamInfo): string[] =>
+  exam.examDay
+    ? [exam.examDay.timeStart, exam.examDay.timeEnd]
+    : (exam.timeLabel?.match(/\b\d{1,2}:\d{2}\b/g) ?? []).map((x) => x.padStart(5, '0'));
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+export function draftOf(course: CourseMeta): CourseDraft {
+  return {
+    code: course.code === codeFor('', course.title) ? '' : course.code,
+    title: course.title,
+    date: examDate(course.exam),
+    time: clocks(course.exam)[0] ?? '',
+    professor: known(course.professor),
+    room: known(course.exam.room),
+    format: course.exam.format,
+    chapters: course.plannedChapters.map(({ id, title }) => ({ id, title })),
+  };
+}
+
+/** Chapters with content cannot be dropped from the form: the smallest number that keeps them all. */
+export function minChapters(course: CourseMeta): number {
+  const written = new Set(course.chapters.map((ch) => ch.id));
+  return Math.max(1, course.plannedChapters.reduce((min, p, i) => (written.has(p.id) ? i + 1 : min), 0));
+}
+
+/** New date and time, keeping the length of an exam that had one. */
+function moveExam(exam: ExamInfo, date: string, time: string, lang: ScheduleLang): ExamInfo {
+  const { examDay, ...rest } = exam;
+  if (!date) return { ...rest, dateIso: TBA, dateLabel: TBA, timeLabel: TBA };
+  const [start, end] = clocks(exam);
+  const last = time && start && end ? minutes(time) + minutes(end) - minutes(start) : 0;
+  const newEnd = last > minutes(time || '00:00') && last < 24 * 60 ? clock(last) : '';
+  return {
+    ...rest,
+    dateIso: `${date}T${time || '00:00'}:00`,
+    dateLabel: new Intl.DateTimeFormat(lang === 'fr' ? 'fr-BE' : 'en-GB', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    }).format(new Date(`${date}T12:00:00Z`)),
+    timeLabel: !time ? TBA : newEnd ? `${time} – ${newEnd}` : time,
+    ...(examDay && newEnd ? { examDay: { ...examDay, timeStart: time, timeEnd: newEnd } } : {}),
+  };
+}
+
+const byExam = (courses: CourseMeta[]) =>
+  [...courses].sort((a, b) => (examDate(a.exam) || '9999').localeCompare(examDate(b.exam) || '9999'));
+
+function newChapters(titles: string[], existing: PlannedChapter[]): PlannedChapter[] {
+  const ids = new Set(existing.map((p) => p.id));
+  let num = existing.reduce((max, p) => Math.max(max, p.num), 0);
+  return titles.map((title) => {
+    do num++;
+    while (ids.has(`ch${String(num).padStart(2, '0')}`));
+    return { id: `ch${String(num).padStart(2, '0')}`, num, title: title.trim(), sourceLabel: '', description: '', selfStudy: true };
+  });
+}
+
+function newId(base: string, courses: CourseMeta[]): string {
+  const slug =
+    base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, CODE_LENGTH).replace(/^-+|-+$/g, '') ||
+    'course';
+  let id = slug;
+  for (let n = 2; courses.some((c) => c.id === id); n++) id = `${slug}-${n}`;
+  return id;
+}
+
+/** The sample is not the student's: their first course opens a session of their own, with its own progress. */
+function ownSession(today: string, date: string, lang: ScheduleLang): Catalog {
+  const end = [addDays(today, 27), date].sort()[1];
+  const name = lang === 'fr' ? 'Ma session' : 'My session';
+  return {
+    term: {
+      ...BUILTIN_TERM, sessionTitle: name, sessionSubtitle: name, termBadge: name, storageKey: `kibo:session-${today}:v1`,
+      period: { ...BUILTIN_TERM.period, start: today, end },
+    },
+    courses: [],
+    isCustom: true,
+  };
+}
+
+const withEnd = (catalog: Catalog, end: string | undefined): Catalog =>
+  end && end > catalog.term.period.end
+    ? { ...catalog, term: { ...catalog.term, period: { ...catalog.term.period, end } } }
+    : catalog;
+
+export function addCourse(current: Catalog, draft: CourseDraft, today: string, lang: ScheduleLang, periodEnd?: string): Catalog {
+  const desk = withEnd(current.isCustom ? current : ownSession(today, draft.date, lang), periodEnd);
+  const uses = (n: number) => desk.courses.filter((c) => c.colorVar === `var(--course-${n})`).length;
+  const color = COLORS.reduce((best, n) => (uses(n) < uses(best) ? n : best));
+  const title = draft.title.trim();
+  const course: CourseMeta = {
+    id: newId(draft.code.trim() || title, desk.courses),
+    code: codeFor(draft.code, title),
+    title,
+    shortTitle: '',
+    professor: draft.professor.trim() || TBA,
+    colorVar: `var(--course-${color})`,
+    softColorVar: `var(--course-${color}-soft)`,
+    exam: moveExam(
+      { dateIso: TBA, dateLabel: TBA, timeLabel: TBA, durationLabel: TBA, format: draft.format, room: draft.room.trim() || TBA, conditions: '', weightSummary: TBA },
+      draft.date, draft.time, lang
+    ),
+    professorAdviceMarkdown: '',
+    plannedChapters: newChapters(draft.chapters.map((c) => c.title), []),
+    chapters: [],
+  };
+  return { ...desk, courses: byExam([...desk.courses, course]) };
+}
+
+/**
+ * Applies only what the student changed between `before` and `after`: an agent may have worked on the course
+ * while the form was open. Returns null when the course no longer exists.
+ */
+export function updateCourse(
+  current: Catalog, id: string, before: CourseDraft, after: CourseDraft, lang: ScheduleLang, periodEnd?: string
+): Catalog | null {
+  const course = current.courses.find((c) => c.id === id);
+  if (!course) return null;
+  const title = after.title.trim() !== before.title ? after.title.trim() : course.title;
+  const code = after.code.trim() !== before.code || (!before.code && title !== course.title) ? codeFor(after.code, title) : course.code;
+  const shortTitle = course.shortTitle === course.code ? code : title !== course.title ? '' : course.shortTitle;
+
+  let exam = course.exam;
+  if (after.date !== before.date || after.time !== before.time) exam = moveExam(exam, after.date, after.time, lang);
+  if (after.room.trim() !== before.room) exam = { ...exam, room: after.room.trim() || TBA };
+  if (after.format !== before.format) exam = { ...exam, format: after.format };
+
+  const written = new Set(course.chapters.map((ch) => ch.id));
+  const opened = new Map(before.chapters.map((c) => [c.id, c.title]));
+  const kept = new Map(after.chapters.filter((c) => c.id).map((c) => [c.id, c.title.trim()]));
+  const renamed = (p: { id: string; title: string }) => {
+    const name = kept.get(p.id);
+    return name && name !== opened.get(p.id) ? name : p.title;
+  };
+  const planned = course.plannedChapters
+    .filter((p) => kept.has(p.id) || !opened.has(p.id) || written.has(p.id))
+    .map((p) => ({ ...p, title: renamed(p) }));
+
+  const next: CourseMeta = {
+    ...course, title, code, shortTitle, exam,
+    professor: after.professor.trim() !== before.professor ? after.professor.trim() || TBA : course.professor,
+    plannedChapters: [...planned, ...newChapters(after.chapters.filter((c) => !c.id).map((c) => c.title), planned)],
+    chapters: course.chapters.map((ch) => ({ ...ch, title: renamed(ch) })),
+  };
+  return withEnd({ ...current, courses: byExam(current.courses.map((c) => (c.id === id ? next : c))) }, periodEnd);
+}
+
+export function removeCourse(current: Catalog, id: string): Catalog | null {
+  return current.courses.some((c) => c.id === id) ? { ...current, courses: current.courses.filter((c) => c.id !== id) } : null;
+}
+
+/** The progress key never changes: every answer would seem lost. */
+export function updateSession(current: Catalog, session: { name: string; start: string; end: string }): Catalog {
+  const name = session.name.trim();
+  const { term } = current;
+  return {
+    ...current,
+    term: {
+      ...term,
+      ...(name !== term.sessionTitle ? { sessionTitle: name, termBadge: name.split('·').pop()!.trim() || name } : {}),
+      period: { ...term.period, start: session.start, end: session.end },
+    },
+  };
+}

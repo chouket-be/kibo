@@ -4,6 +4,7 @@ import { ChapterTab } from '../types/course';
 import { levelLabel, TARGET } from '../utils/mastery';
 import { ChapterOutlook, CourseOutlook, StudyPlan } from '../utils/planner';
 import { routeToHash } from '../utils/router';
+import { isSelfStudy } from '../utils/selfStudy';
 import { formatShortDate } from '../utils/scheduleEngine';
 
 const STATUS_CLS: Record<CourseOutlook['status'], string> = {
@@ -25,7 +26,9 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
   const hours = (min: number) => fmt(t.readiness.hoursUnit, { n: Math.round(min / 60) });
   const advice = (c: CourseOutlook): string => {
     if (c.status === 'done') return '';
-    const unchecked = plan.chapters.filter((x) => x.courseId === c.courseId && x.mastery.toCheck).length;
+    const toCheck = plan.chapters.filter((x) => x.courseId === c.courseId && x.mastery.toCheck);
+    const unchecked = toCheck.filter((x) => !isSelfStudy(x.chapter)).length;
+    if (toCheck.length && !unchecked) return fmt(t.readiness.rateFirst, { n: toCheck.length });
     if (unchecked) return fmt(t.readiness.checkFirst, { n: unchecked });
     if (!c.atRisk.length) return t.readiness.allReady;
     const names = c.atRisk.slice(0, 3).map((x) => `${String(x.chapter.num).padStart(2, '0')}`).join(', ') + (c.atRisk.length > 3 ? '…' : '');
@@ -43,7 +46,9 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
     return out.join(' · ');
   };
   const link = (x: ChapterOutlook, tab: ChapterTab = 'study') =>
-    routeToHash({ name: 'chapter', courseId: x.courseId, chapterId: x.chapter.id, tab });
+    isSelfStudy(x.chapter)
+      ? routeToHash({ name: 'course', courseId: x.courseId })
+      : routeToHash({ name: 'chapter', courseId: x.courseId, chapterId: x.chapter.id, tab });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div className="coverage-grid">
@@ -55,7 +60,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
                 <span className="course-code-pill">{course.code}</span>
                 <span className={`status-tag ${STATUS_CLS[c.status]}`}>{statusLabel[c.status]}</span>
               </div>
-              <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{course.shortTitle}</div>
+              <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{course.shortTitle || course.title}</div>
               <div className="rd-bar" role="img" aria-label={fmt(t.readiness.barAria, { level: c.level, projected: c.projected })}>
                 <span className="rd-expected" style={{ width: `${c.projected}%` }} />
                 <span className="rd-now" style={{ width: `${c.level}%` }} />
@@ -88,7 +93,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
         const course = getCourse(c.courseId);
         return (
           <section key={c.courseId} className="panel" data-course={c.courseId}>
-            <h2 className="section-heading">{course.shortTitle}</h2>
+            <h2 className="section-heading">{course.shortTitle || course.title}</h2>
             <div className="rd-list">
               {plan.chapters.filter((x) => x.courseId === c.courseId).map((x) => {
                 const l = levelLabel(x.mastery, t.mastery);

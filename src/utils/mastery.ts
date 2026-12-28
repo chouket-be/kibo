@@ -1,5 +1,6 @@
 import { TERM_CONFIG, type TermConfig } from '../term.config';
 import { Chapter, CourseId } from '../types/course';
+import { isSelfStudy } from './selfStudy';
 import { DayFeedback, DayPlan } from '../types/schedule';
 import type { ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
 
@@ -148,13 +149,14 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   }
 
   // Sessions marked as done, and the student's own rating
-  let sessions = 0;
+  const sessionDays: string[] = [];
   for (const [d, plan] of Object.entries(e.dayPlans))
-    if (plan.slots.some((s) => s.key === base && s.done)) { sessions++; days.add(d); }
-  let rating: number | undefined;
+    if (plan.slots.some((s) => s.key === base && s.done)) { sessionDays.push(d); days.add(d); }
+  const sessions = sessionDays.length;
+  let rating: number | undefined, ratedOn = '';
   for (const d of Object.keys(e.dayFeedbacks).sort()) {
     const l = e.dayFeedbacks[d].lessons[base];
-    if (l) { rating = l.score; days.add(d); }
+    if (l) { rating = l.score; ratedOn = d; days.add(d); }
   }
 
   const parts: [weight: number, total: number, score: number, touched: number, forgets: boolean][] = [
@@ -183,7 +185,14 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     const w = 0.5 - 0.3 * coverage;
     level = Math.min(knowledge, (1 - w) * knowledge + w * rating * keep);
   }
-  const checked = answered + seen + tried > 0;
+  // Nothing to answer in the chapter: the check-in gives the level, and each later session adds a little.
+  const own = isSelfStudy(ch);
+  if (own) {
+    const later = sessionDays.filter((d) => d > ratedOn).length;
+    level = rating === undefined ? Math.min(60, 40 * later) : Math.max(rating, Math.min(60, rating + 20 * later));
+    if (lastStudied) level *= retention(daysBetween(lastStudied, today), past.length);
+  }
+  const checked = answered + seen + tried > 0 || (own && rating !== undefined);
 
   const quizAccuracy = answered ? Math.round((100 * quiz) / answered) : undefined;
   return {
@@ -199,7 +208,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     failedExercises,
     openErrors,
     rating,
-    difficult: (answered >= 4 && quizAccuracy! < 60) || failedExercises >= 2 || recurring >= 2 || (rating !== undefined && rating < 50),
+    difficult: (answered >= 4 && quizAccuracy! < 60) || failedExercises >= 2 || recurring >= 2 || (rating !== undefined && rating < 50 && !(own && level >= 50)),
   };
 }
 

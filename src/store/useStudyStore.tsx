@@ -78,7 +78,7 @@ export interface StudyContextValue {
   setReading: (change: Partial<ReadingSettings>) => void;
   saveHighlight: (key: string, highlight: Highlight | null) => void;
   saveChapterNote: (chapterKey: string, text: string) => void;
-  freezeDay: (date: string, plan: DayPlan) => void;
+  freezeDay: (date: string, plan: DayPlan, over?: DayPlan) => void;
   setSessionsDone: (date: string, done: Record<string, boolean>) => void;
   pinSession: (date: string, slot: number, key: string | null) => void;
   replanDay: (date: string) => void;
@@ -252,8 +252,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Not a user action: `updatedAt` stays so opening a page never overrides newer cloud progress. */
-  const freezeDay = useCallback((date: string, plan: DayPlan) => {
-    setState((prev) => (prev.dayPlans[date]?.frozen ? prev : { ...prev, dayPlans: { ...prev.dayPlans, [date]: plan } }));
+  const freezeDay = useCallback((date: string, plan: DayPlan, over?: DayPlan) => {
+    setState((prev) => (prev.dayPlans[date]?.frozen && prev.dayPlans[date] !== over ? prev : { ...prev, dayPlans: { ...prev.dayPlans, [date]: plan } }));
   }, [setState]);
 
   const setSessionsDone = useCallback((date: string, done: Record<string, boolean>) => {

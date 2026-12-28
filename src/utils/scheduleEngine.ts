@@ -2,6 +2,7 @@ import { COURSES } from '../data';
 import { BusyEvent, PersonalScheduleConfig, SchedulePreset, TERM_CONFIG } from '../term.config';
 import { CourseId, CourseMeta } from '../types/course';
 import { DayMode, ScheduleBlock } from '../types/schedule';
+import { known } from './examTime';
 
 export const BLOCUS_START = TERM_CONFIG.period.start;
 export const BLOCUS_END = TERM_CONFIG.period.end;
@@ -51,9 +52,15 @@ export function isTbaExamDate(dateIso: string | undefined): boolean {
   return !trimmed || trimmed.toUpperCase() === 'TBA' || !/^\d{4}-\d{2}-\d{2}/.test(trimmed);
 }
 
+const EXAM_TEXT = {
+  en: { Written: 'Written', Oral: 'Oral', noTime: 'time to confirm' },
+  fr: { Written: 'Écrit', Oral: 'Oral', noTime: 'heure à confirmer' },
+} as const;
+
 export function buildExamDayMap(
   courses: CourseMeta[],
-  fallbackEndDate = TERM_CONFIG.period.end
+  fallbackEndDate = TERM_CONFIG.period.end,
+  lang: ScheduleLang = 'en'
 ): {
   examDates: Record<string, ExamDayConfig[]>;
   courseExamDate: Record<CourseId, string>;
@@ -70,9 +77,11 @@ export function buildExamDayMap(
     const { timeStart, timeEnd } = parseExamTimes(course);
     const format =
       course.exam.examDay?.formatSummary ??
-      (course.exam.conditions
-        ? `${course.exam.format} (${course.exam.durationLabel}) · ${course.exam.conditions}`
-        : `${course.exam.format} (${course.exam.durationLabel})`);
+      [
+        `${EXAM_TEXT[lang][course.exam.format]}${known(course.exam.durationLabel) && ` (${course.exam.durationLabel})`}`,
+        known(course.exam.conditions),
+        !course.exam.examDay && !/\d{1,2}:\d{2}/.test(course.exam.timeLabel) ? EXAM_TEXT[lang].noTime : '',
+      ].filter(Boolean).join(' · ');
 
     courseExamDate[course.id] = dateKey;
     const cfg: ExamDayConfig = {
@@ -240,7 +249,7 @@ const SE_TEXT = {
     oralExamTitle: (code: string) => `${code} Oral Exam`,
     examTitle: (code: string) => `${code} Exam`,
     resetBetweenExams: 'Reset between exams',
-    nextExamSub: (code: string, room: string) => `Next: ${code} in ${room}`,
+    nextExamSub: (code: string, room: string) => known(room) ? `Next: ${code} in ${room}` : `Next: ${code}`,
     postExamDecomp: 'Post-exam decompression & check-in',
     examsCompletedSub: (n: number) => `${n} exams completed today`,
     postExamBreakfast: 'Post-exam breakfast',
@@ -327,7 +336,7 @@ const SE_TEXT = {
     oralExamTitle: (code: string) => `Examen oral ${code}`,
     examTitle: (code: string) => `Examen ${code}`,
     resetBetweenExams: 'Pause entre deux examens',
-    nextExamSub: (code: string, room: string) => `Suivant\u00a0: ${code} (${room})`,
+    nextExamSub: (code: string, room: string) => known(room) ? `Suivant\u00a0: ${code} (${room})` : `Suivant\u00a0: ${code}`,
     postExamDecomp: 'Décompression et bilan post-examen',
     examsCompletedSub: (n: number) => `${n} examens passés aujourd’hui`,
     postExamBreakfast: 'Petit-déjeuner post-examen',
@@ -833,7 +842,7 @@ export function buildExamDayBlocks(
       kind: 'exam',
       courseId: cfg.courseId,
       title: cfg.isOral ? tx.oralExamTitle(cfg.courseCode) : tx.examTitle(cfg.courseCode),
-      subtitle: `${cfg.format} · ${cfg.room}`,
+      subtitle: [cfg.format, known(cfg.room)].filter(Boolean).join(' · '),
     };
   });
 

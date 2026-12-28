@@ -7,6 +7,9 @@ export type Route =
   | { name: 'errors' }
   | { name: 'import' }
   | { name: 'schedule'; date?: string }
+  | { name: 'session' }
+  | { name: 'course-new' }
+  | { name: 'course-edit'; courseId: CourseId }
   | { name: 'course'; courseId: CourseId }
   | { name: 'course-exam'; courseId: CourseId }
   | { name: 'course-flashcards'; courseId: CourseId }
@@ -24,6 +27,8 @@ export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
   if (parts[0] === 'review') return { name: 'review' };
   if (parts[0] === 'errors') return { name: 'errors' };
   if (parts[0] === 'import') return { name: 'import' };
+  if (parts[0] === 'session') return { name: 'session' };
+  if (parts[0] === 'add-course') return { name: 'course-new' };
   if (parts[0] === 'schedule') {
     const date = parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? parts[1] : undefined;
     return { name: 'schedule', date };
@@ -33,6 +38,7 @@ export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
   if (parts[0] === 'course' && parts[1] && allowed.has(parts[1])) {
     const courseId = parts[1] as CourseId;
     if (!parts[2]) return { name: 'course', courseId };
+    if (parts[2] === 'edit') return { name: 'course-edit', courseId };
     if (parts[2] === 'exam') return { name: 'course-exam', courseId };
     if (parts[2] === 'flashcards') return { name: 'course-flashcards', courseId };
     if (parts[2] === 'glossary') return { name: 'course-glossary', courseId };
@@ -56,6 +62,12 @@ export function routeToHash(route: Route): string {
       return '#/import';
     case 'schedule':
       return route.date ? `#/schedule/${route.date}` : '#/schedule';
+    case 'session':
+      return '#/session';
+    case 'course-new':
+      return '#/add-course';
+    case 'course-edit':
+      return `#/course/${route.courseId}/edit`;
     case 'course':
       return `#/course/${route.courseId}`;
     case 'course-exam':
