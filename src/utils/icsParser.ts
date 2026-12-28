@@ -248,6 +248,76 @@ function parseRuleDays(rrule: string, startIsoDay: number): number[] | null {
   return days.length ? Array.from(new Set(days)).sort((a, b) => a - b) : fallback;
 }
 
+/**
+ * Dates of a monthly or yearly rule from `startDate` to `lastDate`, both included; null for any
+ * other rule. Handles INTERVAL, COUNT, BYMONTH, BYMONTHDAY, BYDAY (`1MO`, `-1FR`) and BYSETPOS.
+ */
+function monthlyOrYearlyDates(rrule: string, startDate: string, lastDate: string): string[] | null {
+  const param = (name: string) => new RegExp(`(?:^|;)${name}=([^;]+)`, 'i').exec(rrule)?.[1].trim().toUpperCase() ?? '';
+  const freq = param('FREQ');
+  if (freq !== 'MONTHLY' && freq !== 'YEARLY') return null;
+  const yearly = freq === 'YEARLY';
+  const numbers = (name: string) => param(name).split(',').map(Number).filter((n) => Number.isInteger(n) && n !== 0);
+  const months = numbers('BYMONTH');
+  const monthDays = numbers('BYMONTHDAY');
+  const positions = numbers('BYSETPOS');
+  const weekdays = param('BYDAY').split(',').flatMap((token) => {
+    const m = /^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/.exec(token.trim());
+    return m ? [{ nth: Number(m[1] ?? 0), isoDay: BYDAY_TO_ISO[m[2]] }] : [];
+  });
+  const interval = parsePositiveIntRruleParam(rrule, 'INTERVAL') ?? 1;
+  const count = parsePositiveIntRruleParam(rrule, 'COUNT') ?? Infinity;
+  const [startYear, startMonth, startDay] = startDate.split('-').map(Number);
+
+  const datesInMonth = (year: number, month: number): string[] =>
+    Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() }, (_, i) => `${year}-${pad2(month)}-${pad2(i + 1)}`);
+
+  // Days of one span (a month, or a whole year) that the rule selects.
+  const select = (span: string[]): string[] =>
+    span.filter((date, i) => {
+      const day = Number(date.slice(8));
+      if (monthDays.length) {
+        const monthLength = datesInMonth(Number(date.slice(0, 4)), Number(date.slice(5, 7))).length;
+        if (!monthDays.some((n) => (n > 0 ? n : monthLength + 1 + n) === day)) return false;
+      }
+      if (weekdays.length) {
+        const isoDay = utcIsoWeekday(dateToUtcDay(date)!);
+        const fromStart = Math.floor(i / 7) + 1;
+        const fromEnd = -Math.floor((span.length - 1 - i) / 7) - 1;
+        return weekdays.some((w) => w.isoDay === isoDay && (w.nth === 0 || w.nth === fromStart || w.nth === fromEnd));
+      }
+      return monthDays.length > 0 || day === startDay;
+    });
+
+  const allMonths = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const dates: string[] = [];
+  for (let step = 0; ; step += interval) {
+    const monthIndex = startMonth - 1 + step;
+    const year = yearly ? startYear + step : startYear + Math.floor(monthIndex / 12);
+    const month = (monthIndex % 12) + 1;
+    // Years compared as numbers: as text, year 10000 would come before 2027.
+    if (year > Number(lastDate.slice(0, 4)) || `${year}-${yearly ? '01' : pad2(month)}-01` > lastDate) return dates;
+
+    let picked: string[];
+    if (!yearly) {
+      picked = months.length && !months.includes(month) ? [] : select(datesInMonth(year, month));
+    } else if (!months.length && weekdays.length && !monthDays.length) {
+      picked = select(allMonths.flatMap((m) => datesInMonth(year, m)));
+    } else {
+      const inMonths = months.length ? allMonths.filter((m) => months.includes(m)) : monthDays.length ? allMonths : [startMonth];
+      picked = inMonths.flatMap((m) => select(datesInMonth(year, m)));
+    }
+    if (positions.length) {
+      picked = picked.filter((_, i) => positions.includes(i + 1) || positions.includes(i - picked.length));
+    }
+    for (const date of picked) {
+      if (date < startDate) continue;
+      if (date > lastDate || dates.length >= count) return dates;
+      dates.push(date);
+    }
+  }
+}
+
 interface RawIcsEvent {
   uid: string;
   dtStartRaw: string;
@@ -260,6 +330,8 @@ interface RawIcsEvent {
   location: string;
   rrule: string;
   exdates: Set<string>;
+  /** Extra dates of the event (RDATE); an end only when the file gives one. */
+  rdates: { start: ParsedDateTime; endMs?: number }[];
   /** Date this event replaces in the series of the same UID (RECURRENCE-ID). */
   replacesDate: string | null;
   cancelled: boolean;
@@ -287,6 +359,7 @@ function readRawEvents(icsText: string): RawIcsEvent[] {
         location: '',
         rrule: '',
         exdates: new Set<string>(),
+        rdates: [],
         replacesDate: null,
         cancelled: false,
       };
@@ -344,6 +417,17 @@ function readRawEvents(icsText: string): RawIcsEvent[] {
       case 'RECURRENCE-ID':
         ev.replacesDate = parseIcsDateOrDateTime(value, extractTzid(keyParts));
         break;
+      case 'RDATE':
+        for (const token of value.split(',')) {
+          const tzid = extractTzid(keyParts);
+          const [from, to] = token.split('/');
+          const start = parseIcsDateTime(from, tzid);
+          if (!start) continue;
+          const durationMs = to ? parseIcsDurationMs(to) : null;
+          const endMs = durationMs !== null ? start.ms + durationMs : to ? parseIcsDateTime(to, tzid)?.ms : undefined;
+          ev.rdates.push({ start, endMs });
+        }
+        break;
       case 'EXDATE':
         for (const token of value.split(',')) {
           const date = parseIcsDateOrDateTime(token, extractTzid(keyParts));
@@ -357,7 +441,7 @@ function readRawEvents(icsText: string): RawIcsEvent[] {
 
 /**
  * Pure TypeScript RFC 5545 (.ics / iCalendar) timetable parser (zero dependencies).
- * Extracts weekly and daily recurring events and dated one-off events as `BusyEvent[]`.
+ * Extracts recurring events (daily to yearly, or a list of dates) and one-off events as `BusyEvent[]`.
  * Leaves out cancelled events; a moved occurrence replaces its original date.
  * Automatically skips all-day events and classifies remote/online events vs campus lectures.
  */
@@ -371,7 +455,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
   for (const moved of rawEvents) {
     if (!moved.replacesDate || !moved.uid) continue;
     for (const series of rawEvents) {
-      if (series.uid === moved.uid && series.rrule && !series.replacesDate) series.exdates.add(moved.replacesDate);
+      if (series.uid === moved.uid && !series.replacesDate) series.exdates.add(moved.replacesDate);
     }
   }
 
@@ -383,7 +467,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
   };
 
   const addEvent = (raw: RawIcsEvent) => {
-    const { dtStartRaw, dtStartTzid, startIsDateOnly, dtEndRaw, dtEndTzid, durationRaw, summary, location, rrule, exdates } = raw;
+    const { dtStartRaw, dtStartTzid, startIsDateOnly, dtEndRaw, dtEndTzid, durationRaw, summary, location, rrule, exdates, rdates } = raw;
     if (!dtStartRaw || raw.cancelled) return;
     if (startIsDateOnly || !dtStartRaw.includes('T')) {
       skippedAllDay++;
@@ -414,13 +498,28 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         : undefined;
     const campusField = campusLabel ? { campus: campusLabel } : {};
 
+    const pushOn = (day: number | string, from = start.time, to = endTime) => {
+      if (typeof day === 'string') {
+        if (options.periodStart && day < options.periodStart) return;
+        if (options.periodEnd && day > options.periodEnd) return;
+        if (exdates.has(day)) return;
+      }
+      pushEvent({ day, start: from, end: to, title: cleanTitle, location: locKind, ...campusField });
+    };
+
+    for (const extra of rdates) {
+      const extraEnd = formatDateTime(new Date(extra.endMs ?? extra.start.ms + (end.ms - start.ms)));
+      const extraEndTime = extraEnd.date > extra.start.date ? '23:59' : extraEnd.time;
+      if (extraEnd.ms > extra.start.ms && extraEndTime > extra.start.time) pushOn(extra.start.date, extra.start.time, extraEndTime);
+    }
+
     const ruleDays = rrule ? parseRuleDays(rrule, start.isoWeekday) : null;
     if (ruleDays) {
       const isDaily = /(?:^|;)FREQ=DAILY(?:;|$)/i.test(rrule);
       const untilDate = parseRruleUntil(rrule);
       const interval = parsePositiveIntRruleParam(rrule, 'INTERVAL') ?? 1;
       const count = parsePositiveIntRruleParam(rrule, 'COUNT');
-      if (isDaily || untilDate || exdates.size > 0 || interval > 1 || count !== null) {
+      if (isDaily || untilDate || exdates.size > 0 || rdates.length > 0 || interval > 1 || count !== null) {
         const iterStart =
           count === null && options.periodStart && options.periodStart > start.date
             ? options.periodStart
@@ -449,19 +548,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
             const step = isDaily && startDay ? Math.round((cursor.getTime() - startDay.getTime()) / 86_400_000) : weekIndex;
             if (step >= 0 && step % interval === 0 && daySet.has(utcIsoWeekday(cursor))) {
               generated++;
-              const inPeriod =
-                (!options.periodStart || curDate >= options.periodStart) &&
-                (!options.periodEnd || curDate <= options.periodEnd);
-              if (inPeriod && !exdates.has(curDate)) {
-                pushEvent({
-                  day: curDate,
-                  start: start.time,
-                  end: endTime,
-                  title: cleanTitle,
-                  location: locKind,
-                  ...campusField,
-                });
-              }
+              pushOn(curDate);
               if (count !== null && generated >= count) break;
             }
             cursor.setUTCDate(cursor.getUTCDate() + 1);
@@ -470,31 +557,17 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         return;
       }
 
-      for (const isoDay of ruleDays) {
-        pushEvent({
-          day: isoDay,
-          start: start.time,
-          end: endTime,
-          title: cleanTitle,
-          location: locKind,
-          ...campusField,
-        });
-      }
+      for (const isoDay of ruleDays) pushOn(isoDay);
       return;
     }
 
-    // One-off dated event: skip entries clearly outside configured study period if given.
-    if (options.periodStart && start.date < options.periodStart) return;
-    if (options.periodEnd && start.date > options.periodEnd) return;
-
-    pushEvent({
-      day: start.date,
-      start: start.time,
-      end: endTime,
-      title: cleanTitle,
-      location: locKind,
-      ...campusField,
-    });
+    const until = rrule ? parseRruleUntil(rrule) : null;
+    const lastDate = [until, options.periodEnd].reduce<string>(
+      (a, b) => (b && b < a ? b : a),
+      until || options.periodEnd ? '9999-12-31' : addDaysIso(start.date, 3650)
+    );
+    const dates = rrule ? monthlyOrYearlyDates(rrule, start.date, lastDate) : null;
+    for (const date of dates ?? [start.date]) pushOn(date);
   };
 
   rawEvents.forEach(addEvent);

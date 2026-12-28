@@ -309,6 +309,40 @@ test('ics: a reminder never changes the title or the length of its class', () =>
   assert.deepEqual(slots(icsOf([...alarm, ...timed])), ['2027-01-04 09:00-11:00 Algo']);
 });
 
+test('ics: monthly and yearly rules keep every date', () => {
+  const days = (start: string, rule: string, ...more: string[]) =>
+    parseIcsToBusyEvents(icsOf([`DTSTART:${start}T090000`, 'DURATION:PT1H', `RRULE:${rule}`, 'SUMMARY:Meeting', ...more]), {
+      periodStart: '2027-01-01',
+      periodEnd: '2027-05-31',
+    }).events.map((e) => e.day);
+  assert.deepEqual(days('20270104', 'FREQ=MONTHLY;BYDAY=1MO;COUNT=3'), ['2027-01-04', '2027-02-01', '2027-03-01']);
+  assert.deepEqual(days('20270129', 'FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20270331'), ['2027-01-29', '2027-02-26', '2027-03-26']);
+  assert.deepEqual(days('20270105', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=1;COUNT=2'), ['2027-01-05', '2027-02-02']);
+  assert.deepEqual(days('20270131', 'FREQ=MONTHLY'), ['2027-01-31', '2027-03-31', '2027-05-31']);
+  assert.deepEqual(days('20270131', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=2'), ['2027-01-31', '2027-02-28']);
+  assert.deepEqual(days('20261115', 'FREQ=MONTHLY;INTERVAL=2;COUNT=3'), ['2027-01-15', '2027-03-15']);
+  assert.deepEqual(days('20270104', 'FREQ=MONTHLY;BYDAY=1MO;COUNT=3', 'EXDATE:20270201T090000'), ['2027-01-04', '2027-03-01']);
+  assert.deepEqual(days('20200310', 'FREQ=YEARLY'), ['2027-03-10']);
+  assert.deepEqual(days('20270310', 'FREQ=YEARLY;INTERVAL=1000000'), ['2027-03-10']);
+  assert.equal(parseIcsToBusyEvents(icsOf(['DTSTART:20270310T090000', 'DURATION:PT1H', 'RRULE:FREQ=YEARLY;UNTIL=99991231'])).events.length, 7973);
+  assert.deepEqual(days('20260202', 'FREQ=YEARLY;BYMONTH=2,4;BYDAY=1MO'), ['2027-02-01', '2027-04-05']);
+});
+
+test('ics: a list of dates keeps every date, with its own time, except the moved or cancelled ones', () => {
+  const listed = [...MONDAY_CLASS, 'RDATE:20270106T140000,20270112T090000', 'RDATE;VALUE=PERIOD:20270120T100000/PT1H,20270121T100000/20270121T103000', 'RDATE:20270301T090000'];
+  assert.deepEqual(slots(icsOf(listed)), [
+    '2027-01-04 09:00-11:00 Algo',
+    '2027-01-06 14:00-16:00 Algo',
+    '2027-01-12 09:00-11:00 Algo',
+    '2027-01-20 10:00-11:00 Algo',
+    '2027-01-21 10:00-10:30 Algo',
+  ]);
+  const cancelled = (day: string, time: string) => ['UID:algo', `RECURRENCE-ID:${day}T${time}`, `DTSTART:${day}T${time}`, 'DURATION:PT2H', 'STATUS:CANCELLED'];
+  assert.deepEqual(slots(icsOf([...MONDAY_CLASS, 'RDATE:20270106T140000,20270112T090000'], cancelled('20270104', '090000'), cancelled('20270106', '140000'))), [
+    '2027-01-12 09:00-11:00 Algo',
+  ]);
+});
+
 const workspace = (courses: unknown[], storageKey = 'kibo:mine:v1') =>
   JSON.stringify({ kind: 'term-bundle', term: { sessionTitle: 'My session', storageKey, period: { start: '2027-02-01', end: '2027-02-20', label: 'Plan' } }, courses });
 
