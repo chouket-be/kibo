@@ -55,6 +55,8 @@ export interface DayFeedback {
   date: string; // "YYYY-MM-DD"
   dayFeeling: number; // 0..100
   lessons: Record<string, LessonFeedback>;
+  /** Off-plan activity explicitly deselected in the check-in. */
+  excluded?: string[];
   note: string;
   savedAt: number;
 }

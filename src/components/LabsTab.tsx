@@ -8,7 +8,7 @@ interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string 
 
 const SAFE_ID_RE = /^[\w-]+$/;
 
-function useText(url: string | null): string | null | undefined {
+export function useText(url: string | null): string | null | undefined {
   const [state, setState] = useState<{ url: string | null; text?: string | null }>({ url: null });
   useEffect(() => {
     if (!url) return;
@@ -58,6 +58,27 @@ function LabView({ lab }: { lab: Lab }) {
     }
   }, [raw]);
   const hasColab = Boolean(lab.colab && SAFE_ID_RE.test(lab.colab));
+  const [download, setDownload] = useState<'idle' | 'pending' | 'failed'>('idle');
+  const downloadNotebook = async () => {
+    setDownload('pending');
+    try {
+      // Chrome can bypass the service worker for a direct download link.
+      const response = await fetch(`labs/${lab.id}.ipynb`);
+      if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
+        setDownload('failed');
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${lab.id}.ipynb`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownload('idle');
+    } catch {
+      setDownload('failed');
+    }
+  };
 
   return (
     <div>
@@ -66,8 +87,11 @@ function LabView({ lab }: { lab: Lab }) {
         <p>{lab.goal}</p>
         <div className="sim-row">
           {hasSafeId && (
-            <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> {t.labs.downloadNotebook}</a>
+            <button type="button" className="btn btn-sm" disabled={download === 'pending'} onClick={downloadNotebook}>
+              <Download size={14} /> {t.labs.downloadNotebook}
+            </button>
           )}
+          {download === 'failed' && <span role="alert">{t.labs.downloadError}</span>}
           {hasColab && (
             <a
               className="btn btn-secondary btn-sm"

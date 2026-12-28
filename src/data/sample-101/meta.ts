@@ -1,10 +1,12 @@
 import { CourseMeta } from '../../types/course';
 import { ch00 } from './chapters/ch00';
+import { ch01 } from './chapters/ch01';
+import { ch02 } from './chapters/ch02';
 
 export const sample101Meta: CourseMeta = {
   id: 'sample-101',
   code: 'SAMPLE101',
-  title: 'Introduction to Effective Studying',
+  title: 'Learning by Experiment: Memory, Networks & Algorithms',
   shortTitle: 'Sample Course',
   professor: 'Prof. Ada Lovelace',
   colorVar: 'var(--course-2241)',
@@ -20,24 +22,30 @@ export const sample101Meta: CourseMeta = {
     weightSummary: '100% written exam',
   },
   professorAdviceMarkdown: `
-- Replace this course folder with your own lecture notes, TDs, and exam tips.
-- Keep existing chapter and item IDs stable once students start recording progress.
+Predict before running each experiment. In the exam, show your intermediate steps and justify why the result follows. Practise once without notes, then use the worked solutions to find the first step where you went wrong.
 `.trim(),
   plannedChapters: [
     {
       id: 'ch00',
       num: 0,
-      title: 'Spaced Repetition & Active Recall',
+      title: ch00.title,
       sourceLabel: 'Lecture 0',
-      description: 'Sample authored chapter demonstrating sections, LaTeX, flashcards, quiz, and exercises.',
+      description: ch00.summary,
     },
     {
       id: 'ch01',
       num: 1,
-      title: 'Queued Chapter Example',
+      title: ch01.title,
       sourceLabel: 'Lecture 1',
-      description: 'Shows how upcoming chapters appear as queued before being authored mid-term.',
+      description: ch01.summary,
+    },
+    {
+      id: 'ch02',
+      num: 2,
+      title: ch02.title,
+      sourceLabel: 'Lecture 2',
+      description: ch02.summary,
     },
   ],
-  chapters: [ch00],
+  chapters: [ch00, ch01, ch02],
 };

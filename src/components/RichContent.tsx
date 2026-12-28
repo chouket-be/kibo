@@ -195,7 +195,7 @@ export function RichContent({ markdown, className, figures, simHref }: RichConte
   const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref), [markdown, figures, simHref]);
   return (
     <div
-      className={className ? `rich-content ${className}` : 'rich-content'}
+      className={`rich-content kibo-lesson${className ? ` ${className}` : ''}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

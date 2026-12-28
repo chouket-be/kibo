@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import type { ProfSim } from '../data/labs';
 import { useI18n } from '../i18n';
+import { useText } from './LabsTab';
 
 const SAFE_ID_RE = /^[\w-]+$/;
 
-/** Optional external HTML simulators served from public/cnp3 and shown in a sandboxed iframe. */
-export function ProfSims({ sims }: { sims: [string, string][] }) {
+/** HTML simulators served from public/cnp3 and shown in a sandboxed iframe. */
+export function ProfSims({ sims }: { sims: ProfSim[] }) {
   const { t } = useI18n();
   const safeSims = sims.filter(([k]) => SAFE_ID_RE.test(k));
   const [id, setId] = useState(safeSims[0]?.[0] ?? '');
   const [height, setHeight] = useState(900);
   const frame = useRef<HTMLIFrameElement>(null);
   const activeId = safeSims.some(([k]) => k === id) ? id : safeSims[0]?.[0] ?? '';
+  const active = safeSims.find(([k]) => k === activeId);
+  // A sandboxed frame has an opaque origin that the service worker does not control, so the parent
+  // fetches bundled self-contained pages (cached offline) and hands them over as srcDoc.
+  const html = useText(active?.[2] === 'self-contained' ? `cnp3/${activeId}.html` : null);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -31,8 +37,7 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
     <div className="sim-panel">
       <div className="sim-head">
         <div>
-          <h3 className="serif">{t.profSims.title}</h3>
-          <p className="muted">{t.profSims.subtitlePrefix} <code>public/cnp3/</code>.</p>
+          <h3 className="serif">{active?.[1]}</h3>
         </div>
         <a className="btn btn-secondary btn-sm" href={`cnp3/${activeId}.html`} target="_blank" rel="noopener noreferrer">
           <ExternalLink size={14} /> {t.profSims.fullPage}
@@ -52,8 +57,9 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
         ref={frame}
         className="prof-frame"
         sandbox="allow-scripts"
-        title={safeSims.find((s) => s[0] === activeId)?.[1]}
-        src={`cnp3/${activeId}.html`}
+        title={active?.[1]}
+        src={html === null ? `cnp3/${activeId}.html` : undefined}
+        srcDoc={html === null ? undefined : (html ?? '')}
         style={{ height }}
       />
     </div>

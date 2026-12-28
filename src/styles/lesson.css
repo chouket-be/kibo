@@ -1,0 +1,7 @@
+/* Course material stays readable in the document and in print. */
+.kibo-lesson { font-family: var(--cq-font-body); line-height: 1.65; overflow-wrap: anywhere; }
+.kibo-lesson figure { margin: 1.5em 0; break-inside: avoid; }
+.kibo-lesson :is(img, svg), .kibo-illustration { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.kibo-lesson figcaption { margin-top: .65em; font-size: .925em; text-align: center; }
+.kibo-lesson .katex-display { overflow-x: auto; overflow-y: hidden; padding-block: .4em; }
+.kibo-bookmark { background: var(--cq-brand-copper); clip-path: polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); }

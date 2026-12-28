@@ -65,7 +65,11 @@ export function useStepper(length: number, key: string, ms = 500) {
   const [pos, setPos] = useState({ key, i: 0 });
   const [auto, setAuto] = useState(false);
   const i = pos.key === key ? Math.min(pos.i, Math.max(0, length - 1)) : 0;
-  const set = (v: number) => setPos({ key, i: Math.max(0, Math.min(length - 1, v)) });
+  const set = (v: number) => {
+    setAuto(false);
+    setPos({ key, i: Math.max(0, Math.min(length - 1, v)) });
+  };
+  if (pos.key !== key) set(0);
   const end = i >= length - 1;
   useEffect(() => {
     if (!auto) return;

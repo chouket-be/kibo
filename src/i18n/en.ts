@@ -43,6 +43,7 @@ export const en = {
     },
   },
   mastery: {
+    unchecked: 'Not checked',
     notStarted: 'Not started',
     weak: 'Weak',
     fragile: 'Fragile',
@@ -50,10 +51,8 @@ export const en = {
     solid: 'Solid',
   },
   themes: {
-    light: 'Chouket',
-    dark: 'Night',
-    sepia: 'Sepia',
-    nordic: 'Nordic',
+    light: 'Light',
+    dark: 'Dark',
     system: 'Auto',
   },
   app: {
@@ -189,6 +188,7 @@ export const en = {
     plotCode: 'Code of the plot',
     toComplete: 'To complete',
     downloadNotebook: 'Download the notebook',
+    downloadError: 'The notebook file is unavailable. Reconnect and try again.',
     profOriginal: 'Professor’s original',
     whatToRemember: 'What to remember',
     loading: 'Loading the notebook…',
@@ -196,8 +196,6 @@ export const en = {
     groupAria: 'Notebooks of this chapter',
   },
   profSims: {
-    title: 'External simulators',
-    subtitlePrefix: 'Embedded interactive simulators served from',
     fullPage: 'Full page',
     groupAria: 'Simulators',
   },
@@ -218,7 +216,6 @@ export const en = {
     officialSheet: 'Official sheet',
     dayCheckin: 'Day Check-in',
     loggedPct: 'Logged {pct}%',
-    pendingCheckin: 'Pending 21:40',
     examScheduleAria: 'Exam schedule',
     continueStudying: 'Continue studying',
     startFirstExam: 'Start with the first exam',
@@ -242,14 +239,15 @@ export const en = {
     quizExStats: '{qc}/{qt} quiz · {ed}/{et} ex',
   },
   course: {
+    examDetails: 'Exam details',
     examDate: 'Exam date',
     slotRoom: 'Slot & room',
     formatConditions: 'Format & conditions',
     weighting: 'Weighting',
     coveragePrefix: 'Syllabus coverage:',
     coverageMiddle: 'of {total} chapters authored',
-    masteryMeta: '{pct}% mastery on authored chapters · {due} cards due',
-    segmentsAria: 'Chapter mastery segments',
+    masteryMeta: '{pct}% complete · {due} cards due',
+    segmentsAria: 'Chapter progress',
     mockExam: 'Mock exam',
     courseFlashcards: 'Course flashcards ({n})',
     courseGlossary: 'Course glossary',
@@ -265,6 +263,18 @@ export const en = {
     externalSimNote: 'External simulator for {code}',
   },
   chapter: {
+    originalDocuments: 'Original documents',
+    revisionSheet: 'Revision sheet',
+    localPdf: 'Attach a PDF for this chapter visit only. Nothing is uploaded.',
+    attachPdf: 'Choose a PDF',
+    removePdf: 'Remove PDF',
+    continuous: 'Continuous reading',
+    stepped: 'Section by section',
+    sectionsRead: '{read} / {total} sections read',
+    inChapter: 'In this chapter',
+    checkUnderstanding: 'Check my understanding',
+    nextPractice: 'Keep practising',
+    revisit: 'Review the explanation',
     tabStudy: 'Study',
     tabFlashcards: 'Flashcards',
     tabQuiz: 'Quiz',
@@ -274,12 +284,11 @@ export const en = {
     tabGlossary: 'Glossary',
     tabNotes: 'My notes',
     minRead: '~{n} min read',
-    masteredPct: '{pct}% mastered',
+    progressPct: '{pct}% complete',
     chapterSectionsAria: 'Chapter sections',
     profSimsBtn: 'Professor’s simulators ({n})',
     sectionsAria: 'Sections',
     sectionOf: 'Section {cur} / {total}',
-    sectionLabel: 'Section {num}: {title}',
     read: 'Read',
     keyTakeaways: 'Key takeaways',
     markUnread: 'Mark as unread',
@@ -290,8 +299,6 @@ export const en = {
     readNextSection: 'Read, next section',
     backToSyllabus: 'Back to syllabus',
     onThisPage: 'On this page',
-    sectionsTitle: 'Sections',
-    quickCheck: 'Quick check',
     filterAll: 'All ({n})',
     filterMissed: 'Missed',
     filterUnanswered: 'Unanswered',
@@ -339,7 +346,7 @@ export const en = {
     removeAria: 'Remove this highlight',
   },
   review: {
-    globalTitle: 'Daily Spaced-Repetition Review',
+    globalTitle: 'To review',
     globalLeadPrefix: 'Cross-course SM-2 flashcard queue. Use',
     globalLeadMid: 'to reveal and keys',
     globalLeadSuffix: 'to rate recall.',
@@ -410,7 +417,9 @@ export const en = {
     toRedo: '{n} to redo',
     failedEx: '{n} failed ex.',
     ratedPct: 'rated {pct}%',
-    explanation: 'The level uses your quiz answers, flashcards, exercises, reading and check-ins. It goes down when you do not review a chapter.',
+    checkFirst: 'Studied but not checked: {n}. Try the quiz or an exercise to see where you stand.',
+    recurring: 'Recurring difficulties: {n}',
+    explanation: 'Your level reflects quiz answers, flashcards and exercises. It falls without review. Reading, completed sessions and check-ins guide the plan but never raise your level.',
   },
   schedule: {
     purposeLearn: 'Deep study',
@@ -471,7 +480,6 @@ export const en = {
     checkinTitle: 'End-of-day check-in',
     checkinFuture: 'This day can still change with your results. You can check in when it starts.',
     checkinAria: 'End-of-day feedback',
-    checkinTime: 'End-of-day check-in (21:40)',
     logged: 'Logged',
     howDidDateGo: 'How did {date} go?',
     overallFeeling: 'Overall day feeling',
@@ -479,10 +487,13 @@ export const en = {
     presetOkay: 'Okay',
     presetGood: 'Good',
     presetGreat: 'Great',
-    feelingLow: 'Tomorrow enters recovery pacing: evening block shifts to light recall.',
+    feelingLow: 'Low energy: the planner will favor light recall for evening study.',
     feelingMid: 'Two days under 60% in a row trigger recovery pacing.',
-    feelingHigh: 'Standard energy — tomorrow keeps the full 5-block rhythm.',
+    feelingHigh: 'Your energy level allows the usual study pace.',
     whatDidYouStudy: 'What did you study?',
+    offPlan: 'Off schedule',
+    unrated: 'Not rated',
+    confirmScore: 'Confirm {pct}%',
     studied: 'Studied',
     notStudied: 'Not studied',
     understandingAria: 'Understanding for {title}',
@@ -492,7 +503,7 @@ export const en = {
     updateCheckin: 'Update check-in',
     saveCheckin: 'Save check-in',
     trendsTitle: 'Energy & Understanding Trend',
-    trendsSub: 'Tracked from your daily 21:40 check-ins.',
+    trendsSub: 'Based on your daily check-ins.',
     trendsDayFeeling: 'Day feeling %',
     trendsAvgLesson: 'Avg lesson %',
     trendsEmptyPrefix: 'No check-ins logged yet. Save your first end-of-day feedback in the',
@@ -627,12 +638,15 @@ Already authored chapter IDs (DO NOT overwrite unless asked): {existingIds}
 Target chapter: id="{targetId}", num={targetNum}, title="{targetTitle}"
 
 QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
+The course must stand alone. Never direct students back to slides: include statements, LaTeX formulas and solutions, and recreate useful figures with captions, axes, units and explanations. Keep references in "sources".
+Write the full syllabus as progressive teaching sections, not a digest. Explain each idea, work through examples and summarize key points. If an original document has a stable HTTPS URL provided by the student, use "[Title and pages](URL)" in "sources". Never invent links or include credentials or temporary access links.
 1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
 2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
 3. QUANTITY TARGETS (scale to source density):
    - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
    - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
 4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
+5. Link sections to this chapter’s questionIds and exerciseIds. Only use installed simulator IDs, listed in simulatorIds on both the chapter and the relevant section. Include a worked alternative for print. Never embed executable code.
 
 Output ONLY valid JSON matching this schema:
 
@@ -652,7 +666,9 @@ Output ONLY valid JSON matching this schema:
         "id": "{targetId}-s1",
         "title": "Section Title",
         "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::algo / :::example / :::intuition / :::warn / :::exam / :::code / :::note / :::tip callout blocks.",
-        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"]
+        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"],
+        "questionIds": ["{targetId}-q1", "{targetId}-q2"],
+        "exerciseIds": ["{targetId}-ex1"]
       }
     ],
     "glossary": [{ "id": "{targetId}-g1", "term": "Term", "def": "Precise definition." }],

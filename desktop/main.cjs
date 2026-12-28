@@ -711,7 +711,7 @@ export const ALL_CHAPTERS: Chapter[] = COURSES.flatMap((c) => c.chapters);
 `;
 }
 
-const VALID_WIZARD_THEMES = new Set(['light', 'dark', 'sepia', 'nordic']);
+const VALID_WIZARD_THEMES = new Set(['light', 'dark']);
 
 function validateAndNormalizeConfig(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid configuration payload.');

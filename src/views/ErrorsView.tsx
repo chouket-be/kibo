@@ -6,6 +6,7 @@ import { exerciseKey, quizKey, StudyPersistedState, useStudyStore } from '../sto
 import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
 import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
+import { sectionForQuestion } from '../utils/sectionQuestions';
 import { QuizCard } from './ChapterView';
 
 const PAGE = 10;
@@ -85,7 +86,10 @@ export function ErrorsView() {
         <div className="quiz-list">
           {list.map((x, i) => (
             <div key={`${round}-${x.key}`} data-course={x.chapter.courseId}>
-              <a className="err-source mono" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'study' })}>
+              <a className="err-source mono" href={routeToHash({
+                name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'study',
+                section: sectionForQuestion(x.chapter, x.question),
+              })}>
                 {code(x.chapter)} · {x.chapter.title}
               </a>
               <QuizCard question={x.question} index={i + 1} onGrade={(ok) => recordQuizAnswer(x.chapter.courseId, x.chapter.id, x.question.id, ok)} />

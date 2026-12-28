@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
-import { dateOf, nextQuizResult } from '../utils/mastery';
+import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
 import { computeNextSm2 } from '../utils/sm2';
 import { useCourseCatalog } from './courseStore';
 import { stampChanges } from './merge';
@@ -72,7 +72,7 @@ export interface StudyContextValue {
   setFocusMode: (value: boolean) => void;
   toggleReadingFont: () => void;
   toggleSectionRead: (courseId: CourseId, chapterId: string, sectionId: string) => void;
-  recordQuizAnswer: (courseId: CourseId, chapterId: string, questionId: string, correct: boolean) => void;
+  recordQuizAnswer: (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => void;
   gradeExercise: (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null) => void;
   setReading: (change: Partial<ReadingSettings>) => void;
   saveHighlight: (key: string, highlight: Highlight | null) => void;
@@ -136,7 +136,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       root.removeAttribute('data-cq-theme');
     } else {
       root.setAttribute('data-theme', state.theme);
-      root.setAttribute('data-cq-theme', state.theme === 'dark' || state.theme === 'nordic' ? 'dark' : 'light');
+      root.setAttribute('data-cq-theme', state.theme === 'dark' ? 'dark' : 'light');
     }
   }, [state.theme]);
 
@@ -157,7 +157,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const cycleTheme = useCallback(() => {
     setState((prev) => {
-      const order: ThemeMode[] = ['light', 'dark', 'sepia', 'nordic', 'system'];
+      const order: ThemeMode[] = ['light', 'dark', 'system'];
       const next = order[(order.indexOf(prev.theme) + 1) % order.length];
       return { ...prev, theme: next };
     });
@@ -210,14 +210,20 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   }, [setState]);
 
   const recordQuizAnswer = useCallback(
-    (courseId: CourseId, chapterId: string, questionId: string, correct: boolean) => {
+    (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => {
       const key = quizKey(courseId, chapterId, questionId);
-      setState((prev) => ({
-        ...prev,
-        updatedAt: Date.now(),
-        quizResults: { ...prev.quizResults, [key]: nextQuizResult(prev.quizResults[key], correct, Date.now()) },
-        activity: withActivity(prev, `${courseId}:${chapterId}`, 1),
-      }));
+      const now = Date.now();
+      setState((prev) => {
+        const previous = prev.quizResults[key];
+        const result = nextQuizResult(previous, correct, attempt ?? now);
+        if (result === previous) return prev;
+        return {
+          ...prev,
+          updatedAt: now,
+          quizResults: { ...prev.quizResults, [key]: result },
+          activity: attempt && previous?.lastAnswered === attempt.at ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 1),
+        };
+      });
     },
     [setState]
   );
@@ -307,7 +313,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         prev.lastVisited &&
         prev.lastVisited.courseId === info.courseId &&
         prev.lastVisited.chapterId === info.chapterId &&
-        prev.lastVisited.tab === info.tab
+        prev.lastVisited.tab === info.tab &&
+        prev.lastVisited.section === info.section
       ) {
         return prev;
       }

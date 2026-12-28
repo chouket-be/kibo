@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { isValidStatePayload, onRequestGet, onRequestPut, parseSyncKey } from '../functions/api/sync';
 import { mergeStates, stampChanges } from '../src/store/merge';
+import { withDefaults } from '../src/store/state';
 import type { StudyPersistedState } from '../src/store/useStudyStore';
 
 let n = 0;
@@ -29,6 +30,15 @@ const run = (name: string, f: () => void | Promise<void>) => {
   tasks.push(test(name, f));
 };
 
+run('resuming a section preserves legacy progress and never marks it read', () => {
+  const visit = { courseId: 'math', chapterId: 'limits', tab: 'study', label: 'Limits', timestamp: 1 };
+  const old = withDefaults({ lastVisited: visit, readSections: { 'math:limits:first': true } });
+  const latest = withDefaults({ ...old, lastVisited: { ...visit, section: 'second', timestamp: 2 } });
+  const merged = both(old, latest);
+  assert.equal(merged.lastVisited?.section, 'second');
+  assert.deepEqual(merged.readSections, { 'math:limits:first': true });
+  assert.equal(isValidStatePayload(merged), true);
+});
 run('work done on two devices is kept', () => {
   const start = quiz(empty, 1000, 'q0', true);
   const m = both(quiz(start, 5000, 'laptop', true), act(quiz(start, 4000, 'phone', false), 4500, { readSections: { s1: true } }));

@@ -1,11 +1,39 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'kibo-offline',
+      apply: 'build',
+      generateBundle(_, bundle) {
+        const files = Object.keys(bundle).filter(file => file.startsWith('assets/'));
+        const { publicDir } = this.environment.config;
+        for (const entry of readdirSync(publicDir, { recursive: true, withFileTypes: true })) {
+          if (!entry.isFile()) continue;
+          const path = relative(publicDir, join(entry.parentPath, entry.name)).split(sep);
+          if (path.some(part => part.startsWith('.'))) continue;
+          if (['cnp3', 'labs', 'figures'].includes(path[0]) || /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(entry.name)) {
+            files.push(path.map(encodeURIComponent).join('/'));
+          }
+        }
+        const worker = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: `self.KIBO_FILES = ${JSON.stringify(files)};\n${worker}`,
+        });
+      },
+    },
+  ],
   build: {
     outDir: 'dist',
+    // Keep even small KaTeX fonts on the same origin allowed by the production CSP.
+    assetsInlineLimit: (path) => /\.(woff2?|ttf)$/i.test(path) ? false : undefined,
     emptyOutDir: true,
     rollupOptions: {
       output: {

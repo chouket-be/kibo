@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 185" role="img">
+  <title>Normal distribution</title>
+  <desc>The central shaded region extends one standard deviation either side of the mean and contains about 68 percent of the probability.</desc>
+  <rect width="480" height="185" rx="16" fill="#FFFCF6"/>
+  <path fill="#B4D1CD" d="M180 156V76.54C200 49.84 220 25 240 25S280 49.84 300 76.54V156Z"/>
+  <path fill="none" stroke="#175A63" stroke-width="3" d="M20 155.84C69 155.8 89 153 120 138.27S160 103 180 76.54S220 25 240 25S280 50.04 300 76.54S340 129.41 360 138.27S411 155.8 460 155.84"/>
+  <path stroke="#175A63" stroke-width="1.5" d="M20 156H460M120 156v6m60-6v6m60-6v6m60-6v6m60-6v6"/>
+  <path stroke="#B25841" stroke-width="2" stroke-dasharray="5 4" d="M180 77V156M240 25V156M300 77V156"/>
+</svg>

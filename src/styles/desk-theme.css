@@ -1,0 +1,691 @@
+/* ==========================================================================
+   Kibo — Piste 2: ADN Desk (Pure Chouket Identity)
+   Applies Desk's real architectural grammar onto Kibo's existing views:
+   - Dark petrol sidebar (data-cq-theme="dark") in BOTH light & dark modes
+   - Borderless tonal surfaces (canvas -> surface -> well) with inset hairlines
+   - Fraunces Regular (400) display scale + DM Sans controls + DM Mono numbers
+   - Desk .visit selected teal card & .ledger unified course list
+   - 12px controls, 18px cards, 28px mobile drawer, 44px touch targets
+   ========================================================================== */
+
+.chapter-header { position: relative; padding-right: 36px; }
+.chapter-header .kibo-bookmark { position: absolute; right: 0; top: -36px; width: 24px; height: 60px; }
+.study-section-head h2 { font: 400 1.8rem/1.2 var(--cq-font-display); }
+.study-section .keypoints-box {
+  border: none;
+  border-left: 3px solid var(--cq-brand-copper);
+  border-radius: 0;
+  background: transparent;
+}
+.study-section .keypoints-box summary { font-size: 1rem; }
+.study-section .keypoints-box ul { padding-bottom: 6px; }
+.chapter-tab { padding-inline: 10px; min-height: 44px; }
+.chapter-tab.active { border-radius: var(--cq-radius-soft) var(--cq-radius-soft) 0 0; background: var(--cq-well); }
+.chapter-pager { flex-wrap: wrap; }
+.chapter-pager .btn { white-space: normal; }
+.sim-row input[type="number"] { color: var(--cq-text); background: var(--cq-canvas); border: 1px solid var(--border-strong); border-radius: var(--cq-radius-soft); padding: 10px; max-width: 100%; }
+.sim-panel .preset-btn, .quiz-opt { min-height: 44px; }
+.sim-head { flex-wrap: wrap; }
+.sim-head > div { flex: 1 1 200px; }
+.sim-controls-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+@media (max-width: 780px) {
+  .chapter-header .kibo-bookmark { top: -20px; height: 46px; }
+  .sim-panel { padding: 16px; }
+}
+/* ---------- Base typography & focus ---------- */
+html, body {
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cq-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Signature Dark Petrol Sidebar (BOTH light & dark modes) ---------- */
+.sidebar[data-cq-theme="dark"] {
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  border-right: 1px solid var(--cq-line);
+  --mark-a: #68ABB2;
+  --mark-b: #B25841;
+  --bg-canvas: #063136;
+  --bg-surface: #103F44;
+  --bg-subtle: #082D31;
+  --ink-primary: #FFF1D9;
+  --ink-secondary: #E6FAF8;
+  --ink-muted: #B4D1CD;
+  --border: rgba(200, 137, 96, 0.24);
+  --border-strong: rgba(200, 137, 96, 0.36);
+  --accent: #E8A07A;
+  --accent-soft: #205357;
+  --accent-ink: #E6FAF8;
+}
+
+.sidebar[data-cq-theme="dark"] .sidebar-head {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid rgba(200, 137, 96, 0.2);
+}
+
+.sidebar[data-cq-theme="dark"] .brand {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  font-size: 1.45rem;
+  color: #FFF1D9;
+  letter-spacing: -0.015em;
+}
+
+.sidebar[data-cq-theme="dark"] .sidebar-search {
+  margin: 12px 14px 4px;
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--cq-radius-soft);
+  background: #103F44;
+  color: #B4D1CD;
+}
+
+.sidebar[data-cq-theme="dark"] .sidebar-search:hover {
+  background: #174D53;
+  color: #FFF1D9;
+}
+
+.sidebar[data-cq-theme="dark"] .sidebar-section-label {
+  color: #B4D1CD;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  padding: 12px 12px 4px;
+}
+
+.sidebar[data-cq-theme="dark"] .nav-item,
+.sidebar[data-cq-theme="dark"] .chapter-nav-item {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--cq-radius-soft);
+  color: #FFF1D9;
+  font-weight: 400;
+  border: 0;
+  transition: background var(--cq-motion-fast) var(--cq-easing-standard);
+}
+
+.sidebar[data-cq-theme="dark"] .nav-item:hover,
+.sidebar[data-cq-theme="dark"] .chapter-nav-item:hover {
+  background: #103F44;
+  color: #FFF1D9;
+}
+
+.sidebar[data-cq-theme="dark"] .nav-item.active,
+.sidebar[data-cq-theme="dark"] .chapter-nav-item.active {
+  background: #205357;
+  color: #E6FAF8;
+  font-weight: 700;
+}
+
+.sidebar[data-cq-theme="dark"] .nav-meta,
+.sidebar[data-cq-theme="dark"] .chapter-nav-right {
+  color: #B4D1CD;
+}
+
+.sidebar[data-cq-theme="dark"] .nav-item.active .nav-meta,
+.sidebar[data-cq-theme="dark"] .chapter-nav-item.active .chapter-nav-right {
+  color: #E6FAF8;
+}
+
+.sidebar[data-cq-theme="dark"] .sidebar-foot,
+.sidebar[data-cq-theme="dark"] .sidebar-footer {
+  border-top: 1px solid rgba(200, 137, 96, 0.22);
+  background: transparent;
+}
+
+.sidebar[data-cq-theme="dark"] .icon-btn,
+.sidebar[data-cq-theme="dark"] .sidebar-tool-btn,
+.sidebar[data-cq-theme="dark"] .sidebar-footer button {
+  color: #FFF1D9;
+  border-color: rgba(200, 137, 96, 0.25);
+  border-radius: var(--cq-radius-soft);
+}
+
+.sidebar[data-cq-theme="dark"] .icon-btn:hover,
+.sidebar[data-cq-theme="dark"] .sidebar-tool-btn:hover,
+.sidebar[data-cq-theme="dark"] .sidebar-footer button:hover {
+  background: #103F44;
+}
+
+@media (max-width: 960px) {
+  .sidebar[data-cq-theme="dark"] {
+    border-radius: 0 var(--cq-radius-sheet) var(--cq-radius-sheet) 0;
+    box-shadow: var(--cq-shadow-overlay);
+    border-right: 0;
+  }
+}
+
+/* ---------- Topbar & Editorial Content Width ---------- */
+.topbar-slim,
+.topbar {
+  background: var(--cq-canvas);
+  border-bottom: 1px solid var(--hair);
+}
+
+.content-wrap:has(.study-grid) { max-width: 1140px; }
+.content-wrap {
+  max-width: 920px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 36px 40px 64px;
+}
+
+@media (max-width: 780px) {
+  .content-wrap {
+    padding: 20px 16px 88px;
+  }
+}
+
+.sidebar[data-cq-theme="dark"] .nav-pill {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: var(--cq-radius-pill);
+  background: #E8A07A;
+  color: #082E32;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.desk-hub {
+  display: grid;
+  gap: 28px;
+}
+
+.desk-hub .hub-header {
+  margin-bottom: 0;
+}
+
+.hub-visit-due {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.hub-visit-due:hover {
+  background: var(--cq-well);
+  text-decoration: none;
+}
+
+.course-meta-line {
+  margin: 8px 0 12px;
+  font-size: 0.95rem;
+  color: var(--cq-muted);
+}
+
+.desk-details {
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-well);
+  overflow: hidden;
+  max-width: 64ch;
+}
+
+.desk-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cq-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.desk-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.desk-details-body {
+  display: grid;
+  gap: 4px;
+  padding: 0 14px 12px;
+  font-size: 0.875rem;
+  color: var(--cq-muted);
+}
+
+.advice-disclosure {
+  border: 0;
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-well);
+  box-shadow: none;
+}
+
+.topbar .icon-btn,
+.topbar-slim .icon-btn {
+  border: 0;
+  background: transparent;
+  border-radius: var(--cq-radius-soft);
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.topbar .icon-btn:hover,
+.topbar .icon-btn.active,
+.topbar-slim .icon-btn:hover,
+.topbar-slim .icon-btn.active {
+  background: var(--cq-well);
+}
+
+/* ---------- Editorial Fraunces Regular (400) Scale ---------- */
+.page-title {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  font-size: clamp(2.1rem, 3.2vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--cq-text);
+}
+
+.page-lead {
+  color: var(--cq-muted);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.section-heading {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  font-size: 1.5rem;
+  letter-spacing: -0.015em;
+  color: var(--cq-text);
+  margin-bottom: 12px;
+}
+
+.hub-date-line {
+  font-family: var(--cq-font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: capitalize;
+  color: var(--cq-muted);
+  margin-bottom: 6px;
+}
+
+/* ---------- Desk Buttons (no harsh borders) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-action);
+  color: var(--cq-on-action);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--cq-motion-fast) var(--cq-easing-standard),
+              transform var(--cq-motion-fast) var(--cq-easing-standard);
+}
+
+.btn:hover {
+  background: var(--cq-hover);
+  color: var(--cq-on-action);
+  text-decoration: none;
+}
+
+.btn-secondary {
+  background: var(--cq-action-soft);
+  color: var(--cq-action);
+  border: 0;
+}
+
+.btn-secondary:hover {
+  background: color-mix(in srgb, var(--cq-action) 16%, var(--cq-action-soft));
+  color: var(--cq-hover);
+}
+
+.btn-plain {
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  border: 0;
+  box-shadow: var(--cq-shadow-raised);
+}
+
+.btn-plain:hover {
+  background: var(--cq-well);
+  color: var(--cq-text);
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+
+/* ---------- Borderless Tonal Cards ---------- */
+.panel,
+.timeline-node,
+.mq-tile,
+.reading-menu,
+.command-palette,
+.formula-drawer {
+  border: 0;
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  box-shadow: var(--cq-shadow-raised);
+}
+
+.panel {
+  padding: 22px 24px;
+}
+
+.reading-menu,
+.command-palette {
+  box-shadow: var(--cq-shadow-overlay);
+}
+
+.timeline-strip {
+  gap: 14px;
+}
+
+.timeline-node {
+  padding: 16px 18px;
+  border-left: 4px solid var(--node-color, var(--cq-chart-1));
+  transition: background var(--cq-motion-fast) var(--cq-easing-standard);
+}
+
+.timeline-node:hover {
+  background: var(--cq-well);
+  text-decoration: none;
+}
+
+.timeline-title {
+  font-weight: 700;
+  color: var(--cq-text);
+}
+
+/* ---------- Signature Desk .visit Card (Hub Today Block) ---------- */
+.hub-today-visit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 26px 28px;
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  box-shadow: var(--cq-shadow-raised);
+  margin-bottom: 28px;
+}
+
+.hub-today-visit .panel-label {
+  color: inherit;
+  opacity: 0.82;
+  margin-bottom: 4px;
+}
+
+.hub-visit-time {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 3vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+.hub-visit-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: inherit;
+  margin-top: 4px;
+}
+
+.hub-visit-sub {
+  font-size: 0.9rem;
+  opacity: 0.84;
+  margin-top: 2px;
+}
+
+.hub-visit-transfer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-success);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hub-visit-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 780px) {
+  .hub-today-visit {
+    grid-template-columns: 1fr;
+    padding: 22px 20px;
+  }
+}
+
+/* ---------- Signature Desk .ledger (Unified Borderless Course List) ---------- */
+.course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--cq-surface);
+  border-radius: var(--cq-radius-card);
+  box-shadow: var(--cq-shadow-raised);
+  overflow: clip;
+}
+
+.course-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 18px 22px;
+  min-height: 76px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  position: relative;
+  transition: background var(--cq-motion-fast) var(--cq-easing-standard);
+}
+
+.course-row-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.course-row-countdown {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--cq-muted);
+  white-space: nowrap;
+}
+
+.course-row + .course-row {
+  border-top: 1px solid var(--hair);
+}
+
+.course-row:hover {
+  background: var(--cq-well);
+  text-decoration: none;
+}
+
+.desk-tint {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--cq-radius-soft);
+  display: grid;
+  place-items: center;
+  background: var(--cq-well);
+  color: var(--cq-text);
+  font-family: var(--cq-font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.desk-tint.tone-ok {
+  background: var(--cq-success-soft);
+  color: var(--cq-success);
+}
+
+.desk-tint.tone-warn {
+  background: var(--cq-warning-soft);
+  color: var(--cq-warning);
+}
+
+.desk-tint.tone-sel {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+}
+
+.course-row-title {
+  font-family: var(--cq-font-body);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--cq-text);
+}
+
+.course-code-pill {
+  border: 0;
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-well);
+  color: var(--cq-text);
+  padding: 2px 10px;
+  font-weight: 700;
+}
+
+/* Desk segmented mastery pills */
+.segmented-bar {
+  display: flex;
+  gap: 4px;
+  height: 7px;
+  background: transparent;
+}
+
+.segmented-bar .seg {
+  flex: 1;
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-selected);
+  border: 0;
+}
+
+.segmented-bar .seg.lv-solid,
+.segmented-bar .seg.lv-good {
+  background: var(--cq-focus);
+}
+
+.segmented-bar .seg.lv-fragile {
+  background: var(--cq-warning);
+}
+
+.segmented-bar .seg.lv-weak {
+  background: var(--cq-danger);
+}
+
+@media (max-width: 860px) {
+  .course-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 16px 18px;
+    gap: 12px;
+  }
+  .course-metrics {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Desk Underline Tabs ---------- */
+.tab-bar {
+  border-bottom: 1px solid var(--hair);
+  gap: 20px;
+}
+
+.tab-btn {
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  font-weight: 400;
+  color: var(--cq-muted);
+}
+
+.tab-btn.active {
+  color: var(--cq-text);
+  border-bottom-color: var(--cq-action);
+  font-weight: 700;
+}
+
+/* ---------- Pills & Status Tags (borderless tonal) ---------- */
+.status-tag {
+  border: 0;
+  border-radius: var(--cq-radius-pill);
+  padding: 3px 10px;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.status-tag.ok {
+  background: var(--cq-success-soft);
+  color: var(--cq-success);
+}
+
+.status-tag.warn {
+  background: var(--cq-warning-soft);
+  color: var(--cq-warning);
+}
+
+.status-tag.accent {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+}
+
+.filter-pill {
+  border: 0;
+  background: var(--cq-well);
+  border-radius: var(--cq-radius-pill);
+  color: var(--cq-text);
+}
+
+.filter-pill.active {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  font-weight: 700;
+}
+
+/* ---------- Recessed Wells (callouts, flashcards, schedule cards) ---------- */
+.callout {
+  border-radius: var(--cq-radius-card);
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left-width: 3px;
+}
+
+.flashcard,
+.quiz-question,
+.exercise-card,
+.chapter-card {
+  border: 0;
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  box-shadow: var(--cq-shadow-raised);
+}
