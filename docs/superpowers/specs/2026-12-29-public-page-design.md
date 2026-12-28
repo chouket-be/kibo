@@ -72,6 +72,18 @@ follows the device; the theme switch goes away.
 - The function that reads calendar links is not deployed: on an open site it would be a public relay. In the web version a
   timetable comes from an `.ics` file. The app must say so clearly.
 
+## Going online (agreed by Matteo on 29 December 2026)
+
+- Each merge into `main` puts the page and the web version online, only when the checks pass. Unfinished work stays hidden.
+- Each pull request of the repository gets its own address to open on a phone; it has its own data, apart from the real site.
+  Pull requests from forks get none, since they cannot read the secrets.
+- Going back means restoring the previous deployment in Cloudflare.
+- The `kibo` Pages project was created by direct upload, which Cloudflare cannot turn into its Git link. A GitHub workflow
+  therefore uploads the folder with Wrangler. It needs one Cloudflare token, created by Matteo, limited to Pages.
+- A test opens data saved by the previous version with the new one, so an update never loses a student's work.
+- The downloaded app does not update itself. It says when a newer version exists, with a button to the public page, and
+  works the same without a connection. Releases stay manual and need Matteo's agreement.
+
 ## Before going online
 
 1. The new setup is merged.
