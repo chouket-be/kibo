@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { COURSES as BUILTIN_COURSES } from '../data';
 import { TERM_CONFIG as BUILTIN_TERM, TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
+import { parseIcsToBusyEvents } from '../utils/icsParser';
 import { validateImportJson } from '../utils/importValidation';
 
 const DB_NAME = 'study-atelier-catalog';
@@ -75,6 +76,7 @@ export interface CourseCatalogValue {
   getCourse: (id: CourseId) => CourseMeta;
   getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
   importJsonText: (raw: string) => { ok: true; message: string } | { ok: false; errors: string[] };
+  importIcsText: (raw: string, commuteMin?: number) => { ok: true; message: string } | { ok: false; errors: string[] };
   resetToBuiltIn: () => void;
   exportCatalogJson: () => string;
 }
@@ -199,6 +201,50 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     [applyTermBundle, courses, termConfig]
   );
 
+  const importIcsText = useCallback(
+    (raw: string, commuteMin?: number): { ok: true; message: string } | { ok: false; errors: string[] } => {
+      if (!/BEGIN:VCALENDAR/i.test(raw)) {
+        return { ok: false, errors: ['Not a valid .ics calendar file (missing BEGIN:VCALENDAR).'] };
+      }
+      const { events, skippedAllDay } = parseIcsToBusyEvents(raw, {
+        periodStart: termConfig.period.start,
+        periodEnd: termConfig.period.end,
+      });
+      if (!events.length) {
+        return {
+          ok: false,
+          errors: ['No timed events found inside the configured study period (all-day events are skipped).'],
+        };
+      }
+      const prev = termConfig.personalSchedule;
+      const resolvedCommute =
+        typeof commuteMin === 'number' && Number.isFinite(commuteMin)
+          ? Math.max(0, Math.min(240, Math.round(commuteMin)))
+          : prev?.commuteMin ?? 30;
+      const nextPersonal = {
+        commuteMin: resolvedCommute,
+        dayStart: prev?.dayStart ?? (termConfig.schedulePreset === 'early' ? '08:00' : '08:30'),
+        dayEnd: prev?.dayEnd ?? (termConfig.schedulePreset === 'early' ? '19:30' : '22:00'),
+        blockMin: prev?.blockMin ?? 90,
+        breakMin: prev?.breakMin ?? 15,
+        ...(prev?.maxDailyStudyMin !== undefined ? { maxDailyStudyMin: prev.maxDailyStudyMin } : {}),
+        ...(prev?.restWeekdays ? { restWeekdays: prev.restWeekdays } : {}),
+        meals: prev?.meals ?? [
+          { start: '12:30', end: '13:30', title: 'Lunch' },
+          { start: '19:00', end: '20:00', title: 'Dinner' },
+        ],
+        busyEvents: events,
+      };
+      applyTermBundle({ ...termConfig, personalSchedule: nextPersonal }, courses, true);
+      const skippedNote = skippedAllDay ? ` (${skippedAllDay} all-day event(s) skipped)` : '';
+      return {
+        ok: true,
+        message: `Imported ${events.length} calendar event(s) with ${resolvedCommute}m commute buffer${skippedNote}.`,
+      };
+    },
+    [applyTermBundle, courses, termConfig]
+  );
+
   const resetToBuiltIn = useCallback(() => {
     setTermConfig(BUILTIN_TERM);
     setCourses(BUILTIN_COURSES);
@@ -242,10 +288,11 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       getCourse,
       getChapter,
       importJsonText,
+      importIcsText,
       resetToBuiltIn,
       exportCatalogJson,
     }),
-    [courses, allChapters, termConfig, isCustom, getCourse, getChapter, importJsonText, resetToBuiltIn, exportCatalogJson]
+    [courses, allChapters, termConfig, isCustom, getCourse, getChapter, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

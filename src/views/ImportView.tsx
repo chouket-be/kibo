@@ -149,9 +149,10 @@ Formatting rules: keep all IDs unique, balance EVERY $ and $$ math delimiter out
 }
 
 export function ImportView() {
-  const { courses, termConfig, isCustom, importJsonText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
+  const { courses, termConfig, isCustom, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
+  const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; message: string; errors?: string[] } | null>(null);
@@ -174,7 +175,9 @@ export function ImportView() {
   };
 
   const applyImport = (text: string) => {
-    const res = importJsonText(text);
+    const res = /BEGIN:VCALENDAR/i.test(text)
+      ? importIcsText(text, commuteMin)
+      : importJsonText(text);
     if (res.ok) {
       setStatus({ kind: 'ok', message: res.message });
       setRawText('');
@@ -276,7 +279,21 @@ export function ImportView() {
       </section>
 
       <section className="panel" style={{ marginBottom: 20 }}>
-        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste the AI response</h2>
+        <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>2. Drop or paste JSON or a calendar (.ics)</h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem' }}>
+            <span className="muted">One-way commute for <code>.ics</code> imports (min):</span>
+            <input
+              type="number"
+              min={0}
+              max={240}
+              step={5}
+              value={commuteMin}
+              onChange={(e) => setCommuteMin(Number(e.target.value || 0))}
+              style={{ width: 78, padding: '4px 8px', borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}
+            />
+          </label>
+        </div>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -300,14 +317,14 @@ export function ImportView() {
           }}
         >
           <Upload size={18} style={{ marginBottom: 6 }} />
-          <div style={{ fontWeight: 500 }}>Drop a .json file here, or click to browse</div>
+          <div style={{ fontWeight: 500 }}>Drop a <code>.json</code> or <code>.ics</code> file here, or click to browse</div>
           <div className="muted" style={{ fontSize: '0.82rem' }}>
-            Automatically strips surrounding prose and <code>```json</code> fences
+            AI bundles (strips prose &amp; <code>```json</code> fences) or direct university calendars (ADE, Moodle, Google Calendar, Outlook)
           </div>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json,.json,.txt"
+            accept="application/json,.json,text/calendar,.ics,.txt"
             hidden
             onChange={(e) => {
               handleFile(e.target.files?.[0]);
@@ -319,7 +336,7 @@ export function ImportView() {
         <textarea
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder="Or paste the AI reply directly (prose + ```json fences are fine)…"
+          placeholder="Or paste the AI reply (JSON) or raw .ics calendar text directly…"
           rows={6}
           className="mono"
           style={{ width: '100%', padding: 10, borderRadius: 6, border: '1px solid var(--border-strong)', background: 'var(--bg-canvas)', color: 'var(--ink-primary)', fontSize: '0.8rem' }}

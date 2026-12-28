@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { COURSES } from '../src/data';
 import { DEFAULT_STATE } from '../src/store/state';
+import { parseIcsToBusyEvents } from '../src/utils/icsParser';
 import { extractJsonPayload, validateImportJson } from '../src/utils/importValidation';
 import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
 
@@ -104,6 +105,50 @@ test('buildCourseSynthesisMarkdown bundles progress, errors, notes, and highligh
   assert.ok(md.includes('Remember to double-check units.'));
   assert.ok(md.includes('Active recall works'));
   assert.ok(md.includes('Course Content Digest'));
+});
+
+test('parseIcsToBusyEvents handles folded lines, weekly RRULE, UTC/local times, remote detection, all-day skip, and dedup', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Europe/Brussels:20270104T090000',
+    'DTEND;TZID=Europe/Brussels:20270104T110000',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,WE',
+    'SUMMARY:ALGO301',
+    '  Lecture\\, Part 1',
+    'LOCATION:Auditoire A.01',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Europe/Brussels:20270104T090000',
+    'DTEND;TZID=Europe/Brussels:20270104T110000',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO',
+    'SUMMARY:ALGO301 Lecture, Part 1',
+    'LOCATION:Auditoire A.01',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART:20270106T140000Z',
+    'DTEND:20270106T153000Z',
+    'SUMMARY:Q&A Session (Zoom)',
+    'LOCATION:https://zoom.us/j/123',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;VALUE=DATE:20270110',
+    'DTEND;VALUE=DATE:20270111',
+    'SUMMARY:Holiday',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-14' });
+  assert.equal(res.skippedAllDay, 1);
+  // MO + WE recurring (deduped MO) + 1 dated Zoom Q&A = 3 events
+  assert.equal(res.events.length, 3);
+  const mo = res.events.find((e) => e.day === 1)!;
+  assert.equal(mo.title, 'ALGO301 Lecture, Part 1');
+  assert.equal(mo.location, 'campus');
+  const zoom = res.events.find((e) => typeof e.day === 'string')!;
+  assert.equal(zoom.location, 'home');
 });
 
 console.log(`${n} import tests passed`);
