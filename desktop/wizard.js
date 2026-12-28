@@ -164,28 +164,48 @@ async function init() {
 }
 
 pickFolderBtn.addEventListener('click', async () => {
-  const chosen = await window.atelierInstaller.pickFolder();
-  if (chosen) workspaceInput.value = chosen;
+  try {
+    const chosen = await window.atelierInstaller.pickFolder();
+    if (chosen) workspaceInput.value = chosen;
+  } catch (err) {
+    showError(err && err.message ? err.message : 'Failed to open folder picker.');
+  }
 });
 
 addCourseBtn.addEventListener('click', () => {
   createCourseRow({ code: '', title: '', professor: '' });
 });
 
-launchExistingBtn.addEventListener('click', () => {
-  window.atelierInstaller.launchApp();
+launchExistingBtn.addEventListener('click', async () => {
+  try {
+    await window.atelierInstaller.launchApp();
+  } catch (err) {
+    showError(err && err.message ? err.message : 'Failed to launch Kibo.');
+  }
 });
 
-openFolderBtn.addEventListener('click', () => {
-  if (lastCreatedDir) window.atelierInstaller.openWorkspaceFolder(lastCreatedDir);
+openFolderBtn.addEventListener('click', async () => {
+  try {
+    if (lastCreatedDir) await window.atelierInstaller.openWorkspaceFolder(lastCreatedDir);
+  } catch (err) {
+    showError(err && err.message ? err.message : 'Failed to open workspace folder.');
+  }
 });
 
-openCaptureBtn.addEventListener('click', () => {
-  window.atelierInstaller.openCapture();
+openCaptureBtn.addEventListener('click', async () => {
+  try {
+    await window.atelierInstaller.openCapture();
+  } catch (err) {
+    showError(err && err.message ? err.message : 'Failed to open capture window.');
+  }
 });
 
-launchAppBtn.addEventListener('click', () => {
-  window.atelierInstaller.launchApp();
+launchAppBtn.addEventListener('click', async () => {
+  try {
+    await window.atelierInstaller.launchApp();
+  } catch (err) {
+    showError(err && err.message ? err.message : 'Failed to launch Kibo.');
+  }
 });
 
 form.addEventListener('submit', async (event) => {
@@ -240,7 +260,7 @@ form.addEventListener('submit', async (event) => {
     showError(err && err.message ? err.message : 'Failed to prepare workspace.');
   } finally {
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Prepare My Study Atelier';
+    submitBtn.textContent = 'Prepare My Kibo Workspace';
   }
 });
 

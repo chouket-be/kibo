@@ -27,17 +27,17 @@ const SKILL_TARGETS = {
   agents: {
     id: 'agents',
     label: 'Antigravity / .agents tools',
-    relPath: '.agents/skills/study-atelier',
+    relPath: '.agents/skills/kibo',
   },
   claude: {
     id: 'claude',
     label: 'Claude Code',
-    relPath: '.claude/skills/study-atelier',
+    relPath: '.claude/skills/kibo',
   },
   codex: {
     id: 'codex',
     label: 'Codex CLI',
-    relPath: '.codex/skills/study-atelier',
+    relPath: '.codex/skills/kibo',
   },
 };
 
@@ -53,10 +53,13 @@ const COURSE_COLORS = [
 const VALID_PRESETS = new Set(['blocus', 'early', 'semester']);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_RE = /^\d{2}:\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SLUG_RE = /^[a-z0-9-]+$/;
+const DEFAULT_SERVER_PORT = 47321;
+const IS_SMOKE_TEST = process.argv.includes('--smoke-test');
 
 let mainWindow = null;
+let mainWindowMode = null;
 let captureWindow = null;
 let lmsWindow = null;
 let lmsInitialOrigin = null;
@@ -114,7 +117,7 @@ function assertSafeJsonObject(value, depth = 0) {
 
 function isPrivateOrLocalHost(host) {
   const h = host.toLowerCase().replace(/^\[|\]$/g, '');
-  if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '0.0.0.0') {
+  if (h === 'localhost' || h.endsWith('.localhost') || h === '::1' || h === '::' || h === '0.0.0.0') {
     return true;
   }
   const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
@@ -127,6 +130,10 @@ function isPrivateOrLocalHost(host) {
   if (h.startsWith('::ffff:')) {
     return isPrivateOrLocalHost(h.slice('::ffff:'.length));
   }
+  // IPv6 unique local (fc00::/7) and link-local (fe80::/10)
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)) {
+    return true;
+  }
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
   if (m) {
     const a = Number(m[1]);
@@ -135,6 +142,7 @@ function isPrivateOrLocalHost(host) {
     if (a === 169 && b === 254) return true;
     if (a === 192 && b === 168) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
   }
   return false;
 }
@@ -146,6 +154,9 @@ function isBlockedLmsUrl(rawUrl, allowedOrigin) {
   } catch {
     return true;
   }
+  if (isPrivateOrLocalHost(parsed.hostname)) {
+    return true;
+  }
   if (
     allowedOrigin &&
     parsed.origin === allowedOrigin &&
@@ -153,10 +164,62 @@ function isBlockedLmsUrl(rawUrl, allowedOrigin) {
   ) {
     return false;
   }
-  if (parsed.protocol !== 'https:') {
-    return true;
+  return parsed.protocol !== 'https:';
+}
+
+async function fetchFollowingSafeRedirects(lmsSession, initialUrl, allowedOrigin, maxHops = 5) {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    if (isBlockedLmsUrl(currentUrl, allowedOrigin)) {
+      throw new Error('BLOCKED_URL');
+    }
+    const res = await lmsSession.fetch(currentUrl, { redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (res.body && typeof res.body.cancel === 'function') {
+        await res.body.cancel().catch(() => {});
+      }
+      if (!location || hop === maxHops) {
+        throw new Error('TOO_MANY_REDIRECTS');
+      }
+      currentUrl = new URL(location, currentUrl).href;
+      continue;
+    }
+    return { res, finalUrl: currentUrl };
   }
-  return isPrivateOrLocalHost(parsed.hostname);
+  throw new Error('TOO_MANY_REDIRECTS');
+}
+
+function isWizardSender(event) {
+  try {
+    return new URL(event.senderFrame?.url || '').href === WIZARD_URL;
+  } catch {
+    return false;
+  }
+}
+
+function isCaptureSender(event) {
+  try {
+    return new URL(event.senderFrame?.url || '').href === CAPTURE_URL;
+  } catch {
+    return false;
+  }
+}
+
+function isAppSender(event) {
+  if (!serverPort) return false;
+  try {
+    const parsed = new URL(event.senderFrame?.url || '');
+    return parsed.protocol === 'http:' && parsed.origin === `http://127.0.0.1:${serverPort}`;
+  } catch {
+    return false;
+  }
+}
+
+function assertSender(event, predicate) {
+  if (!predicate(event)) {
+    throw new Error('Unauthorized IPC sender.');
+  }
 }
 
 async function readResponseBounded(res, maxBytes) {
@@ -239,9 +302,10 @@ function resolveAppDistDir() {
   return getResourcePath('app-dist');
 }
 
-function startStaticServer(rootDir) {
+function startStaticServer(rootDir, options = {}) {
+  const ephemeral = Boolean(options.ephemeral);
   return new Promise((resolve, reject) => {
-    if (staticServer && servedRoot === rootDir && serverPort) {
+    if (staticServer && servedRoot === rootDir && serverPort && !ephemeral) {
       resolve(`http://127.0.0.1:${serverPort}/`);
       return;
     }
@@ -344,16 +408,53 @@ function startStaticServer(rootDir) {
         });
       });
 
-      server.on('error', reject);
-      server.listen(0, '127.0.0.1', () => {
+      const saved = readSavedConfig();
+      const preferredPort = ephemeral
+        ? 0
+        : Number.isInteger(saved.serverPort) && saved.serverPort > 0 && saved.serverPort < 65536
+          ? saved.serverPort
+          : DEFAULT_SERVER_PORT;
+
+      let triedFallback = false;
+      const onError = (err) => {
+        if (!ephemeral && !triedFallback && err && err.code === 'EADDRINUSE') {
+          triedFallback = true;
+          server.listen(0, '127.0.0.1');
+          return;
+        }
+        reject(err);
+      };
+
+      server.on('error', onError);
+      server.listen(preferredPort, '127.0.0.1', () => {
+        server.off('error', onError);
         const addr = server.address();
         staticServer = server;
         servedRoot = safeRoot;
         serverPort = addr.port;
+        if (!ephemeral && saved.serverPort !== serverPort) {
+          writeSavedConfig({ ...saved, serverPort });
+        }
         resolve(`http://127.0.0.1:${serverPort}/`);
       });
     });
   });
+}
+
+function slugifyStorageSlug(input) {
+  const slug = String(input || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  return slug || 'term';
+}
+
+function isValidCalendarDate(dateStr) {
+  if (!DATE_RE.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 function slugifyCourseId(input) {
@@ -397,7 +498,7 @@ function computeDurationLabel(start, end) {
 }
 
 function buildTermConfigTs(cfg) {
-  const storageSlug = slugifyCourseId(`${cfg.appName}-${cfg.termBadge}`);
+  const storageSlug = slugifyStorageSlug(`${cfg.appName}-${cfg.termBadge}`);
   return `import type { CourseId } from './types/course';
 
 export interface TermPeriodConfig {
@@ -420,13 +521,21 @@ export interface BusyEvent {
   end: string;
   /** Short label (e.g. "ALGO301 Lecture", "Football practice"). */
   title: string;
-  /** Campus events automatically get round-trip commute buffers when \`commuteMin > 0\`. */
+  /** Campus events automatically get commute/transfer buffers when configured. */
   location?: 'campus' | 'home' | 'other';
+  /** Optional campus name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN"). */
+  campus?: string;
 }
 
 export interface PersonalScheduleConfig {
-  /** One-way commute time to/from campus in minutes. */
+  /** Default one-way commute time to/from campus in minutes (fallback if \`campus\` isn't listed in \`commuteByCampus\`). */
   commuteMin: number;
+  /** Optional per-campus one-way commute time in minutes (e.g. \`{ "ULB Solbosch": 25, "UCL LLN": 50 }\`). */
+  commuteByCampus?: Record<string, number>;
+  /** Optional inter-campus transfer durations in minutes keyed \`"CampusA->CampusB"\` (matched symmetrically). */
+  campusTransfers?: Record<string, number>;
+  /** Breathing buffer in minutes left before/after fixed events before starting study blocks (default 10). */
+  transitionMin?: number;
   /** Earliest study window start (\`HH:MM\`). */
   dayStart: string;
   /** Latest study window end (\`HH:MM\`). */
@@ -462,7 +571,7 @@ export const TERM_CONFIG: TermConfig = {
   termBadge: ${JSON.stringify(cfg.termBadge)},
   sessionTitle: ${JSON.stringify(cfg.sessionTitle)},
   sessionSubtitle: ${JSON.stringify(cfg.sessionSubtitle)},
-  storageKey: ${JSON.stringify(`study-atelier:${storageSlug}:v1`)},
+  storageKey: ${JSON.stringify(`kibo:${storageSlug}:v1`)},
   period: {
     start: ${JSON.stringify(cfg.periodStart)},
     end: ${JSON.stringify(cfg.periodEnd)},
@@ -511,7 +620,7 @@ export const ${exportName}: CourseMeta = {
       num: 0,
       title: 'Course Overview & Key Concepts',
       sourceLabel: 'Syllabus / Lecture 0',
-      description: 'Starter chapter generated by the Study Atelier installer. Replace with your lectures.',
+      description: 'Starter chapter generated by Kibo. Replace with your lectures.',
     },
   ],
   chapters: [ch00],
@@ -537,7 +646,7 @@ export const ch00: Chapter = {
   num: 0,
   title: 'Course Overview & Key Concepts',
   sources: ['Starter chapter — add your lecture slides and TDs'],
-  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your AI assistant with skills/study-atelier/SKILL.md to populate chapters from your lectures.`)},
+  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your agent with skills/kibo/SKILL.md to populate chapters from your lectures.`)},
   estimatedMinutes: 20,
   sections: [
     {
@@ -545,8 +654,8 @@ export const ch00: Chapter = {
       title: 'Getting Started',
       markdown: ${JSON.stringify(`Welcome to **${course.code} (${course.title})**.
 
-:::callout tip
-Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your AI assistant to populate this course using \`skills/study-atelier/SKILL.md\` and \`SCHEMA.md\`.
+:::tip
+Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your agent to populate this course using \`skills/kibo/SKILL.md\` and \`SCHEMA.md\`.
 :::`)},
       keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
     },
@@ -615,8 +724,8 @@ function validateAndNormalizeConfig(raw) {
   const termBadge = String(raw.termBadge || 'Term').trim().slice(0, 20) || 'Term';
   const periodStart = String(raw.periodStart || '').trim();
   const periodEnd = String(raw.periodEnd || '').trim();
-  if (!DATE_RE.test(periodStart) || !DATE_RE.test(periodEnd) || periodStart > periodEnd) {
-    throw new Error('Study period dates must be valid YYYY-MM-DD with start <= end.');
+  if (!isValidCalendarDate(periodStart) || !isValidCalendarDate(periodEnd) || periodStart > periodEnd) {
+    throw new Error('Study period dates must be valid YYYY-MM-DD calendar dates with start <= end.');
   }
 
   if (!Array.isArray(raw.courses) || raw.courses.length === 0) {
@@ -636,9 +745,11 @@ function validateAndNormalizeConfig(raw) {
     const isTba = !examDateRaw || examDateRaw.toUpperCase() === 'TBA';
     const timeStart = isTba ? '09:00' : String(c.timeStart || '09:00').trim();
     const timeEnd = isTba ? '12:00' : String(c.timeEnd || '12:00').trim();
-    if (!isTba && !DATE_RE.test(examDateRaw)) throw new Error(`Invalid exam date for ${code} (expected YYYY-MM-DD or TBA).`);
-    if (!isTba && (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd))) {
-      throw new Error(`Invalid exam time for ${code} (expected HH:MM).`);
+    if (!isTba && !isValidCalendarDate(examDateRaw)) {
+      throw new Error(`Invalid exam date for ${code} (expected valid YYYY-MM-DD or TBA).`);
+    }
+    if (!isTba && (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd) || timeStart >= timeEnd)) {
+      throw new Error(`Invalid exam time for ${code} (expected HH:MM with start < end).`);
     }
 
     return {
@@ -666,21 +777,8 @@ function validateAndNormalizeConfig(raw) {
   const commuteRaw = Number(raw.commuteMin ?? 0);
   const commuteMin = Number.isFinite(commuteRaw) ? Math.max(0, Math.min(240, Math.round(commuteRaw))) : 0;
 
-  const personalSchedule =
-    commuteMin > 0
-      ? {
-          commuteMin,
-          dayStart: schedulePreset === 'early' ? '08:00' : '08:30',
-          dayEnd: schedulePreset === 'early' ? '19:30' : '22:00',
-          blockMin: 90,
-          breakMin: 15,
-          meals: [
-            { start: '12:30', end: '13:30', title: 'Lunch' },
-            { start: '19:00', end: '20:00', title: 'Dinner' },
-          ],
-          busyEvents: [],
-        }
-      : undefined;
+  // Only emit personalSchedule once the user has actual busyEvents, so schedulePreset is never overridden.
+  const personalSchedule = undefined;
 
   const skillTargets = Array.isArray(raw.skillTargets)
     ? raw.skillTargets.filter((id) => typeof id === 'string' && id in SKILL_TARGETS)
@@ -695,22 +793,85 @@ function validateAndNormalizeConfig(raw) {
     periodStart,
     periodEnd,
     schedulePreset,
+    defaultCommuteMin: commuteMin,
     ...(personalSchedule ? { personalSchedule } : {}),
     courses,
     skillTargets,
   };
 }
 
+function ensureMainWindow(mode) {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindowMode === mode) {
+    return mainWindow;
+  }
+  const old = mainWindow;
+  const preloadFile = mode === 'app' ? 'preload-app.cjs' : 'preload.cjs';
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Kibo',
+    backgroundColor: '#131620',
+    webPreferences: {
+      preload: path.join(__dirname, preloadFile),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalIfSafe(url);
+    return { action: 'deny' };
+  });
+
+  win.webContents.on('will-navigate', (event, url) => {
+    let allowed = false;
+    try {
+      const parsed = new URL(url);
+      if (mode === 'wizard') {
+        allowed = parsed.href === WIZARD_URL;
+      } else {
+        allowed =
+          Boolean(serverPort) &&
+          parsed.protocol === 'http:' &&
+          parsed.origin === `http://127.0.0.1:${serverPort}`;
+      }
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
+      event.preventDefault();
+      openExternalIfSafe(url);
+    }
+  });
+
+  win.on('closed', () => {
+    if (mainWindow === win) {
+      mainWindow = null;
+      mainWindowMode = null;
+    }
+  });
+
+  mainWindow = win;
+  mainWindowMode = mode;
+  if (old && !old.isDestroyed()) {
+    old.destroy();
+  }
+  return win;
+}
+
 function loadWizard() {
-  if (!mainWindow) return;
-  mainWindow.loadFile(path.join(__dirname, 'wizard.html'));
+  const win = ensureMainWindow('wizard');
+  win.loadFile(path.join(__dirname, 'wizard.html'));
 }
 
 async function loadApp() {
-  if (!mainWindow) return;
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
-  await mainWindow.loadURL(url);
+  const win = ensureMainWindow('app');
+  await win.loadURL(url);
 }
 
 function openCaptureWindow() {
@@ -723,7 +884,7 @@ function openCaptureWindow() {
     height: 760,
     minWidth: 640,
     minHeight: 500,
-    title: 'Study Atelier — Moodle / LMS Capture',
+    title: 'Kibo — Moodle / LMS Capture',
     backgroundColor: '#131620',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -765,7 +926,7 @@ function sanitizeFilename(rawName, fallbackExt = '') {
 function buildMenu() {
   const template = [
     {
-      label: 'Study Atelier',
+      label: 'Kibo',
       submenu: [
         {
           label: 'Run Setup Wizard / New Term',
@@ -810,45 +971,6 @@ function buildMenu() {
 }
 
 function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 760,
-    minHeight: 560,
-    title: 'Study Atelier',
-    backgroundColor: '#131620',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    openExternalIfSafe(url);
-    return { action: 'deny' };
-  });
-
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    let allowed = false;
-    try {
-      const parsed = new URL(url);
-      const isWizard = parsed.href === WIZARD_URL;
-      const isLocalServer =
-        Boolean(serverPort) &&
-        parsed.protocol === 'http:' &&
-        parsed.origin === `http://127.0.0.1:${serverPort}`;
-      allowed = isWizard || isLocalServer;
-    } catch {
-      allowed = false;
-    }
-    if (!allowed) {
-      event.preventDefault();
-      openExternalIfSafe(url);
-    }
-  });
-
   const saved = readSavedConfig();
   if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
     loadApp().catch(() => loadWizard());
@@ -857,7 +979,90 @@ function createWindow() {
   }
 }
 
-ipcMain.handle('atelier:get-status', () => {
+function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(arg);
+    };
+    const timer = setTimeout(() => finish(reject, new Error('Timed out waiting for window load')), timeoutMs);
+    win.webContents.once('did-finish-load', () => finish(resolve));
+    win.webContents.once('did-fail-load', (_event, code, desc, url) =>
+      finish(reject, new Error(`did-fail-load (${code}) ${desc} at ${url}`))
+    );
+    win.webContents.once('render-process-gone', (_event, details) =>
+      finish(reject, new Error(`render-process-gone: ${details.reason}`))
+    );
+    Promise.resolve()
+      .then(loadFn)
+      .catch((err) => finish(reject, err));
+  });
+}
+
+async function runSmokeTest() {
+  const required = [
+    path.join(getResourcePath('app-dist'), 'index.html'),
+    path.join(getResourcePath('template'), 'package.json'),
+    path.join(getResourcePath('template'), 'skills', 'kibo', 'SKILL.md'),
+  ];
+  for (const file of required) {
+    if (!fs.existsSync(file)) {
+      throw new Error(`Missing bundled resource: ${file}`);
+    }
+  }
+
+  const url = await startStaticServer(getResourcePath('app-dist'), { ephemeral: true });
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Local static server returned HTTP ${res.status}`);
+  }
+  const html = await res.text();
+  if (!html.includes('<div id="root">')) {
+    throw new Error('Served index.html missing <div id="root">');
+  }
+
+  const wizardWin = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  let appWin = null;
+  try {
+    await waitForWindowLoad(wizardWin, () => wizardWin.loadFile(path.join(__dirname, 'wizard.html')));
+    appWin = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload-app.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    wizardWin.destroy();
+    await waitForWindowLoad(appWin, () => appWin.loadURL(url));
+    await new Promise((r) => setTimeout(r, 800));
+    const rootLen = await appWin.webContents.executeJavaScript(
+      'document.getElementById("root")?.innerHTML.length || 0',
+      true
+    );
+    if (!Number.isFinite(rootLen) || rootLen <= 0) {
+      throw new Error('React app did not render content inside #root');
+    }
+  } finally {
+    if (!wizardWin.isDestroyed()) wizardWin.destroy();
+    if (appWin && !appWin.isDestroyed()) appWin.destroy();
+  }
+}
+
+ipcMain.handle('atelier:get-status', (event) => {
+  assertSender(event, isWizardSender);
   const saved = readSavedConfig();
   const home = os.homedir();
   const skillOptions = Object.values(SKILL_TARGETS).map((target) => ({
@@ -872,7 +1077,8 @@ ipcMain.handle('atelier:get-status', () => {
   };
 });
 
-ipcMain.handle('atelier:pick-folder', async () => {
+ipcMain.handle('atelier:pick-folder', async (event) => {
+  assertSender(event, isWizardSender);
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Choose folder for your Study Atelier workspace',
     properties: ['openDirectory', 'createDirectory'],
@@ -883,7 +1089,8 @@ ipcMain.handle('atelier:pick-folder', async () => {
   return picked;
 });
 
-ipcMain.handle('atelier:open-folder', async (_event, dir) => {
+ipcMain.handle('atelier:open-folder', async (event, dir) => {
+  assertSender(event, (ev) => isWizardSender(ev) || isCaptureSender(ev));
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return false;
   let realDir;
   try {
@@ -910,17 +1117,20 @@ ipcMain.handle('atelier:open-folder', async (_event, dir) => {
   return true;
 });
 
-ipcMain.handle('atelier:launch-app', async () => {
+ipcMain.handle('atelier:launch-app', async (event) => {
+  assertSender(event, isWizardSender);
   await loadApp();
   return true;
 });
 
-ipcMain.handle('atelier:open-capture', () => {
+ipcMain.handle('atelier:open-capture', (event) => {
+  assertSender(event, (ev) => isWizardSender(ev) || isAppSender(ev));
   openCaptureWindow();
   return true;
 });
 
-ipcMain.handle('atelier:save-catalog-bundle', (_event, jsonText) => {
+ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText) => {
+  assertSender(event, (ev) => isAppSender(ev) || isWizardSender(ev));
   const saved = readSavedConfig();
   if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false };
   if (Buffer.byteLength(jsonText, 'utf8') > MAX_CATALOG_BUNDLE_BYTES) {
@@ -937,7 +1147,8 @@ ipcMain.handle('atelier:save-catalog-bundle', (_event, jsonText) => {
   return { ok: true };
 });
 
-ipcMain.handle('atelier:lms-get-courses', () => {
+ipcMain.handle('atelier:lms-get-courses', (event) => {
+  assertSender(event, isCaptureSender);
   const saved = readSavedConfig();
   if (!saved.workspacePath) return [];
   const bundlePath = path.join(saved.workspacePath, 'workspace-bundle.json');
@@ -952,7 +1163,8 @@ ipcMain.handle('atelier:lms-get-courses', () => {
   }
 });
 
-ipcMain.handle('atelier:lms-open', async (_event, url) => {
+ipcMain.handle('atelier:lms-open', async (event, url) => {
+  assertSender(event, isCaptureSender);
   if (typeof url !== 'string') {
     throw new Error('Invalid URL (expected http:// or https://).');
   }
@@ -964,6 +1176,9 @@ ipcMain.handle('atelier:lms-open', async (_event, url) => {
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('Invalid URL (expected http:// or https://).');
+  }
+  if (isPrivateOrLocalHost(parsed.hostname)) {
+    throw new Error('Local or private network URLs are not allowed.');
   }
   const trimmedUrl = parsed.href;
   lmsInitialOrigin = parsed.origin;
@@ -990,20 +1205,13 @@ ipcMain.handle('atelier:lms-open', async (_event, url) => {
     }
     return { action: 'deny' };
   });
-  lmsWindow.webContents.on('will-navigate', (event, navUrl) => {
-    let allowed = false;
-    try {
-      const navParsed = new URL(navUrl);
-      allowed =
-        navParsed.protocol === 'https:' ||
-        (lmsInitialOrigin !== null && navParsed.origin === lmsInitialOrigin);
-    } catch {
-      allowed = false;
+  const blockUnsafeNav = (navEvent, navUrl) => {
+    if (isBlockedLmsUrl(navUrl, lmsInitialOrigin)) {
+      navEvent.preventDefault();
     }
-    if (!allowed) {
-      event.preventDefault();
-    }
-  });
+  };
+  lmsWindow.webContents.on('will-navigate', blockUnsafeNav);
+  lmsWindow.webContents.on('will-redirect', blockUnsafeNav);
   lmsWindow.on('closed', () => {
     ephemeralSession.clearStorageData().catch(() => {});
     ephemeralSession.clearCache().catch(() => {});
@@ -1014,7 +1222,8 @@ ipcMain.handle('atelier:lms-open', async (_event, url) => {
   return true;
 });
 
-ipcMain.handle('atelier:lms-scan', async () => {
+ipcMain.handle('atelier:lms-scan', async (event) => {
+  assertSender(event, isCaptureSender);
   if (!lmsWindow || lmsWindow.isDestroyed()) {
     throw new Error('Open the login window first.');
   }
@@ -1038,7 +1247,8 @@ ipcMain.handle('atelier:lms-scan', async () => {
   return result;
 });
 
-ipcMain.handle('atelier:lms-download', async (_event, payload) => {
+ipcMain.handle('atelier:lms-download', async (event, payload) => {
+  assertSender(event, isCaptureSender);
   if (!lmsWindow || lmsWindow.isDestroyed()) {
     throw new Error('Login window is closed. Re-open it and sign in first.');
   }
@@ -1081,15 +1291,9 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
         continue;
       }
       let resolvedUrl = fetchUrl;
-      let res = await lmsSession.fetch(fetchUrl);
+      let { res, finalUrl } = await fetchFollowingSafeRedirects(lmsSession, fetchUrl, lmsInitialOrigin);
+      resolvedUrl = finalUrl;
       if (!res.ok) {
-        failed.push(item.label || url);
-        continue;
-      }
-      if (res.url && isBlockedLmsUrl(res.url, lmsInitialOrigin)) {
-        if (res.body && typeof res.body.cancel === 'function') {
-          await res.body.cancel().catch(() => {});
-        }
         failed.push(item.label || url);
         continue;
       }
@@ -1105,16 +1309,10 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
             failed.push(item.label || url);
             continue;
           }
-          resolvedUrl = directUrl;
-          res = await lmsSession.fetch(directUrl);
+          const next = await fetchFollowingSafeRedirects(lmsSession, directUrl, lmsInitialOrigin);
+          res = next.res;
+          resolvedUrl = next.finalUrl;
           if (!res.ok) {
-            failed.push(item.label || url);
-            continue;
-          }
-          if (res.url && isBlockedLmsUrl(res.url, lmsInitialOrigin)) {
-            if (res.body && typeof res.body.cancel === 'function') {
-              await res.body.cancel().catch(() => {});
-            }
             failed.push(item.label || url);
             continue;
           }
@@ -1128,10 +1326,17 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
       }
       const cd = res.headers.get('content-disposition') || '';
       const cdMatch = /filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i.exec(cd);
-      const urlPathName = path.basename(new URL(res.url || resolvedUrl).pathname) || 'download';
+      const urlPathName = path.basename(new URL(resolvedUrl).pathname) || 'download';
       const rawName = cdMatch ? decodeURIComponent(cdMatch[1]) : urlPathName;
       const fallbackExt = contentType.includes('pdf') ? '.pdf' : contentType.includes('html') ? '.html' : '';
-      const fileName = sanitizeFilename(rawName, fallbackExt);
+      let fileName = sanitizeFilename(rawName, fallbackExt);
+      const ext = path.extname(fileName);
+      const stem = ext ? fileName.slice(0, -ext.length) : fileName;
+      let suffix = 2;
+      while (fs.existsSync(path.resolve(safeRawRoot, fileName))) {
+        fileName = `${stem}_${suffix}${ext}`;
+        suffix++;
+      }
       const dest = path.resolve(safeRawRoot, fileName);
       if (!dest.startsWith(safeRawRoot + path.sep)) {
         failed.push(item.label || url);
@@ -1148,7 +1353,7 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
     }
   }
 
-  const processed = preprocessCourseFolder(rawDir, preDir, {
+  const processed = await preprocessCourseFolder(rawDir, preDir, {
     pageTitle: String(payload?.pageTitle || ''),
     pageUrl: String(payload?.pageUrl || ''),
     pageNotes: String(payload?.pageNotes || ''),
@@ -1165,11 +1370,30 @@ ipcMain.handle('atelier:lms-download', async (_event, payload) => {
   };
 });
 
-ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
+ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
+  assertSender(event, isWizardSender);
   const cfg = validateAndNormalizeConfig(rawConfig);
   const templateDir = getResourcePath('template');
   if (!fs.existsSync(templateDir)) {
     throw new Error('Bundled template resources are missing. Rebuild the desktop app.');
+  }
+
+  const existingMarker =
+    fs.existsSync(path.join(cfg.workspaceDir, 'workspace-bundle.json')) ||
+    fs.existsSync(path.join(cfg.workspaceDir, 'src', 'term.config.ts'));
+  if (existingMarker && !rawConfig?.allowOverwrite) {
+    const choice = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      buttons: ['Cancel', 'Overwrite Workspace'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Workspace Already Exists',
+      message: 'This folder already contains a Kibo workspace.',
+      detail: 'Continuing will overwrite src/term.config.ts, src/data/index.ts, starter chapters, and workspace-bundle.json.',
+    });
+    if (choice.response !== 1) {
+      throw new Error('Cancelled: existing workspace was not modified.');
+    }
   }
 
   fs.mkdirSync(cfg.workspaceDir, { recursive: true });
@@ -1207,7 +1431,7 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
   );
 
   // Also emit a runtime JSON bundle so launching the desktop app immediately displays the configured courses without npm build.
-  const storageSlug = slugifyCourseId(`${cfg.appName}-${cfg.termBadge}`);
+  const storageSlug = slugifyStorageSlug(`${cfg.appName}-${cfg.termBadge}`);
   const bundle = {
     kind: 'term-bundle',
     term: {
@@ -1215,7 +1439,7 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
       termBadge: cfg.termBadge,
       sessionTitle: cfg.sessionTitle,
       sessionSubtitle: cfg.sessionSubtitle,
-      storageKey: `study-atelier:${storageSlug}:v1`,
+      storageKey: `kibo:${storageSlug}:v1`,
       schedulePreset: cfg.schedulePreset,
       ...(cfg.personalSchedule ? { personalSchedule: cfg.personalSchedule } : {}),
       period: {
@@ -1247,13 +1471,13 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
           weightSummary: `Edit in src/data/${course.id}/meta.ts`,
         },
         professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
-        plannedChapters: [
+          plannedChapters: [
           {
             id: 'ch00',
             num: 0,
             title: 'Course Overview & Key Concepts',
             sourceLabel: 'Syllabus / Lecture 0',
-            description: 'Starter chapter generated by the Study Atelier installer.',
+            description: 'Starter chapter generated by Kibo.',
           },
         ],
         chapters: [
@@ -1263,13 +1487,13 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
             num: 0,
             title: 'Course Overview & Key Concepts',
             sources: ['Starter chapter — add your lecture slides and TDs'],
-            summary: `Starter chapter for ${course.code} — ${course.title}. Use the Import / AI tab to add chapters from ChatGPT, Claude, or Gemini.`,
+            summary: `Starter chapter for ${course.code} — ${course.title}. Use the Import / AI tab to add chapters from your agent.`,
             estimatedMinutes: 20,
             sections: [
               {
                 id: 'overview',
                 title: 'Getting Started',
-                markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::callout tip\nOpen the **Import / AI** tab to copy a ready-made prompt, paste it with your PDFs into ChatGPT, Claude, or Gemini, and drop the returned \`.json\` file right here.\n:::`,
+                markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::tip\nOpen the **Import / AI** tab to copy a ready-made prompt, attach it with your PDFs in your agent app, and drop the returned \`.json\` file right here.\n:::`,
                 keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
               },
             ],
@@ -1309,9 +1533,9 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
   };
   fs.writeFileSync(path.join(cfg.workspaceDir, 'workspace-bundle.json'), JSON.stringify(bundle, null, 2), 'utf8');
 
-  // Install portable AI skill to selected directories
+  // Install portable agent skill to selected directories
   const installedSkills = [];
-  const skillSrc = path.join(templateDir, 'skills', 'study-atelier', 'SKILL.md');
+  const skillSrc = path.join(templateDir, 'skills', 'kibo', 'SKILL.md');
   if (fs.existsSync(skillSrc)) {
     const home = os.homedir();
     for (const targetId of cfg.skillTargets) {
@@ -1324,7 +1548,8 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
     }
   }
 
-  writeSavedConfig({ workspacePath: cfg.workspaceDir, updatedAt: Date.now() });
+  const saved = readSavedConfig();
+  writeSavedConfig({ ...saved, workspacePath: cfg.workspaceDir, updatedAt: Date.now() });
 
   return {
     ok: true,
@@ -1334,7 +1559,27 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
   };
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  if (IS_SMOKE_TEST) {
+    try {
+      await runSmokeTest();
+      if (staticServer) {
+        staticServer.close();
+        staticServer = null;
+      }
+      console.log('[smoke-test] PASS');
+      app.exit(0);
+    } catch (err) {
+      if (staticServer) {
+        staticServer.close();
+        staticServer = null;
+      }
+      console.error(`[smoke-test] FAIL: ${err && err.message ? err.message : String(err)}`);
+      app.exit(1);
+    }
+    return;
+  }
+
   buildMenu();
   createWindow();
 
@@ -1344,6 +1589,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  if (IS_SMOKE_TEST) return;
   if (staticServer) {
     staticServer.close();
     staticServer = null;

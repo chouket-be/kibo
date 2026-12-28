@@ -223,6 +223,9 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
           : prev?.commuteMin ?? 30;
       const nextPersonal = {
         commuteMin: resolvedCommute,
+        ...(prev?.commuteByCampus ? { commuteByCampus: prev.commuteByCampus } : {}),
+        ...(prev?.campusTransfers ? { campusTransfers: prev.campusTransfers } : {}),
+        ...(prev?.transitionMin !== undefined ? { transitionMin: prev.transitionMin } : {}),
         dayStart: prev?.dayStart ?? (termConfig.schedulePreset === 'early' ? '08:00' : '08:30'),
         dayEnd: prev?.dayEnd ?? (termConfig.schedulePreset === 'early' ? '19:30' : '22:00'),
         blockMin: prev?.blockMin ?? 90,

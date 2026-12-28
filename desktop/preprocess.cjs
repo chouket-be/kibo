@@ -1,6 +1,9 @@
-const { execFileSync } = require('node:child_process');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { promisify } = require('node:util');
+
+const execFileAsync = promisify(execFile);
 
 const MAX_CHARS_PER_FILE_DIGEST = 40_000;
 
@@ -36,11 +39,10 @@ function convertNotebookToMarkdown(rawJson) {
   return parts.filter(Boolean).join('\n\n');
 }
 
-function tryExtractPdfText(pdfPath, outTxtPath) {
+async function tryExtractPdfText(pdfPath, outTxtPath) {
   try {
-    execFileSync('pdftotext', ['-layout', '--', pdfPath, outTxtPath], {
+    await execFileAsync('pdftotext', ['-layout', '--', pdfPath, outTxtPath], {
       timeout: 15_000,
-      stdio: 'ignore',
     });
     if (fs.existsSync(outTxtPath)) {
       return fs.readFileSync(outTxtPath, 'utf8');
@@ -58,7 +60,7 @@ function tryExtractPdfText(pdfPath, outTxtPath) {
  * - `COURSE-INDEX.md`: inventory of files, sizes, word counts, and captured page notes
  * - `PREPARED-FOR-AI.md`: consolidated Markdown digest to attach directly to ChatGPT/Claude/Gemini
  */
-function preprocessCourseFolder(rawDir, outDir, meta = {}) {
+async function preprocessCourseFolder(rawDir, outDir, meta = {}) {
   fs.mkdirSync(outDir, { recursive: true });
   const entries = fs.readdirSync(rawDir, { withFileTypes: true }).filter((e) => e.isFile());
 
@@ -93,7 +95,7 @@ function preprocessCourseFolder(rawDir, outDir, meta = {}) {
       }
     } else if (ext === '.pdf') {
       const outTxt = path.join(outDir, `${baseName}.txt`);
-      const text = tryExtractPdfText(filePath, outTxt);
+      const text = await tryExtractPdfText(filePath, outTxt);
       if (text && text.trim()) {
         extractedText = text;
         status = 'PDF → text (pdftotext)';

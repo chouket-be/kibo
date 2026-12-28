@@ -48,8 +48,11 @@ export function ErrorsView() {
   const live = collectErrors(state, Date.now(), course, allChapters);
   // The list of a round does not move while the student answers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const list = useMemo(() => live.questions.slice(0, PAGE), [course, round]);
-  const answered = list.filter((x) => state.quizResults[x.key]?.lastAnswered !== x.at).length;
+  const list = useMemo(() => live.questions.slice(0, PAGE), [course, round, allChapters]);
+  const answered = list.filter((x) => {
+    const r = state.quizResults[x.key];
+    return Boolean(r && r.lastAnswered !== x.at);
+  }).length;
   const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · Ch ${String(ch.num).padStart(2, '0')}`;
 
   return (

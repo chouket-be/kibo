@@ -6,7 +6,7 @@ export const ch00: Chapter = {
   num: 0,
   title: 'Spaced Repetition & Active Recall',
   sources: ['Lecture 0 — Sample slides'],
-  summary: 'Minimal starter chapter demonstrating Atelier content types (Markdown, LaTeX, flashcards, quiz, exercises).',
+  summary: 'Minimal starter chapter demonstrating Kibo content types (Markdown, LaTeX, flashcards, quiz, exercises).',
   estimatedMinutes: 30,
   sections: [
     {
@@ -15,7 +15,7 @@ export const ch00: Chapter = {
       markdown: `
 Testing yourself retrieves knowledge from memory and strengthens retention more effectively than passive re-reading.
 
-:::callout tip
+:::tip
 Use the **Quiz** and **Flashcards** tabs right after reading a section instead of highlighting everything.
 :::
 `.trim(),

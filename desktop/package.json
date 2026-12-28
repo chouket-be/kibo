@@ -1,8 +1,11 @@
 {
-  "name": "study-atelier-desktop",
+  "name": "kibo-desktop",
+  "desktopName": "be.chouket.kibo.desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "Cross-platform desktop installer and setup wizard for Study Atelier",
+  "author": "Chouket",
+  "license": "Apache-2.0",
+  "description": "Cross-platform desktop app and setup wizard for Kibo",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -16,8 +19,9 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "app.studyatelier.desktop",
-    "productName": "Study Atelier",
+    "appId": "be.chouket.kibo",
+    "productName": "Kibo",
+    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -25,6 +29,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "preload-app.cjs",
       "preprocess.cjs",
       "wizard.html",
       "wizard.css",
@@ -47,14 +52,29 @@
         "AppImage"
       ],
       "category": "Education",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Name": "Kibo",
+          "Comment": "Open-core interactive exam study desk"
+        }
+      }
     },
     "mac": {
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "category": "public.app-category.education",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "win": {
       "target": [

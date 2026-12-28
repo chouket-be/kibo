@@ -165,13 +165,13 @@ export function App() {
       case 'schedule':
         return <ScheduleView initialDate={route.date} />;
       case 'course':
-        return <CourseView course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
+        return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course-exam':
-        return <MockExamView course={getCourse(route.courseId)} />;
+        return <MockExamView key={route.courseId} course={getCourse(route.courseId)} />;
       case 'course-flashcards':
-        return <CourseFlashcardsView course={getCourse(route.courseId)} />;
+        return <CourseFlashcardsView key={route.courseId} course={getCourse(route.courseId)} />;
       case 'course-glossary':
-        return <CourseGlossaryView course={getCourse(route.courseId)} />;
+        return <CourseGlossaryView key={route.courseId} course={getCourse(route.courseId)} />;
       case 'chapter': {
         const course = getCourse(route.courseId);
         const chapter = getChapter(route.courseId, route.chapterId);
@@ -189,6 +189,7 @@ export function App() {
         }
         return (
           <ChapterView
+            key={`${route.courseId}:${route.chapterId}`}
             course={course}
             chapter={chapter}
             tab={route.tab}

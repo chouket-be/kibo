@@ -328,14 +328,19 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
     if (typeof q.q === 'string') checkMathBalance(q.q, `${ql}:q`, errors);
     if (typeof q.explain === 'string') checkMathBalance(q.explain, `${ql}:explain`, errors);
     if (q.type === 'mcq') {
-      if (!Array.isArray(q.options) || q.options.length < 2) {
-        errors.push(`[${ql}] MCQ needs at least 2 options.`);
+      if (!Array.isArray(q.options) || q.options.length < 2 || !q.options.every((opt) => typeof opt === 'string')) {
+        errors.push(`[${ql}] MCQ needs at least 2 string options.`);
       } else {
         const indices = Array.isArray(q.answer) ? q.answer : [q.answer];
         if (!indices.length) errors.push(`[${ql}] MCQ answer cannot be empty.`);
+        const seen = new Set<number>();
         for (const idx of indices) {
           if (!Number.isInteger(idx) || (idx as number) < 0 || (idx as number) >= q.options.length) {
             errors.push(`[${ql}] MCQ answer index ${String(idx)} out of range [0..${q.options.length - 1}].`);
+          } else if (seen.has(idx as number)) {
+            errors.push(`[${ql}] MCQ answer contains duplicate index ${String(idx)}.`);
+          } else {
+            seen.add(idx as number);
           }
         }
       }
@@ -350,6 +355,8 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   for (const ex of exercises) {
     if (!isPlainObject(ex) || typeof ex.statement !== 'string' || typeof ex.solution !== 'string') {
       errors.push(`[${prefix}:exercises] Each exercise needs "statement" and "solution".`);
+    } else if (ex.hints !== undefined && (!Array.isArray(ex.hints) || !ex.hints.every((h) => typeof h === 'string'))) {
+      errors.push(`[${prefix}:ex:${String(ex.id ?? '?')}] "hints" must be an array of strings.`);
     } else {
       checkMathBalance(ex.statement, `${prefix}:ex:${String(ex.id ?? '?')}:statement`, errors);
       checkMathBalance(ex.solution, `${prefix}:ex:${String(ex.id ?? '?')}:solution`, errors);

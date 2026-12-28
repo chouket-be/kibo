@@ -35,7 +35,12 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const notStarted = todayStr < periodStart;
   // The session of now, or the next one to do
   const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
-  const nextCourse = courses[0];
+  const nextCourse =
+    courses.find((c) => {
+      if (!c.exam.dateIso || c.exam.dateIso === 'TBA') return false;
+      const ms = new Date(c.exam.dateIso).getTime();
+      return Number.isFinite(ms) && ms >= Date.now();
+    }) ?? courses[0];
   const hasFormulaSheet = courses.some((c) => Boolean(c.formulaSheetMarkdown));
 
   const todayFormatted = new Intl.DateTimeFormat('en-GB', {
@@ -46,15 +51,22 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   }).format(new Date());
 
   const firstChapter = allChapters[0];
-  const continueTarget = state.lastVisited
+  const validLastVisited =
+    state.lastVisited &&
+    allChapters.some(
+      (ch) => ch.courseId === state.lastVisited!.courseId && ch.id === state.lastVisited!.chapterId
+    )
+      ? state.lastVisited
+      : null;
+  const continueTarget = validLastVisited
     ? {
-        label: state.lastVisited.label,
-        courseCode: courses.find((c) => c.id === state.lastVisited!.courseId)?.code ?? '',
+        label: validLastVisited.label,
+        courseCode: courses.find((c) => c.id === validLastVisited.courseId)?.code ?? '',
         href: routeToHash({
           name: 'chapter',
-          courseId: state.lastVisited.courseId,
-          chapterId: state.lastVisited.chapterId,
-          tab: (state.lastVisited.tab as 'study') || 'study',
+          courseId: validLastVisited.courseId,
+          chapterId: validLastVisited.chapterId,
+          tab: (validLastVisited.tab as 'study') || 'study',
         }),
       }
     : firstChapter

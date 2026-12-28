@@ -125,7 +125,7 @@ export function renderInlineHtml(input: string): string {
   let src = input.replace(/`([^`\n]+)`/g, (_m, code: string) => stash(`<code>${escapeHtml(code)}</code>`));
   src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_m, tex: string) => stash(renderMathSafe(tex, false)));
   src = src.replace(/(^|[^\\$])\$([^\s$](?:[^$\n]*?[^\s$])?)\$(?!\d)/g, (_m, pre: string, tex: string) => pre + stash(renderMathSafe(tex, false)));
-  const html = marked.parseInline(escapeHtml(src)) as string;
+  const html = marked.parseInline(src) as string;
   return html.replace(/\uE000MATH(\d+)\uE001/g, (_m, idx: string) => placeholders[Number(idx)] ?? '');
 }
 
@@ -139,18 +139,27 @@ export function renderInlineHtml(input: string): string {
 export function renderRichHtml(markdown: string): string {
   if (!markdown) return '';
 
+  const fencedBlocks: string[] = [];
+  const withoutFences = markdown.replace(/(^|\n)(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (_m, lead: string, fence: string) => {
+    const token = `\uE004FENCE${fencedBlocks.length}\uE005`;
+    fencedBlocks.push(fence);
+    return `${lead}${token}`;
+  });
+
   const calloutRegex = /^:::(def|theorem|algo|example|intuition|warn|exam|code|note|tip)(?:[ \t]+([^\n]*))?\r?\n([\s\S]*?)\r?\n:::[ \t]*$/gm;
 
   const calloutBlocks: string[] = [];
-  const replaced = markdown.replace(calloutRegex, (_match, type: string, customTitle: string | undefined, body: string) => {
+  const withCallouts = withoutFences.replace(calloutRegex, (_match, type: string, customTitle: string | undefined, body: string) => {
+    const restoredBody = body.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
     const label = (customTitle && customTitle.trim()) || CALLOUT_LABELS[type] || type;
-    const bodyHtml = renderMarkdownWithMath(body);
+    const bodyHtml = renderMarkdownWithMath(restoredBody);
     const token = `\n\n\uE002CALLOUT${calloutBlocks.length}\uE003\n\n`;
     calloutBlocks.push(
       `<aside class="callout callout-${type}"><div class="callout-label">${renderInlineHtml(label)}</div><div class="callout-body">${bodyHtml}</div></aside>`
     );
     return token;
   });
+  const replaced = withCallouts.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
 
   let html = renderMarkdownWithMath(replaced);
   html = html.replace(/<p>\s*\uE002CALLOUT(\d+)\uE003\s*<\/p>/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');

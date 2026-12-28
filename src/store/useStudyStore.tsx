@@ -335,6 +335,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       ...DEFAULT_STATE,
       theme: prev.theme,
       readingFont: prev.readingFont,
+      updatedAt: Date.now(),
     }));
   }, [setState]);
 

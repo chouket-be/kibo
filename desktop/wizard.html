@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Atelier — Setup Wizard</title>
+    <title>Kibo — Setup Wizard</title>
     <link rel="stylesheet" href="./wizard.css" />
   </head>
   <body>
     <main class="wizard">
       <header class="hero">
-        <div class="mark">A</div>
+        <div class="mark">K</div>
         <div>
-          <h1>Study Atelier</h1>
-          <p class="subtitle">Set up your personalized multi-course exam workspace in 2 minutes.</p>
+          <h1>Kibo</h1>
+          <p class="subtitle">Set up your personalized multi-course exam desk in 2 minutes.</p>
         </div>
       </header>
 
@@ -29,7 +29,7 @@
           <div class="grid-2">
             <label class="field">
               <span>App name</span>
-              <input id="appName" type="text" value="Atelier" required />
+              <input id="appName" type="text" value="Kibo" required />
             </label>
             <label class="field">
               <span>Term badge</span>
@@ -69,9 +69,9 @@
         </section>
 
         <section class="card">
-          <h2>3. Install AI Skill (optional)</h2>
+          <h2>3. Install Agent Skill (optional)</h2>
           <p class="hint">
-            Copy <code>study-atelier/SKILL.md</code> into your AI assistant so it can turn your lecture PDFs (or Moodle pages) into flashcards, quizzes, exercises, and weekly updates.
+            Copy <code>kibo/SKILL.md</code> into your coding agent so it can turn your lecture PDFs (or Moodle pages) into flashcards, quizzes, exercises, and weekly updates.
           </p>
           <div id="skills-list" class="skills-list"></div>
         </section>
@@ -80,7 +80,7 @@
 
         <footer class="actions">
           <button id="launch-existing-btn" type="button" class="btn secondary" hidden>Open existing app</button>
-          <button id="submit-btn" type="submit" class="btn primary">Prepare My Study Atelier</button>
+          <button id="submit-btn" type="submit" class="btn primary">Prepare My Kibo Workspace</button>
         </footer>
       </form>
 
@@ -90,15 +90,15 @@
         <div class="next-steps">
           <strong>Next steps</strong>
           <ol>
-            <li>Drop your lecture PDFs, TDs, and notes into <code>sources/&lt;course&gt;/</code> (or ask your AI assistant to capture them from Moodle after you sign in).</li>
-            <li>Ask your AI assistant to author your chapters using <code>skills/study-atelier/SKILL.md</code> and <code>SCHEMA.md</code>.</li>
-            <li>Run <code>npm install &amp;&amp; npm run build</code> inside your workspace folder so the desktop app serves your customized courses.</li>
+            <li>Drop your lecture PDFs, TDs, and notes into <code>sources/&lt;course&gt;/</code> (or use <strong>Capture from Moodle / LMS</strong> below after signing in).</li>
+            <li>Use the <strong>Import / AI</strong> tab inside Kibo — or ask your coding agent with <code>skills/kibo/SKILL.md</code> and <code>SCHEMA.md</code> — to populate your chapters.</li>
+            <li>No build step needed: your courses load live from <code>workspace-bundle.json</code>. Only run <code>npm install &amp;&amp; npm run build</code> if you edit source files in <code>src/</code>.</li>
           </ol>
         </div>
         <div class="actions">
           <button id="open-folder-btn" type="button" class="btn secondary">Open Workspace Folder</button>
           <button id="open-capture-btn" type="button" class="btn secondary">Capture from Moodle / LMS</button>
-          <button id="launch-app-btn" type="button" class="btn primary">Launch Study Atelier</button>
+          <button id="launch-app-btn" type="button" class="btn primary">Launch Kibo</button>
         </div>
       </section>
     </main>
