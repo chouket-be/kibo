@@ -10,7 +10,7 @@ p, figure { margin: 0; }
 a { color: var(--cq-action); }
 code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); overflow-wrap: anywhere; }
 :focus-visible { outline: var(--cq-border-focus) solid var(--cq-focus); outline-offset: var(--cq-border-focus); }
-summary { min-height: var(--cq-control-min); display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+summary { min-height: var(--cq-control-min); padding-block: var(--cq-space-3); cursor: pointer; font-weight: 700; }
 
 .kl-wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: var(--cq-space-4); }
 .kl-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cq-space-3); padding-block: var(--cq-space-4); }

@@ -115,7 +115,7 @@ const openPreBtn = document.getElementById('open-pre-btn');
 const closeBtn = document.getElementById('close-btn');
 
 function showError(msg) {
-  errorBox.textContent = msg;
+  errorBox.querySelector('span').textContent = msg;
   errorBox.hidden = !msg;
 }
 
@@ -224,7 +224,7 @@ scanBtn.addEventListener('click', async () => {
     renderScanMeta();
     for (const item of res.links) {
       const label = document.createElement('label');
-      label.className = 'skill-option';
+      label.className = 'wz-check';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = true;
