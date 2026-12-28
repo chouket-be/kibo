@@ -158,9 +158,9 @@ function parseIcsDateTime(rawValue: string, tzid?: string): ParsedDateTime | nul
   return formatDateTime(dt);
 }
 
-function parseIcsDateOrDateTime(rawValue: string): string | null {
+function parseIcsDateOrDateTime(rawValue: string, tzid?: string): string | null {
   const val = rawValue.trim();
-  if (val.includes('T')) return parseIcsDateTime(val)?.date ?? null;
+  if (val.includes('T')) return parseIcsDateTime(val, tzid)?.date ?? null;
   const m = /^(\d{4})(\d{2})(\d{2})$/.exec(val);
   if (!m) return null;
   const year = Number(m[1]);
@@ -233,42 +233,147 @@ function classifyLocation(summary: string, location: string): BusyEvent['locatio
   return 'campus';
 }
 
-function parseWeeklyDays(rrule: string, fallbackIsoDay: number): number[] | null {
-  if (!/(^|;)FREQ=WEEKLY(;|$)/i.test(rrule)) return null;
+/** Weekdays on which a weekly or daily rule can fall; null for any other rule. */
+function parseRuleDays(rrule: string, startIsoDay: number): number[] | null {
+  const freq = /(?:^|;)FREQ=(WEEKLY|DAILY)(?:;|$)/i.exec(rrule)?.[1].toUpperCase();
+  if (!freq) return null;
+  const fallback = freq === 'DAILY' ? [1, 2, 3, 4, 5, 6, 7] : [startIsoDay];
   const byDayMatch = /(?:^|;)BYDAY=([^;]+)/i.exec(rrule);
-  if (!byDayMatch) return [fallbackIsoDay];
+  if (!byDayMatch) return fallback;
   const days = byDayMatch[1]
     .split(',')
     .map((tok) => tok.trim().toUpperCase().slice(-2))
     .map((code) => BYDAY_TO_ISO[code])
     .filter((n): n is number => n !== undefined);
-  return days.length ? Array.from(new Set(days)).sort((a, b) => a - b) : [fallbackIsoDay];
+  return days.length ? Array.from(new Set(days)).sort((a, b) => a - b) : fallback;
+}
+
+interface RawIcsEvent {
+  uid: string;
+  dtStartRaw: string;
+  dtStartTzid?: string;
+  startIsDateOnly: boolean;
+  dtEndRaw: string;
+  dtEndTzid?: string;
+  durationRaw: string;
+  summary: string;
+  location: string;
+  rrule: string;
+  exdates: Set<string>;
+  /** Date this event replaces in the series of the same UID (RECURRENCE-ID). */
+  replacesDate: string | null;
+  cancelled: boolean;
+}
+
+/** Reads the VEVENTs, leaving out what belongs to a nested component such as a VALARM. */
+function readRawEvents(icsText: string): RawIcsEvent[] {
+  const lines = icsText.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const found: RawIcsEvent[] = [];
+  let ev: RawIcsEvent | null = null;
+  let nested = '';
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const upper = trimmed.toUpperCase();
+
+    if (upper === 'BEGIN:VEVENT') {
+      ev = {
+        uid: '',
+        dtStartRaw: '',
+        startIsDateOnly: false,
+        dtEndRaw: '',
+        durationRaw: '',
+        summary: '',
+        location: '',
+        rrule: '',
+        exdates: new Set<string>(),
+        replacesDate: null,
+        cancelled: false,
+      };
+      nested = '';
+      continue;
+    }
+    if (!ev) continue;
+    if (upper === 'END:VEVENT') {
+      found.push(ev);
+      ev = null;
+      continue;
+    }
+    if (nested) {
+      if (upper === `END:${nested}`) nested = '';
+      continue;
+    }
+    if (upper.startsWith('BEGIN:')) {
+      nested = upper.slice('BEGIN:'.length);
+      continue;
+    }
+
+    const colonIdx = trimmed.indexOf(':');
+    if (colonIdx < 0) continue;
+    const value = trimmed.slice(colonIdx + 1);
+    const keyParts = trimmed.slice(0, colonIdx).split(';');
+
+    switch (keyParts[0].toUpperCase()) {
+      case 'UID':
+        ev.uid = value;
+        break;
+      case 'DTSTART':
+        ev.dtStartRaw = value;
+        ev.dtStartTzid = extractTzid(keyParts);
+        ev.startIsDateOnly = keyParts.some((p) => p.toUpperCase() === 'VALUE=DATE');
+        break;
+      case 'DTEND':
+        ev.dtEndRaw = value;
+        ev.dtEndTzid = extractTzid(keyParts);
+        break;
+      case 'DURATION':
+        ev.durationRaw = value;
+        break;
+      case 'SUMMARY':
+        ev.summary = value;
+        break;
+      case 'LOCATION':
+        ev.location = value;
+        break;
+      case 'RRULE':
+        ev.rrule = value;
+        break;
+      case 'STATUS':
+        ev.cancelled = value.trim().toUpperCase() === 'CANCELLED';
+        break;
+      case 'RECURRENCE-ID':
+        ev.replacesDate = parseIcsDateOrDateTime(value, extractTzid(keyParts));
+        break;
+      case 'EXDATE':
+        for (const token of value.split(',')) {
+          const date = parseIcsDateOrDateTime(token, extractTzid(keyParts));
+          if (date) ev.exdates.add(date);
+        }
+        break;
+    }
+  }
+  return found;
 }
 
 /**
  * Pure TypeScript RFC 5545 (.ics / iCalendar) timetable parser (zero dependencies).
- * Extracts weekly recurring events (`FREQ=WEEKLY`) and dated one-off events as `BusyEvent[]`.
+ * Extracts weekly and daily recurring events and dated one-off events as `BusyEvent[]`.
+ * Leaves out cancelled events; a moved occurrence replaces its original date.
  * Automatically skips all-day events and classifies remote/online events vs campus lectures.
  */
 export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions = {}): IcsParseResult {
-  const unfolded = icsText.replace(/\r?\n[ \t]/g, '');
-  const lines = unfolded.split(/\r?\n/);
-
+  const rawEvents = readRawEvents(icsText);
   const events: BusyEvent[] = [];
   const seen = new Set<string>();
   let skippedAllDay = 0;
 
-  let inEvent = false;
-  let dtStartRaw = '';
-  let dtStartTzid: string | undefined;
-  let dtEndRaw = '';
-  let dtEndTzid: string | undefined;
-  let durationRaw = '';
-  let summary = '';
-  let location = '';
-  let rrule = '';
-  let exdates = new Set<string>();
-  let startIsDateOnly = false;
+  // A moved or cancelled occurrence is its own VEVENT, before or after its series in the file.
+  for (const moved of rawEvents) {
+    if (!moved.replacesDate || !moved.uid) continue;
+    for (const series of rawEvents) {
+      if (series.uid === moved.uid && series.rrule && !series.replacesDate) series.exdates.add(moved.replacesDate);
+    }
+  }
 
   const pushEvent = (ev: BusyEvent) => {
     const key = `${ev.day}|${ev.start}|${ev.end}|${ev.title}`;
@@ -277,8 +382,9 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     events.push(ev);
   };
 
-  const flushEvent = () => {
-    if (!dtStartRaw) return;
+  const addEvent = (raw: RawIcsEvent) => {
+    const { dtStartRaw, dtStartTzid, startIsDateOnly, dtEndRaw, dtEndTzid, durationRaw, summary, location, rrule, exdates } = raw;
+    if (!dtStartRaw || raw.cancelled) return;
     if (startIsDateOnly || !dtStartRaw.includes('T')) {
       skippedAllDay++;
       return;
@@ -308,12 +414,13 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         : undefined;
     const campusField = campusLabel ? { campus: campusLabel } : {};
 
-    const weeklyDays = rrule ? parseWeeklyDays(rrule, start.isoWeekday) : null;
-    if (weeklyDays) {
+    const ruleDays = rrule ? parseRuleDays(rrule, start.isoWeekday) : null;
+    if (ruleDays) {
+      const isDaily = /(?:^|;)FREQ=DAILY(?:;|$)/i.test(rrule);
       const untilDate = parseRruleUntil(rrule);
       const interval = parsePositiveIntRruleParam(rrule, 'INTERVAL') ?? 1;
       const count = parsePositiveIntRruleParam(rrule, 'COUNT');
-      if (untilDate || exdates.size > 0 || interval > 1 || count !== null) {
+      if (isDaily || untilDate || exdates.size > 0 || interval > 1 || count !== null) {
         const iterStart =
           count === null && options.periodStart && options.periodStart > start.date
             ? options.periodStart
@@ -321,12 +428,12 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         const upperCandidates = [untilDate, options.periodEnd].filter((d): d is string => Boolean(d));
         const fallbackSpanDays =
           count !== null
-            ? Math.min(3650, Math.max(180, Math.ceil(count / weeklyDays.length) * interval * 7 + 14))
+            ? Math.min(3650, Math.max(180, Math.ceil(count / ruleDays.length) * interval * 7 + 14))
             : 180;
         const endBound = upperCandidates.length
           ? upperCandidates.reduce((a, b) => (a < b ? a : b))
           : addDaysIso(start.date, fallbackSpanDays);
-        const weeklySet = new Set(weeklyDays);
+        const daySet = new Set(ruleDays);
         const startDay = dateToUtcDay(start.date);
         const startMondayMs = startDay
           ? startDay.getTime() - (utcIsoWeekday(startDay) - 1) * 86_400_000
@@ -339,7 +446,8 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
             const curDate = formatUtcDate(cursor);
             const cursorMondayMs = cursor.getTime() - (utcIsoWeekday(cursor) - 1) * 86_400_000;
             const weekIndex = Math.round((cursorMondayMs - startMondayMs) / (7 * 86_400_000));
-            if (weekIndex >= 0 && weekIndex % interval === 0 && weeklySet.has(utcIsoWeekday(cursor))) {
+            const step = isDaily && startDay ? Math.round((cursor.getTime() - startDay.getTime()) / 86_400_000) : weekIndex;
+            if (step >= 0 && step % interval === 0 && daySet.has(utcIsoWeekday(cursor))) {
               generated++;
               const inPeriod =
                 (!options.periodStart || curDate >= options.periodStart) &&
@@ -362,7 +470,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         return;
       }
 
-      for (const isoDay of weeklyDays) {
+      for (const isoDay of ruleDays) {
         pushEvent({
           day: isoDay,
           start: start.time,
@@ -389,62 +497,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     });
   };
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    if (trimmed.toUpperCase() === 'BEGIN:VEVENT') {
-      inEvent = true;
-      dtStartRaw = '';
-      dtStartTzid = undefined;
-      dtEndRaw = '';
-      dtEndTzid = undefined;
-      durationRaw = '';
-      summary = '';
-      location = '';
-      rrule = '';
-      exdates = new Set<string>();
-      startIsDateOnly = false;
-      continue;
-    }
-
-    if (trimmed.toUpperCase() === 'END:VEVENT') {
-      if (inEvent) flushEvent();
-      inEvent = false;
-      continue;
-    }
-
-    if (!inEvent) continue;
-
-    const colonIdx = trimmed.indexOf(':');
-    if (colonIdx < 0) continue;
-    const rawKey = trimmed.slice(0, colonIdx);
-    const value = trimmed.slice(colonIdx + 1);
-    const keyParts = rawKey.split(';');
-    const prop = keyParts[0].toUpperCase();
-
-    if (prop === 'DTSTART') {
-      dtStartRaw = value;
-      dtStartTzid = extractTzid(keyParts);
-      startIsDateOnly = keyParts.some((p) => p.toUpperCase() === 'VALUE=DATE');
-    } else if (prop === 'DTEND') {
-      dtEndRaw = value;
-      dtEndTzid = extractTzid(keyParts);
-    } else if (prop === 'DURATION') {
-      durationRaw = value;
-    } else if (prop === 'SUMMARY') {
-      summary = value;
-    } else if (prop === 'LOCATION') {
-      location = value;
-    } else if (prop === 'RRULE') {
-      rrule = value;
-    } else if (prop === 'EXDATE') {
-      for (const token of value.split(',')) {
-        const date = parseIcsDateOrDateTime(token);
-        if (date) exdates.add(date);
-      }
-    }
-  }
+  rawEvents.forEach(addEvent);
 
   events.sort((a, b) => {
     const dayCmp = String(a.day).localeCompare(String(b.day));

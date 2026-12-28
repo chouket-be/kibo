@@ -263,6 +263,52 @@ test('parseIcsToBusyEvents expands weekly RRULE with UNTIL, skips EXDATE, and co
   assert.ok(!res.events.some((e) => e.day === '2027-01-18'));
 });
 
+const JANUARY = { periodStart: '2027-01-01', periodEnd: '2027-01-31' };
+const icsOf = (...events: string[][]) =>
+  ['BEGIN:VCALENDAR', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+const slots = (ics: string) => parseIcsToBusyEvents(ics, JANUARY).events.map((e) => `${e.day} ${e.start}-${e.end} ${e.title}`);
+const MONDAY_CLASS = ['UID:algo', 'DTSTART:20270104T090000', 'DTEND:20270104T110000', 'SUMMARY:Algo'];
+
+test('ics: a cancelled class is left out, alone, as a series or as one date of a series', () => {
+  assert.deepEqual(slots(icsOf([...MONDAY_CLASS, 'STATUS:CANCELLED'])), []);
+  assert.deepEqual(slots(icsOf([...MONDAY_CLASS, 'RRULE:FREQ=WEEKLY', 'STATUS:CANCELLED'])), []);
+  assert.deepEqual(slots(icsOf([...MONDAY_CLASS, 'STATUS:CONFIRMED'])), ['2027-01-04 09:00-11:00 Algo']);
+  const oneDate = ['UID:algo', 'RECURRENCE-ID:20270111T090000', 'DTSTART:20270111T090000', 'DTEND:20270111T110000', 'SUMMARY:Algo', 'STATUS:CANCELLED'];
+  assert.deepEqual(slots(icsOf([...MONDAY_CLASS, 'RRULE:FREQ=WEEKLY'], oneDate)), [
+    '2027-01-04 09:00-11:00 Algo',
+    '2027-01-18 09:00-11:00 Algo',
+    '2027-01-25 09:00-11:00 Algo',
+  ]);
+});
+
+test('ics: a moved class replaces its original date, whatever the order in the file', () => {
+  const series = [...MONDAY_CLASS, 'RRULE:FREQ=WEEKLY;COUNT=3'];
+  const moved = ['UID:algo', 'RECURRENCE-ID:20270111T090000', 'DTSTART:20270113T140000', 'DTEND:20270113T160000', 'SUMMARY:Algo'];
+  const other = ['UID:other', 'DTSTART:20270111T090000', 'DTEND:20270111T110000', 'RRULE:FREQ=WEEKLY;COUNT=1', 'SUMMARY:Other'];
+  const expected = ['2027-01-04 09:00-11:00 Algo', '2027-01-11 09:00-11:00 Other', '2027-01-13 14:00-16:00 Algo', '2027-01-18 09:00-11:00 Algo'];
+  assert.deepEqual(slots(icsOf(series, moved, other)), expected);
+  assert.deepEqual(slots(icsOf(moved, other, series)), expected);
+});
+
+test('ics: a daily event is kept on each of its days', () => {
+  const daily = (rule: string) => parseIcsToBusyEvents(icsOf([...MONDAY_CLASS, `RRULE:FREQ=DAILY${rule}`]), JANUARY).events.map((e) => e.day);
+  assert.deepEqual(daily(';COUNT=3'), ['2027-01-04', '2027-01-05', '2027-01-06']);
+  assert.deepEqual(daily(';INTERVAL=2;UNTIL=20270109'), ['2027-01-04', '2027-01-06', '2027-01-08']);
+  assert.deepEqual(daily(';BYDAY=MO,TU,WE,TH,FR;COUNT=6').slice(-2), ['2027-01-08', '2027-01-11']);
+  const endless = daily('');
+  assert.deepEqual([endless.length, endless[0], endless.at(-1)], [28, '2027-01-04', '2027-01-31']);
+  // Started before the study period: the two-day rhythm still counts from the first day.
+  const early = ['DTSTART:20261230T090000', 'DTEND:20261230T100000', 'RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20270105', 'SUMMARY:Early'];
+  assert.deepEqual(parseIcsToBusyEvents(icsOf(early), JANUARY).events.map((e) => e.day), ['2027-01-01', '2027-01-03', '2027-01-05']);
+});
+
+test('ics: a reminder never changes the title or the length of its class', () => {
+  const alarm = ['BEGIN:VALARM', 'ACTION:EMAIL', 'TRIGGER:-PT15M', 'SUMMARY:Reminder', 'DURATION:PT5M', 'REPEAT:2', 'END:VALARM'];
+  const timed = ['DTSTART:20270104T090000', 'DURATION:PT2H', 'SUMMARY:Algo'];
+  assert.deepEqual(slots(icsOf([...timed, ...alarm])), ['2027-01-04 09:00-11:00 Algo']);
+  assert.deepEqual(slots(icsOf([...alarm, ...timed])), ['2027-01-04 09:00-11:00 Algo']);
+});
+
 const workspace = (courses: unknown[], storageKey = 'kibo:mine:v1') =>
   JSON.stringify({ kind: 'term-bundle', term: { sessionTitle: 'My session', storageKey, period: { start: '2027-02-01', end: '2027-02-20', label: 'Plan' } }, courses });
 
