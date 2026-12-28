@@ -3,7 +3,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); overflow-x: clip; }
 h1, h2, h3 { margin: 0; font-family: var(--cq-font-display); font-weight: 400; letter-spacing: -0.02em; line-height: var(--cq-leading-title); }
-h1 { font-weight: 700; font-size: var(--cq-size-display); line-height: var(--cq-leading-display); }
+h1 { font-size: var(--cq-size-display); line-height: var(--cq-leading-display); }
 h2 { font-size: var(--cq-size-title); }
 h3 { font-size: var(--cq-size-reading); font-family: var(--cq-font-body); font-weight: 700; letter-spacing: normal; }
 p, figure { margin: 0; }

@@ -887,7 +887,7 @@ function ensureMainWindow(mode) {
     minWidth: 760,
     minHeight: 560,
     title: 'Kibo',
-    backgroundColor: '#131620',
+    backgroundColor: '#FCF5E7',
     webPreferences: {
       preload: path.join(__dirname, preloadFile),
       contextIsolation: true,
@@ -960,7 +960,7 @@ function openCaptureWindow() {
     minWidth: 640,
     minHeight: 500,
     title: dt('captureTitle'),
-    backgroundColor: '#131620',
+    backgroundColor: '#FCF5E7',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
