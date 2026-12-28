@@ -1,12 +1,40 @@
+import { lookup } from 'node:dns/promises';
 import { readFileSync, readdirSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readCalendar } from './functions/lib/calendar-reader.mjs';
+
+/** Local stand-in for `functions/api/calendar.ts`, for this page only. */
+async function answerCalendar(req: IncomingMessage, res: ServerResponse) {
+  const send = (status: number, data: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(data));
+  };
+  if (req.method !== 'POST' || req.headers['sec-fetch-site'] !== 'same-origin') return send(403, { ok: false, error: 'Forbidden' });
+  try {
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 8192) return send(413, { ok: false, error: 'Payload too large' });
+    }
+    const addresses = async (name: string) => (await lookup(name, { all: true })).map((found) => found.address);
+    send(200, await readCalendar(JSON.parse(body).url, { lookup: addresses }));
+  } catch {
+    send(400, { ok: false, error: 'Invalid request' });
+  }
+}
 
 export default defineConfig({
   base: './',
   plugins: [
     react(),
+    {
+      name: 'kibo-calendar',
+      configureServer: (server) => void server.middlewares.use('/api/calendar', (req, res) => void answerCalendar(req, res)),
+      configurePreviewServer: (server) => void server.middlewares.use('/api/calendar', (req, res) => void answerCalendar(req, res)),
+    },
     {
       name: 'kibo-offline',
       apply: 'build',

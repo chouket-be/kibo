@@ -15,7 +15,7 @@ interface Env {
   STUDY_SYNC?: KVNamespace;
 }
 
-interface PagesContext {
+export interface PagesContext {
   request: Request;
   env: Env;
 }
@@ -87,7 +87,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function json(data: unknown, status = 200): Response {
+export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
@@ -118,7 +118,7 @@ function getAuthenticatedUser(request: Request, syncKey: string): SyncUser | nul
   return { email, key: `study-state:${email.toLowerCase()}:${syncKey}` };
 }
 
-function isSameOriginMutation(request: Request): boolean {
+export function isSameOriginMutation(request: Request): boolean {
   const secFetchSite = request.headers.get('sec-fetch-site');
   const origin = request.headers.get('origin');
   if (!secFetchSite && !origin) return false;
@@ -148,7 +148,7 @@ function hasUnsafeKeys(value: unknown, depth = 0): boolean {
   return false;
 }
 
-function authorize(context: PagesContext): { kv: KVNamespace; user: SyncUser } | Response {
+export function authorize(context: PagesContext): { kv: KVNamespace; user: SyncUser } | Response {
   if (!context.env.STUDY_SYNC) {
     return json({ ok: false, configured: false }, 501);
   }
@@ -193,7 +193,7 @@ function parseStoredState(raw: string | null): { data: SyncStatePayload | null; 
   }
 }
 
-async function readBoundedText(request: Request, maxBytes: number): Promise<string | 'too_large'> {
+export async function readBoundedText(request: Request, maxBytes: number): Promise<string | 'too_large'> {
   if (!request.body) return '';
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

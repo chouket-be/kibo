@@ -1,4 +1,5 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
+const { lookup } = require('node:dns/promises');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -1203,6 +1204,14 @@ ipcMain.handle('atelier:open-capture', (event) => {
   assertSender(event, (ev) => isWizardSender(ev) || isAppSender(ev));
   openCaptureWindow();
   return true;
+});
+
+ipcMain.handle('atelier:read-calendar', async (event, url) => {
+  assertSender(event, isAppSender);
+  // Copied from functions/lib by desktop/scripts/stage-template.mjs.
+  const { readCalendar } = await import('./resources/calendar-reader.mjs');
+  const addresses = async (name) => (await lookup(name, { all: true })).map((found) => found.address);
+  return readCalendar(url, { lookup: addresses });
 });
 
 ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText, expectedText) => {
