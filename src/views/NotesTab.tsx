@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import { Chapter } from '../types/course';
@@ -56,35 +55,34 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
   };
 
   return (
-    <div className="notes-tab">
-      <div className="notes-head">
-        <label htmlFor="chapter-note" className="panel-label" style={{ margin: 0 }}>
-          {t.notes.myNotesLabel}
-        </label>
-        <button type="button" className="btn btn-secondary btn-sm" disabled={!text.trim() && !groups.length} onClick={() => void copy()}>
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-          {copied ? t.notes.copied : t.notes.copySheet}
-        </button>
+    <div className="kb-stack kb-narrow">
+      <div className="kb-field">
+        <div className="kb-row kb-split">
+          <label htmlFor="chapter-note">{t.notes.myNotesLabel}</label>
+          <button type="button" className="kb-btn kb-btn-second" disabled={!text.trim() && !groups.length} onClick={() => void copy()}>
+            {copied ? t.notes.copied : t.notes.copySheet}
+          </button>
+        </div>
+        <textarea id="chapter-note" className="kb-input kb-textarea" placeholder={t.notes.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+        <span className="kb-caption">{text === saved ? t.common.saved : t.common.saving}</span>
       </div>
-      <textarea id="chapter-note" className="quiz-textarea" style={{ minHeight: 170 }} placeholder={t.notes.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="muted" style={{ fontSize: '0.76rem' }}>{text === saved ? t.common.saved : t.common.saving}</div>
 
-      <h2 className="section-heading" style={{ marginTop: 28 }}>{t.notes.highlightedPassages}</h2>
-      {!groups.length && <div className="empty-state">{t.notes.empty}</div>}
+      <h2 className="kb-heading">{t.notes.highlightedPassages}</h2>
+      {!groups.length && <div className="kibo-empty">{t.notes.empty}</div>}
       {groups.map(({ sec, items }) => (
-        <section key={sec.id} style={{ marginBottom: 26 }}>
-          <h3 className="notes-section">
-            <a href={routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: 'study', section: sec.id })}>{sec.title}</a>
+        <section key={sec.id} className="kb-stack">
+          <h3 className="kb-nav-text">
+            <a className="kb-link" href={routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: 'study', section: sec.id })}>{sec.title}</a>
           </h3>
           {items.map(([key, h]) => (
-            <div key={key} className="notes-item">
+            <div key={key} className="kb-card">
+              <blockquote className="kb-quote"><mark className="kibo-highlight">{h.quote}</mark></blockquote>
+              {h.note && <p className="kibo-annotation kb-note">{h.note}</p>}
               <div>
-                <blockquote>{h.quote}</blockquote>
-                {h.note && <p>{h.note}</p>}
+                <button type="button" className="kb-link kb-touch" aria-label={t.notes.removeAria} onClick={() => saveHighlight(key, null)}>
+                  {t.common.remove}
+                </button>
               </div>
-              <button type="button" className="icon-btn" aria-label={t.notes.removeAria} title={t.common.remove} onClick={() => saveHighlight(key, null)}>
-                <Trash2 size={14} />
-              </button>
             </div>
           ))}
         </section>

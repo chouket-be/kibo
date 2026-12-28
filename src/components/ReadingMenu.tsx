@@ -4,11 +4,11 @@ import { ReadingSettings, ThemeMode, useStudyStore } from '../store/useStudyStor
 
 function Choice<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   return (
-    <div className="rm-row" role="group" aria-label={label}>
-      <span>{label}</span>
-      <div className="filter-pills">
+    <div className="kb-stack kb-tight" role="group" aria-label={label}>
+      <span className="kb-caption">{label}</span>
+      <div className="kibo-keys">
         {options.map(([v, text]) => (
-          <button key={v} type="button" className={`filter-pill ${value === v ? 'active' : ''}`} aria-pressed={value === v} onClick={() => onPick(v)}>
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)}>
             {text}
           </button>
         ))}
@@ -37,19 +37,19 @@ export function ReadingMenu() {
   }, [open]);
 
   return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" className={`icon-btn ${open ? 'active' : ''}`} aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
-        <span className="serif" style={{ fontSize: '0.95rem', fontWeight: 600, lineHeight: 1 }}>Aa</span>
+    <div ref={ref} className="kb-reading">
+      <button type="button" className="kb-btn kb-btn-quiet" aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
+        Aa
       </button>
       {open && (
-        <div className="reading-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
+        <div className="kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
           <Choice<Lang> label={t.common.language} value={lang} options={[['en', 'EN'], ['fr', 'FR']]} onPick={setLang} />
-          <div className="rm-row">
-            <span>{t.readingMenu.textSize}</span>
-            <div className="rm-size">
-              <button type="button" className="btn btn-secondary btn-sm" aria-label={t.readingMenu.smallerText} disabled={r.size <= 85} onClick={() => setReading({ size: r.size - 5 })}>A−</button>
-              <span className="mono">{r.size}%</span>
-              <button type="button" className="btn btn-secondary btn-sm" aria-label={t.readingMenu.largerText} disabled={r.size >= 140} onClick={() => setReading({ size: r.size + 5 })}>A+</button>
+          <div className="kb-row kb-split">
+            <span className="kb-caption">{t.readingMenu.textSize}</span>
+            <div className="kb-row">
+              <button type="button" className="kb-btn kb-btn-second" aria-label={t.readingMenu.smallerText} disabled={r.size <= 85} onClick={() => setReading({ size: r.size - 5 })}>A−</button>
+              <span className="kb-num">{r.size}%</span>
+              <button type="button" className="kb-btn kb-btn-second" aria-label={t.readingMenu.largerText} disabled={r.size >= 140} onClick={() => setReading({ size: r.size + 5 })}>A+</button>
             </div>
           </div>
           <Choice<ReadingSettings['width']> label={t.readingMenu.lineWidth} value={r.width} options={[['narrow', t.readingMenu.narrow], ['normal', t.readingMenu.normal], ['wide', t.readingMenu.wide]]} onPick={(width) => setReading({ width })} />

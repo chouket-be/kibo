@@ -5,16 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Packet forwarding and TTL</title>
 <style>
-body { margin: 0 auto; max-width: 720px; padding: 16px; font: 16px/1.5 system-ui, sans-serif; color: #1c1b1a; background: #fff; }
-h1 { font-size: 1.35rem; } h2 { font-size: 1.1rem; margin-top: 1.6em; }
-svg { width: 100%; height: auto; } rect { fill: #f4f2ee; stroke: #1c1b1a; } path { stroke: #1c1b1a; stroke-width: 2; fill: none; }
-text { font-size: 16px; text-anchor: middle; } text.s { font-size: 12px; }
+/* Inside the app, the variables and activity classes of the Kibo package are added to this page.
+   Opened on its own, it falls back to the colors of the system. */
+:root { color-scheme: light dark; }
+:root[data-cq-theme="light"] { color-scheme: light; }
+:root[data-cq-theme="dark"] { color-scheme: dark; }
+body { margin: 0 auto; max-width: 720px; padding: 16px; font-family: var(--cq-font-body, sans-serif); line-height: 1.5; color: var(--cq-text, CanvasText); background: var(--cq-canvas, Canvas); }
+h1, h2 { font-family: var(--cq-font-display, serif); font-weight: 400; line-height: 1.2; }
+h1 { font-size: 1.625rem; } h2 { font-size: 1.25rem; margin-top: 1.6em; }
+svg { width: 100%; height: auto; min-width: 520px; } rect { fill: var(--cq-surface, Canvas); stroke: var(--cq-text, CanvasText); } path { stroke: var(--cq-text, CanvasText); stroke-width: 2; fill: none; }
+text { font-size: 16px; text-anchor: middle; fill: var(--cq-text, CanvasText); } text.s { font-size: 12px; }
 .tables { display: flex; flex-wrap: wrap; gap: 16px; }
-table { border-collapse: collapse; font-size: .9rem; } caption { font-weight: 700; text-align: left; }
-th, td { border: 1px solid #999; padding: 3px 8px; text-align: left; }
-fieldset { border: 1px solid #999; border-radius: 8px; margin: 12px 0; }
-label { display: inline-block; margin-right: 16px; padding: 6px 0; }
-details { margin: 6px 0; padding: 8px 12px; border: 1px solid #bbb; border-radius: 8px; } summary { cursor: pointer; font-weight: 600; }
+.tables .sim-table { width: auto; }
+table { border-collapse: collapse; } caption { font-weight: 700; text-align: left; }
+th, td { border: 1px solid var(--cq-hair, GrayText); padding: 4px 8px; text-align: left; }
+fieldset { border: 0; margin: 12px 0; min-width: 0; } fieldset.predict:not(.run) { display: block; } legend { font-weight: 700; padding: 0; float: left; width: 100%; margin-bottom: 8px; } legend + * { clear: left; }
+label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: 16px; }
+input { width: 20px; height: 20px; accent-color: var(--cq-action, AccentColor); }
+details { margin: 8px 0; } summary { cursor: pointer; font-weight: 700; min-height: 44px; }
 .run { display: none; }
 body:has(#t1:checked) .run1,
 body:has(#t2:checked) .run2,
@@ -31,74 +39,74 @@ body:has(#t6:checked) .run6 { display: block; }
 </head>
 <body>
 <h1>How far does a packet get?</h1>
-<svg viewBox="0 0 640 170" role="img" aria-labelledby="map-title"><title id="map-title">Route diagram: host A to R1, R2, R3, then host B. R4 is a side branch of R1.</title><path d="M100 39H140M236 39H276M372 39H412M508 39H540M188 62V110"/><rect x="4" y="16" width="96" height="46" rx="8"/><text x="52" y="36">A</text><text class="s" x="52" y="53">10.1.0.10</text><rect x="140" y="16" width="96" height="46" rx="8"/><text x="188" y="36">R1</text><text class="s" x="188" y="53">router</text><rect x="276" y="16" width="96" height="46" rx="8"/><text x="324" y="36">R2</text><text class="s" x="324" y="53">router</text><rect x="412" y="16" width="96" height="46" rx="8"/><text x="460" y="36">R3</text><text class="s" x="460" y="53">router</text><rect x="540" y="16" width="96" height="46" rx="8"/><text x="588" y="36">B</text><text class="s" x="588" y="53">10.4.2.20</text><rect x="140" y="110" width="96" height="46" rx="8"/><text x="188" y="130">R4</text><text class="s" x="188" y="147">side branch</text></svg>
+<div class="sim-scroll"><svg viewBox="0 0 640 170" role="img" aria-labelledby="map-title"><title id="map-title">Route diagram: host A to R1, R2, R3, then host B. R4 is a side branch of R1.</title><path d="M100 39H140M236 39H276M372 39H412M508 39H540M188 62V110"/><rect x="4" y="16" width="96" height="46" rx="8"/><text x="52" y="36">A</text><text class="s" x="52" y="53">10.1.0.10</text><rect x="140" y="16" width="96" height="46" rx="8"/><text x="188" y="36">R1</text><text class="s" x="188" y="53">router</text><rect x="276" y="16" width="96" height="46" rx="8"/><text x="324" y="36">R2</text><text class="s" x="324" y="53">router</text><rect x="412" y="16" width="96" height="46" rx="8"/><text x="460" y="36">R3</text><text class="s" x="460" y="53">router</text><rect x="540" y="16" width="96" height="46" rx="8"/><text x="588" y="36">B</text><text class="s" x="588" y="53">10.4.2.20</text><rect x="140" y="110" width="96" height="46" rx="8"/><text x="188" y="130">R4</text><text class="s" x="188" y="147">side branch</text></svg></div>
 <p>Each router applies the same algorithm: (1) subtract 1 from the TTL; (2) if it is now 0, discard the packet and send ICMP Time Exceeded to the source; (3) otherwise take the longest matching prefix in its table and forward to that next hop.</p>
-<div class="tables"><table><caption>R1</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>R2</td></tr><tr><td><code>10.4.0.0/16</code></td><td>R4</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R4</td></tr></table><table><caption>R2</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>R3</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R1</td></tr></table><table><caption>R3</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>B (direct)</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R2</td></tr></table></div>
+<div class="tables"><table class="sim-table"><caption>R1</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>R2</td></tr><tr><td><code>10.4.0.0/16</code></td><td>R4</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R4</td></tr></table><table class="sim-table"><caption>R2</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>R3</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R1</td></tr></table><table class="sim-table"><caption>R3</caption><tr><th scope="col">Prefix</th><th scope="col">Next hop</th></tr><tr><td><code>10.4.2.0/24</code></td><td>B (direct)</td></tr><tr><td><code>0.0.0.0/0</code></td><td>R2</td></tr></table></div>
 
 <div class="interactive">
 <h2>Try it</h2>
-<fieldset><legend>Initial TTL chosen by A</legend><label><input type="radio" name="ttl" id="t1"> 1</label><label><input type="radio" name="ttl" id="t2"> 2</label><label><input type="radio" name="ttl" id="t3" checked> 3</label><label><input type="radio" name="ttl" id="t4"> 4</label><label><input type="radio" name="ttl" id="t5"> 5</label><label><input type="radio" name="ttl" id="t6"> 6</label></fieldset>
-<fieldset class="run run1"><legend>1. Predict: what happens with TTL 1?</legend><label><input type="radio" name="p1"> Dropped at R1</label><label><input type="radio" name="p1"> Dropped at R2</label><label><input type="radio" name="p1"> Dropped at R3</label><label><input type="radio" name="p1"> Delivered to B</label></fieldset><fieldset class="run run2"><legend>1. Predict: what happens with TTL 2?</legend><label><input type="radio" name="p2"> Dropped at R1</label><label><input type="radio" name="p2"> Dropped at R2</label><label><input type="radio" name="p2"> Dropped at R3</label><label><input type="radio" name="p2"> Delivered to B</label></fieldset><fieldset class="run run3"><legend>1. Predict: what happens with TTL 3?</legend><label><input type="radio" name="p3"> Dropped at R1</label><label><input type="radio" name="p3"> Dropped at R2</label><label><input type="radio" name="p3"> Dropped at R3</label><label><input type="radio" name="p3"> Delivered to B</label></fieldset><fieldset class="run run4"><legend>1. Predict: what happens with TTL 4?</legend><label><input type="radio" name="p4"> Dropped at R1</label><label><input type="radio" name="p4"> Dropped at R2</label><label><input type="radio" name="p4"> Dropped at R3</label><label><input type="radio" name="p4"> Delivered to B</label></fieldset><fieldset class="run run5"><legend>1. Predict: what happens with TTL 5?</legend><label><input type="radio" name="p5"> Dropped at R1</label><label><input type="radio" name="p5"> Dropped at R2</label><label><input type="radio" name="p5"> Dropped at R3</label><label><input type="radio" name="p5"> Delivered to B</label></fieldset><fieldset class="run run6"><legend>1. Predict: what happens with TTL 6?</legend><label><input type="radio" name="p6"> Dropped at R1</label><label><input type="radio" name="p6"> Dropped at R2</label><label><input type="radio" name="p6"> Dropped at R3</label><label><input type="radio" name="p6"> Delivered to B</label></fieldset>
+<fieldset class="predict"><legend>Initial TTL chosen by A</legend><label><input type="radio" name="ttl" id="t1"> 1</label><label><input type="radio" name="ttl" id="t2"> 2</label><label><input type="radio" name="ttl" id="t3" checked> 3</label><label><input type="radio" name="ttl" id="t4"> 4</label><label><input type="radio" name="ttl" id="t5"> 5</label><label><input type="radio" name="ttl" id="t6"> 6</label></fieldset>
+<fieldset class="run run1 predict"><legend>1. Predict: what happens with TTL 1?</legend><label><input type="radio" name="p1"> Dropped at R1</label><label><input type="radio" name="p1"> Dropped at R2</label><label><input type="radio" name="p1"> Dropped at R3</label><label><input type="radio" name="p1"> Delivered to B</label></fieldset><fieldset class="run run2 predict"><legend>1. Predict: what happens with TTL 2?</legend><label><input type="radio" name="p2"> Dropped at R1</label><label><input type="radio" name="p2"> Dropped at R2</label><label><input type="radio" name="p2"> Dropped at R3</label><label><input type="radio" name="p2"> Delivered to B</label></fieldset><fieldset class="run run3 predict"><legend>1. Predict: what happens with TTL 3?</legend><label><input type="radio" name="p3"> Dropped at R1</label><label><input type="radio" name="p3"> Dropped at R2</label><label><input type="radio" name="p3"> Dropped at R3</label><label><input type="radio" name="p3"> Delivered to B</label></fieldset><fieldset class="run run4 predict"><legend>1. Predict: what happens with TTL 4?</legend><label><input type="radio" name="p4"> Dropped at R1</label><label><input type="radio" name="p4"> Dropped at R2</label><label><input type="radio" name="p4"> Dropped at R3</label><label><input type="radio" name="p4"> Delivered to B</label></fieldset><fieldset class="run run5 predict"><legend>1. Predict: what happens with TTL 5?</legend><label><input type="radio" name="p5"> Dropped at R1</label><label><input type="radio" name="p5"> Dropped at R2</label><label><input type="radio" name="p5"> Dropped at R3</label><label><input type="radio" name="p5"> Delivered to B</label></fieldset><fieldset class="run run6 predict"><legend>1. Predict: what happens with TTL 6?</legend><label><input type="radio" name="p6"> Dropped at R1</label><label><input type="radio" name="p6"> Dropped at R2</label><label><input type="radio" name="p6"> Dropped at R3</label><label><input type="radio" name="p6"> Delivered to B</label></fieldset>
 <h2>2. Observe, step by step</h2>
 <div class="run run1">
 <p>A sends the packet to 10.4.2.20 with TTL 1. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 1 from A. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 1 from A. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R1. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R1. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
 </div>
 <div class="run run2">
 <p>A sends the packet to 10.4.2.20 with TTL 2. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 2 from A. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 1.</p></details></li>
-<li><details><summary>Step 2: R2 receives TTL 1 from R1. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 2 from A. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 1.</p></details></li>
+<li><details class="lab-observation"><summary>Step 2: R2 receives TTL 1 from R1. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R2. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R2. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
 </div>
 <div class="run run3">
 <p>A sends the packet to 10.4.2.20 with TTL 3. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 3 from A. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 2.</p></details></li>
-<li><details><summary>Step 2: R2 receives TTL 2 from R1. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 1.</p></details></li>
-<li><details><summary>Step 3: R3 receives TTL 1 from R2. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 3 from A. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 2.</p></details></li>
+<li><details class="lab-observation"><summary>Step 2: R2 receives TTL 2 from R1. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 1.</p></details></li>
+<li><details class="lab-observation"><summary>Step 3: R3 receives TTL 1 from R2. What does it do?</summary><p>Decrement: 1 &minus; 1 = 0. <strong>Discard the packet</strong> and send ICMP Time Exceeded to A. No table lookup, nothing is forwarded.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R3. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Dropped at R3. ICMP Time Exceeded goes back to A.</strong></p><p>The initial TTL of 1 is used up at router number 1. A packet needs a TTL of at least 4 to cross three routers.</p></details>
 </div>
 <div class="run run4">
 <p>A sends the packet to 10.4.2.20 with TTL 4. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 4 from A. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 3.</p></details></li>
-<li><details><summary>Step 2: R2 receives TTL 3 from R1. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 2.</p></details></li>
-<li><details><summary>Step 3: R3 receives TTL 2 from R2. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 1.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 4 from A. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 3.</p></details></li>
+<li><details class="lab-observation"><summary>Step 2: R2 receives TTL 3 from R1. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 2.</p></details></li>
+<li><details class="lab-observation"><summary>Step 3: R3 receives TTL 2 from R2. What does it do?</summary><p>Decrement: 2 &minus; 1 = 1, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 1.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 1.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 1.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
 </div>
 <div class="run run5">
 <p>A sends the packet to 10.4.2.20 with TTL 5. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 5 from A. What does it do?</summary><p>Decrement: 5 &minus; 1 = 4, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 4.</p></details></li>
-<li><details><summary>Step 2: R2 receives TTL 4 from R1. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 3.</p></details></li>
-<li><details><summary>Step 3: R3 receives TTL 3 from R2. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 2.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 5 from A. What does it do?</summary><p>Decrement: 5 &minus; 1 = 4, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 4.</p></details></li>
+<li><details class="lab-observation"><summary>Step 2: R2 receives TTL 4 from R1. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 3.</p></details></li>
+<li><details class="lab-observation"><summary>Step 3: R3 receives TTL 3 from R2. What does it do?</summary><p>Decrement: 3 &minus; 1 = 2, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 2.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 2.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 2.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
 </div>
 <div class="run run6">
 <p>A sends the packet to 10.4.2.20 with TTL 6. Open the steps in order, and decide before you open each one.</p>
 <ol>
-<li><details><summary>Step 1: R1 receives TTL 6 from A. What does it do?</summary><p>Decrement: 6 &minus; 1 = 5, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 5.</p></details></li>
-<li><details><summary>Step 2: R2 receives TTL 5 from R1. What does it do?</summary><p>Decrement: 5 &minus; 1 = 4, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 4.</p></details></li>
-<li><details><summary>Step 3: R3 receives TTL 4 from R2. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 3.</p></details></li>
+<li><details class="lab-observation"><summary>Step 1: R1 receives TTL 6 from A. What does it do?</summary><p>Decrement: 6 &minus; 1 = 5, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R2</strong> with TTL 5.</p></details></li>
+<li><details class="lab-observation"><summary>Step 2: R2 receives TTL 5 from R1. What does it do?</summary><p>Decrement: 5 &minus; 1 = 4, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to R3</strong> with TTL 4.</p></details></li>
+<li><details class="lab-observation"><summary>Step 3: R3 receives TTL 4 from R2. What does it do?</summary><p>Decrement: 4 &minus; 1 = 3, above zero. Longest matching prefix: <code>10.4.2.0/24</code>. <strong>Forward to B</strong> with TTL 3.</p></details></li>
 </ol>
-<details class="end"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 3.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
+<details class="end sim-note"><summary>Observe the outcome and compare it with your prediction</summary><p><strong>Delivered to B with TTL 3.</strong></p><p>Three routers each subtracted 1, and the value stayed above zero after every decrement. B does not decrement: it is the destination, not a forwarder.</p></details>
 </div>
 <h2>3. Explain</h2>
 <p>Say aloud why TTL 3 and TTL 4 end differently, then check.</p>
-<details><summary>One possible explanation</summary><p>With TTL 3, the value leaving R1 is 2 and leaving R2 is 1, so R3 reaches 0 and discards. With TTL 4, R3 still has 1 and forwards to B. The TTL counts the routers a packet may still visit, which stops a routing loop from circulating a packet forever.</p></details>
+<details class="lab-observation"><summary>One possible explanation</summary><p>With TTL 3, the value leaving R1 is 2 and leaving R2 is 1, so R3 reaches 0 and discards. With TTL 4, R3 still has 1 and forwards to B. The TTL counts the routers a packet may still visit, which stops a routing loop from circulating a packet forever.</p></details>
 </div>
 
 <h2>Worked example: initial TTL 3</h2>
 <p>To print it, open this activity in full page and use the print command of your browser.</p>
-<table>
+<table class="sim-table">
 <caption>Trace of one packet from A to 10.4.2.20</caption>
 <tr><th scope="col">Router</th><th scope="col">TTL in</th><th scope="col">TTL after decrement</th><th scope="col">Decision</th></tr>
 <tr><th scope="row">R1</th><td>3</td><td>2</td><td>10.4.2.0/24 beats /16 and /0: forward to R2</td></tr>

@@ -1,52 +1,9 @@
-/* ==========================================================================
-   Kibo Design System — Tokens
-   Powered exclusively by @chouket-be/tokens (Chouket Identity foundations).
-   Pure Desk grammar: Chouket Clair (light), Chouket Nuit (dark), Auto (system).
-   ========================================================================== */
-
+/* Names of Kibo that point to the Chouket tokens. Saved catalogs hold `var(--course-N)`: never rename these. */
 :root,
 [data-cq-theme] {
-  /* Palette: Chouket Clair (default light, mapped onto @chouket-be/tokens) */
-  --bg-canvas: var(--cq-canvas);
-  --bg-surface: var(--cq-surface);
-  --bg-subtle: var(--cq-well);
-  --bg-elevated: var(--cq-surface);
-  --ink-primary: var(--cq-text);
-  --ink-secondary: var(--cq-text);
-  --ink-muted: var(--cq-muted);
-  --border: var(--cq-hair);
-  --border-strong: var(--cq-line);
-  --code-bg: var(--cq-well);
-
-  /* Desk tonal separators & fills */
-  --hair: color-mix(in srgb, var(--cq-line) 55%, transparent);
-  --fill: color-mix(in srgb, var(--cq-muted) 14%, var(--cq-surface));
-
-  /* Brand mark colors (Piste C — K Pupitre) */
   --mark-a: var(--cq-brand-petrol);
   --mark-b: var(--cq-brand-copper);
 
-  /* Default Platform Accent */
-  --accent: var(--cq-action);
-  --accent-soft: var(--cq-action-soft);
-  --accent-border: var(--cq-line);
-  --accent-ink: var(--cq-hover);
-
-  /* Semantic Status */
-  --ok: var(--cq-success);
-  --ok-soft: var(--cq-success-soft);
-  --ok-border: var(--cq-success);
-  --bad: var(--cq-danger);
-  --bad-soft: var(--cq-danger-soft);
-  --bad-border: var(--cq-danger);
-  --warn: var(--cq-warning);
-  --warn-soft: var(--cq-warning-soft);
-  --warn-border: var(--cq-warning);
-  --purple: var(--cq-chart-3);
-  --purple-soft: var(--cq-selected);
-  --purple-border: var(--cq-chart-3);
-
-  /* Course Identity Tokens (Chouket Identity chart series) */
   --course-1: var(--cq-chart-1);
   --course-1-soft: var(--cq-selected);
   --course-2: var(--cq-chart-2);
@@ -59,45 +16,14 @@
   --course-5-soft: var(--cq-selected);
   --course-6: var(--cq-chart-6);
   --course-6-soft: var(--cq-danger-soft);
-
-  /* Typography (local OFL webfonts from @chouket-be/tokens/fonts.css) */
-  --font-serif: var(--cq-font-display);
-  --font-sans: var(--cq-font-body);
-  --font-mono: var(--cq-font-code);
-  --font-body: var(--font-sans);
-
-  /* Layout Metrics — Desk proportions */
-  --sidebar-w: 264px;
-  --measure: 68ch;
-  --radius-sm: var(--cq-radius-soft);
-  --radius-md: var(--cq-radius-card);
-  --radius-lg: var(--cq-radius-sheet);
-  --radius-pill: var(--cq-radius-pill);
-  --shadow-raised: var(--cq-shadow-raised);
-  --shadow-overlay: var(--cq-shadow-overlay);
-  --shadow-drawer: -8px 0 32px rgba(6, 49, 54, 0.18);
-
-  /* Transitions */
-  --ease-out: var(--cq-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
-/* Optional serif reading mode */
-:root[data-font="serif"] {
-  --font-body: var(--font-serif);
-}
-
-/* Theme 2: Chouket Nuit (dark) */
-:root[data-theme="dark"],
 [data-cq-theme="dark"] {
   --mark-a: var(--cq-brand-patina);
-  --mark-b: var(--cq-brand-copper);
-  --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-cq-theme]) {
     --mark-a: var(--cq-brand-patina);
-    --mark-b: var(--cq-brand-copper);
-    --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
   }
 }

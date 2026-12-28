@@ -433,6 +433,8 @@ export const en = {
     noGlossaryMatch: 'No glossary entries match “{query}”.',
     glossaryTerm: 'Term',
     glossaryDef: 'Definition',
+    answerRight: 'Right answer',
+    answerWrong: 'Your answer, wrong',
   },
   notes: {
     myNotesLabel: 'My notes on this chapter',

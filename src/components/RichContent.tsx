@@ -4,6 +4,7 @@ import { marked } from 'marked';
 import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
 import { type Lang, useI18n } from '../i18n';
+import type { StatusName } from './Kibo';
 
 function escapeHtml(str: string): string {
   return str
@@ -89,9 +90,27 @@ const CALLOUT_LABELS: Record<Lang, Record<string, string>> = {
 };
 
 const TRY_SIM_LABEL: Record<Lang, string> = {
-  en: 'Try it in the simulator →',
-  fr: 'Essayer dans le simulateur →',
+  en: 'Try it in the simulator',
+  fr: 'Essayer dans le simulateur',
 };
+
+/** Package class of each callout role, and its icon where the status sprite has one. */
+const CALLOUT_STYLES: Record<string, [className: string, icon?: StatusName]> = {
+  def: ['kibo-def', 'definition'],
+  theorem: ['kibo-thm'],
+  algo: ['kibo-algo'],
+  example: ['kibo-ex'],
+  intuition: ['kibo-intuition', 'intuition'],
+  warn: ['kibo-warn'],
+  exam: ['kibo-exam', 'exam'],
+  code: ['kibo-code-block'],
+  note: ['kibo-note'],
+  tip: ['kibo-tip'],
+};
+
+/** Written without spaces: highlights count the characters of the text. */
+const statusIconHtml = (name: StatusName) =>
+  `<svg class="kibo-chip-icon" aria-hidden="true" focusable="false"><use href="./kibo/kibo-status-sprite.svg#kibo-st-${name}"></use></svg>`;
 
 function renderMathSafe(tex: string, displayMode: boolean): string {
   try {
@@ -174,9 +193,10 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
     const restoredBody = body.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
     const label = (customTitle && customTitle.trim()) || calloutLabels[type] || type;
     const bodyHtml = renderMarkdownWithMath(restoredBody);
+    const [className, icon] = CALLOUT_STYLES[type];
     const token = `\n\n\uE002CALLOUT${calloutBlocks.length}\uE003\n\n`;
     calloutBlocks.push(
-      `<aside class="callout callout-${type}"><div class="callout-label">${renderInlineHtml(label)}</div><div class="callout-body">${bodyHtml}</div></aside>`
+      `<aside class="kibo-callout ${className}"><div class="kibo-callout-label">${icon ? statusIconHtml(icon) : ''}${renderInlineHtml(label)}</div><div class="kb-callout-body">${bodyHtml}</div></aside>`
     );
     return token;
   });
@@ -185,7 +205,12 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
   let html = renderMarkdownWithMath(replaced);
   html = html.replace(/<p>\s*\uE002CALLOUT(\d+)\uE003\s*<\/p>/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
   html = html.replace(/\uE002CALLOUT(\d+)\uE003/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
-  return html;
+  // Raw HTML is escaped above, so every <pre> here comes from the Markdown renderer.
+  // Added tags carry no text, so highlights keep their positions.
+  return html
+    .replace(/<pre>/g, '<pre class="kibo-code">')
+    .replace(/<table>/g, '<div class="kb-table"><table>')
+    .replace(/<\/table>/g, '</table></div>');
 }
 
 interface RichContentProps {
@@ -208,7 +233,8 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
     const f = figures[Number(i)];
     if (!f) return '';
     const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">${TRY_SIM_LABEL[lang]}</a>` : '';
-    return `<figure class="fig"><div class="fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption>${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
+    // The stage of the package is always light, so the drawing keeps the light tokens.
+    return `<figure class="kibo-figure"><div class="kibo-figure-stage fig-scroll" data-cq-theme="light">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption class="kibo-figure-legend">${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });
 }
 
@@ -217,7 +243,7 @@ export function RichContent({ markdown, className, figures, simHref }: RichConte
   const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang), [markdown, figures, simHref, lang]);
   return (
     <div
-      className={`rich-content kibo-lesson${className ? ` ${className}` : ''}`}
+      className={`rich-content kibo-syllabus kibo-lesson${className ? ` ${className}` : ''}`}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
