@@ -3,7 +3,7 @@ import { Chapter, CourseId } from '../types/course';
 import { DayFeedback, DayPlan } from '../types/schedule';
 import type { ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
 
-/** Everything the student did, as stored. The level of a chapter depends on nothing else. */
+/** Everything the student did, as stored. Only answers and solutions prove knowledge; the rest is effort. */
 export interface Evidence {
   readSections: Record<string, boolean>;
   quizResults: Record<string, QuizResult>;
@@ -32,13 +32,25 @@ export const daysBetween = (a: string, b: string): number =>
 
 /* ---------- Error notebook ---------- */
 
+/** In-memory snapshot for editing the grade of a single exam response. */
+export interface ExamAttempt {
+  at: number;
+  before: QuizResult | undefined;
+}
+
 /** A missed question stays open until a correct answer given at least 12 hours after the last miss. */
-export function nextQuizResult(prev: QuizResult | undefined, correct: boolean, now: number): QuizResult {
+export function nextQuizResult(prev: QuizResult | undefined, correct: boolean, attempt: number | ExamAttempt): QuizResult {
+  const now = typeof attempt === 'number' ? attempt : attempt.at;
+  if (typeof attempt !== 'number' && prev) {
+    if (prev.lastAnswered > now) return prev; // A newer answer arrived through sync.
+    if (prev.lastAnswered === now) prev = attempt.before;
+  }
   const attempts = (prev?.attempts ?? 0) + 1;
-  if (!correct) return { correct, attempts, lastAnswered: now, missedAt: now };
   const missedAt = prev?.missedAt ?? (prev && !prev.correct ? prev.lastAnswered : undefined);
+  const misses = prev?.misses ?? (missedAt === undefined ? 0 : 1);
+  if (!correct) return { correct, attempts, lastAnswered: now, missedAt: now, misses: misses + 1 };
   const stillOpen = missedAt !== undefined && now - missedAt < CONFIRM_AFTER;
-  return { correct, attempts, lastAnswered: now, ...(stillOpen ? { missedAt } : {}) };
+  return { correct, attempts, lastAnswered: now, ...(stillOpen ? { missedAt, misses } : {}) };
 }
 export const isOpenError = (r?: QuizResult): boolean => !!r && (!r.correct || r.missedAt !== undefined);
 export const isErrorDue = (r: QuizResult | undefined, now: number): boolean =>
@@ -56,8 +68,14 @@ export function retention(days: number, studyDays: number): number {
 }
 
 export interface Mastery {
-  level: number; // 0..100
+  level: number; // 0..100, demonstrated by answers, cards and exercises only
   started: boolean;
+  /** At least one answer, card or exercise. */
+  checked: boolean;
+  /** Read, worked on or rated as known, but never tested. */
+  toCheck: boolean;
+  /** Questions and cards missed again and again. */
+  recurring: number;
   studyDays: number;
   lastStudied?: string;
   quizAccuracy?: number; // 0..100, questions answered only
@@ -69,13 +87,20 @@ export interface Mastery {
   difficult: boolean;
 }
 
-const EX_SCORE = { alone: 1, help: 0.6, failed: 0.15 } as const;
+const EX_SCORE = { alone: 1, help: 0.6, failed: 0 } as const;
 
 export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   const base = `${ch.courseId}:${ch.id}`;
   const id = (x: string) => `${base}:${x}`;
   const today = dateOf(now);
   const days = new Set<string>();
+  const proofs = new Set<string>(); // days of answers and solutions: only these slow or reset forgetting
+  const prove = (ms: number) => {
+    const date = dateOf(ms);
+    days.add(date);
+    proofs.add(date);
+  };
+  let recurring = 0;
   for (const [d, points] of Object.entries(e.activity[base] ?? {})) if (points >= 3) days.add(d);
 
   // Reading
@@ -87,8 +112,11 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     const r = e.quizResults[id(q.id)];
     if (!r) continue;
     answered++;
-    days.add(dateOf(r.lastAnswered));
-    if (isOpenError(r)) openErrors++;
+    prove(r.lastAnswered);
+    if (isOpenError(r)) {
+      openErrors++;
+      if ((r.misses ?? 0) >= 2) recurring++;
+    }
     if (r.correct) quiz += r.missedAt !== undefined ? 0.5 : r.attempts === 1 ? 1 : 0.85;
   }
 
@@ -98,8 +126,9 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     const s = e.sm2Cards[id(c.id)];
     if (!s) continue;
     seen++;
-    days.add(dateOf(s.lastReviewed));
-    const known = [0.2, 0.6, 0.85][s.reps] ?? 1;
+    prove(s.lastReviewed);
+    if (s.lapses >= 2 && s.reps < 2) recurring++;
+    const known = [0, 0.6, 0.85][s.reps] ?? 1;
     cards += known * Math.pow(0.9, (now - s.lastReviewed) / DAY / Math.max(0.5, s.interval));
   }
 
@@ -111,7 +140,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
       tried++;
       ex += EX_SCORE[g.grade];
       if (g.grade === 'failed') failedExercises++;
-      days.add(dateOf(g.at));
+      prove(g.at);
     } else if (e.exercisesDone[id(x.id)]) {
       tried++;
       ex += 0.7; // solved before the grades existed
@@ -129,14 +158,15 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   }
 
   const parts: [weight: number, total: number, score: number, touched: number, forgets: boolean][] = [
-    [0.15, ch.sections.length, read, read, true],
     [0.3, ch.quiz.length, quiz, answered, true],
     [0.25, ch.flashcards.length, cards, seen, false],
     [0.3, ch.exercises.length, ex, tried, true],
   ];
   const past = [...days].filter((d) => d <= today).sort();
   const lastStudied = past[past.length - 1];
-  const keep = lastStudied ? retention(daysBetween(lastStudied, today), past.length) : 1;
+  const proofDays = past.filter((d) => proofs.has(d));
+  const lastProof = proofDays.at(-1);
+  const keep = lastProof ? retention(daysBetween(lastProof, today), proofDays.length) : 1;
   let sum = 0, knowledge = 0, coverage = 0;
   for (const [w, total, score, touched, forgets] of parts) {
     if (!total) continue;
@@ -147,18 +177,21 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   knowledge = (100 * knowledge) / (sum || 1);
   coverage /= sum || 1;
 
-  // The rating counts more when there are few results (work on paper), less when there are many.
+  // A self-rating can lower the level, never raise it. It weighs more when there are few results.
   let level = knowledge;
   if (rating !== undefined) {
     const w = 0.5 - 0.3 * coverage;
-    level = Math.max((1 - w) * knowledge + w * rating * keep, 0);
+    level = Math.min(knowledge, (1 - w) * knowledge + w * rating * keep);
   }
-  if (sessions) level = Math.max(level, Math.min(50, 20 + 15 * sessions) * keep * (rating !== undefined && rating < 50 ? 0.6 : 1));
+  const checked = answered + seen + tried > 0;
 
   const quizAccuracy = answered ? Math.round((100 * quiz) / answered) : undefined;
   return {
     level: Math.round(Math.min(100, level)),
-    started: read + answered + seen + tried + sessions > 0 || rating !== undefined,
+    started: checked || read + sessions > 0 || rating !== undefined,
+    checked,
+    toCheck: !checked && ((read > 0 && read === ch.sections.length) || sessions > 0 || (rating ?? 0) >= 50),
+    recurring,
     studyDays: past.length,
     lastStudied,
     quizAccuracy,
@@ -166,7 +199,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     failedExercises,
     openErrors,
     rating,
-    difficult: (answered >= 4 && quizAccuracy! < 60) || failedExercises >= 2 || (rating !== undefined && rating < 50),
+    difficult: (answered >= 4 && quizAccuracy! < 60) || failedExercises >= 2 || recurring >= 2 || (rating !== undefined && rating < 50),
   };
 }
 
@@ -188,14 +221,16 @@ export const chapterWeight = (
 
 export interface MasteryLabels {
   notStarted: string;
+  unchecked: string;
   weak: string;
   fragile: string;
   good: string;
   solid: string;
 }
 
-export function levelLabel(m: Pick<Mastery, 'level' | 'started'>, labels?: MasteryLabels): { label: string; cls: string } {
+export function levelLabel(m: Pick<Mastery, 'level' | 'started' | 'checked'>, labels?: MasteryLabels): { label: string; cls: string } {
   if (!m.started) return { label: labels?.notStarted ?? 'Not started', cls: '' };
+  if (!m.checked) return { label: labels?.unchecked ?? 'Not checked', cls: 'warn' };
   if (m.level < 40) return { label: labels?.weak ?? 'Weak', cls: 'bad' };
   if (m.level < 65) return { label: labels?.fragile ?? 'Fragile', cls: 'warn' };
   if (m.level < TARGET) return { label: labels?.good ?? 'Good', cls: 'accent' };

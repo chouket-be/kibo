@@ -101,6 +101,8 @@ const PLAN_TEXT = {
     failedEx: (n: number) => `${n} failed exercise${n > 1 ? 's' : ''}`,
     ratedPct: (pct: number) => `you rated it ${pct}%`,
     toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} to redo`,
+    recurring: (n: number) => `${n} point${n > 1 ? 's keep' : ' keeps'} coming back`,
+    toCheck: 'studied, not checked yet',
     notStarted: 'not started yet',
     levelTarget: (lv: number, target: number) => `level ${lv}%, target ${target}%`,
     multiExamNote: (n: number) => `${n} exams today: pace yourself and rest between them.`,
@@ -109,7 +111,7 @@ const PLAN_TEXT = {
     restNote: 'Rest day: the sessions move to the other days.',
     noSessionNote: 'No session was recorded for this day.',
     missedNote: (n: number) => `${n} missed session${n > 1 ? 's' : ''}: already planned again on the next days.`,
-    recoveryNote: 'Your last check-in was low: the evening is only light recall.',
+    recoveryNote: 'Your last check-in was low: the day ends with light recall only.',
   },
   fr: {
     dateLocale: 'fr-FR',
@@ -122,6 +124,8 @@ const PLAN_TEXT = {
     failedEx: (n: number) => `${n} exercice${n > 1 ? 's' : ''} échoué${n > 1 ? 's' : ''}`,
     ratedPct: (pct: number) => `évalué à ${pct}\u00a0%`,
     toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} à refaire`,
+    recurring: (n: number) => `${n} point${n > 1 ? 's reviennent' : ' revient'} souvent`,
+    toCheck: 'étudié, pas encore vérifié',
     notStarted: 'pas encore commencé',
     levelTarget: (lv: number, target: number) => `niveau ${lv}\u00a0%, objectif ${target}\u00a0%`,
     multiExamNote: (n: number) => `${n} examens aujourd’hui\u00a0: gérez votre rythme et reposez-vous entre les épreuves.`,
@@ -130,7 +134,7 @@ const PLAN_TEXT = {
     restNote: 'Jour de repos\u00a0: les sessions sont reportées sur les autres jours.',
     noSessionNote: 'Aucune session enregistrée pour cette journée.',
     missedNote: (n: number) => `${n} session${n > 1 ? 's' : ''} manquée${n > 1 ? 's' : ''}\u00a0: déjà replanifiée${n > 1 ? 's' : ''} les jours suivants.`,
-    recoveryNote: 'Votre dernier bilan était bas\u00a0: la soirée se limite à un rappel léger.',
+    recoveryNote: 'Votre dernier bilan était bas\u00a0: la journée se termine par un rappel léger.',
   },
 } as const;
 
@@ -249,7 +253,7 @@ export function buildPlan(
       let best: Sim | null = null, bestScore = -1, newSeen = false;
       for (const s of sims.values()) {
         if (s.courseId !== id) continue;
-        const isNew = s.planned === 0 && s.real.level < 10 && !s.real.difficult;
+        const isNew = s.planned === 0 && !s.real.started;
         if (isNew && newSeen) continue;
         if (isNew) newSeen = true;
         if (used.has(s.key) || (recallOnly && isNew)) continue;
@@ -287,6 +291,7 @@ export function buildPlan(
     if (recallOnly) return 'review';
     const level = levelOn(s, date);
     if (s.real.difficult && s.planned === 0) return 'reinforce';
+    if (s.real.toCheck && s.planned === 0) return 'practice';
     if (level < 30) return 'learn';
     if (courseById.get(s.courseId)?.exam.format === 'Oral' && level >= 45 && daysBetween(date, examDateOf(s.courseId)) <= 4) return 'oral-prep';
     if (slot.isEvening || level >= 65) return 'review';
@@ -305,15 +310,17 @@ export function buildPlan(
     if (m.difficult && m.quizAnswered >= 4 && m.quizAccuracy! < 60) why.push(tx.quizAt(m.quizAccuracy!));
     if (m.failedExercises) why.push(tx.failedEx(m.failedExercises));
     if (m.rating !== undefined && m.rating < 50) why.push(tx.ratedPct(m.rating));
+    if (m.recurring) why.push(tx.recurring(m.recurring));
+    if (m.toCheck) why.push(tx.toCheck);
     if (!why.length && m.openErrors) why.push(tx.toRedo(m.openErrors));
     if (!m.started) why.push(tx.notStarted);
-    else if (why.length < 2) why.push(tx.levelTarget(m.level, TARGET));
+    else if (m.checked && why.length < 2) why.push(tx.levelTarget(m.level, TARGET));
     const text = [...why.slice(0, 2), exam].join(' · ');
     return text[0].toUpperCase() + text.slice(1);
   };
 
   /* ---- Days ---- */
-  const feelings: number[] = [];
+  const feelings: { date: string; value: number }[] = [];
   const planned = new Map<CourseId, number>();
   let toFreeze: StudyPlan['toFreeze'];
 
@@ -334,8 +341,11 @@ export function buildPlan(
     const hasExam = !!exams?.length;
     const mode: DayMode = modeOf(date, state.dayModes);
     const [f2, f1] = [feelings[feelings.length - 2], feelings[feelings.length - 1]];
-    const recoveryMode = mode === 'normal' && !hasExam && f1 !== undefined && (f1 < 45 || (f1 < 60 && f2 !== undefined && f2 < 60));
-    if (feedback) feelings.push(feedback.dayFeeling);
+    // Fatigue fades: a check-in older than two days says nothing about this one.
+    const recoveryMode =
+      mode === 'normal' && !hasExam && !!f1 && daysBetween(f1.date, date) <= 2 &&
+      (f1.value < 45 || (f1.value < 60 && !!f2 && f2.value < 60));
+    if (feedback) feelings.push({ date, value: feedback.dayFeeling });
     const base = { date, dayIndex, totalDays: dates.length, mode, recoveryMode, feedback };
 
     if (hasExam) {
@@ -365,7 +375,7 @@ export function buildPlan(
         if (isOver(date, slot)) return;
         let s = sessions.find((x) => x.slot === i);
         if (!s && !stored?.frozen) {
-          const recallOnly = recoveryMode && !!slot.isEvening;
+          const recallOnly = recoveryMode && (!!slot.isEvening || i === slots.length - 1);
           const pin = pinned.find(([n]) => Number(n) === i)?.[1];
           const sim = pin ? sims.get(pin)! : pick(date, slot, used, recallOnly) ?? pick(date, slot, used, false);
           if (!sim) return;

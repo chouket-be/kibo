@@ -8,7 +8,6 @@
 
 html {
   font-size: 16px;
-  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -963,33 +962,39 @@ button {
 /* 2-Column Study Layout */
 .study-grid {
   display: grid;
-  grid-template-columns: minmax(0, var(--measure)) 220px;
-  gap: 48px;
+  grid-template-columns: minmax(0, var(--read-measure, 68ch)) minmax(260px, 1fr);
+  gap: clamp(24px, 3vw, 48px);
   align-items: start;
 }
 
 .study-toc {
   position: sticky;
   top: 76px;
-  font-size: 0.8rem;
-  border-left: 1px solid var(--border);
-  padding-left: 14px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  padding: 20px;
 }
 
 .study-toc-title {
-  font-weight: 600;
-  color: var(--ink-muted);
-  margin-bottom: 8px;
+  font: 400 1.4rem/1.2 var(--cq-font-display);
+  color: var(--ink-primary);
+  margin: 0 0 10px;
 }
 
 .study-toc a {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 0;
-  color: var(--ink-muted);
+  padding: 8px;
+  min-height: 44px;
+  color: var(--accent-ink);
   text-decoration: none;
   line-height: 1.35;
+  border-radius: var(--cq-radius-soft);
 }
 
 .study-toc a:hover {
@@ -1815,7 +1820,8 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
   .study-toc {
-    display: none;
+    position: static;
+    max-height: none;
   }
 }
 
@@ -2491,7 +2497,7 @@ button {
     bottom: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     background: color-mix(in srgb, var(--bg-surface) 96%, transparent);
     backdrop-filter: blur(10px);
     border-top: 1px solid var(--border);
@@ -2600,6 +2606,7 @@ button {
 .sim-note.bad { background: var(--bad-soft); border-color: var(--bad-border); }
 .sim-note.warn { background: var(--warn-soft); border-color: var(--warn-border); }
 .sim-scroll { overflow-x: auto; margin: 12px 0; }
+@media screen { .bs-later { display: none; } }
 .sim-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .sim-table th, .sim-table td { padding: 5px 9px; border: 1px solid var(--border); text-align: left; }
 .sim-table th { background: var(--bg-subtle); font-weight: 600; }
@@ -2676,7 +2683,6 @@ button {
 }
 
 /* ---------- Reading comfort ---------- */
-.study-grid { grid-template-columns: minmax(0, var(--read-measure, 68ch)) 220px; }
 .study-main { min-width: 0; scroll-margin-top: 64px; }
 .study-section .rich-content { max-width: none; font-size: calc(1rem * var(--read-scale, 1)); line-height: var(--read-leading, 1.68); }
 .study-section .rich-content h3 { font-size: 1.2em; }
@@ -2686,14 +2692,18 @@ button {
 .study-section .rich-content .callout { font-size: 0.93em; line-height: calc(var(--read-leading, 1.68) - 0.08); }
 .study-section .keypoints-box ul { font-size: calc(0.92rem * var(--read-scale, 1)); line-height: calc(var(--read-leading, 1.68) - 0.1); }
 .study-section .quick-question .rich-content { line-height: 1.6; }
-.study-toc a.current { color: var(--ink-primary); font-weight: 600; }
-.step-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; font-size: 0.78rem; }
-.step-dots { display: flex; flex: 1; max-width: 320px; }
-.step-dot { flex: 1; height: 24px; padding: 0 2px; background: none; border: 0; cursor: pointer; }
-.step-dot::before { content: ''; display: block; height: 5px; border-radius: 3px; background: var(--border-strong); }
-.step-dot.read::before { background: var(--ok); }
-.step-dot.current::before { height: 9px; background: var(--accent); }
-.quick-question { margin-top: 26px; }
+.study-toc a.current { background: var(--cq-selected); color: var(--cq-on-selected); font-weight: 600; }
+.study-toc a[aria-current="page"] { font-weight: 700; }
+.study-toc a .mono { flex: none; }
+.study-toc ul { padding-inline-start: 18px; }
+.study-toc details { border-top: 1px solid var(--border); margin: 12px 0 0; }
+.study-toc details + .study-toc-title { padding-top: 18px; border-top: 1px solid var(--border); }
+.study-toc summary, .lesson-practice summary { cursor: pointer; color: var(--accent-ink); padding: 12px 0; font-weight: 600; }
+.lesson-practice { margin-top: 12px; border-top: 1px solid var(--border); }
+.lesson-practice .quiz-card + .quiz-card { margin-top: 16px; }
+.lesson-sim { margin-block: 24px; }
+.section-position { font-size: .85rem; margin-bottom: 6px; }
+.step-bar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 18px; font-size: .9rem; }
 .section-foot { flex-wrap: wrap; }
 .reading-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 330px; padding: 6px 14px; background: var(--bg-elevated); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
 .rm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; font-size: 0.8rem; color: var(--ink-secondary); }
@@ -2711,9 +2721,14 @@ button {
 .notes-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border); }
 .notes-item blockquote { margin: 0; padding-left: 12px; border-left: 3px solid #EAB308; color: var(--ink-secondary); font-size: 0.92rem; overflow-wrap: anywhere; }
 .notes-item p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 1100px) { .study-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .reading-menu { position: fixed; top: 54px; left: 12px; right: 12px; width: auto; } }
-@media print { .step-bar, .quick-question, .hl-popup { display: none; } }
+@media print {
+  .step-bar, .lesson-practice, .hl-popup, .mobile-bottom-nav, .sim-panel button, .sim-panel input, .sim-panel .predict { display: none !important; }
+  .study-grid { display: block; }
+  .sim-scroll { overflow: visible; }
+  .sim-table th, .sim-table td { padding: 3px; }
+  .sim-table, .sim-svg { break-inside: avoid; }
+}
 @media (max-width: 720px) {
   .topbar-left { min-width: 0; flex: 1; }
   .topbar-right { flex: none; }

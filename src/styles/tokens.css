@@ -1,8 +1,7 @@
 /* ==========================================================================
    Kibo Design System — Tokens
-   Powered by @chouket-be/tokens (Chouket Identity foundations).
-   4 validated themes: Chouket Clair (light), Chouket Nuit (dark),
-   Papier Sépia (sepia), and Encre Nordique (nordic).
+   Powered exclusively by @chouket-be/tokens (Chouket Identity foundations).
+   Pure Desk grammar: Chouket Clair (light), Chouket Nuit (dark), Auto (system).
    ========================================================================== */
 
 :root {
@@ -17,6 +16,10 @@
   --border: var(--cq-hair);
   --border-strong: var(--cq-line);
   --code-bg: var(--cq-well);
+
+  /* Desk tonal separators & fills */
+  --hair: color-mix(in srgb, var(--cq-line) 55%, transparent);
+  --fill: color-mix(in srgb, var(--cq-muted) 14%, var(--cq-surface));
 
   /* Brand mark colors (Piste C — K Pupitre) */
   --mark-a: var(--cq-brand-petrol);
@@ -62,17 +65,19 @@
   --font-mono: var(--cq-font-code);
   --font-body: var(--font-sans);
 
-  /* Layout Metrics */
+  /* Layout Metrics — Desk proportions */
   --sidebar-w: 264px;
   --measure: 68ch;
-  --radius-sm: var(--cq-radius-control);
-  --radius-md: var(--cq-radius-panel);
-  --radius-lg: var(--cq-radius-soft);
-  --shadow-overlay: 0 12px 36px rgba(14, 57, 62, 0.14), 0 0 0 1px var(--border-strong);
-  --shadow-drawer: -8px 0 32px rgba(14, 57, 62, 0.12);
+  --radius-sm: var(--cq-radius-soft);
+  --radius-md: var(--cq-radius-card);
+  --radius-lg: var(--cq-radius-sheet);
+  --radius-pill: var(--cq-radius-pill);
+  --shadow-raised: var(--cq-shadow-raised);
+  --shadow-overlay: var(--cq-shadow-overlay);
+  --shadow-drawer: -8px 0 32px rgba(6, 49, 54, 0.18);
 
   /* Transitions */
-  --ease-out: var(--cq-easing-standard, cubic-bezier(0.22, 1, 0.36, 1));
+  --ease-out: var(--cq-easing-standard, cubic-bezier(0.2, 0, 0, 1));
 }
 
 /* Optional serif reading mode */
@@ -84,116 +89,13 @@
 :root[data-theme="dark"] {
   --mark-a: var(--cq-brand-patina);
   --mark-b: var(--cq-brand-copper);
-  --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
   --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="sepia"]):not([data-theme="nordic"]) {
+  :root:not([data-theme="light"]) {
     --mark-a: var(--cq-brand-patina);
     --mark-b: var(--cq-brand-copper);
-    --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
     --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
   }
-}
-
-/* Theme 3: Papier Sépia (warm parchment; mark follows theme) */
-:root[data-theme="sepia"] {
-  color-scheme: light;
-  --bg-canvas: #F6EFE2;
-  --bg-surface: #FBF7EF;
-  --bg-subtle: #ECE2D0;
-  --bg-elevated: #FDF9F2;
-  --ink-primary: #2F251E;
-  --ink-secondary: #483A30;
-  --ink-muted: #6A5A4E;
-  --border: rgba(111, 79, 54, 0.16);
-  --border-strong: rgba(111, 79, 54, 0.28);
-  --code-bg: #ECE2D0;
-
-  --mark-a: #3E6B6E;
-  --mark-b: #9A4D33;
-
-  --accent: #9A4D33;
-  --accent-soft: #F3E2D6;
-  --accent-border: rgba(154, 77, 51, 0.34);
-  --accent-ink: #7A3822;
-
-  --ok: #3B6B4C;
-  --ok-soft: #DFE8DC;
-  --ok-border: #A8C1A2;
-  --bad: #9C3A3A;
-  --bad-soft: #F5E0DC;
-  --bad-border: #DDA8A0;
-  --warn: #8A5A1A;
-  --warn-soft: #F4E6CA;
-  --warn-border: #D9BD84;
-  --purple: #6A527A;
-  --purple-soft: #E9E2EB;
-  --purple-border: #C8B8CF;
-
-  --course-1: #3E6B6E;
-  --course-1-soft: #E2EBE9;
-  --course-2: #9A4D33;
-  --course-2-soft: #F3E2D6;
-  --course-3: #6A527A;
-  --course-3-soft: #E9E2EB;
-  --course-4: #3B6B4C;
-  --course-4-soft: #DFE8DC;
-  --course-5: #466080;
-  --course-5-soft: #E1E7EE;
-  --course-6: #87475A;
-  --course-6-soft: #F0DFE4;
-}
-
-/* Theme 4: Encre Nordique (calm dark slate; mark follows theme) */
-:root[data-theme="nordic"] {
-  color-scheme: dark;
-  --bg-canvas: #141923;
-  --bg-surface: #1C2331;
-  --bg-subtle: #0F141C;
-  --bg-elevated: #212A3A;
-  --ink-primary: #EDF0F5;
-  --ink-secondary: #CDD4E0;
-  --ink-muted: #9BA6B8;
-  --border: rgba(137, 194, 227, 0.15);
-  --border-strong: rgba(137, 194, 227, 0.28);
-  --code-bg: #0F141C;
-
-  --mark-a: #7FB3D5;
-  --mark-b: #D99573;
-
-  --accent: #7FB3D5;
-  --accent-soft: #1F2E40;
-  --accent-border: rgba(127, 179, 213, 0.36);
-  --accent-ink: #A7D0EB;
-
-  --ok: #88CFA8;
-  --ok-soft: #1B362A;
-  --ok-border: #3B6E54;
-  --bad: #EE9B9B;
-  --bad-soft: #3B2024;
-  --bad-border: #783D43;
-  --warn: #E8C580;
-  --warn-soft: #362C1A;
-  --warn-border: #6F5930;
-  --purple: #B9A7E6;
-  --purple-soft: #27223B;
-  --purple-border: #554B7A;
-
-  --course-1: #7FB3D5;
-  --course-1-soft: #1F2E40;
-  --course-2: #D99573;
-  --course-2-soft: #382722;
-  --course-3: #B9A7E6;
-  --course-3-soft: #27223B;
-  --course-4: #88CFA8;
-  --course-4-soft: #1B362A;
-  --course-5: #8CB6E8;
-  --course-5-soft: #1F2D42;
-  --course-6: #E5A0B7;
-  --course-6-soft: #39222B;
-
-  --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
-  --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
 }

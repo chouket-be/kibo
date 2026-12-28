@@ -64,7 +64,11 @@ Export `chNN: Chapter` with:
 - `courseId`: matches parent `CourseMeta.id`.
 - `num`: integer matching order.
 - `title`, `sources` (exact filenames/page ranges), `summary`, optional `estimatedMinutes`, optional `weight`.
-- `sections`: `{ id, title, markdown, keyPoints? }[]`
+- `sections` contain the full syllabus, not just revision notes. `sources` may include an optional stable HTTPS link as `[Lecture 1, pp. 1–8](https://example.edu/lecture.pdf#page=1)` or a bare HTTPS URL. Other entries are plain citations. Never include credentials or temporary signed URLs: citations travel with the exported course.
+- Keep explanations and solutions self-contained. Slide directions such as “see slide 8” are rejected. Keep citations in `sources` or exercise `source`. Include the actual formulas and illustrate them with a captioned local figure or Markdown image with descriptive alt text.
+- `sections`: `{ id, title, markdown, keyPoints?, questionIds?, simulatorIds?, exerciseIds? }[]`
+  - `questionIds`, `exerciseIds` and `simulatorIds` link a section to items of the same chapter (`quiz`, `exercises`, the chapter's `simulatorIds`), shown in the listed order. IDs are unique within a list; unknown IDs are rejected at import and by `npm run validate`.
+  - Without `questionIds`, quiz questions not listed by any section are matched to such sections automatically. `[]` shows no questions.
   - Supports GFM Markdown, inline `$...$`, display `$$...$$`, and these **exact 10 callout tags**:
     `:::def`, `:::theorem`, `:::algo`, `:::example`, `:::intuition`, `:::warn`, `:::exam`, `:::code`, `:::note`, `:::tip`
     *(closed by `:::`; optional title on the opening line, e.g. `:::tip Exam shortcut`).*
@@ -76,7 +80,7 @@ Export `chNN: Chapter` with:
   - `{ id, type: 'tf', q, answer: boolean, explain }`
   - `{ id, type: 'short', q, answer: string, explain }`
 - `exercises`: `{ id, title, source, difficulty: 'easy'|'medium'|'hard', statement, hints, solution }[]`
-- `simulatorIds?`: optional IDs registered in `src/simulators/registry.tsx`.
+- `simulatorIds?`: unique IDs registered in `src/simulators/registry.tsx`, e.g. `["retention-curve"]`. Imports select installed activities, never executable code. Keep a worked example in the section and link to `#/course/<courseId>/<chapterId>/sims`.
 
 ## 4. Runtime JSON import bundles (`src/utils/importValidation.ts`)
 
@@ -107,6 +111,7 @@ When adding lectures/TDs/labs during the semester:
 - **Interactive simulators**: add React components under `src/simulators/<courseId>/` (reusing `src/simulators/kit.tsx`) and register them in `src/simulators/registry.tsx`.
 - **Inline SVG figures**: add `Figure[]` modules under `src/figures/<courseId>.ts` and register them in `src/figures/index.ts`.
 - **Notebook / HTML labs**: add metadata to `src/data/labs.ts` and static files under `public/labs/`.
+- **Offline assets**: put local illustrations in `public/figures/` and keep each notebook or sandboxed HTML activity's dependencies under `public/labs/` or `public/cnp3/`. The build precaches these directories and public images. Use relative URLs, never remote dependencies. Prefer self-contained HTML: sandboxed frames may not be controlled by the app's service worker. Verify each activity after disconnecting; downloading a notebook does not provide a local kernel.
 
 ## 7. Validation gate
 

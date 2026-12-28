@@ -1,5 +1,8 @@
 import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
+import { checkStandalone } from './standalone';
+import { checkSectionRefs } from './sectionQuestions';
+import { getSimulator } from '../simulators/registry';
 
 export type ImportBundle =
   | {
@@ -264,6 +267,7 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   }
   const id = typeof ch.id === 'string' ? ch.id.trim() : '';
   const prefix = `${expectedCourseId}/${id || '?'}`;
+  checkStandalone(ch, prefix, errors);
   if (!id) errors.push(`[${prefix}] Chapter "id" is required.`);
   if (typeof ch.courseId !== 'string' || ch.courseId !== expectedCourseId) {
     errors.push(`[${prefix}] Chapter "courseId" must equal "${expectedCourseId}".`);
@@ -274,7 +278,13 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   if (typeof ch.title !== 'string' || !ch.title.trim()) {
     errors.push(`[${prefix}] Chapter "title" is required.`);
   }
-  if (!Array.isArray(ch.sources)) errors.push(`[${prefix}] "sources" must be an array of strings.`);
+  if (!Array.isArray(ch.sources) || ch.sources.some((source) => typeof source !== 'string')) {
+    errors.push(`[${prefix}] "sources" must be an array of strings.`);
+  }
+  const ids = ch.simulatorIds;
+  if (ids !== undefined && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !getSimulator(id)) || new Set(ids).size !== ids.length)) {
+    errors.push(`[${prefix}] "simulatorIds" must contain unique, installed simulator IDs.`);
+  }
   if (typeof ch.summary !== 'string') errors.push(`[${prefix}] "summary" must be a string.`);
 
   const sections = Array.isArray(ch.sections) ? ch.sections : [];
@@ -294,6 +304,7 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   assertUnique(flashcards, `${prefix}:flashcards`, errors);
   assertUnique(quiz, `${prefix}:quiz`, errors);
   assertUnique(exercises, `${prefix}:exercises`, errors);
+  checkSectionRefs(ch, prefix, errors);
 
   for (const s of sections) {
     if (!isPlainObject(s) || typeof s.markdown !== 'string' || !s.markdown.trim()) {
@@ -394,6 +405,7 @@ function validateCourse(c: unknown, errors: string[]): c is CourseMeta {
       errors.push(`[${id}] exam.format must be "Written" or "Oral".`);
     }
   }
+  checkStandalone([c.professorAdviceMarkdown, c.formulaSheetMarkdown, c.plannedChapters], id, errors);
   const planned = Array.isArray(c.plannedChapters) ? c.plannedChapters : [];
   const chapters = Array.isArray(c.chapters) ? c.chapters : [];
   if (!Array.isArray(c.plannedChapters)) errors.push(`[${id}] "plannedChapters" must be an array.`);

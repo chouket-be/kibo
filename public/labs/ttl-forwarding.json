@@ -1,0 +1,68 @@
+[
+ {
+  "t": "md",
+  "s": "This page shows saved outputs, it does not run Python. Download the notebook and run it locally with Python 3 (standard library only)."
+ },
+ {
+  "t": "md",
+  "s": "## 1. The forwarding tables\n\nHost A (10.1.0.10) sends to host B (10.4.2.20). The main path is A, R1, R2, R3, B. R4 is a side branch of R1."
+ },
+ {
+  "t": "code",
+  "s": "from ipaddress import ip_address, ip_network\n\nTABLES = {\n    \"R1\": [(\"10.4.2.0/24\", \"R2\"), (\"10.4.0.0/16\", \"R4\"), (\"0.0.0.0/0\", \"R4\")],\n    \"R2\": [(\"10.4.2.0/24\", \"R3\"), (\"0.0.0.0/0\", \"R1\")],\n    \"R3\": [(\"10.4.2.0/24\", \"B\"), (\"0.0.0.0/0\", \"R2\")],\n}\nDESTINATION = \"10.4.2.20\"  # host B"
+ },
+ {
+  "t": "md",
+  "s": "## 2. Longest-prefix match\n\nThree routes of R1 contain 10.4.2.20. Predict the next hop before reading the output."
+ },
+ {
+  "t": "code",
+  "s": "def next_hop(router, destination):\n    \"\"\"Longest-prefix match: among the matching routes, the most specific wins.\"\"\"\n    matches = [(ip_network(p), hop) for p, hop in TABLES[router]\n               if ip_address(destination) in ip_network(p)]\n    return max(matches, key=lambda m: m[0].prefixlen)\n\nprefix, hop = next_hop(\"R1\", DESTINATION)\nprint(prefix, \"->\", hop)",
+  "o": [
+   {
+    "text": "10.4.2.0/24 -> R2\n"
+   }
+  ]
+ },
+ {
+  "t": "md",
+  "s": "## 3. TTL at each router\n\nA router decrements the TTL. At zero it discards the packet, otherwise it looks up the next hop. With an initial TTL of 3 and three routers, is B reached?"
+ },
+ {
+  "t": "code",
+  "s": "def forward(ttl, destination=DESTINATION):\n    node = \"R1\"  # host A hands the packet to R1 without changing the TTL\n    while node in TABLES:\n        ttl -= 1\n        if ttl == 0:\n            return f\"dropped at {node}, ICMP Time Exceeded sent to A\"\n        node = next_hop(node, destination)[1]\n    return f\"delivered to {node} with TTL {ttl}\"\n\nprint(forward(3))",
+  "o": [
+   {
+    "text": "dropped at R3, ICMP Time Exceeded sent to A\n"
+   }
+  ]
+ },
+ {
+  "t": "md",
+  "s": "## 4. Observe every initial TTL"
+ },
+ {
+  "t": "code",
+  "s": "for initial in range(1, 7):\n    print(initial, forward(initial))",
+  "o": [
+   {
+    "text": "1 dropped at R1, ICMP Time Exceeded sent to A\n2 dropped at R2, ICMP Time Exceeded sent to A\n3 dropped at R3, ICMP Time Exceeded sent to A\n4 delivered to B with TTL 1\n5 delivered to B with TTL 2\n6 delivered to B with TTL 3\n"
+   }
+  ]
+ },
+ {
+  "t": "md",
+  "s": "B is reached from an initial TTL of 4: each of the three routers must still hold a value above zero **after** decrementing."
+ },
+ {
+  "t": "code",
+  "s": "# Predict first, then run: at R1, which route wins for 10.4.9.9, and why?\nprint(next_hop(\"R1\", \"10.4.9.9\"))",
+  "k": "solution",
+  "fold": "Check your prediction: destination 10.4.9.9",
+  "o": [
+   {
+    "text": "(IPv4Network('10.4.0.0/16'), 'R4')\n"
+   }
+  ]
+ }
+]

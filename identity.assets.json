@@ -1,0 +1,8 @@
+{
+  "project": "kibo",
+  "files": {
+    "public/kibo-mark.svg": "artwork/k-pupitre.svg",
+    "public/normal-distribution.svg": "artwork/normal-distribution.svg",
+    "src/styles/lesson.css": "lesson.css"
+  }
+}

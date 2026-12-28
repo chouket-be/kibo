@@ -34,6 +34,12 @@ export interface ChapterSection {
   /** Markdown + LaTeX ($...$, $$...$$) + :::def|theorem|algo|example|intuition|warn|exam|code|note|tip blocks */
   markdown: string;
   keyPoints?: string[];
+  /** Quiz questions of this section, in order. Omit to match automatically; [] shows none. */
+  questionIds?: string[];
+  /** Entries of the chapter's `simulatorIds`, in order. */
+  simulatorIds?: string[];
+  /** Exercises of the chapter, in order. */
+  exerciseIds?: string[];
 }
 
 export interface GlossaryItem {

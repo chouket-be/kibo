@@ -115,6 +115,29 @@ assert.equal(frPlan.days[1].adaptiveNote, 'Jour de repos\u00a0: les sessions son
 const frStudyBlock = frPlan.days[0].blocks.find((b) => b.kind === 'study');
 assert.ok(frStudyBlock?.adaptiveReason?.includes('examen dans'), `Expected French adaptiveReason, got: ${frStudyBlock?.adaptiveReason}`);
 
+// A chapter that was studied but never checked says so in French.
+const studiedKey = `${sampleCourse.id}:${sampleCourse.chapters[0].id}`;
+const frStudied = buildPlan(
+  [sampleCourse],
+  {
+    readSections: { [`${studiedKey}:s1`]: true },
+    quizResults: {},
+    exercisesDone: {},
+    exerciseGrades: {},
+    sm2Cards: {},
+    dayFeedbacks: {},
+    activity: { [studiedKey]: { '2027-01-04': 2 } },
+    dayPlans: {},
+    dayModes: {},
+    pins: {},
+  },
+  +new Date('2027-01-04T08:00:00'),
+  { period: { start: '2027-01-04', end: '2027-01-12', label: 'Blocus' }, schedulePreset: 'blocus' },
+  'fr'
+);
+const frReasons = frStudied.days.flatMap((d) => d.blocks.map((b) => b.adaptiveReason ?? ''));
+assert.ok(frReasons.some((r) => /étudié, pas encore vérifié/i.test(r)), `Expected the French unchecked reason, got: ${frReasons.join(' | ')}`);
+
 const frPersonal = computePersonalDay(
   '2027-01-04',
   'normal',
