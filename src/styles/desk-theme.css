@@ -689,3 +689,47 @@ html, body {
   background: var(--cq-surface);
   box-shadow: var(--cq-shadow-raised);
 }
+
+/* ---------- Course and session forms ---------- */
+.desk-title-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; }
+.desk-link { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--cq-action); font: inherit; font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.desk-link:hover { text-decoration-thickness: 2px; }
+.desk-link.danger { color: var(--cq-danger); }
+.desk-form { display: grid; gap: 8px; max-width: 560px; }
+.desk-form form { display: grid; gap: 20px; margin-top: 12px; }
+.desk-form-card { display: grid; gap: 18px; padding: 22px 24px; border-radius: var(--cq-radius-card); background: var(--cq-surface); box-shadow: var(--cq-shadow-raised); }
+.desk-form-details, .desk-form-chapters { display: grid; gap: 18px; }
+.desk-form-details[hidden] { display: none; }
+.desk-form-chapters { gap: 8px; }
+.desk-field { display: grid; gap: 6px; min-width: 0; }
+.desk-form label, .desk-form legend { font-size: 0.875rem; font-weight: 700; }
+.desk-form label .muted { font-weight: 400; }
+.desk-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.desk-form legend { padding: 0; margin-bottom: 6px; }
+.desk-form input:is([type='text'], [type='date'], [type='time']) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--cq-control); border-radius: var(--cq-radius-soft); background: var(--cq-canvas); color: var(--cq-text); font: inherit; font-size: 1rem; }
+.desk-form input.short { max-width: 180px; }
+.desk-form input:disabled { opacity: 0.45; }
+.desk-form input[aria-invalid='true'] { border: 2px solid var(--cq-danger); }
+.desk-error { margin: 0; color: var(--cq-danger); font-size: 0.85rem; font-weight: 700; }
+.desk-pair { display: grid; grid-template-columns: minmax(0, 1fr) 142px; gap: 10px; }
+.desk-form .desk-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.desk-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cq-action); }
+.desk-form .desk-extend { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--cq-radius-soft); background: var(--cq-warning-soft); }
+.desk-extend legend { float: left; width: 100%; margin: 0; }
+.desk-extend p { margin: 0; font-size: 0.875rem; }
+.desk-stepper { display: flex; align-items: center; gap: 6px; }
+.desk-stepper button { width: 44px; height: 44px; border: 0; border-radius: var(--cq-radius-soft); background: var(--cq-well); color: var(--cq-text); font: inherit; font-size: 1.25rem; cursor: pointer; }
+.desk-stepper button:disabled { opacity: 0.4; cursor: default; }
+.desk-form .desk-stepper input { width: 72px; text-align: center; }
+.desk-segmented { display: flex; gap: 6px; }
+.desk-form .desk-segmented label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 20px; border-radius: 99px; background: var(--cq-well); font-weight: 400; cursor: pointer; }
+.desk-segmented input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.desk-form .desk-segmented label:has(:checked) { background: var(--cq-selected); color: var(--cq-on-selected); font-weight: 700; }
+.desk-segmented label:has(:focus-visible) { outline: 3px solid var(--cq-focus); outline-offset: 2px; }
+.desk-form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.desk-form-actions .btn { min-width: 160px; }
+.course-row-out { font-size: 0.85rem; color: var(--cq-warning); }
+.undo-toast { position: fixed; left: 50%; bottom: 20px; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(460px, calc(100vw - 24px)); min-height: 52px; padding: 4px 16px; border-radius: var(--cq-radius-soft); background: var(--cq-text); color: var(--cq-canvas); font-size: 0.9rem; box-shadow: var(--cq-shadow-overlay); }
+.undo-toast span { min-width: 0; overflow-wrap: anywhere; }
+.undo-toast button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 720px) { .undo-toast { bottom: calc(76px + env(safe-area-inset-bottom)); } }

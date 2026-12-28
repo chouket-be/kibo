@@ -4,6 +4,7 @@ import { labsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
 import { useCourseCatalog } from '../store/courseStore';
+import { known } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 
 interface SearchResult {
@@ -34,7 +35,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         id: `c-${c.id}`,
         kind: 'course',
         title: `${c.code} — ${c.title}`,
-        subtitle: `${c.professor} · ${c.exam.dateLabel}`,
+        subtitle: [c.professor, c.exam.dateLabel].map(known).filter(Boolean).join(' · '),
         badge: t.commandPalette.badgeCourse,
         href: routeToHash({ name: 'course', courseId: c.id }),
       });

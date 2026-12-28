@@ -17,6 +17,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
+import { studyChapters } from '../utils/selfStudy';
 import { checkinLessons, studyTarget } from '../utils/studyDay';
 import { DailySchedule, DayFeedback, DayMode, LessonFeedback, ScheduleBlock, StudyPurpose } from '../types/schedule';
 import { Mastery } from '../utils/mastery';
@@ -116,7 +117,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
       <div>
         <header className="schedule-header">
           <div>
-            <h1 className="page-title">{termConfig.period.label}</h1>
+            <h1 className="page-title">{termConfig.period.label === 'Study schedule' ? t.app.blocusSchedule : termConfig.period.label}</h1>
             <p className="page-lead">{t.schedule.emptyLead}</p>
           </div>
         </header>
@@ -141,7 +142,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                   : t.schedule.blocusLine}{' '}
             {t.schedule.adaptsSuffix}
           </div>
-          <h1 className="page-title">{termConfig.period.label}</h1>
+          <h1 className="page-title">{termConfig.period.label === 'Study schedule' ? t.app.blocusSchedule : termConfig.period.label}</h1>
           <p className="page-lead">
             {t.schedule.lead}
             {todayStr < periodStart && ` ${fmt(t.schedule.startsOnSentence, { date: formatLongDate(periodStart, t.locale) })}`}
@@ -455,7 +456,7 @@ function SessionEditor({
         <select value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
           {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
-              {c.chapters.map((ch) => (
+              {studyChapters(c).map((ch) => (
                 <option key={ch.id} value={lessonKey(c.id, ch.id)}>
                   {String(ch.num).padStart(2, '0')}. {ch.title}
                 </option>

@@ -54,7 +54,7 @@ interface PersonalScheduleConfig {
   - `exam`: `dateIso` (ISO timestamp with timezone offset **or** `'TBA'`), `dateLabel`, `timeLabel` (`HH:MM – HH:MM` or `'TBA'`), `durationLabel`, `format` (`'Written' | 'Oral'`), `room`, `conditions`, `weightSummary`, optional `examDay: { timeStart, timeEnd, formatSummary }`.
   - `professorAdviceMarkdown`: Markdown summary of syllabus, grading, and exam format rules.
   - `formulaSheetMarkdown?`: optional Markdown + LaTeX cheat sheet opened with `F`.
-  - `plannedChapters`: `{ id, num, title, sourceLabel, description }[]`. Chapters not yet in `chapters` appear as **queued** without breaking validation.
+  - `plannedChapters`: `{ id, num, title, sourceLabel, description, selfStudy? }[]`. Chapters not yet in `chapters` appear as **queued** without breaking validation. `selfStudy: true` marks a chapter the student added in the app: it is scheduled without content and rated in the daily check-in. Keep the mark and the `id`; when you author the chapter, reuse that `id` so its history stays.
   - `chapters`: array of authored `Chapter` objects imported from `./chapters/chNN`.
 
 ## 3. Chapter contract (`src/data/<courseId>/chapters/chNN.ts`)

@@ -3,9 +3,12 @@ import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
+import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
-import { formatCountdown } from '../utils/examTime';
+import { usePlan } from '../store/usePlan';
+import { formatCountdown, known } from '../utils/examTime';
+import { levelLabel } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
 import { downloadSynthesisPack } from '../utils/synthesisExport';
 
@@ -17,7 +20,19 @@ interface CourseViewProps {
 export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const { t } = useI18n();
   const { state, getCourseStats, getChapterStats } = useStudyStore();
+  const { isCustom } = useCourseCatalog();
+  const plan = usePlan();
   const stats = getCourseStats(course);
+  const { exam } = course;
+  const examLine = [exam.dateLabel, exam.timeLabel, exam.room].map(known).filter(Boolean).join(' · ') || t.common.tba;
+  const format = exam.format === 'Oral' ? t.courseForm.oral : t.courseForm.written;
+  const examFacts = [
+    known(course.professor),
+    [known(exam.durationLabel) ? `${format} (${exam.durationLabel})` : format, known(exam.conditions)].filter(Boolean).join(' · '),
+    known(exam.weightSummary),
+  ].filter(Boolean);
+  /** Level of a chapter the student added without content; undefined for a chapter queued for an agent. */
+  const ownLevel = (id: string) => plan.chapters.find((x) => x.courseId === course.id && x.chapter.id === id)?.mastery;
   const countdownLabels = {
     tba: t.common.tba,
     daysLeft: t.common.daysLeft,
@@ -45,17 +60,20 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
           <span className="course-code-pill">{course.code}</span>
           <span className="muted" style={{ fontSize: '0.88rem' }}>
-            {course.professor}
+            {known(course.professor)}
           </span>
           <span className="status-tag accent" style={{ marginLeft: 'auto' }}>
             {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
           </span>
         </div>
 
-        <h1 className="page-title">{course.title}</h1>
+        <div className="desk-title-row">
+          <h1 className="page-title">{course.title}</h1>
+          {isCustom && <a className="desk-link" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
+        </div>
 
         <p className="course-meta-line">
-          {course.exam.dateLabel} · {course.exam.timeLabel} · {course.exam.room}
+          {examLine}
         </p>
 
         <details className="desk-details">
@@ -64,22 +82,27 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             <ChevronDown size={15} className="muted" />
           </summary>
           <div className="desk-details-body">
-            <span>{course.professor}</span>
-            <span>{course.exam.format} ({course.exam.durationLabel}) · {course.exam.conditions}</span>
-            <span>{course.exam.weightSummary}</span>
+            {examFacts.map((x) => <span key={x}>{x}</span>)}
           </div>
         </details>
 
         {/* Segmented readiness bar */}
         <div style={{ marginTop: 18 }}>
-          <div className="course-metric-line" style={{ marginBottom: 6 }}>
-            <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
-            <span className="muted mono">{stats.authoredCount}/{stats.plannedCount}</span>
-          </div>
+          {course.chapters.length > 0 && (
+            <div className="course-metric-line" style={{ marginBottom: 6 }}>
+              <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
+              <span className="muted mono">{stats.authoredCount}/{stats.plannedCount}</span>
+            </div>
+          )}
           <div className="segmented-bar" aria-label={t.course.segmentsAria}>
             {course.plannedChapters.map((pc) => {
               const ch = course.chapters.find((c) => c.id === pc.id);
               const chPct = ch ? getChapterStats(ch).pct : 0;
+              const own = ch ? undefined : ownLevel(pc.id);
+              if (own) {
+                const { label, cls } = levelLabel(own, t.mastery);
+                return <span key={pc.id} title={`${String(pc.num).padStart(2, '0')}. ${pc.title} (${label})`} className={`seg lv-${cls || 'none'}`} />;
+              }
               return (
                 <span
                   key={pc.id}
@@ -91,7 +114,10 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
           </div>
         </div>
 
-        <div className="quick-actions">
+        {!course.chapters.length && (
+          <a href="#/import" className="desk-link">{t.course.prepareWithAgent}</a>
+        )}
+        {course.chapters.length > 0 && <div className="quick-actions">
           <a
             href={routeToHash({ name: 'course-exam', courseId: course.id })}
             className="btn"
@@ -128,10 +154,10 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               {t.common.formulaSheetKey}
             </button>
           )}
-        </div>
+        </div>}
       </header>
 
-      <details className="advice-disclosure">
+      {course.professorAdviceMarkdown.trim() && <details className="advice-disclosure">
         <summary>
           <span>{t.course.professorGuidance}</span>
           <ChevronDown size={16} className="muted" />
@@ -139,7 +165,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         <div className="advice-body">
           <RichContent markdown={course.professorAdviceMarkdown} />
         </div>
-      </details>
+      </details>}
 
       <section>
         <h2 className="section-heading">{t.course.syllabus}</h2>
@@ -174,6 +200,21 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               );
             }
 
+            const own = ownLevel(pc.id);
+            if (own) {
+              const { label, cls } = levelLabel(own, t.mastery);
+              return (
+                <div key={pc.id} className="syllabus-row planned">
+                  <div className="syllabus-num">{String(pc.num).padStart(2, '0')}</div>
+                  <div className="syllabus-title">{pc.title}</div>
+                  <div className="syllabus-counts" />
+                  <div style={{ textAlign: 'right' }}>
+                    <span className={`status-tag ${cls}`}>{label}</span>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div key={pc.id} className="syllabus-row planned">
                 <div className="syllabus-num">{String(pc.num).padStart(2, '0')}</div>
@@ -191,7 +232,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         </div>
       </section>
 
-      <section style={{ marginTop: 32 }}>
+      {tools.length > 0 && <section style={{ marginTop: 32 }}>
         <h2 className="section-heading">{t.course.simsAndLabs}</h2>
         <div className="syllabus">
           {tools.map((x) => (
@@ -208,7 +249,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             </a>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

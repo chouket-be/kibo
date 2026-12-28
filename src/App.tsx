@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Calendar, ChevronRight, Home, Layers, Maximize2, Menu, Minimize2, ScrollText, Search, Upload } from 'lucide-react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar } from './components/Sidebar';
+import { UndoToast } from './components/UndoToast';
 import { fmt, useI18n } from './i18n';
 import { useCourseCatalog } from './store/courseStore';
 import { useStudyStore } from './store/useStudyStore';
 import { CourseId } from './types/course';
 import { parseHash, Route, routeToHash } from './utils/router';
 import { ChapterView } from './views/ChapterView';
+import { CourseFormView } from './views/CourseFormView';
 import { CourseView } from './views/CourseView';
 import { CourseFlashcardsView, CourseGlossaryView, GlobalReviewView } from './views/GlobalReviewView';
 import { ErrorsView } from './views/ErrorsView';
@@ -18,10 +20,11 @@ import { HubView } from './views/HubView';
 import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
+import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, allChapters, getCourse, getChapter, isLoaded, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, allChapters, getCourse, getChapter, isLoaded, isCustom, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -31,6 +34,8 @@ export function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
+  const [removed, setRemoved] = useState<string | null>(null);
+  const closeToast = useCallback(() => setRemoved(null), []);
   const dueTotal = getDueCardKeys(allChapters).length;
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export function App() {
 
   const activeCourseId: CourseId | null =
     route.name === 'course' ||
+    route.name === 'course-edit' ||
     route.name === 'course-exam' ||
     route.name === 'course-flashcards' ||
     route.name === 'course-glossary' ||
@@ -118,6 +124,15 @@ export function App() {
         </>
       );
     }
+    if (route.name === 'session' || route.name === 'course-new') {
+      return (
+        <>
+          <a href="#/">{t.common.hub}</a>
+          <ChevronRight size={13} />
+          <span className="current">{route.name === 'session' ? t.sessionForm.title : t.courseForm.addTitle}</span>
+        </>
+      );
+    }
     if (!activeCourse) return null;
     if (route.name === 'course') {
       return (
@@ -128,9 +143,9 @@ export function App() {
         </>
       );
     }
-    if (route.name === 'course-exam' || route.name === 'course-flashcards' || route.name === 'course-glossary') {
+    if (route.name === 'course-edit' || route.name === 'course-exam' || route.name === 'course-flashcards' || route.name === 'course-glossary') {
       const label =
-        route.name === 'course-exam' ? t.app.mockExam : route.name === 'course-flashcards' ? t.app.flashcards : t.app.glossary;
+        route.name === 'course-edit' ? t.courseForm.edit : route.name === 'course-exam' ? t.app.mockExam : route.name === 'course-flashcards' ? t.app.flashcards : t.app.glossary;
       return (
         <>
           <a href="#/">{t.common.hub}</a>
@@ -170,6 +185,14 @@ export function App() {
         return <ImportView />;
       case 'schedule':
         return <ScheduleView initialDate={route.date} />;
+      case 'session':
+        return <SessionFormView />;
+      case 'course-new':
+        return <CourseFormView key="new" onRemoved={setRemoved} />;
+      case 'course-edit':
+        // The sample is not the student's to edit.
+        if (isCustom) return <CourseFormView key={route.courseId} course={getCourse(route.courseId)} onRemoved={setRemoved} />;
+        return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course':
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course-exam':
@@ -315,6 +338,12 @@ export function App() {
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />
+
+      <div role="status">
+        {removed !== null && (
+          <UndoToast key={removed} text={fmt(t.courseForm.removed, { title: removed })} onUndo={undoImport} onClose={closeToast} />
+        )}
+      </div>
 
       {/* Mobile bottom tab bar (visible <= 720px) */}
       <nav className="mobile-bottom-nav" aria-label={t.app.mobileQuickNav}>

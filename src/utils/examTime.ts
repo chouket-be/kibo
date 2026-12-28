@@ -1,3 +1,9 @@
+/** Text of an optional field; empty when it still says "TBA". */
+export const known = (text: string | undefined): string => {
+  const s = text?.trim() ?? '';
+  return s.toUpperCase() === 'TBA' ? '' : s;
+};
+
 export function daysUntil(dateIso: string, now = new Date()): number {
   const target = new Date(dateIso);
   const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

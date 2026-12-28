@@ -1,6 +1,7 @@
 import { TERM_CONFIG, TermConfig } from '../term.config';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DailySchedule, DayMode, DayPlan, Pins, PlannedSession, ScheduleBlock, StudyPurpose } from '../types/schedule';
+import { isSelfStudy, studyChapters } from './selfStudy';
 import { chapterMastery, chapterMinutes, chapterWeight, dateOf, daysBetween, Evidence, Mastery, retention, SESSION_POINTS, TARGET } from './mastery';
 import {
   assemblePersonalBlocks,
@@ -48,7 +49,7 @@ export interface CourseOutlook {
 export interface StudyPlan {
   days: DailySchedule[];
   /** Plan of today, to store when the day starts. */
-  toFreeze?: { date: string; plan: DayPlan };
+  toFreeze?: { date: string; plan: DayPlan; /** Stored plan without any usable session, to replace. */ over?: DayPlan };
   courses: CourseOutlook[];
   chapters: ChapterOutlook[];
 }
@@ -85,6 +86,26 @@ const SUBTITLES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
     reinforce: 'Refaites vos erreurs, puis relisez les sections faibles',
     review: 'Flashcards et erreurs, sans vos notes',
     'oral-prep': 'Expliquez le chapitre à voix haute, puis vérifiez avec les simulateurs',
+    'exam-warmup': 'Bref rappel, rien de nouveau',
+  },
+};
+
+/** For chapters without content in Kibo. */
+const OWN_NOTES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
+  en: {
+    learn: 'Read your notes, then sum them up on one page',
+    practice: 'Do exercises from the course, solutions closed',
+    reinforce: 'Go back to what you found hard',
+    review: 'Say what you remember, then check your notes',
+    'oral-prep': 'Explain the chapter aloud, without your notes',
+    'exam-warmup': 'Short recap, nothing new',
+  },
+  fr: {
+    learn: 'Lisez vos notes, puis résumez-les sur une page',
+    practice: 'Faites des exercices du cours, sans regarder les solutions',
+    reinforce: 'Reprenez ce qui vous a semblé difficile',
+    review: 'Dites ce dont vous vous souvenez, puis vérifiez dans vos notes',
+    'oral-prep': 'Expliquez le chapitre à voix haute, sans vos notes',
     'exam-warmup': 'Bref rappel, rien de nouveau',
   },
 };
@@ -157,7 +178,7 @@ export function buildPlan(
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const dates = enumerateDates(period.start, period.end);
   const courseById = new Map(courses.map((c) => [c.id, c]));
-  const { examDates, courseExamDate } = buildExamDayMap(courses, period.end);
+  const { examDates, courseExamDate } = buildExamDayMap(courses, period.end, lang);
   const examDateOf = (id: CourseId) => courseExamDate[id] ?? period.end;
   const order = courses.map((c) => c.id).sort((a, b) => examDateOf(a).localeCompare(examDateOf(b)));
 
@@ -177,7 +198,7 @@ export function buildPlan(
 
   const sims = new Map<string, Sim>();
   for (const c of courses)
-    for (const chapter of c.chapters) {
+    for (const chapter of studyChapters(c)) {
       const real = chapterMastery(chapter, state, nowMs);
       const key = lessonKey(c.id, chapter.id);
       sims.set(key, {
@@ -330,7 +351,7 @@ export function buildPlan(
     return {
       id: `${date}-s${s.slot + 1}`, start: slot.start, end: slot.end, durationMin: slot.durationMin, kind: 'study',
       courseId: sim.courseId, chapterId: sim.chapter.id, chapterNum: sim.chapter.num, title: sim.chapter.title,
-      subtitle: subtitles[s.purpose], purpose: s.purpose, adaptiveReason: s.reason,
+      subtitle: (isSelfStudy(sim.chapter) ? OWN_NOTES[lang] : subtitles)[s.purpose], purpose: s.purpose, adaptiveReason: s.reason,
       slot: s.slot, done, missed: !done && isOver(date, slot), pinned: s.pinned,
     };
   };
@@ -365,6 +386,9 @@ export function buildPlan(
     const stored = state.dayPlans[date];
     const sessions: PlannedSession[] = (stored?.slots ?? []).filter((s) => slots[s.slot] && sims.has(s.key));
 
+    // A day stored before the first course was added, or for removed courses only, is planned again.
+    const frozen = !!stored?.frozen && (sessions.length > 0 || stored.slots.some((s) => s.done));
+
     if (date >= today && slots.length) {
       const share = shares(date);
       const dayMin = slots.reduce((a, s) => a + (isOver(date, s) ? 0 : s.durationMin), 0);
@@ -374,7 +398,7 @@ export function buildPlan(
       slots.forEach((slot, i) => {
         if (isOver(date, slot)) return;
         let s = sessions.find((x) => x.slot === i);
-        if (!s && !stored?.frozen) {
+        if (!s && !frozen) {
           const recallOnly = recoveryMode && (!!slot.isEvening || i === slots.length - 1);
           const pin = pinned.find(([n]) => Number(n) === i)?.[1];
           const sim = pin ? sims.get(pin)! : pick(date, slot, used, recallOnly) ?? pick(date, slot, used, false);
@@ -390,7 +414,7 @@ export function buildPlan(
         if (!isDone(date, s)) study(sim, date, slot.durationMin);
       });
       sessions.sort((a, b) => a.slot - b.slot);
-      if (date === today && !stored?.frozen) toFreeze = { date, plan: { frozen: true, slots: sessions } };
+      if (date === today && !frozen && sessions.length) toFreeze = { date, plan: { frozen: true, slots: sessions }, over: stored };
     }
 
     const blocks: (ScheduleBlock | undefined)[] = slots.map((slot, i) => {

@@ -137,6 +137,8 @@ export interface CourseCatalogValue {
   undoImport: (() => Promise<boolean>) | null;
   showSample: () => Promise<void>;
   exportCatalogJson: () => string;
+  /** Applies a change made in a form; `make` returns null when its course no longer exists. */
+  editCatalog: (make: (current: Catalog) => Catalog | null) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
 }
 
 const CourseContext = createContext<CourseCatalogValue | null>(null);
@@ -250,7 +252,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
 
   /** Applies a change to the newest catalog, never to a version an agent has replaced meanwhile. */
   const change = useCallback(
-    (make: (current: Catalog) => Change, acceptedLosses: string[]): Promise<ImportResult> =>
+    (make: (current: Catalog) => Change, acceptedLosses: string[] | 'all'): Promise<ImportResult> =>
       inTurn(async () => {
         await rereadWorkspace();
         for (let i = 0; i < 3; i++) {
@@ -276,7 +278,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
               lang === 'fr' ? `${course.code}\u00a0: ${count} chapitre(s) rédigé(s)` : `${course.code}: ${count} written chapter(s)`
             ),
           ];
-          if (losses.some((loss) => !acceptedLosses.includes(loss))) return { ok: false, losses };
+          if (acceptedLosses !== 'all' && losses.some((loss) => !acceptedLosses.includes(loss))) return { ok: false, losses };
           if (await save(res.next)) {
             setPrevious(before);
             return { ok: true, message: res.message };
@@ -437,6 +439,20 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     [change, lang]
   );
 
+  const editCatalog = useCallback(
+    async (make: (current: Catalog) => Catalog | null): Promise<{ ok: true } | { ok: false; errors: string[] }> => {
+      const res = await change((current): Change => {
+        const next = make(current);
+        if (!next) return { errors: [lang === 'fr' ? 'Ce cours n’existe plus.' : 'This course no longer exists.'] };
+        // Never save what the app could not read back.
+        const checked = validateImportJson(serializeCatalog(next), { allowEmptyCourses: true });
+        return checked.ok ? { next, message: '' } : { errors: checked.errors };
+      }, 'all');
+      return res.ok ? { ok: true } : { ok: false, errors: 'errors' in res ? res.errors : res.losses };
+    },
+    [change, lang]
+  );
+
   const undoImport = useCallback(
     () =>
       inTurn(async () => {
@@ -522,9 +538,10 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       undoImport: canUndo ? undoImport : null,
       showSample,
       exportCatalogJson,
+      editCatalog,
     }),
     [active, courses, allChapters, termConfig, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
-      importJsonText, importIcsText, canUndo, undoImport, showSample, exportCatalogJson]
+      importJsonText, importIcsText, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

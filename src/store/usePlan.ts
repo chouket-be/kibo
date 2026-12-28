@@ -31,7 +31,7 @@ export function usePlan(): StudyPlan {
   // Wait for the first synchronisation: the plan must use the newest results.
   const ready = syncStatus === 'synced' || syncStatus === 'local';
   useEffect(() => {
-    if (ready && plan.toFreeze) freezeDay(plan.toFreeze.date, plan.toFreeze.plan);
+    if (ready && plan.toFreeze) freezeDay(plan.toFreeze.date, plan.toFreeze.plan, plan.toFreeze.over);
   }, [ready, plan, freezeDay]);
 
   return plan;

@@ -64,6 +64,7 @@ git clone https://github.com/chouket-be/kibo.git "<workspace>/kibo"
 ```
 
 Read `<workspace>/kibo/SCHEMA.md` before writing course data.
+- **Desktop app workspace:** the app reads `workspace-bundle.json`, not `src/data/`. The student can add courses, exams and dates in the app, and they exist only in that file. Read it again just before each change, edit it in place, and keep every course, date, `selfStudy` mark and `id` you did not mean to change. Never rebuild it from `src/data/` alone. The version replaced by the app is in `workspace-bundle.previous.json`.
 - Configure `src/term.config.ts` with a **unique `storageKey`** for this term (e.g. `'kibo:<school>-<term>:v1'`).
 - Remove `src/data/sample-101/`.
 - Create `src/data/<courseId>/meta.ts` for each course with the full `plannedChapters` list (future un-released lectures stay queued cleanly without failing validation).
@@ -112,6 +113,7 @@ Use this throughout the semester as new lectures, TDs, or exam updates appear.
    - For timetable changes, re-drop the updated `.ics` file in `#/import` (multi-campus `commuteByCampus`, `campusTransfers`, and `transitionMin` settings are preserved automatically).
 2. **Preserve progress (CRITICAL):**
    - **NEVER** change `TERM_CONFIG.storageKey`, existing `courseId`, existing `chapter.id`, or existing item IDs (`section.id`, `quiz.id`, `flashcard.id`, `exercise.id`).
+   - Chapters marked `selfStudy` were added by the student: author them under the same `id`.
    - Only **append** new chapters (`chNN.ts`), append new items with fresh IDs, or refine wording/explanations under existing IDs.
    - If the student requests extending the study period, update `TERM_CONFIG.period.start` / `end` (keep `storageKey` identical).
 3. **Author only the delta:** generate/update only the new or changed chapters (in parallel if multiple new chapters arrived) and add them to `CourseMeta.chapters` in `meta.ts` (and `plannedChapters` if newly announced).
