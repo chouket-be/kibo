@@ -25,6 +25,12 @@ interface ChapterViewProps {
   onOpenFormula: () => void;
 }
 
+/** Brings the current tab into its scrolling row, without moving the page. */
+const showTab = (tab: HTMLElement | null) => {
+  const row = tab?.parentElement;
+  if (row) row.scrollLeft = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+};
+
 export function ChapterView({ course, chapter, tab, section }: ChapterViewProps) {
   const { t } = useI18n();
   const {
@@ -112,6 +118,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
                   key={t.id}
                   href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
                   className="kibo-tab"
+                  ref={tab === t.id ? showTab : undefined}
                   aria-current={tab === t.id ? 'page' : undefined}
                 >
                   <Glyph name={t.glyph} />

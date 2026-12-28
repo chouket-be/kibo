@@ -50,10 +50,8 @@ button.kb-late { justify-items: start; border-block: 0; border-right: 0; font-fa
 
 /* ---- Mock exam ---- */
 .kb-fieldset { display: grid; gap: var(--cq-space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
-.kb-fieldset > legend { padding: 0; margin-bottom: var(--cq-space-3); }
-.kb-check { display: flex; align-items: center; gap: var(--cq-space-3); min-height: var(--cq-control-min); cursor: pointer; }
-.sim-control label.kb-check { justify-content: flex-start; font-weight: 400; }
-.kb-check > input { width: 20px; height: 20px; flex: none; accent-color: var(--cq-action); }
+.kb-fieldset > legend:not(.kb-heading) { padding: 0; margin-bottom: var(--cq-space-3); }
+.sim-control label.kb-check { align-items: center; justify-content: flex-start; font-weight: 400; }
 .kb-check-end { margin-left: auto; white-space: nowrap; }
 .kb-options { display: grid; gap: var(--cq-space-2); }
 .kb-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--cq-space-3); min-height: var(--cq-control-min); padding: var(--cq-space-2) var(--cq-space-3); border: var(--cq-border-thin) solid var(--cq-control); border-radius: var(--cq-radius-soft); background: var(--cq-canvas); color: var(--cq-text); font-family: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
