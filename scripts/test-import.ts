@@ -166,10 +166,13 @@ test('parseIcsToBusyEvents expands weekly RRULE with UNTIL, skips EXDATE, and co
     'END:VCALENDAR',
   ].join('\r\n');
 
+  const expectedStart = new Date('2027-01-04T08:00:00Z');
+  const expectedEnd = new Date('2027-01-04T09:30:00Z');
+  const fmtHHMM = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-31' });
   assert.deepEqual(
     res.events.map((e) => ({ day: e.day, start: e.start, end: e.end, title: e.title, location: e.location })),
-    [{ day: '2027-01-04', start: '09:00', end: '10:30', title: 'INFO101 Lab', location: 'campus' }]
+    [{ day: '2027-01-04', start: fmtHHMM(expectedStart), end: fmtHHMM(expectedEnd), title: 'INFO101 Lab', location: 'campus' }]
   );
   assert.ok(res.events.some((e) => e.day === '2027-01-04'));
   assert.ok(!res.events.some((e) => e.day === '2027-01-11'));

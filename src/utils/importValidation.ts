@@ -27,6 +27,13 @@ const VALID_LOCATIONS = new Set(['campus', 'home', 'other']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+function isValidCalendarDate(dateStr: string): boolean {
+  if (!DATE_RE.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalScheduleConfig | undefined {
   if (!isPlainObject(ps)) {
     errors.push('personalSchedule must be an object.');
@@ -122,7 +129,7 @@ function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalSchedu
       }
       const validDay =
         (typeof ev.day === 'number' && Number.isInteger(ev.day) && ev.day >= 1 && ev.day <= 7) ||
-        (typeof ev.day === 'string' && DATE_RE.test(ev.day));
+        (typeof ev.day === 'string' && isValidCalendarDate(ev.day));
       if (!validDay) errors.push(`busyEvents[${idx}].day must be 1..7 (ISO weekday) or YYYY-MM-DD.`);
       const start = typeof ev.start === 'string' ? ev.start.trim() : '';
       const end = typeof ev.end === 'string' ? ev.end.trim() : '';
@@ -431,9 +438,9 @@ function validateTermPartial(term: unknown, errors: string[]): Partial<TermConfi
     if (
       isPlainObject(term.period) &&
       typeof term.period.start === 'string' &&
-      DATE_RE.test(term.period.start) &&
+      isValidCalendarDate(term.period.start) &&
       typeof term.period.end === 'string' &&
-      DATE_RE.test(term.period.end) &&
+      isValidCalendarDate(term.period.end) &&
       term.period.start <= term.period.end
     ) {
       out.period = {
@@ -443,6 +450,29 @@ function validateTermPartial(term: unknown, errors: string[]): Partial<TermConfi
       };
     } else {
       errors.push('term.period must have valid YYYY-MM-DD start <= end.');
+    }
+  }
+  if (term.chapterWeights !== undefined) {
+    if (!isPlainObject(term.chapterWeights)) {
+      errors.push('term.chapterWeights must be an object mapping course IDs to chapter weight maps.');
+    } else {
+      const chapterWeights: Record<string, Record<string, number>> = {};
+      for (const [courseId, weights] of Object.entries(term.chapterWeights)) {
+        if (!isPlainObject(weights)) {
+          errors.push(`term.chapterWeights["${courseId}"] must be an object mapping chapter IDs to numbers.`);
+          continue;
+        }
+        const courseWeights: Record<string, number> = {};
+        for (const [chapterId, weight] of Object.entries(weights)) {
+          if (typeof weight !== 'number' || !Number.isFinite(weight) || weight < 0) {
+            errors.push(`term.chapterWeights["${courseId}"]["${chapterId}"] must be a finite number >= 0.`);
+          } else {
+            courseWeights[chapterId] = weight;
+          }
+        }
+        chapterWeights[courseId] = courseWeights;
+      }
+      out.chapterWeights = chapterWeights;
     }
   }
   if (term.personalSchedule !== undefined) {

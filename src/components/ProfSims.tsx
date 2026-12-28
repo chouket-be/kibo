@@ -9,6 +9,7 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
   const [id, setId] = useState(safeSims[0]?.[0] ?? '');
   const [height, setHeight] = useState(900);
   const frame = useRef<HTMLIFrameElement>(null);
+  const activeId = safeSims.some(([k]) => k === id) ? id : safeSims[0]?.[0] ?? '';
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -22,7 +23,7 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  if (!safeSims.length || !id) return null;
+  if (!safeSims.length || !activeId) return null;
 
   return (
     <div className="sim-panel">
@@ -31,26 +32,26 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
           <h3 className="serif">External simulators</h3>
           <p className="muted">Embedded interactive simulators served from <code>public/cnp3/</code>.</p>
         </div>
-        <a className="btn btn-secondary btn-sm" href={`cnp3/${id}.html`} target="_blank" rel="noopener noreferrer">
+        <a className="btn btn-secondary btn-sm" href={`cnp3/${activeId}.html`} target="_blank" rel="noopener noreferrer">
           <ExternalLink size={14} /> Full page
         </a>
       </div>
       {safeSims.length > 1 && (
         <div className="sim-row" role="group" aria-label="Simulators">
           {safeSims.map(([k, title]) => (
-            <button key={k} type="button" className={`preset-btn ${k === id ? 'active' : ''}`} onClick={() => setId(k)}>
+            <button key={k} type="button" className={`preset-btn ${k === activeId ? 'active' : ''}`} onClick={() => setId(k)}>
               {title}
             </button>
           ))}
         </div>
       )}
       <iframe
-        key={id}
+        key={activeId}
         ref={frame}
         className="prof-frame"
         sandbox="allow-scripts"
-        title={safeSims.find((s) => s[0] === id)?.[1]}
-        src={`cnp3/${id}.html`}
+        title={safeSims.find((s) => s[0] === activeId)?.[1]}
+        src={`cnp3/${activeId}.html`}
         style={{ height }}
       />
     </div>

@@ -68,7 +68,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     a.href = url;
     a.download = `atelier-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {

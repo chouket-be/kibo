@@ -107,6 +107,22 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     window.history.replaceState(null, '', routeToHash({ name: 'schedule', date }));
   };
 
+  if (!day) {
+    return (
+      <div>
+        <header className="schedule-header">
+          <div>
+            <h1 className="page-title">{termConfig.period.label}</h1>
+            <p className="page-lead">No study days are available in the configured period.</p>
+          </div>
+        </header>
+        <div className="empty-state">
+          Check your term period start and end dates to generate a schedule.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <header className="schedule-header">
@@ -457,6 +473,7 @@ function SessionEditor({
           value=""
           onChange={(e) => {
             const o = others[Number(e.target.value)];
+            if (!o) return;
             apply(() => { onPin(day.date, block.slot!, o.k); onPin(o.d.date, o.b.slot!, key); });
           }}
         >

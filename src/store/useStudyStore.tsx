@@ -96,9 +96,10 @@ export interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
-  const { termConfig } = useCourseCatalog();
+  const { termConfig, isLoaded } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
+  const [activeKey, setActiveKey] = useState(storageKey);
   const prevKeyRef = useRef(storageKey);
 
   /** Every student mutation passes through here so it gets stamped for cross-device merge. */
@@ -109,11 +110,18 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const { syncStatus, syncUser, syncNow } = useCloudSync(state, setRawState);
+  // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
+  const { syncStatus, syncUser, syncNow } = useCloudSync(
+    state,
+    setRawState,
+    storageKey,
+    isLoaded && activeKey === storageKey
+  );
 
   useEffect(() => {
     if (prevKeyRef.current !== storageKey) {
       prevKeyRef.current = storageKey;
+      setActiveKey(storageKey);
       setRawState(loadState(storageKey));
       return;
     }

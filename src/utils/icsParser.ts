@@ -51,7 +51,43 @@ function formatDateTime(dt: Date): ParsedDateTime {
   return { date: localDate, time: localTime, isoWeekday, ms: dt.getTime() };
 }
 
-function parseIcsDateTime(rawValue: string): ParsedDateTime | null {
+function getTzOffsetMs(utcMs: number, timeZone: string): number | null {
+  try {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const parts = dtf.formatToParts(new Date(utcMs));
+    const map: Record<string, number> = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = Number(p.value);
+    }
+    const hour = map.hour === 24 ? 0 : map.hour;
+    const asUtc = Date.UTC(map.year, map.month - 1, map.day, hour, map.minute, map.second);
+    return asUtc - utcMs;
+  } catch {
+    return null;
+  }
+}
+
+function extractTzid(keyParts: string[]): string | undefined {
+  for (let i = 1; i < keyParts.length; i++) {
+    const part = keyParts[i];
+    if (/^TZID=/i.test(part)) {
+      const raw = part.slice(5).trim().replace(/^"(.*)"$/, '$1').trim();
+      return raw || undefined;
+    }
+  }
+  return undefined;
+}
+
+function parseIcsDateTime(rawValue: string, tzid?: string): ParsedDateTime | null {
   const val = rawValue.trim();
   // Skip date-only (all-day) values like 20270115
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/i.exec(val);
@@ -65,25 +101,58 @@ function parseIcsDateTime(rawValue: string): ParsedDateTime | null {
   const sec = Number(m[6] ?? 0);
   const isUtc = Boolean(m[7]);
 
-  const dt = isUtc
-    ? new Date(Date.UTC(year, month - 1, day, hour, min, sec))
-    : new Date(year, month - 1, day, hour, min, sec);
+  if (isUtc) {
+    const dt = new Date(Date.UTC(year, month - 1, day, hour, min, sec));
+    if (
+      Number.isNaN(dt.getTime()) ||
+      dt.getUTCFullYear() !== year ||
+      dt.getUTCMonth() + 1 !== month ||
+      dt.getUTCDate() !== day ||
+      dt.getUTCHours() !== hour ||
+      dt.getUTCMinutes() !== min ||
+      dt.getUTCSeconds() !== sec
+    ) {
+      return null;
+    }
+    return formatDateTime(dt);
+  }
 
+  // Validate calendar date/time before applying TZID or floating local fallback.
+  const naiveUtc = Date.UTC(year, month - 1, day, hour, min, sec);
+  const check = new Date(naiveUtc);
+  if (
+    Number.isNaN(naiveUtc) ||
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() + 1 !== month ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== min ||
+    check.getUTCSeconds() !== sec
+  ) {
+    return null;
+  }
+
+  if (tzid) {
+    const offset1 = getTzOffsetMs(naiveUtc, tzid);
+    if (offset1 !== null) {
+      let candidate = naiveUtc - offset1;
+      const offset2 = getTzOffsetMs(candidate, tzid);
+      if (offset2 !== null && offset2 !== offset1) {
+        candidate = naiveUtc - offset2;
+      }
+      return formatDateTime(new Date(candidate));
+    }
+  }
+
+  const dt = new Date(year, month - 1, day, hour, min, sec);
   if (Number.isNaN(dt.getTime())) return null;
-
-  const matches = isUtc
-    ? dt.getUTCFullYear() === year &&
-      dt.getUTCMonth() + 1 === month &&
-      dt.getUTCDate() === day &&
-      dt.getUTCHours() === hour &&
-      dt.getUTCMinutes() === min &&
-      dt.getUTCSeconds() === sec
-    : dt.getFullYear() === year &&
-      dt.getMonth() + 1 === month &&
-      dt.getDate() === day &&
-      dt.getHours() === hour &&
-      dt.getMinutes() === min &&
-      dt.getSeconds() === sec;
+  const matches =
+    dt.getFullYear() === year &&
+    dt.getMonth() + 1 === month &&
+    dt.getDate() === day &&
+    dt.getHours() === hour &&
+    dt.getMinutes() === min &&
+    dt.getSeconds() === sec;
   if (!matches) return null;
 
   return formatDateTime(dt);
@@ -148,6 +217,16 @@ function parseRruleUntil(rrule: string): string | null {
   return parseIcsDateOrDateTime(m[1]);
 }
 
+function parsePositiveIntRruleParam(rrule: string, name: string): number | null {
+  const re = new RegExp(`(?:^|;)${name}=([^;]+)`, 'i');
+  const m = re.exec(rrule);
+  if (!m) return null;
+  const raw = m[1].trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const val = Number(raw);
+  return Number.isSafeInteger(val) && val >= 1 ? val : null;
+}
+
 function classifyLocation(summary: string, location: string): BusyEvent['location'] {
   const combined = `${summary} ${location}`;
   if (REMOTE_RE.test(combined)) return 'home';
@@ -181,7 +260,9 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
 
   let inEvent = false;
   let dtStartRaw = '';
+  let dtStartTzid: string | undefined;
   let dtEndRaw = '';
+  let dtEndTzid: string | undefined;
   let durationRaw = '';
   let summary = '';
   let location = '';
@@ -202,19 +283,21 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
       skippedAllDay++;
       return;
     }
-    const start = parseIcsDateTime(dtStartRaw);
+    const start = parseIcsDateTime(dtStartRaw, dtStartTzid);
     if (!start) {
       skippedAllDay++;
       return;
     }
-    let end = dtEndRaw ? parseIcsDateTime(dtEndRaw) : null;
+    let end = dtEndRaw ? parseIcsDateTime(dtEndRaw, dtEndTzid) : null;
     if (!end && durationRaw) {
       const durationMs = parseIcsDurationMs(durationRaw);
       if (durationMs !== null) {
         end = formatDateTime(new Date(start.ms + durationMs));
       }
     }
-    if (!end || end.time <= start.time) return;
+    if (!end || end.ms <= start.ms) return;
+    const endTime = end.date > start.date ? '23:59' : end.time;
+    if (endTime <= start.time) return;
 
     const cleanTitle = unescapeIcsText(summary || 'Class').slice(0, 100) || 'Class';
     const cleanLoc = unescapeIcsText(location || '');
@@ -228,30 +311,50 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     const weeklyDays = rrule ? parseWeeklyDays(rrule, start.isoWeekday) : null;
     if (weeklyDays) {
       const untilDate = parseRruleUntil(rrule);
-      if (untilDate || exdates.size > 0) {
-        const startBound =
-          options.periodStart && options.periodStart > start.date
+      const interval = parsePositiveIntRruleParam(rrule, 'INTERVAL') ?? 1;
+      const count = parsePositiveIntRruleParam(rrule, 'COUNT');
+      if (untilDate || exdates.size > 0 || interval > 1 || count !== null) {
+        const iterStart =
+          count === null && options.periodStart && options.periodStart > start.date
             ? options.periodStart
             : start.date;
         const upperCandidates = [untilDate, options.periodEnd].filter((d): d is string => Boolean(d));
+        const fallbackSpanDays =
+          count !== null
+            ? Math.min(3650, Math.max(180, Math.ceil(count / weeklyDays.length) * interval * 7 + 14))
+            : 180;
         const endBound = upperCandidates.length
           ? upperCandidates.reduce((a, b) => (a < b ? a : b))
-          : addDaysIso(start.date, 180);
+          : addDaysIso(start.date, fallbackSpanDays);
         const weeklySet = new Set(weeklyDays);
-        const cursor = dateToUtcDay(startBound);
+        const startDay = dateToUtcDay(start.date);
+        const startMondayMs = startDay
+          ? startDay.getTime() - (utcIsoWeekday(startDay) - 1) * 86_400_000
+          : 0;
+        const cursor = dateToUtcDay(iterStart);
         const last = dateToUtcDay(endBound);
+        let generated = 0;
         if (cursor && last) {
           while (cursor <= last) {
             const curDate = formatUtcDate(cursor);
-            if (weeklySet.has(utcIsoWeekday(cursor)) && !exdates.has(curDate)) {
-              pushEvent({
-                day: curDate,
-                start: start.time,
-                end: end.time,
-                title: cleanTitle,
-                location: locKind,
-                ...campusField,
-              });
+            const cursorMondayMs = cursor.getTime() - (utcIsoWeekday(cursor) - 1) * 86_400_000;
+            const weekIndex = Math.round((cursorMondayMs - startMondayMs) / (7 * 86_400_000));
+            if (weekIndex >= 0 && weekIndex % interval === 0 && weeklySet.has(utcIsoWeekday(cursor))) {
+              generated++;
+              const inPeriod =
+                (!options.periodStart || curDate >= options.periodStart) &&
+                (!options.periodEnd || curDate <= options.periodEnd);
+              if (inPeriod && !exdates.has(curDate)) {
+                pushEvent({
+                  day: curDate,
+                  start: start.time,
+                  end: endTime,
+                  title: cleanTitle,
+                  location: locKind,
+                  ...campusField,
+                });
+              }
+              if (count !== null && generated >= count) break;
             }
             cursor.setUTCDate(cursor.getUTCDate() + 1);
           }
@@ -263,7 +366,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
         pushEvent({
           day: isoDay,
           start: start.time,
-          end: end.time,
+          end: endTime,
           title: cleanTitle,
           location: locKind,
           ...campusField,
@@ -279,7 +382,7 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     pushEvent({
       day: start.date,
       start: start.time,
-      end: end.time,
+      end: endTime,
       title: cleanTitle,
       location: locKind,
       ...campusField,
@@ -293,7 +396,9 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     if (trimmed.toUpperCase() === 'BEGIN:VEVENT') {
       inEvent = true;
       dtStartRaw = '';
+      dtStartTzid = undefined;
       dtEndRaw = '';
+      dtEndTzid = undefined;
       durationRaw = '';
       summary = '';
       location = '';
@@ -320,9 +425,11 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
 
     if (prop === 'DTSTART') {
       dtStartRaw = value;
+      dtStartTzid = extractTzid(keyParts);
       startIsDateOnly = keyParts.some((p) => p.toUpperCase() === 'VALUE=DATE');
     } else if (prop === 'DTEND') {
       dtEndRaw = value;
+      dtEndTzid = extractTzid(keyParts);
     } else if (prop === 'DURATION') {
       durationRaw = value;
     } else if (prop === 'SUMMARY') {
