@@ -1,0 +1,36 @@
+/* Kibo-specific micro-interactions. Load tokens.css and shared motion.css first.
+   Every duration resolves to zero under prefers-reduced-motion: reduce. */
+
+:root {
+  --cq-kibo-section: cq-kibo-rise var(--cq-motion-standard) var(--cq-easing-standard) both;
+  --cq-kibo-panel: cq-kibo-slide var(--cq-motion-slow) var(--cq-easing-standard) both;
+  --cq-kibo-reveal: cq-kibo-unfold var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-kibo-progress: width var(--cq-motion-slow) var(--cq-easing-standard);
+  --cq-kibo-bilan: cq-kibo-settle var(--cq-motion-standard) var(--cq-easing-enter) both;
+}
+
+@keyframes cq-kibo-rise {
+  from { opacity: 0; translate: 0 var(--cq-space-2); }
+}
+
+@keyframes cq-kibo-slide {
+  from { opacity: 0; translate: var(--cq-space-4) 0; }
+}
+
+@keyframes cq-kibo-unfold {
+  from { opacity: 0; translate: 0 var(--cq-space-1); }
+}
+
+@keyframes cq-kibo-settle {
+  from { opacity: 0; scale: 0.98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cq-kibo-section: none;
+    --cq-kibo-panel: none;
+    --cq-kibo-reveal: none;
+    --cq-kibo-progress: none;
+    --cq-kibo-bilan: none;
+  }
+}
