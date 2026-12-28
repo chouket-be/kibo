@@ -17,7 +17,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
-import { ChapterTab, CourseId } from '../types/course';
+import { checkinLessons, studyTarget } from '../utils/studyDay';
 import { DailySchedule, DayFeedback, DayMode, LessonFeedback, ScheduleBlock, StudyPurpose } from '../types/schedule';
 import { Mastery } from '../utils/mastery';
 import { StudyPlan } from '../utils/planner';
@@ -44,16 +44,6 @@ const PURPOSE_CLASSES: Record<StudyPurpose, string> = {
   review: 'warn',
   'oral-prep': 'accent',
   'exam-warmup': 'ok',
-};
-
-/** The tab where the work of the session starts. */
-const PURPOSE_TAB: Record<StudyPurpose, ChapterTab> = {
-  learn: 'study',
-  practice: 'exercises',
-  reinforce: 'quiz',
-  review: 'flashcards',
-  'oral-prep': 'study',
-  'exam-warmup': 'flashcards',
 };
 
 export function ScheduleView({ initialDate }: ScheduleViewProps) {
@@ -297,16 +287,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
-                const isAuthored =
-                  course && block.chapterId ? course.chapters.some((ch) => ch.id === block.chapterId) : false;
-                const blockHref =
-                  course && block.chapterId
-                    ? isAuthored
-                      ? routeToHash({ name: 'chapter', courseId: course.id, chapterId: block.chapterId, tab: block.purpose ? PURPOSE_TAB[block.purpose] : 'study' })
-                      : routeToHash({ name: 'course', courseId: course.id })
-                    : course
-                      ? routeToHash({ name: 'course', courseId: course.id })
-                      : undefined;
+                const target = course && studyTarget(block, course);
+                const blockHref = target?.href;
 
                 const savedLessonScore =
                   block.kind === 'study' && block.courseId && block.chapterId
@@ -386,7 +368,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       {block.kind === 'study' && blockHref && (
                         <div className="tb-action">
                           <a href={blockHref} className="tb-open-link">
-                            {isAuthored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
+                            {target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
                           </a>
                           {block.slot !== undefined && day.date <= todayStr && (
                             <button
@@ -426,7 +408,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               future={day.date > todayStr}
               chapters={studyPlan.chapters}
               onSave={(fb, studied) => {
-                setSessionsDone(day.date, studied);
+                if (Object.keys(studied).length) setSessionsDone(day.date, studied);
                 saveDayFeedback(day.date, fb);
               }}
             />
@@ -537,17 +519,11 @@ function DayCheckinPanel({
     if (score < 80) return { label: t.schedule.consReview, cls: 'warn' };
     return { label: t.schedule.consSolid, cls: 'ok' };
   };
-  const uniqueLessons = useMemo(() => {
-    const map = new Map<string, { key: string; courseId: CourseId; chapterId: string; chapterNum?: number; title: string; done: boolean }>();
-    for (const b of day.blocks) {
-      if (b.kind !== 'study' || !b.courseId || !b.chapterId) continue;
-      const k = lessonKey(b.courseId, b.chapterId);
-      if (!map.has(k)) {
-        map.set(k, { key: k, courseId: b.courseId, chapterId: b.chapterId, chapterNum: b.chapterNum, title: b.title, done: !!b.done });
-      }
-    }
-    return Array.from(map.values());
-  }, [day.blocks]);
+  const { state: { activity, chapterNotes } } = useStudyStore();
+  const uniqueLessons = useMemo(
+    () => checkinLessons(day, chapters, { activity, chapterNotes }),
+    [day, chapters, activity, chapterNotes]
+  );
 
   const { getCourse } = useCourseCatalog();
   const [dayFeeling, setDayFeeling] = useState<number>(day.feedback?.dayFeeling ?? 70);
@@ -567,8 +543,10 @@ function DayCheckinPanel({
     e.preventDefault();
     const lessons: Record<string, LessonFeedback> = {};
     const studied: Record<string, boolean> = {};
+    const excluded: string[] = [];
     for (const l of uniqueLessons) {
-      if (isStudied(l) !== l.done) studied[l.key] = isStudied(l);
+      if (l.planned && isStudied(l) !== l.done) studied[l.key] = isStudied(l);
+      if (!l.planned && !isStudied(l)) excluded.push(l.key);
       if (!isStudied(l)) continue;
       lessons[l.key] = {
         key: l.key,
@@ -582,6 +560,7 @@ function DayCheckinPanel({
       date: day.date,
       dayFeeling,
       lessons,
+      ...(excluded.length ? { excluded } : {}),
       note: note.trim(),
       savedAt: Date.now(),
     }, studied);
@@ -589,6 +568,7 @@ function DayCheckinPanel({
     window.setTimeout(() => setJustSaved(false), 2200);
   };
 
+  const checkinTime = day.blocks.find((block) => block.kind === 'checkin')?.start;
   const feelingPreview =
     dayFeeling < 45
       ? t.schedule.feelingLow
@@ -610,7 +590,7 @@ function DayCheckinPanel({
     <aside className="checkin-card" aria-label={t.schedule.checkinAria}>
       <form onSubmit={handleSubmit}>
         <div className="panel-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>{t.schedule.checkinTime}</span>
+          <span>{t.schedule.checkinTitle}{checkinTime && ` (${checkinTime})`}</span>
           {day.feedback && (
             <span className="status-tag ok">
               <Check size={11} style={{ marginRight: 3 }} />
@@ -681,6 +661,7 @@ function DayCheckinPanel({
                           <span className="mono muted" style={{ fontSize: '0.74rem', marginRight: 5 }}>
                             {course.code}
                             {l.chapterNum !== undefined ? `·${String(l.chapterNum).padStart(2, '0')}` : ''}
+                            {!l.planned && ` · ${t.schedule.offPlan}`}
                           </span>
                           {l.title}
                         </span>

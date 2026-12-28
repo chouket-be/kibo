@@ -6,10 +6,10 @@ import { useStudyStore } from '../store/useStudyStore';
 import { levelLabel } from '../utils/mastery';
 import { formatCountdown } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
+import { studyTarget } from '../utils/studyDay';
 import {
   formatShortDate,
   getTodayDateStr,
-  isBlockCurrentNow,
   formatLongDate,
 } from '../utils/scheduleEngine';
 
@@ -35,14 +35,18 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
   const studyPlan = usePlan();
   const plan = studyPlan.days;
-  const todayStr = getTodayDateStr();
+  const now = new Date();
+  const todayStr = getTodayDateStr(now);
+  const clock = now.toTimeString().slice(0, 5);
   const todayPlan =
     plan.find((d) => d.date === todayStr) ??
     (todayStr < periodStart ? plan[0] : todayStr > periodEnd ? plan[plan.length - 1] : plan[0]);
-  const currentBlock = todayPlan?.blocks.find((b) => isBlockCurrentNow(todayPlan.date, b.start, b.end));
-  const studyBlocksToday = todayPlan ? todayPlan.blocks.filter((b) => b.kind === 'study') : [];
   const notStarted = todayStr < periodStart;
-  const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
+  const focusBlock = todayPlan?.blocks.find((b) =>
+    b.kind === 'study' && b.courseId && !b.done && !b.missed &&
+    (notStarted || (todayPlan.date === todayStr && b.end > clock))
+  );
+  const target = focusBlock?.courseId ? studyTarget(focusBlock, getCourse(focusBlock.courseId)) : null;
   const transferBlockToday = todayPlan?.blocks.find(
     (b) => b.kind === 'commute' || b.title.toLowerCase().includes('transfer') || b.title.toLowerCase().includes('trajet')
   );
@@ -142,9 +146,16 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         </div>
 
         <div className="hub-visit-actions">
-          <a href={continueTarget.href} className="btn">
-            {t.hub.openChapter}
-          </a>
+          {target && (
+            <a href={target.href} className="btn">
+              {target.authored ? t.hub.openChapter : t.schedule.openCourseSyllabus}
+            </a>
+          )}
+          {(!target || (validLastVisited && target.href !== continueTarget.href)) && firstChapter && (
+            <a href={continueTarget.href} className={target ? 'btn btn-plain' : 'btn'}>
+              {validLastVisited ? `${t.hub.continueStudying} : ${continueTarget.label}` : t.hub.openChapter}
+            </a>
+          )}
           <a href={todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule'} className="btn btn-plain">
             {t.hub.openSchedule}
           </a>
@@ -198,7 +209,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                   </div>
                 </div>
                 <div className="mono course-row-countdown">
-                  {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
+                  {formatCountdown(course.exam.dateIso, now, countdownLabels)}
                 </div>
               </a>
             );

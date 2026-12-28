@@ -4,6 +4,7 @@ import { TERM_CONFIG } from '../src/term.config';
 import type { CourseMeta } from '../src/types/course';
 import { buildPlan, PlannerState } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
+import { checkinLessons, studyTarget } from '../src/utils/studyDay';
 
 const empty = (): PlannerState => ({
   readSections: {},
@@ -31,6 +32,33 @@ const test = (name: string, fn: () => void) => {
 
 const beforeStart = +new Date(`${addDays(TERM_CONFIG.period.start, -1)}T20:00:00`);
 const expectedDays = enumerateDates(TERM_CONFIG.period.start, TERM_CONFIG.period.end).length;
+
+test('check-in keeps free study on the correct day without creating a planned session', () => {
+  const plan = buildPlan(COURSES, empty(), beforeStart);
+  const day = { ...plan.days[0], blocks: [] };
+  const { key, chapter, courseId } = plan.chapters[0];
+  const evidence = { activity: { [key]: { [day.date]: 2 }, 'removed:chapter': { [day.date]: 3 } }, chapterNotes: {} };
+  const rows = checkinLessons(day, plan.chapters, evidence);
+  assert.deepEqual(rows.map(l => [l.title, l.done, l.planned]), [[chapter.title, true, false]]);
+  assert.deepEqual(checkinLessons(plan.days[1], plan.chapters, evidence).filter(l => !l.planned), []);
+  const note = { at: +new Date(`${day.date}T12:00:00`), text: 'My own example' };
+  assert.equal(checkinLessons(day, plan.chapters, { activity: {}, chapterNotes: { [key]: note } })[0].key, key);
+  const feedback = { date: day.date, lessons: {}, dayFeeling: 70, note: '', savedAt: note.at, excluded: [key] };
+  assert.equal(checkinLessons({ ...day, feedback }, plan.chapters, evidence)[0].done, false);
+  const block = { id: 'a', title: chapter.title, courseId, chapterId: chapter.id, kind: 'study' as const, start: '11:00', end: '12:00', durationMin: 60 };
+  const repeated = checkinLessons({ ...day, blocks: [block, { ...block, id: 'b', done: true }] }, plan.chapters, evidence);
+  assert.deepEqual(repeated.map(l => [l.key, l.done, l.planned]), [[key, true, true]]);
+});
+
+test('session links open the planned activity, falling back to the syllabus for queued chapters', () => {
+  const course = COURSES[0];
+  const chapterId = course.chapters[0].id;
+  const block = { id: 'a', title: 'Practice', kind: 'study' as const, chapterId, start: '11:00', end: '12:00', durationMin: 60 };
+  for (const [purpose, tab] of [['practice', 'exercises'], ['reinforce', 'quiz'], ['review', 'flashcards'], ['learn', 'study']] as const) {
+    assert.equal(studyTarget({ ...block, purpose }, course).href, `#/course/${course.id}/${chapterId}/${tab}`);
+  }
+  assert.equal(studyTarget({ ...block, chapterId: 'not-authored' }, course).href, `#/course/${course.id}`);
+});
 
 test('generates schedule matching configured period', () => {
   const plan = buildPlan(COURSES, empty(), beforeStart);
