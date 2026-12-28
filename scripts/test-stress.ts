@@ -7,7 +7,7 @@ import { parseIcsToBusyEvents } from '../src/utils/icsParser';
 import { validateImportJson } from '../src/utils/importValidation';
 import { chapterMastery, isErrorDue, isOpenError, nextQuizResult } from '../src/utils/mastery';
 import { buildPlan, PlannerState, StudyPlan } from '../src/utils/planner';
-import { enumerateDates } from '../src/utils/scheduleEngine';
+import { buildExamDayBlocks, computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
 import { computeNextSm2, previewIntervals } from '../src/utils/sm2';
 import type { Sm2State } from '../src/store/state';
 
@@ -694,10 +694,12 @@ test('ics: DURATION:PT45M computes correct end time', () => {
     'END:VCALENDAR',
   ].join('\r\n');
   const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-10' });
-  // First event parses to 09:00-09:45; midnight wrap drops safely instead of crashing
-  assert.equal(res.events.length, 1);
+  // First event parses to 09:00-09:45; midnight-crossing event is clamped to 23:59 instead of dropped
+  assert.equal(res.events.length, 2);
   assert.equal(res.events[0].start, '09:00');
   assert.equal(res.events[0].end, '09:45');
+  assert.equal(res.events[1].start, '23:30');
+  assert.equal(res.events[1].end, '23:59');
 });
 
 test('ics: comma-separated EXDATE skips all listed dates', () => {
@@ -808,6 +810,173 @@ test('import: [edge-audit] __proto__ nested beyond depth 25 is still rejected', 
       `Expected forbidden keys rejection at depth > 25, got: ${res.errors.join('; ')}`
     );
   }
+});
+
+/* ============================================================================
+ * 5. AUDIT REGRESSION TESTS (TZID, MIDNIGHT, INTERVAL/COUNT, EXAM DAY, LIGHT CAP)
+ * ============================================================================ */
+
+test('ics: TZID=UTC and TZID=Europe/Paris convert cleanly without crashing', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=UTC:20270104T120000',
+    'DTEND;TZID=UTC:20270104T133000',
+    'SUMMARY:UTC Seminar',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Europe/Paris:20270104T140000',
+    'DTEND;TZID=Europe/Paris:20270104T153000',
+    'SUMMARY:Paris Lecture',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'DTSTART;TZID=Invalid/Zone_Name:20270104T160000',
+    'DTEND;TZID=Invalid/Zone_Name:20270104T170000',
+    'SUMMARY:Fallback Floating',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-10' });
+  assert.equal(res.events.length, 3);
+  const utcEv = res.events.find((e) => e.title === 'UTC Seminar')!;
+  const expectedStart = new Date(Date.UTC(2027, 0, 4, 12, 0, 0));
+  const expectedHhMm = `${String(expectedStart.getHours()).padStart(2, '0')}:${String(expectedStart.getMinutes()).padStart(2, '0')}`;
+  assert.equal(utcEv.start, expectedHhMm);
+  const fallbackEv = res.events.find((e) => e.title === 'Fallback Floating')!;
+  assert.equal(fallbackEv.start, '16:00');
+  assert.equal(fallbackEv.end, '17:00');
+});
+
+test('ics: event ending at 00:00 next day is preserved and clamped to 23:59', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART:20270104T220000',
+    'DTEND:20270105T000000',
+    'SUMMARY:Late Study Group',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-01-10' });
+  assert.equal(res.events.length, 1);
+  assert.equal(res.events[0].day, '2027-01-04');
+  assert.equal(res.events[0].start, '22:00');
+  assert.equal(res.events[0].end, '23:59');
+});
+
+test('ics: FREQ=WEEKLY;INTERVAL=2 emits bi-weekly occurrences (skips alternating weeks)', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART:20270104T090000',
+    'DTEND:20270104T110000',
+    'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;UNTIL=20270201',
+    'SUMMARY:Biweekly Lab',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-02-28' });
+  assert.deepEqual(
+    res.events.map((e) => e.day),
+    ['2027-01-04', '2027-01-18', '2027-02-01']
+  );
+});
+
+test('ics: FREQ=WEEKLY;COUNT=3 emits exactly 3 occurrences', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'DTSTART:20270104T090000',
+    'DTEND:20270104T110000',
+    'RRULE:FREQ=WEEKLY;COUNT=3',
+    'SUMMARY:Three-Week Workshop',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const res = parseIcsToBusyEvents(ics, { periodStart: '2027-01-01', periodEnd: '2027-03-31' });
+  assert.deepEqual(
+    res.events.map((e) => e.day),
+    ['2027-01-04', '2027-01-11', '2027-01-18']
+  );
+});
+
+test('scheduleEngine: buildExamDayBlocks with 12:30-14:30 exam emits zero inverted or overlapping blocks', () => {
+  const blocks = buildExamDayBlocks(
+    '2027-01-12',
+    {
+      courseId: 'c1',
+      courseCode: 'CS101',
+      isOral: false,
+      timeStart: '12:30',
+      timeEnd: '14:30',
+      room: 'Room B.01',
+      format: 'Written (2h)',
+    },
+    [
+      { chapterId: 'ch1', chapterNum: 1, title: 'Warmup 1' },
+      { chapterId: 'ch2', chapterNum: 2, title: 'Warmup 2' },
+    ]
+  );
+  assert.ok(blocks.some((b) => b.kind === 'exam' && b.start === '12:30' && b.end === '14:30'));
+  for (let i = 0; i < blocks.length; i++) {
+    assertValidClock(blocks[i].start, `exam 12:30 ${blocks[i].id}.start`);
+    assertValidClock(blocks[i].end, `exam 12:30 ${blocks[i].id}.end`);
+    assert.ok(blocks[i].start < blocks[i].end, `Inverted block ${blocks[i].id}: ${blocks[i].start}-${blocks[i].end}`);
+    assert.ok(blocks[i].durationMin > 0, `Non-positive duration on ${blocks[i].id}`);
+    for (let j = i + 1; j < blocks.length; j++) {
+      assert.ok(
+        !blocksOverlap(blocks[i], blocks[j]),
+        `Overlap between ${blocks[i].id} (${blocks[i].start}-${blocks[i].end}) and ${blocks[j].id} (${blocks[j].start}-${blocks[j].end})`
+      );
+    }
+  }
+});
+
+test('scheduleEngine: buildExamDayBlocks with 18:00-20:00 late exam emits zero inverted or overlapping blocks', () => {
+  const blocks = buildExamDayBlocks(
+    '2027-01-13',
+    {
+      courseId: 'c2',
+      courseCode: 'CS102',
+      isOral: false,
+      timeStart: '18:00',
+      timeEnd: '20:00',
+      room: 'Room C.03',
+      format: 'Written (2h)',
+    },
+    [
+      { chapterId: 'ch1', chapterNum: 1, title: 'Warmup 1' },
+      { chapterId: 'ch2', chapterNum: 2, title: 'Warmup 2' },
+    ]
+  );
+  assert.ok(blocks.some((b) => b.kind === 'exam' && b.start === '18:00' && b.end === '20:00'));
+  for (let i = 0; i < blocks.length; i++) {
+    assertValidClock(blocks[i].start, `exam 18:00 ${blocks[i].id}.start`);
+    assertValidClock(blocks[i].end, `exam 18:00 ${blocks[i].id}.end`);
+    assert.ok(blocks[i].start < blocks[i].end, `Inverted block ${blocks[i].id}: ${blocks[i].start}-${blocks[i].end}`);
+    assert.ok(blocks[i].durationMin > 0, `Non-positive duration on ${blocks[i].id}`);
+    for (let j = i + 1; j < blocks.length; j++) {
+      assert.ok(
+        !blocksOverlap(blocks[i], blocks[j]),
+        `Overlap between ${blocks[i].id} (${blocks[i].start}-${blocks[i].end}) and ${blocks[j].id} (${blocks[j].start}-${blocks[j].end})`
+      );
+    }
+  }
+});
+
+test('scheduleEngine: computePersonalDay light day with maxDailyStudyMin 45 keeps total <= 45', () => {
+  const { slots } = computePersonalDay('2027-01-04', 'light', {
+    commuteMin: 0,
+    dayStart: '08:00',
+    dayEnd: '20:00',
+    blockMin: 90,
+    breakMin: 15,
+    maxDailyStudyMin: 45,
+    busyEvents: [],
+  });
+  const totalMin = slots.reduce((sum, s) => sum + s.durationMin, 0);
+  assert.ok(totalMin <= 45, `Expected light day study minutes <= 45, got ${totalMin}`);
+  assert.ok(totalMin > 0, `Expected positive study minutes, got ${totalMin}`);
 });
 
 const totalMs = performance.now() - totalStart;

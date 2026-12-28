@@ -32,12 +32,22 @@ function openDb(): Promise<IDBDatabase> {
 async function readCatalog(): Promise<StoredCatalog | null> {
   try {
     const db = await openDb();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
-      req.onsuccess = () => resolve((req.result as StoredCatalog | undefined) ?? null);
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
+        let result: StoredCatalog | null = null;
+        req.onsuccess = () => {
+          result = (req.result as StoredCatalog | undefined) ?? null;
+        };
+        req.onerror = () => reject(req.error);
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = () => reject(tx.error ?? req.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     try {
       const raw = localStorage.getItem(LS_FALLBACK_KEY);
@@ -51,13 +61,19 @@ async function readCatalog(): Promise<StoredCatalog | null> {
 async function writeCatalog(data: StoredCatalog | null): Promise<void> {
   try {
     const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = data ? store.put(data, RECORD_KEY) : store.delete(RECORD_KEY);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = data ? store.put(data, RECORD_KEY) : store.delete(RECORD_KEY);
+        req.onerror = () => reject(req.error);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? req.error);
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     try {
       if (data) localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
@@ -73,6 +89,7 @@ export interface CourseCatalogValue {
   allChapters: Chapter[];
   termConfig: TermConfig;
   isCustom: boolean;
+  isLoaded: boolean;
   getCourse: (id: CourseId) => CourseMeta;
   getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
   importJsonText: (raw: string) => { ok: true; message: string } | { ok: false; errors: string[] };
@@ -87,6 +104,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const [termConfig, setTermConfig] = useState<TermConfig>(BUILTIN_TERM);
   const [courses, setCourses] = useState<CourseMeta[]>(BUILTIN_COURSES);
   const [isCustom, setIsCustom] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   const applyTermBundle = useCallback((termPartial: Partial<TermConfig> | undefined, nextCourses: CourseMeta[], persist: boolean) => {
     const mergedTerm: TermConfig = {
@@ -106,27 +124,40 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Load saved catalog from IndexedDB, or auto-load desktop wizard's ./workspace-bundle.json
+  // Load saved catalog from IndexedDB, and prefer a desktop ./workspace-bundle.json from a different term.
   useEffect(() => {
     let active = true;
     (async () => {
-      const saved = await readCatalog();
-      if (saved && saved.courses?.length && active) {
-        setTermConfig({ ...BUILTIN_TERM, ...saved.term, period: saved.term.period ?? BUILTIN_TERM.period });
-        setCourses(saved.courses);
-        setIsCustom(true);
-        return;
-      }
       try {
-        const res = await fetch('./workspace-bundle.json', { cache: 'no-store' });
-        if (!res.ok) return;
-        const text = await res.text();
-        const checked = validateImportJson(text);
-        if (active && checked.ok && checked.bundle.kind === 'term-bundle') {
-          applyTermBundle(checked.bundle.term, checked.bundle.courses, false);
+        const saved = await readCatalog();
+        const hasSaved = Boolean(saved && saved.courses?.length);
+        const savedStorageKey = hasSaved ? (saved!.term?.storageKey ?? BUILTIN_TERM.storageKey) : undefined;
+
+        let loadedFromBundle = false;
+        try {
+          const res = await fetch('./workspace-bundle.json', { cache: 'no-store' });
+          if (res.ok) {
+            const text = await res.text();
+            const checked = validateImportJson(text);
+            if (active && checked.ok && checked.bundle.kind === 'term-bundle') {
+              const bundleStorageKey = checked.bundle.term?.storageKey ?? BUILTIN_TERM.storageKey;
+              if (!hasSaved || savedStorageKey !== bundleStorageKey) {
+                applyTermBundle(checked.bundle.term, checked.bundle.courses, false);
+                loadedFromBundle = true;
+              }
+            }
+          }
+        } catch {
+          // Not running with a desktop workspace bundle; use saved catalog or built-in defaults.
         }
-      } catch {
-        // Not running with a desktop workspace bundle; use built-in defaults.
+
+        if (!loadedFromBundle && hasSaved && active && saved) {
+          setTermConfig({ ...BUILTIN_TERM, ...saved.term, period: saved.term.period ?? BUILTIN_TERM.period });
+          setCourses(saved.courses);
+          setIsCustom(true);
+        }
+      } finally {
+        if (active) setIsLoaded(true);
       }
     })();
     return () => {
@@ -288,6 +319,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       allChapters,
       termConfig,
       isCustom,
+      isLoaded,
       getCourse,
       getChapter,
       importJsonText,
@@ -295,7 +327,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       resetToBuiltIn,
       exportCatalogJson,
     }),
-    [courses, allChapters, termConfig, isCustom, getCourse, getChapter, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson]
+    [courses, allChapters, termConfig, isCustom, isLoaded, getCourse, getChapter, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

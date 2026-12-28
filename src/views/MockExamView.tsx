@@ -88,10 +88,19 @@ export function MockExamView({ course }: MockExamViewProps) {
     if (phase !== 'graded' || recorded.current) return;
     recorded.current = true;
     items.forEach((it, idx) => {
-      const given = it.question.type === 'mcq' ? !!mcqAnswers[idx]?.length : it.question.type === 'tf' && tfAnswers[idx] !== undefined;
-      if (given) recordQuizAnswer(course.id, it.chapterId, it.question.id, evaluateItem(idx, it));
+      const q = it.question;
+      if (q.type === 'mcq') {
+        const chosen = mcqAnswers[idx] ?? [];
+        if (!chosen.length) return;
+        const expected = Array.isArray(q.answer) ? q.answer : [q.answer];
+        const ok = expected.length === chosen.length && expected.every((v) => chosen.includes(v));
+        recordQuizAnswer(course.id, it.chapterId, q.id, ok);
+      } else if (q.type === 'tf') {
+        if (tfAnswers[idx] === undefined) return;
+        recordQuizAnswer(course.id, it.chapterId, q.id, tfAnswers[idx] === q.answer);
+      }
     });
-  });
+  }, [phase, items, mcqAnswers, tfAnswers, course.id, recordQuizAnswer]);
   const gradeShort = (idx: number, item: ExamItem, ok: boolean) => {
     if (shortSelfGrade[idx] === ok) return;
     setShortSelfGrade((prev) => ({ ...prev, [idx]: ok }));
@@ -198,6 +207,7 @@ export function MockExamView({ course }: MockExamViewProps) {
   }
 
   const totalScore = phase === 'graded' ? items.filter((it, idx) => evaluateItem(idx, it)).length : 0;
+  const scorePct = items.length > 0 ? Math.round((100 * totalScore) / items.length) : 0;
 
   return (
     <div data-course={course.id} style={{ maxWidth: 800 }}>
@@ -208,7 +218,7 @@ export function MockExamView({ course }: MockExamViewProps) {
             {phase === 'active' ? 'Mock Exam in Progress' : 'Mock Exam Results'}
           </h1>
           <div className="muted mono" style={{ fontSize: '0.82rem' }}>
-            {phase === 'active' ? `${items.length} questions · no feedback until submitted` : `Score: ${totalScore} / ${items.length} (${Math.round((100 * totalScore) / items.length)}%)`}
+            {phase === 'active' ? `${items.length} questions · no feedback until submitted` : `Score: ${totalScore} / ${items.length} (${scorePct}%)`}
           </div>
         </div>
 

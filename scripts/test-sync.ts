@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import { isValidStatePayload, onRequestGet, onRequestPut, parseSyncKey } from '../functions/api/sync';
 import { mergeStates, stampChanges } from '../src/store/merge';
 import type { StudyPersistedState } from '../src/store/useStudyStore';
 
 let n = 0;
-const test = (name: string, f: () => void) => { try { f(); n++; } catch (e) { console.error('FAIL', name, (e as Error).message); process.exitCode = 1; } };
+const test = (name: string, f: () => void | Promise<void>) =>
+  Promise.resolve()
+    .then(f)
+    .then(() => { n++; })
+    .catch((e) => { console.error('FAIL', name, (e as Error).message); process.exitCode = 1; });
 const empty: StudyPersistedState = {
   version: 1, updatedAt: 0, readSections: {}, quizResults: {}, exercisesDone: {}, sm2Cards: {}, dayFeedbacks: {}, dayModes: {}, exerciseGrades: {},
   activity: {}, dayPlans: {}, pins: {}, highlights: {}, chapterNotes: {}, stamps: {}, lastVisited: null, theme: 'light', focusMode: false, readingFont: 'sans',
@@ -19,33 +24,174 @@ const both = (a: StudyPersistedState, b: StudyPersistedState) => {
   return x;
 };
 
-test('work done on two devices is kept', () => {
+const tasks: Promise<void>[] = [];
+const run = (name: string, f: () => void | Promise<void>) => {
+  tasks.push(test(name, f));
+};
+
+run('work done on two devices is kept', () => {
   const start = quiz(empty, 1000, 'q0', true);
   const m = both(quiz(start, 5000, 'laptop', true), act(quiz(start, 4000, 'phone', false), 4500, { readSections: { s1: true } }));
   assert.deepEqual(Object.keys(m.quizResults).sort(), ['laptop', 'phone', 'q0']); assert.equal(m.readSections.s1, true); assert.equal(m.updatedAt, 5000);
 });
-test('same question on both devices: the latest answer wins', () => {
+run('same question on both devices: the latest answer wins', () => {
   const m = both(quiz(empty, 5000, 'q', true), quiz(quiz(empty, 6000, 'q', false), 7000, 'other', true)); assert.equal(m.quizResults.q.correct, false);
 });
-test('a change without its own time: the latest wins, even from the device that worked less recently', () => {
+run('a change without its own time: the latest wins, even from the device that worked less recently', () => {
   const start = act(empty, 1000, { readSections: { s: true }, dayModes: { d: 'normal' } });
   const a = act(start, 3000, { readSections: { s: false }, dayModes: { d: 'rest' } });
   const m = both(a, quiz(start, 9000, 'q', true)); assert.equal(m.readSections.s, false); assert.equal(m.dayModes.d, 'rest');
 });
-test('a removed highlight or grade does not come back, a newer one does', () => {
+run('a removed highlight or grade does not come back, a newer one does', () => {
   const h = { sectionId: 's', start: 0, end: 4, quote: 'text', note: '', at: 1000 };
   const start = act(empty, 1000, { highlights: { h }, exerciseGrades: { e: { grade: 'failed', at: 1000 } } });
   const removed = act(start, 5000, { highlights: {}, exerciseGrades: {} });
   assert.deepEqual(both(removed, quiz(start, 9000, 'q', true)).highlights, {}); assert.deepEqual(both(removed, start).exerciseGrades, {});
   assert.equal(both(removed, act(start, 7000, { highlights: { h: { ...h, note: 'new', at: 7000 } } })).highlights.h.note, 'new');
 });
-test('saves of the previous version: nothing is lost', () => {
+run('saves of the previous version: nothing is lost', () => {
   const a = { ...empty, updatedAt: 10, readSections: { a: true, c: false } }, b = { ...empty, updatedAt: 20, readSections: { b: true, c: true } };
   assert.deepEqual(both(a, b).readSections, { a: true, b: true, c: true });
 });
-test('nothing new: nothing changes', () => {
+run('nothing new: nothing changes', () => {
   const a = quiz(empty, 1000, 'q', true); const m = mergeStates(a, structuredClone(a));
   assert.equal(m.state, a); assert.ok(!m.localChanged && !m.remoteChanged);
   const b = quiz(a, 2000, 'r', true); assert.ok(mergeStates(b, a).remoteChanged && !mergeStates(b, a).localChanged); assert.ok(mergeStates(a, b).localChanged && !mergeStates(a, b).remoteChanged);
 });
+
+const makeKv = () => {
+  const store = new Map<string, string>();
+  return {
+    store,
+    get: async (k: string) => store.get(k) ?? null,
+    put: async (k: string, v: string) => { store.set(k, v); },
+  };
+};
+
+const authHeaders = (extra: Record<string, string> = {}) => ({
+  'Cf-Access-Authenticated-User-Email': 'Student@Example.com',
+  'sec-fetch-site': 'same-origin',
+  origin: 'https://kibo.example',
+  'content-type': 'application/json',
+  ...extra,
+});
+
+run('sync key parsing accepts valid keys, defaults empty, and rejects invalid keys', () => {
+  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync')), 'default');
+  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync?key=')), 'default');
+  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync?key=kibo:term_2026-S1.v2')), 'kibo:term_2026-S1.v2');
+  const bad = parseSyncKey(new Request('https://kibo.example/api/sync?key=../etc/passwd'));
+  assert.ok(bad instanceof Response);
+  assert.equal(bad.status, 400);
+  const tooLong = parseSyncKey(new Request(`https://kibo.example/api/sync?key=${'a'.repeat(121)}`));
+  assert.ok(tooLong instanceof Response);
+  assert.equal(tooLong.status, 400);
+});
+
+run('isValidStatePayload whitelists top-level keys and requires plain objects for maps', () => {
+  assert.equal(isValidStatePayload(empty), true);
+  assert.equal(isValidStatePayload({ version: 1, readSections: {}, theme: 'dark', lastVisited: null }), true);
+  assert.equal(isValidStatePayload({ version: 1, unexpectedKey: true }), false);
+  assert.equal(isValidStatePayload({ version: 1, readSections: [] }), false);
+  assert.equal(isValidStatePayload({ version: 1, quizResults: 'bad' }), false);
+  assert.equal(isValidStatePayload({ version: 1, theme: 'neon' }), false);
+  assert.equal(isValidStatePayload({ version: 2 }), false);
+});
+
+run('sync GET/PUT namespaces keys in KV and handles corrupted remote JSON', async () => {
+  const kv = makeKv();
+  const putRes = await onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=term-a', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ state: { ...empty, updatedAt: 1000, readSections: { s1: true } }, baseUpdatedAt: 0 }),
+    }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(putRes.status, 200);
+  assert.ok(kv.store.has('study-state:student@example.com:term-a'));
+  assert.ok(!kv.store.has('study-state:student@example.com:term-b'));
+
+  const getOther = await onRequestGet({
+    request: new Request('https://kibo.example/api/sync?key=term-b', { headers: authHeaders() }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.deepEqual((await getOther.json()).data, null);
+
+  kv.store.set('study-state:student@example.com:broken', '{not valid json');
+  const getBroken = await onRequestGet({
+    request: new Request('https://kibo.example/api/sync?key=broken', { headers: authHeaders() }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(getBroken.status, 200);
+  assert.deepEqual(await getBroken.json(), {
+    ok: true,
+    user: 'Student@Example.com',
+    data: null,
+    warning: 'corrupted_remote',
+  });
+});
+
+run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces streamed payload cap', async () => {
+  const kv = makeKv();
+  const before = Date.now();
+  const futurePut = await onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=clock', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ state: { ...empty, updatedAt: before + 10 * 86_400_000 } }),
+    }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(futurePut.status, 200);
+  const futureJson = (await futurePut.json()) as { updatedAt: number };
+  assert.ok(futureJson.updatedAt <= Date.now() + 60_000);
+
+  const conflictRes = await onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=clock', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ state: { ...empty, updatedAt: futureJson.updatedAt }, baseUpdatedAt: 1 }),
+    }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(conflictRes.status, 409);
+  const conflictJson = (await conflictRes.json()) as { ok: boolean; error: string; data: { updatedAt: number } };
+  assert.equal(conflictJson.ok, false);
+  assert.equal(conflictJson.error, 'conflict');
+  assert.equal(conflictJson.data.updatedAt, futureJson.updatedAt);
+
+  const okRes = await onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=clock', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ state: { ...empty, updatedAt: futureJson.updatedAt }, baseUpdatedAt: futureJson.updatedAt }),
+    }),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(okRes.status, 200);
+
+  let cancelled = false;
+  const hugeStream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(1024 * 1024));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const bigRes = await onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=clock', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: hugeStream,
+      duplex: 'half',
+    } as RequestInit),
+    env: { STUDY_SYNC: kv },
+  });
+  assert.equal(bigRes.status, 413);
+  assert.equal(cancelled, true);
+});
+
+await Promise.all(tasks);
 console.log(`${n} sync tests passed`);

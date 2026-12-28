@@ -410,7 +410,10 @@ export function computePersonalDay(
   }
 
   const maxNormal = ps.maxDailyStudyMin && ps.maxDailyStudyMin > 0 ? ps.maxDailyStudyMin : Infinity;
-  const budget = mode === 'light' ? Math.max(60, Math.round(Math.min(maxNormal, allSlots.reduce((a, s) => a + s.durationMin, 0)) * 0.6)) : maxNormal;
+  const budget =
+    mode === 'light'
+      ? Math.min(maxNormal, Math.max(60, Math.round(Math.min(maxNormal, allSlots.reduce((a, s) => a + s.durationMin, 0)) * 0.6)))
+      : maxNormal;
   const slots: StudySlotTemplate[] = [];
   let used = 0;
   for (const slot of allSlots) {
@@ -670,15 +673,19 @@ export function buildExamDayBlocks(
       }
     }
     const lastEnd = exams[exams.length - 1].timeEnd;
-    blocks.push({
-      id: `${date}-ci`,
-      start: lastEnd,
-      end: formatMinToClock(Math.max(parseClockToMin(lastEnd) + 20, 20 * 60)),
-      durationMin: 20,
-      kind: 'checkin',
-      title: 'Post-exam decompression & check-in',
-      subtitle: `${exams.length} exams completed today`,
-    });
+    const ciStartMin = parseClockToMin(lastEnd);
+    const ciEndMin = Math.min(23 * 60 + 59, Math.max(ciStartMin + 20, 20 * 60));
+    if (ciEndMin > ciStartMin) {
+      blocks.push({
+        id: `${date}-ci`,
+        start: lastEnd,
+        end: formatMinToClock(ciEndMin),
+        durationMin: ciEndMin - ciStartMin,
+        kind: 'checkin',
+        title: 'Post-exam decompression & check-in',
+        subtitle: `${exams.length} exams completed today`,
+      });
+    }
     return blocks;
   }
 
@@ -725,16 +732,33 @@ export function buildExamDayBlocks(
   }
 
   const isLateAfternoon = startMin >= 15 * 60 + 30;
-  const blocks: ScheduleBlock[] = [
-    { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Calm start — check exam essentials' },
-  ];
+  const blocks: ScheduleBlock[] = [];
+  const pushBefore = (
+    id: string,
+    s: number,
+    e: number,
+    extra: Omit<ScheduleBlock, 'id' | 'start' | 'end' | 'durationMin'>
+  ) => {
+    const end = Math.min(e, startMin);
+    if (end > s) {
+      blocks.push({
+        id,
+        start: formatMinToClock(s),
+        end: formatMinToClock(end),
+        durationMin: end - s,
+        ...extra,
+      });
+    }
+  };
+
+  pushBefore(`${date}-m1`, 10 * 60, 10 * 60 + 30, {
+    kind: 'meal',
+    title: 'Breakfast',
+    subtitle: 'Calm start — check exam essentials',
+  });
 
   if (warmUp[0]) {
-    blocks.push({
-      id: `${date}-wu1`,
-      start: '10:30',
-      end: '12:30',
-      durationMin: 120,
+    pushBefore(`${date}-wu1`, 10 * 60 + 30, 12 * 60 + 30, {
       kind: 'study',
       courseId: cfg.courseId,
       ...warmUp[0],
@@ -743,43 +767,27 @@ export function buildExamDayBlocks(
     });
   }
 
-  blocks.push({
-    id: `${date}-m2`,
-    start: '12:30',
-    end: '13:30',
-    durationMin: 60,
+  pushBefore(`${date}-m2`, 12 * 60 + 30, 13 * 60 + 30, {
     kind: 'meal',
     title: 'Lunch break',
     subtitle: `Eat well before heading to ${cfg.room}`,
   });
 
   if (isLateAfternoon && warmUp[1]) {
-    blocks.push({
-      id: `${date}-wu2`,
-      start: '13:30',
-      end: '14:45',
-      durationMin: 75,
+    pushBefore(`${date}-wu2`, 13 * 60 + 30, 14 * 60 + 45, {
       kind: 'study',
       courseId: cfg.courseId,
       ...warmUp[1],
       subtitle: 'Quick mental outline & review',
       purpose: 'exam-warmup',
     });
-    blocks.push({
-      id: `${date}-r1`,
-      start: '14:45',
-      end: cfg.timeStart,
-      durationMin: Math.max(0, startMin - (14 * 60 + 45)),
+    pushBefore(`${date}-r1`, 14 * 60 + 45, startMin, {
       kind: 'relax',
       title: 'Transit & calm reset',
       subtitle: `Head to ${cfg.room}`,
     });
   } else {
-    blocks.push({
-      id: `${date}-r1`,
-      start: '13:30',
-      end: cfg.timeStart,
-      durationMin: Math.max(0, startMin - (13 * 60 + 30)),
+    pushBefore(`${date}-r1`, 13 * 60 + 30, startMin, {
       kind: 'relax',
       title: 'Transit & calm reset',
       subtitle: 'Arrive early, stay relaxed',
@@ -787,9 +795,35 @@ export function buildExamDayBlocks(
   }
 
   blocks.push(examBlock);
-  blocks.push({ id: `${date}-r2`, start: cfg.timeEnd, end: '19:15', durationMin: Math.max(0, 19 * 60 + 15 - endMin), kind: 'relax', title: 'Post-exam decompression', subtitle: `Breathe — ${cfg.courseCode} done` });
-  blocks.push({ id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: 'Dinner break', subtitle: `Celebrate finishing ${cfg.courseCode}` });
-  blocks.push({ id: `${date}-ci`, start: '20:15', end: '22:00', durationMin: 105, kind: 'checkin', title: 'Decompress & quick check-in', subtitle: 'Log how the exam day felt' });
+
+  let cursor = endMin;
+  const pushAfter = (
+    id: string,
+    s: number,
+    e: number,
+    kind: ScheduleBlock['kind'],
+    title: string,
+    subtitle: string
+  ) => {
+    const start = Math.max(cursor, s);
+    const end = Math.min(23 * 60 + 59, e);
+    if (end > start) {
+      blocks.push({
+        id,
+        start: formatMinToClock(start),
+        end: formatMinToClock(end),
+        durationMin: end - start,
+        kind,
+        title,
+        subtitle,
+      });
+      cursor = end;
+    }
+  };
+
+  pushAfter(`${date}-r2`, endMin, 19 * 60 + 15, 'relax', 'Post-exam decompression', `Breathe — ${cfg.courseCode} done`);
+  pushAfter(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', 'Dinner break', `Celebrate finishing ${cfg.courseCode}`);
+  pushAfter(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', 'Decompress & quick check-in', 'Log how the exam day felt');
 
   return blocks;
 }
