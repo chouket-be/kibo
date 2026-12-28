@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COURSES as BUILTIN_COURSES } from '../data';
+import { useI18n } from '../i18n';
 import { TERM_CONFIG as BUILTIN_TERM, TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
@@ -101,6 +102,7 @@ export interface CourseCatalogValue {
 const CourseContext = createContext<CourseCatalogValue | null>(null);
 
 export function CourseProvider({ children }: { children: React.ReactNode }) {
+  const { lang } = useI18n();
   const [termConfig, setTermConfig] = useState<TermConfig>(BUILTIN_TERM);
   const [courses, setCourses] = useState<CourseMeta[]>(BUILTIN_COURSES);
   const [isCustom, setIsCustom] = useState(false);
@@ -174,7 +176,10 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         applyTermBundle(checked.bundle.term, checked.bundle.courses, true);
         return {
           ok: true,
-          message: `Imported ${checked.bundle.courses.length} course(s). Progress keys stay intact when IDs match.`,
+          message:
+            lang === 'fr'
+              ? `${checked.bundle.courses.length} cours importé(s). La progression est conservée si les identifiants correspondent.`
+              : `Imported ${checked.bundle.courses.length} course(s). Progress keys stay intact when IDs match.`,
         };
       }
 
@@ -187,7 +192,10 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         const ps = checked.bundle.personalSchedule;
         return {
           ok: true,
-          message: `Imported personal timetable (${ps.busyEvents.length} fixed event(s), ${ps.commuteMin}m commute each way).`,
+          message:
+            lang === 'fr'
+              ? `Horaire personnel importé (${ps.busyEvents.length} événement(s) fixe(s), ${ps.commuteMin}\u00a0min de trajet aller).`
+              : `Imported personal timetable (${ps.busyEvents.length} fixed event(s), ${ps.commuteMin}m commute each way).`,
         };
       }
 
@@ -196,7 +204,11 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       if (targetIdx < 0) {
         return {
           ok: false,
-          errors: [`Course "${courseId}" does not exist yet. Import a term-bundle containing it first.`],
+          errors: [
+            lang === 'fr'
+              ? `Le cours «\u00a0${courseId}\u00a0» n’existe pas encore. Importez d’abord un term-bundle qui le contient.`
+              : `Course "${courseId}" does not exist yet. Import a term-bundle containing it first.`,
+          ],
         };
       }
 
@@ -211,7 +223,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
                 id: chapter.id,
                 num: chapter.num,
                 title: chapter.title,
-                sourceLabel: chapter.sources[0] ?? 'Imported',
+                sourceLabel: chapter.sources[0] ?? (lang === 'fr' ? 'Importé' : 'Imported'),
                 description: chapter.summary,
               },
             ].sort((a, b) => a.num - b.num);
@@ -226,16 +238,26 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       applyTermBundle(termConfig, nextCourses, true);
       return {
         ok: true,
-        message: `Updated chapter "${chapter.title}" in ${courses[targetIdx].code}.`,
+        message:
+          lang === 'fr'
+            ? `Chapitre «\u00a0${chapter.title}\u00a0» mis à jour dans ${courses[targetIdx].code}.`
+            : `Updated chapter "${chapter.title}" in ${courses[targetIdx].code}.`,
       };
     },
-    [applyTermBundle, courses, termConfig]
+    [applyTermBundle, courses, lang, termConfig]
   );
 
   const importIcsText = useCallback(
     (raw: string, commuteMin?: number): { ok: true; message: string } | { ok: false; errors: string[] } => {
       if (!/BEGIN:VCALENDAR/i.test(raw)) {
-        return { ok: false, errors: ['Not a valid .ics calendar file (missing BEGIN:VCALENDAR).'] };
+        return {
+          ok: false,
+          errors: [
+            lang === 'fr'
+              ? 'Fichier calendrier .ics invalide (BEGIN:VCALENDAR manquant).'
+              : 'Not a valid .ics calendar file (missing BEGIN:VCALENDAR).',
+          ],
+        };
       }
       const { events, skippedAllDay } = parseIcsToBusyEvents(raw, {
         periodStart: termConfig.period.start,
@@ -244,7 +266,11 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       if (!events.length) {
         return {
           ok: false,
-          errors: ['No timed events found inside the configured study period (all-day events are skipped).'],
+          errors: [
+            lang === 'fr'
+              ? 'Aucun événement daté trouvé sur la période d’étude configurée (les journées entières sont ignorées).'
+              : 'No timed events found inside the configured study period (all-day events are skipped).',
+          ],
         };
       }
       const prev = termConfig.personalSchedule;
@@ -264,19 +290,26 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         ...(prev?.maxDailyStudyMin !== undefined ? { maxDailyStudyMin: prev.maxDailyStudyMin } : {}),
         ...(prev?.restWeekdays ? { restWeekdays: prev.restWeekdays } : {}),
         meals: prev?.meals ?? [
-          { start: '12:30', end: '13:30', title: 'Lunch' },
-          { start: '19:00', end: '20:00', title: 'Dinner' },
+          { start: '12:30', end: '13:30', title: lang === 'fr' ? 'Déjeuner' : 'Lunch' },
+          { start: '19:00', end: '20:00', title: lang === 'fr' ? 'Dîner' : 'Dinner' },
         ],
         busyEvents: events,
       };
       applyTermBundle({ ...termConfig, personalSchedule: nextPersonal }, courses, true);
-      const skippedNote = skippedAllDay ? ` (${skippedAllDay} all-day event(s) skipped)` : '';
+      const skippedNote = skippedAllDay
+        ? lang === 'fr'
+          ? ` (${skippedAllDay} événement(s) journée entière ignoré(s))`
+          : ` (${skippedAllDay} all-day event(s) skipped)`
+        : '';
       return {
         ok: true,
-        message: `Imported ${events.length} calendar event(s) with ${resolvedCommute}m commute buffer${skippedNote}.`,
+        message:
+          lang === 'fr'
+            ? `${events.length} événement(s) importé(s) avec ${resolvedCommute}\u00a0min de trajet${skippedNote}.`
+            : `Imported ${events.length} calendar event(s) with ${resolvedCommute}m commute buffer${skippedNote}.`,
       };
     },
-    [applyTermBundle, courses, termConfig]
+    [applyTermBundle, courses, lang, termConfig]
   );
 
   const resetToBuiltIn = useCallback(() => {

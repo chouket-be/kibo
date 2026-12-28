@@ -1009,6 +1009,7 @@ async function init() {
       schedulePreset: schedulePresetSelect.value,
       entryMode: state.entryMode,
       theme: state.theme,
+      lang: state.lang,
       commuteMin: Number(commuteMinInput.value || 0),
       courses,
       skillTargets,

@@ -177,6 +177,185 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): b
   return aStart < bEnd && bStart < aEnd;
 }
 
+export type ScheduleLang = 'en' | 'fr';
+
+const SE_TEXT = {
+  en: {
+    homeSub: 'Online / at home',
+    otherSub: 'Fixed commitment',
+    onCampus: 'On campus',
+    commuteTo: (site: string) => `Commute to ${site}`,
+    travelBuf: (m: number) => `${m}m travel buffer`,
+    transferTitle: (a: string, b: string) => `Transfer: ${a} → ${b}`,
+    transferSub: (m: number) => `${m}m inter-campus transfer`,
+    commuteHome: (site: string) => `Commute home from ${site}`,
+    protectedBreak: 'Protected break',
+    eveningRecall: 'Evening recall',
+    focusedStudy: 'Focused study',
+    checkinTitle: 'End-of-day check-in',
+    checkinSub: 'Rate day feeling & lessons studied',
+    restEvening: 'Rest evening',
+    restEveningSub: 'No studying scheduled tonight',
+    optionalCheckin: 'Optional check-in',
+    optionalCheckinSub: 'Log how rested you feel',
+    lunchBreak: 'Lunch break',
+    lunchDeskSub: 'Step away from your desk',
+    afternoonRecharge: 'Afternoon recharge',
+    rechargeSub: 'Walk, stretch, or coffee',
+    weekendCheckin: 'Weekend check-in',
+    weekendCheckinSub: 'Rate your week & lessons',
+    dinnerBreak: 'Dinner break',
+    dinnerQuickSub: 'Quick break away from screens',
+    eveningCheckin: 'Evening check-in',
+    eveningCheckinSub: 'Rate your session',
+    breakfast: 'Breakfast',
+    slowMorningSub: 'Slow morning — no studying today',
+    freeRest: 'Free rest & recovery',
+    freeRestSub: 'Recharge offline',
+    fullMealSub: 'Full meal away from desk',
+    afternoonOff: 'Afternoon off',
+    afternoonOffSub: 'Rest, sport, or time with friends',
+    afternoonOffBlocusSub: 'Rest, sport, or time with friends & family',
+    breakfastPlan: 'Breakfast & plan review',
+    earlyStartSub: 'Early bird start',
+    morningRecharge: 'Morning recharge',
+    stretchWalkSub: 'Stretch or short walk',
+    afternoonReset: 'Afternoon reset',
+    clearHeadSub: 'Clear your head',
+    snackDinner: 'Snack / early dinner break',
+    unplugBriefSub: 'Unplug briefly',
+    dinnerUnwindSub: 'Unwind',
+    lightPacingSub: 'Light day pacing',
+    stepAwayScreensSub: 'Step away from screens',
+    eveningFree: 'Evening free time',
+    lightRestDinnerSub: 'Light day — rest before dinner',
+    properBreakSub: 'Proper break',
+    setIntentionsSub: 'Set intentions for the day',
+    fullMealYourDeskSub: 'Full meal away from your desk',
+    screenFreeSub: 'Short walk or screen-free reset',
+    preEveningReset: 'Pre-evening reset',
+    hydrateSub: 'Stretch, hydrate, clear your head',
+    unplugCompleteSub: 'Unplug completely',
+    rateDaySub: 'Rate your day & lessons',
+    oralExamTitle: (code: string) => `${code} Oral Exam`,
+    examTitle: (code: string) => `${code} Exam`,
+    resetBetweenExams: 'Reset between exams',
+    nextExamSub: (code: string, room: string) => `Next: ${code} in ${room}`,
+    postExamDecomp: 'Post-exam decompression & check-in',
+    examsCompletedSub: (n: number) => `${n} exams completed today`,
+    postExamBreakfast: 'Post-exam breakfast',
+    takeBreathSub: (code: string) => `Take a breath after ${code}`,
+    recoveryRest: 'Recovery & rest',
+    closeNotesSub: 'Close your notes and recharge',
+    wellEarnedSub: 'Well earned',
+    freeAfternoon: 'Free afternoon',
+    enjoyBreakSub: 'Enjoy the break',
+    dinner: 'Dinner',
+    noTimersSub: 'No timers tonight',
+    endWrapUp: 'End-of-day wrap-up',
+    quickReflectSub: 'Record a quick reflection if you want',
+    calmStartSub: 'Calm start — check exam essentials',
+    lightFinalRecallSub: 'Light final recall & key formulas (no new heavy theory)',
+    eatWellSub: (room: string) => `Eat well before heading to ${room}`,
+    quickOutlineSub: 'Quick mental outline & review',
+    transitReset: 'Transit & calm reset',
+    headToSub: (room: string) => `Head to ${room}`,
+    arriveEarlySub: 'Arrive early, stay relaxed',
+    postExamShort: 'Post-exam decompression',
+    breatheDoneSub: (code: string) => `Breathe — ${code} done`,
+    celebrateSub: (code: string) => `Celebrate finishing ${code}`,
+    decompressCheckin: 'Decompress & quick check-in',
+    logExamFeltSub: 'Log how the exam day felt',
+  },
+  fr: {
+    homeSub: 'En ligne / à domicile',
+    otherSub: 'Engagement fixe',
+    onCampus: 'Sur le campus',
+    commuteTo: (site: string) => `Trajet vers ${site}`,
+    travelBuf: (m: number) => `${m}\u00a0min de trajet`,
+    transferTitle: (a: string, b: string) => `Transfert\u00a0: ${a} → ${b}`,
+    transferSub: (m: number) => `${m}\u00a0min de transfert inter-campus`,
+    commuteHome: (site: string) => `Retour depuis ${site}`,
+    protectedBreak: 'Pause protégée',
+    eveningRecall: 'Rappel du soir',
+    focusedStudy: 'Étude concentrée',
+    checkinTitle: 'Bilan de fin de journée',
+    checkinSub: 'Notez votre ressenti et les leçons étudiées',
+    restEvening: 'Soirée de repos',
+    restEveningSub: 'Aucune étude prévue ce soir',
+    optionalCheckin: 'Bilan facultatif',
+    optionalCheckinSub: 'Notez votre niveau de repos',
+    lunchBreak: 'Pause déjeuner',
+    lunchDeskSub: 'Quittez votre bureau',
+    afternoonRecharge: 'Pause après-midi',
+    rechargeSub: 'Marche, étirements ou café',
+    weekendCheckin: 'Bilan du week-end',
+    weekendCheckinSub: 'Évaluez votre semaine et vos leçons',
+    dinnerBreak: 'Pause dîner',
+    dinnerQuickSub: 'Courte pause loin des écrans',
+    eveningCheckin: 'Bilan du soir',
+    eveningCheckinSub: 'Évaluez votre session',
+    breakfast: 'Petit-déjeuner',
+    slowMorningSub: 'Matinée tranquille — pas d’étude aujourd’hui',
+    freeRest: 'Repos et récupération',
+    freeRestSub: 'Rechargez hors ligne',
+    fullMealSub: 'Vrai repas loin du bureau',
+    afternoonOff: 'Après-midi libre',
+    afternoonOffSub: 'Repos, sport ou proches',
+    afternoonOffBlocusSub: 'Repos, sport ou temps avec vos proches',
+    breakfastPlan: 'Petit-déjeuner et revue du plan',
+    earlyStartSub: 'Démarrage matinal',
+    morningRecharge: 'Pause matinale',
+    stretchWalkSub: 'Étirements ou courte marche',
+    afternoonReset: 'Pause après-midi',
+    clearHeadSub: 'Aérez-vous l’esprit',
+    snackDinner: 'Collation / dîner tôt',
+    unplugBriefSub: 'Déconnectez brièvement',
+    dinnerUnwindSub: 'Détendez-vous',
+    lightPacingSub: 'Rythme de journée léger',
+    stepAwayScreensSub: 'Éloignez-vous des écrans',
+    eveningFree: 'Soirée libre',
+    lightRestDinnerSub: 'Journée légère — repos avant le dîner',
+    properBreakSub: 'Vraie pause',
+    setIntentionsSub: 'Fixez vos objectifs de la journée',
+    fullMealYourDeskSub: 'Vrai repas loin de votre bureau',
+    screenFreeSub: 'Courte marche ou pause sans écran',
+    preEveningReset: 'Pause fin de journée',
+    hydrateSub: 'Étirements, eau, esprit clair',
+    unplugCompleteSub: 'Déconnectez complètement',
+    rateDaySub: 'Notez votre journée et vos leçons',
+    oralExamTitle: (code: string) => `Examen oral ${code}`,
+    examTitle: (code: string) => `Examen ${code}`,
+    resetBetweenExams: 'Pause entre deux examens',
+    nextExamSub: (code: string, room: string) => `Suivant\u00a0: ${code} (${room})`,
+    postExamDecomp: 'Décompression et bilan post-examen',
+    examsCompletedSub: (n: number) => `${n} examens passés aujourd’hui`,
+    postExamBreakfast: 'Petit-déjeuner post-examen',
+    takeBreathSub: (code: string) => `Soufflez un coup après ${code}`,
+    recoveryRest: 'Récupération et repos',
+    closeNotesSub: 'Fermez vos notes et rechargez',
+    wellEarnedSub: 'Bien mérité',
+    freeAfternoon: 'Après-midi libre',
+    enjoyBreakSub: 'Profitez de la pause',
+    dinner: 'Dîner',
+    noTimersSub: 'Sans chrono ce soir',
+    endWrapUp: 'Clôture de journée',
+    quickReflectSub: 'Ajoutez une courte note si vous le souhaitez',
+    calmStartSub: 'Démarrage calme — vérifiez vos affaires d’examen',
+    lightFinalRecallSub: 'Rappel final léger et formules clés (rien de nouveau)',
+    eatWellSub: (room: string) => `Mangez bien avant de partir vers ${room}`,
+    quickOutlineSub: 'Plan mental rapide et révision',
+    transitReset: 'Trajet et retour au calme',
+    headToSub: (room: string) => `Direction ${room}`,
+    arriveEarlySub: 'Arrivez tôt, restez serein',
+    postExamShort: 'Décompression post-examen',
+    breatheDoneSub: (code: string) => `Respirez — ${code} est passé`,
+    celebrateSub: (code: string) => `Fêtez la fin de ${code}`,
+    decompressCheckin: 'Décompression et bilan rapide',
+    logExamFeltSub: 'Notez comment la journée d’examen s’est passée',
+  },
+} as const;
+
 /**
  * Computes study slots and fixed blocks (classes, clustered campus commutes, non-overlapping meals)
  * for a single date from a student's `PersonalScheduleConfig`.
@@ -184,8 +363,10 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): b
 export function computePersonalDay(
   date: string,
   mode: DayMode,
-  ps: PersonalScheduleConfig
+  ps: PersonalScheduleConfig,
+  lang: ScheduleLang = 'en'
 ): { slots: StudySlotTemplate[]; fixedBlocks: ScheduleBlock[] } {
+  const tx = SE_TEXT[lang];
   const isoDay = getIsoWeekday(date);
   const matching: BusyEvent[] = ps.busyEvents
     .filter((ev) => (typeof ev.day === 'number' ? ev.day === isoDay : ev.day === date))
@@ -209,7 +390,7 @@ export function computePersonalDay(
         durationMin: endMin - startMin,
         kind: 'class',
         title: ev.title,
-        subtitle: ev.location === 'home' ? 'Online / at home' : ev.location === 'other' ? 'Fixed commitment' : ev.campus?.trim() ? site : 'On campus',
+        subtitle: ev.location === 'home' ? tx.homeSub : ev.location === 'other' ? tx.otherSub : ev.campus?.trim() ? site : tx.onCampus,
       },
     });
   });
@@ -270,8 +451,8 @@ export function computePersonalDay(
                 end: formatMinToClock(startMin),
                 durationMin: startMin - goStart,
                 kind: 'commute',
-                title: `Commute to ${site}`,
-                subtitle: `${dur}m travel buffer`,
+                title: tx.commuteTo(site),
+                subtitle: tx.travelBuf(dur),
               },
             });
           }
@@ -290,8 +471,8 @@ export function computePersonalDay(
                 end: formatMinToClock(startMin),
                 durationMin: startMin - tStart,
                 kind: 'commute',
-                title: `Transfer: ${currentCampus} → ${site}`,
-                subtitle: `${startMin - tStart}m inter-campus transfer`,
+                title: tx.transferTitle(currentCampus, site),
+                subtitle: tx.transferSub(startMin - tStart),
               },
             });
           }
@@ -313,8 +494,8 @@ export function computePersonalDay(
               end: formatMinToClock(backEnd),
               durationMin: backEnd - lastCampusEndMin,
               kind: 'commute',
-              title: `Commute home from ${currentCampus}`,
-              subtitle: `${backEnd - lastCampusEndMin}m travel buffer`,
+              title: tx.commuteHome(currentCampus),
+              subtitle: tx.travelBuf(backEnd - lastCampusEndMin),
             },
           });
         }
@@ -337,8 +518,8 @@ export function computePersonalDay(
             end: formatMinToClock(backEnd),
             durationMin: backEnd - lastCampusEndMin,
             kind: 'commute',
-            title: `Commute home from ${currentCampus}`,
-            subtitle: `${backEnd - lastCampusEndMin}m travel buffer`,
+            title: tx.commuteHome(currentCampus),
+            subtitle: tx.travelBuf(backEnd - lastCampusEndMin),
           },
         });
       }
@@ -361,7 +542,7 @@ export function computePersonalDay(
         durationMin: endMin - startMin,
         kind: 'meal',
         title: meal.title,
-        subtitle: 'Protected break',
+        subtitle: tx.protectedBreak,
       },
     });
   });
@@ -402,7 +583,7 @@ export function computePersonalDay(
         start: formatMinToClock(cur),
         end: formatMinToClock(end),
         durationMin: dur,
-        label: cur >= 19 * 60 + 30 ? 'Evening recall' : 'Focused study',
+        label: cur >= 19 * 60 + 30 ? tx.eveningRecall : tx.focusedStudy,
         ...(cur >= 19 * 60 + 30 ? { isEvening: true } : {}),
       });
       cur = end + breakMin;
@@ -440,8 +621,10 @@ export function assemblePersonalBlocks(
   date: string,
   fixedBlocks: ScheduleBlock[],
   studyBlocks: (ScheduleBlock | undefined)[],
-  dayEnd: string
+  dayEnd: string,
+  lang: ScheduleLang = 'en'
 ): ScheduleBlock[] {
+  const tx = SE_TEXT[lang];
   const endMin = parseClockToMin(dayEnd);
   const rawLatest = Math.max(endMin - 15, ...fixedBlocks.map((b) => parseClockToMin(b.end)));
   const merged: ScheduleBlock[] = [
@@ -457,8 +640,8 @@ export function assemblePersonalBlocks(
       end: formatMinToClock(checkinEnd),
       durationMin: checkinEnd - checkinStart,
       kind: 'checkin',
-      title: 'End-of-day check-in',
-      subtitle: 'Rate day feeling & lessons studied',
+      title: tx.checkinTitle,
+      subtitle: tx.checkinSub,
     });
   }
   return merged.sort((a, b) => parseClockToMin(a.start) - parseClockToMin(b.start));
@@ -530,31 +713,33 @@ export function makeFixedBlocks(
   date: string,
   mode: DayMode,
   studyBlocks: (ScheduleBlock | undefined)[],
-  preset: SchedulePreset = TERM_CONFIG.schedulePreset ?? 'blocus'
+  preset: SchedulePreset = TERM_CONFIG.schedulePreset ?? 'blocus',
+  lang: ScheduleLang = 'en'
 ): ScheduleBlock[] {
+  const tx = SE_TEXT[lang];
   if (preset === 'semester') {
     if (mode === 'rest') {
       return [
-        { id: `${date}-r1`, start: '18:00', end: '21:15', durationMin: 195, kind: 'relax', title: 'Rest evening', subtitle: 'No studying scheduled tonight' },
-        { id: `${date}-ci`, start: '21:15', end: '21:30', durationMin: 15, kind: 'checkin', title: 'Optional check-in', subtitle: 'Log how rested you feel' },
+        { id: `${date}-r1`, start: '18:00', end: '21:15', durationMin: 195, kind: 'relax', title: tx.restEvening, subtitle: tx.restEveningSub },
+        { id: `${date}-ci`, start: '21:15', end: '21:30', durationMin: 15, kind: 'checkin', title: tx.optionalCheckin, subtitle: tx.optionalCheckinSub },
       ];
     }
     if (isWeekendDate(date)) {
       const blocks: (ScheduleBlock | undefined)[] = [
         studyBlocks[0],
-        { id: `${date}-m1`, start: '12:00', end: '13:30', durationMin: 90, kind: 'meal', title: 'Lunch break', subtitle: 'Step away from your desk' },
+        { id: `${date}-m1`, start: '12:00', end: '13:30', durationMin: 90, kind: 'meal', title: tx.lunchBreak, subtitle: tx.lunchDeskSub },
         studyBlocks[1],
-        mode === 'normal' ? { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: 'Afternoon recharge', subtitle: 'Walk, stretch, or coffee' } : undefined,
+        mode === 'normal' ? { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: tx.afternoonRecharge, subtitle: tx.rechargeSub } : undefined,
         mode === 'normal' ? studyBlocks[2] : undefined,
-        { id: `${date}-ci`, start: mode === 'normal' ? '17:15' : '15:00', end: mode === 'normal' ? '17:35' : '15:20', durationMin: 20, kind: 'checkin', title: 'Weekend check-in', subtitle: 'Rate your week & lessons' },
+        { id: `${date}-ci`, start: mode === 'normal' ? '17:15' : '15:00', end: mode === 'normal' ? '17:35' : '15:20', durationMin: 20, kind: 'checkin', title: tx.weekendCheckin, subtitle: tx.weekendCheckinSub },
       ];
       return blocks.filter((b): b is ScheduleBlock => !!b);
     }
     const blocks: (ScheduleBlock | undefined)[] = [
       studyBlocks[0],
-      mode === 'normal' ? { id: `${date}-m1`, start: '19:30', end: '20:00', durationMin: 30, kind: 'meal', title: 'Dinner break', subtitle: 'Quick break away from screens' } : undefined,
+      mode === 'normal' ? { id: `${date}-m1`, start: '19:30', end: '20:00', durationMin: 30, kind: 'meal', title: tx.dinnerBreak, subtitle: tx.dinnerQuickSub } : undefined,
       mode === 'normal' ? studyBlocks[1] : undefined,
-      { id: `${date}-ci`, start: mode === 'normal' ? '21:15' : '20:00', end: mode === 'normal' ? '21:30' : '20:15', durationMin: 15, kind: 'checkin', title: 'Evening check-in', subtitle: 'Rate your session' },
+      { id: `${date}-ci`, start: mode === 'normal' ? '21:15' : '20:00', end: mode === 'normal' ? '21:30' : '20:15', durationMin: 15, kind: 'checkin', title: tx.eveningCheckin, subtitle: tx.eveningCheckinSub },
     ];
     return blocks.filter((b): b is ScheduleBlock => !!b);
   }
@@ -562,25 +747,25 @@ export function makeFixedBlocks(
   if (preset === 'early') {
     if (mode === 'rest') {
       return [
-        { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Slow morning — no studying today' },
-        { id: `${date}-r1`, start: '08:30', end: '12:45', durationMin: 255, kind: 'relax', title: 'Free rest & recovery', subtitle: 'Recharge offline' },
-        { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from desk' },
-        { id: `${date}-r2`, start: '13:45', end: '19:10', durationMin: 325, kind: 'relax', title: 'Afternoon off', subtitle: 'Rest, sport, or time with friends' },
-        { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: 'Optional check-in', subtitle: 'Log how rested you feel' },
+        { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: tx.breakfast, subtitle: tx.slowMorningSub },
+        { id: `${date}-r1`, start: '08:30', end: '12:45', durationMin: 255, kind: 'relax', title: tx.freeRest, subtitle: tx.freeRestSub },
+        { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: tx.lunchBreak, subtitle: tx.fullMealSub },
+        { id: `${date}-r2`, start: '13:45', end: '19:10', durationMin: 325, kind: 'relax', title: tx.afternoonOff, subtitle: tx.afternoonOffSub },
+        { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: tx.optionalCheckin, subtitle: tx.optionalCheckinSub },
       ];
     }
     const blocks: (ScheduleBlock | undefined)[] = [
-      { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: 'Breakfast & plan review', subtitle: 'Early bird start' },
+      { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: tx.breakfastPlan, subtitle: tx.earlyStartSub },
       studyBlocks[0],
-      { id: `${date}-r1`, start: '10:30', end: '11:00', durationMin: 30, kind: 'relax', title: 'Morning recharge', subtitle: 'Stretch or short walk' },
+      { id: `${date}-r1`, start: '10:30', end: '11:00', durationMin: 30, kind: 'relax', title: tx.morningRecharge, subtitle: tx.stretchWalkSub },
       studyBlocks[1],
-      { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from desk' },
+      { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: tx.lunchBreak, subtitle: tx.fullMealSub },
       studyBlocks[2],
-      mode === 'normal' ? { id: `${date}-r2`, start: '15:30', end: '16:00', durationMin: 30, kind: 'relax', title: 'Afternoon reset', subtitle: 'Clear your head' } : undefined,
+      mode === 'normal' ? { id: `${date}-r2`, start: '15:30', end: '16:00', durationMin: 30, kind: 'relax', title: tx.afternoonReset, subtitle: tx.clearHeadSub } : undefined,
       mode === 'normal' ? studyBlocks[3] : undefined,
-      mode === 'normal' ? { id: `${date}-m3`, start: '17:15', end: '17:45', durationMin: 30, kind: 'meal', title: 'Snack / early dinner break', subtitle: 'Unplug briefly' } : undefined,
+      mode === 'normal' ? { id: `${date}-m3`, start: '17:15', end: '17:45', durationMin: 30, kind: 'meal', title: tx.snackDinner, subtitle: tx.unplugBriefSub } : undefined,
       mode === 'normal' ? studyBlocks[4] : undefined,
-      { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: 'End-of-day check-in', subtitle: 'Rate day feeling & each lesson studied' },
+      { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: tx.checkinTitle, subtitle: tx.checkinSub },
     ];
     return blocks.filter((b): b is ScheduleBlock => !!b);
   }
@@ -588,43 +773,43 @@ export function makeFixedBlocks(
   // Default 'blocus' preset (10:00–22:00)
   if (mode === 'rest') {
     return [
-      { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Slow morning — no studying today' },
-      { id: `${date}-r1`, start: '10:30', end: '12:30', durationMin: 120, kind: 'relax', title: 'Free rest & recovery', subtitle: 'Recharge offline' },
-      { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from desk' },
-      { id: `${date}-r2`, start: '13:30', end: '19:15', durationMin: 345, kind: 'relax', title: 'Afternoon off', subtitle: 'Rest, sport, or time with friends & family' },
-      { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: 'Dinner break', subtitle: 'Unwind' },
-      { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: 'Optional check-in', subtitle: 'Log how rested you feel' },
+      { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: tx.breakfast, subtitle: tx.slowMorningSub },
+      { id: `${date}-r1`, start: '10:30', end: '12:30', durationMin: 120, kind: 'relax', title: tx.freeRest, subtitle: tx.freeRestSub },
+      { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: tx.lunchBreak, subtitle: tx.fullMealSub },
+      { id: `${date}-r2`, start: '13:30', end: '19:15', durationMin: 345, kind: 'relax', title: tx.afternoonOff, subtitle: tx.afternoonOffBlocusSub },
+      { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: tx.dinnerBreak, subtitle: tx.dinnerUnwindSub },
+      { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: tx.optionalCheckin, subtitle: tx.optionalCheckinSub },
     ];
   }
 
   if (mode === 'light') {
     const blocks: (ScheduleBlock | undefined)[] = [
-      { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast & plan review', subtitle: 'Light day pacing' },
+      { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: tx.breakfastPlan, subtitle: tx.lightPacingSub },
       studyBlocks[0],
-      { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Step away from screens' },
+      { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: tx.lunchBreak, subtitle: tx.stepAwayScreensSub },
       studyBlocks[1],
-      { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: 'Afternoon recharge', subtitle: 'Walk, stretch, or coffee' },
+      { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: tx.afternoonRecharge, subtitle: tx.rechargeSub },
       studyBlocks[2],
-      { id: `${date}-r2`, start: '17:15', end: '19:15', durationMin: 120, kind: 'relax', title: 'Evening free time', subtitle: 'Light day — rest before dinner' },
-      { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: 'Dinner break', subtitle: 'Proper break' },
-      { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: 'End-of-day check-in', subtitle: 'Rate your day & lessons' },
+      { id: `${date}-r2`, start: '17:15', end: '19:15', durationMin: 120, kind: 'relax', title: tx.eveningFree, subtitle: tx.lightRestDinnerSub },
+      { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: tx.dinnerBreak, subtitle: tx.properBreakSub },
+      { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: tx.checkinTitle, subtitle: tx.rateDaySub },
     ];
     return blocks.filter((b): b is ScheduleBlock => !!b);
   }
 
   // Normal 10:00–22:00 day: 3 meal breaks + 2 relax breaks + 5 study blocks + check-in
   const blocks: (ScheduleBlock | undefined)[] = [
-    { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast & plan review', subtitle: 'Set intentions for the day' },
+    { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: tx.breakfastPlan, subtitle: tx.setIntentionsSub },
     studyBlocks[0],
-    { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from your desk' },
+    { id: `${date}-m2`, start: '12:30', end: '13:30', durationMin: 60, kind: 'meal', title: tx.lunchBreak, subtitle: tx.fullMealYourDeskSub },
     studyBlocks[1],
-    { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: 'Afternoon recharge', subtitle: 'Short walk or screen-free reset' },
+    { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: tx.afternoonRecharge, subtitle: tx.screenFreeSub },
     studyBlocks[2],
-    { id: `${date}-r2`, start: '17:30', end: '18:00', durationMin: 30, kind: 'relax', title: 'Pre-evening reset', subtitle: 'Stretch, hydrate, clear your head' },
+    { id: `${date}-r2`, start: '17:30', end: '18:00', durationMin: 30, kind: 'relax', title: tx.preEveningReset, subtitle: tx.hydrateSub },
     studyBlocks[3],
-    { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: 'Dinner break', subtitle: 'Unplug completely' },
+    { id: `${date}-m3`, start: '19:15', end: '20:15', durationMin: 60, kind: 'meal', title: tx.dinnerBreak, subtitle: tx.unplugCompleteSub },
     studyBlocks[4],
-    { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: 'End-of-day check-in', subtitle: 'Rate day feeling & each lesson studied' },
+    { id: `${date}-ci`, start: '21:40', end: '22:00', durationMin: 20, kind: 'checkin', title: tx.checkinTitle, subtitle: tx.checkinSub },
   ];
   return blocks.filter((b): b is ScheduleBlock => !!b);
 }
@@ -632,8 +817,10 @@ export function makeFixedBlocks(
 export function buildExamDayBlocks(
   date: string,
   examsInput: ExamDayConfig | ExamDayConfig[],
-  warmUp: Pick<ScheduleBlock, 'chapterId' | 'chapterNum' | 'title'>[]
+  warmUp: Pick<ScheduleBlock, 'chapterId' | 'chapterNum' | 'title'>[],
+  lang: ScheduleLang = 'en'
 ): ScheduleBlock[] {
+  const tx = SE_TEXT[lang];
   const exams = (Array.isArray(examsInput) ? examsInput : [examsInput]).slice().sort((a, b) => a.timeStart.localeCompare(b.timeStart));
   const examBlocks: ScheduleBlock[] = exams.map((cfg, idx) => {
     const startMin = parseClockToMin(cfg.timeStart);
@@ -645,7 +832,7 @@ export function buildExamDayBlocks(
       durationMin: Math.max(15, endMin - startMin),
       kind: 'exam',
       courseId: cfg.courseId,
-      title: cfg.isOral ? `${cfg.courseCode} Oral Exam` : `${cfg.courseCode} Exam`,
+      title: cfg.isOral ? tx.oralExamTitle(cfg.courseCode) : tx.examTitle(cfg.courseCode),
       subtitle: `${cfg.format} · ${cfg.room}`,
     };
   });
@@ -666,8 +853,8 @@ export function buildExamDayBlocks(
             end: next.timeStart,
             durationMin: nextStart - curEnd,
             kind: 'relax',
-            title: 'Reset between exams',
-            subtitle: `Next: ${next.courseCode} in ${next.room}`,
+            title: tx.resetBetweenExams,
+            subtitle: tx.nextExamSub(next.courseCode, next.room),
           });
         }
       }
@@ -682,8 +869,8 @@ export function buildExamDayBlocks(
         end: formatMinToClock(ciEndMin),
         durationMin: ciEndMin - ciStartMin,
         kind: 'checkin',
-        title: 'Post-exam decompression & check-in',
-        subtitle: `${exams.length} exams completed today`,
+        title: tx.postExamDecomp,
+        subtitle: tx.examsCompletedSub(exams.length),
       });
     }
     return blocks;
@@ -721,13 +908,13 @@ export function buildExamDayBlocks(
     };
     const m1End = Math.min(23 * 60 + 59, cursor + 30);
     if (cursor < 12 * 60 + 30) {
-      pushIfValid(`${date}-m1`, cursor, m1End, 'meal', 'Post-exam breakfast', `Take a breath after ${cfg.courseCode}`);
+      pushIfValid(`${date}-m1`, cursor, m1End, 'meal', tx.postExamBreakfast, tx.takeBreathSub(cfg.courseCode));
     }
-    pushIfValid(`${date}-r1`, 10 * 60 + 30, 12 * 60 + 30, 'relax', 'Recovery & rest', 'Close your notes and recharge');
-    pushIfValid(`${date}-m2`, 12 * 60 + 30, 13 * 60 + 30, 'meal', 'Lunch break', 'Well earned');
-    pushIfValid(`${date}-r2`, 13 * 60 + 30, 19 * 60 + 15, 'relax', 'Free afternoon', 'Enjoy the break');
-    pushIfValid(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', 'Dinner', 'No timers tonight');
-    pushIfValid(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', 'End-of-day wrap-up', 'Record a quick reflection if you want');
+    pushIfValid(`${date}-r1`, 10 * 60 + 30, 12 * 60 + 30, 'relax', tx.recoveryRest, tx.closeNotesSub);
+    pushIfValid(`${date}-m2`, 12 * 60 + 30, 13 * 60 + 30, 'meal', tx.lunchBreak, tx.wellEarnedSub);
+    pushIfValid(`${date}-r2`, 13 * 60 + 30, 19 * 60 + 15, 'relax', tx.freeAfternoon, tx.enjoyBreakSub);
+    pushIfValid(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', tx.dinner, tx.noTimersSub);
+    pushIfValid(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', tx.endWrapUp, tx.quickReflectSub);
     return blocks;
   }
 
@@ -753,8 +940,8 @@ export function buildExamDayBlocks(
 
   pushBefore(`${date}-m1`, 10 * 60, 10 * 60 + 30, {
     kind: 'meal',
-    title: 'Breakfast',
-    subtitle: 'Calm start — check exam essentials',
+    title: tx.breakfast,
+    subtitle: tx.calmStartSub,
   });
 
   if (warmUp[0]) {
@@ -762,15 +949,15 @@ export function buildExamDayBlocks(
       kind: 'study',
       courseId: cfg.courseId,
       ...warmUp[0],
-      subtitle: 'Light final recall & key formulas (no new heavy theory)',
+      subtitle: tx.lightFinalRecallSub,
       purpose: 'exam-warmup',
     });
   }
 
   pushBefore(`${date}-m2`, 12 * 60 + 30, 13 * 60 + 30, {
     kind: 'meal',
-    title: 'Lunch break',
-    subtitle: `Eat well before heading to ${cfg.room}`,
+    title: tx.lunchBreak,
+    subtitle: tx.eatWellSub(cfg.room),
   });
 
   if (isLateAfternoon && warmUp[1]) {
@@ -778,19 +965,19 @@ export function buildExamDayBlocks(
       kind: 'study',
       courseId: cfg.courseId,
       ...warmUp[1],
-      subtitle: 'Quick mental outline & review',
+      subtitle: tx.quickOutlineSub,
       purpose: 'exam-warmup',
     });
     pushBefore(`${date}-r1`, 14 * 60 + 45, startMin, {
       kind: 'relax',
-      title: 'Transit & calm reset',
-      subtitle: `Head to ${cfg.room}`,
+      title: tx.transitReset,
+      subtitle: tx.headToSub(cfg.room),
     });
   } else {
     pushBefore(`${date}-r1`, 13 * 60 + 30, startMin, {
       kind: 'relax',
-      title: 'Transit & calm reset',
-      subtitle: 'Arrive early, stay relaxed',
+      title: tx.transitReset,
+      subtitle: tx.arriveEarlySub,
     });
   }
 
@@ -821,9 +1008,9 @@ export function buildExamDayBlocks(
     }
   };
 
-  pushAfter(`${date}-r2`, endMin, 19 * 60 + 15, 'relax', 'Post-exam decompression', `Breathe — ${cfg.courseCode} done`);
-  pushAfter(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', 'Dinner break', `Celebrate finishing ${cfg.courseCode}`);
-  pushAfter(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', 'Decompress & quick check-in', 'Log how the exam day felt');
+  pushAfter(`${date}-r2`, endMin, 19 * 60 + 15, 'relax', tx.postExamShort, tx.breatheDoneSub(cfg.courseCode));
+  pushAfter(`${date}-m3`, 19 * 60 + 15, 20 * 60 + 15, 'meal', tx.dinnerBreak, tx.celebrateSub(cfg.courseCode));
+  pushAfter(`${date}-ci`, 20 * 60 + 15, 22 * 60, 'checkin', tx.decompressCheckin, tx.logExamFeltSub);
 
   return blocks;
 }

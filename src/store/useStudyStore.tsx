@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
@@ -96,6 +97,7 @@ export interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
+  const { lang } = useI18n();
   const { termConfig, isLoaded } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
@@ -342,13 +344,15 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const importProgressJSON = useCallback((json: string) => {
     try {
       const parsed = JSON.parse(json) as Partial<StudyPersistedState>;
-      if (parsed.version !== 1) return { ok: false, error: 'Unsupported backup format version.' };
+      if (parsed.version !== 1) {
+        return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
+      }
       setState({ ...withDefaults(parsed), updatedAt: Date.now() });
       return { ok: true };
     } catch {
-      return { ok: false, error: 'Invalid JSON file.' };
+      return { ok: false, error: lang === 'fr' ? 'Fichier JSON invalide.' : 'Invalid JSON file.' };
     }
-  }, [setState]);
+  }, [lang, setState]);
 
   const resetAllProgress = useCallback(() => {
     setState((prev) => ({
