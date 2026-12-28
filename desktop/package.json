@@ -33,6 +33,7 @@
       "preprocess.cjs",
       "bundle-store.cjs",
       "resources/calendar-reader.mjs",
+      "resources/kibo/**/*",
       "wizard.html",
       "wizard.css",
       "wizard.js",

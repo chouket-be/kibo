@@ -1,0 +1,91 @@
+/* What the Kibo package does not provide yet, written with its tokens only.
+   Every block here is a line of the report sent to Identity. When the package
+   covers one, delete the block and use the package class. No color, font or
+   duration may be written by hand in this file. */
+
+/* ---- Page frame ---- */
+.kb-page { width: 100%; max-width: 1120px; margin-inline: auto; padding: var(--cq-space-8) var(--cq-space-8) var(--cq-space-16); display: grid; gap: var(--cq-space-8); align-content: start; }
+.kb-stack { display: grid; gap: var(--cq-space-4); min-width: 0; }
+.kb-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-space-3); min-width: 0; }
+.kb-split { justify-content: space-between; }
+.kb-title { margin: 0; font-family: var(--cq-font-display); font-weight: 400; font-size: var(--cq-size-page); line-height: var(--cq-leading-title); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.kb-heading { margin: 0; font-family: var(--cq-font-display); font-weight: 400; font-size: var(--cq-size-heading); line-height: var(--cq-leading-title); letter-spacing: -0.02em; }
+.kb-lead { margin: 0; color: var(--cq-muted); max-width: 65ch; }
+.kb-caption { font-size: var(--cq-size-caption); color: var(--cq-muted); }
+.kb-num { font-family: var(--cq-font-mono); font-variant-numeric: tabular-nums; }
+.kb-link { color: var(--cq-action); text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.kb-card { display: grid; gap: var(--cq-space-4); padding: var(--cq-space-5) var(--cq-space-6); border-radius: var(--cq-radius-card); background: var(--cq-surface); border: var(--cq-border-thin) solid var(--cq-hair); min-width: 0; }
+.kb-crumbs { display: flex; align-items: center; gap: var(--cq-space-2); min-width: 0; font-size: var(--cq-size-caption); color: var(--cq-muted); white-space: nowrap; overflow: hidden; }
+.kb-crumbs > * { overflow: hidden; text-overflow: ellipsis; }
+.kb-crumbs a { color: inherit; flex: none; }
+.kb-crumbs [aria-current] { color: var(--cq-text); }
+.kb-header-body { display: grid; gap: var(--cq-space-3); padding-bottom: var(--cq-space-5); }
+.kb-header-body:has(> .kibo-tabs:last-child) { padding-bottom: 0; }
+.kb-header-body:empty { display: none; }
+
+/* ---- Icons ---- */
+.kb-icon { width: 20px; height: 20px; flex: none; display: block; }
+
+/* ---- Buttons ---- */
+.kb-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--cq-space-2); min-height: var(--cq-control-min); padding: var(--cq-space-2) var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-action); border-radius: var(--cq-radius-soft); background: var(--cq-action); color: var(--cq-on-action); font-family: var(--cq-font-body); font-size: 0.9375rem; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; transition: var(--cq-move-touch); }
+.kb-btn:hover { background: var(--cq-hover); border-color: var(--cq-hover); text-decoration: none; }
+.kb-btn-second { background: var(--cq-canvas); color: var(--cq-text); border-color: var(--cq-control); }
+.kb-btn-second:hover { background: var(--cq-well); border-color: var(--cq-control); }
+.kb-btn-quiet { background: transparent; color: var(--cq-muted); border-color: transparent; padding-inline: var(--cq-space-3); font-size: var(--cq-size-caption); }
+.kb-btn-quiet:hover, .kb-btn-quiet[aria-pressed="true"], .kb-btn-quiet[aria-expanded="true"] { background: var(--cq-well); color: var(--cq-text); border-color: transparent; }
+.kb-btn-danger { background: var(--cq-danger-soft); color: var(--cq-danger); border-color: var(--cq-danger); }
+.kb-btn-danger:hover { background: var(--cq-surface); border-color: var(--cq-danger); }
+.kb-btn:disabled { background: var(--cq-disabled); color: var(--cq-on-disabled); border-color: var(--cq-control); cursor: not-allowed; }
+
+/* ---- Form fields ---- */
+.kb-field { display: grid; gap: var(--cq-space-2); font-size: var(--cq-size-caption); min-width: 0; }
+.kb-field > :is(label, span:first-child) { font-weight: 700; }
+.kb-input { width: 100%; min-height: var(--cq-control-min); padding: var(--cq-space-2) var(--cq-space-3); border: var(--cq-border-thin) solid var(--cq-control); border-radius: var(--cq-radius-control); background: var(--cq-canvas); color: var(--cq-text); font-family: inherit; font-size: 1rem; }
+.kb-input[aria-invalid="true"] { border-color: var(--cq-danger); }
+
+/* ---- Segments of a course, one per chapter ---- */
+.kb-segments { display: flex; gap: 3px; }
+.kb-segments > i { flex: 1; height: 6px; border-radius: var(--cq-radius-pill); background: var(--cq-quiet); }
+.kb-segments > i[data-level="ok"] { background: var(--cq-success); }
+.kb-segments > i[data-level="accent"] { background: var(--cq-focus); }
+.kb-segments > i[data-level="warn"] { background: var(--cq-warning); }
+.kb-segments > i[data-level="bad"] { background: var(--cq-danger); }
+
+/* ---- Layers: dialog, drawer, menu, toast ---- */
+.kb-scrim { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--cq-brand-night) 45%, transparent); animation: var(--cq-move-scrim); }
+.kb-dialog { width: min(480px, calc(100vw - 32px)); padding: var(--cq-space-6); border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-sheet); background: var(--cq-surface); color: var(--cq-text); font-family: var(--cq-font-body); box-shadow: var(--cq-shadow-overlay); animation: var(--cq-move-open); }
+.kb-dialog::backdrop { background: color-mix(in srgb, var(--cq-brand-night) 45%, transparent); }
+.kb-drawer { position: fixed; inset: 0 0 0 auto; z-index: 61; width: min(560px, 100vw); overflow-y: auto; padding: var(--cq-space-6); background: var(--cq-surface); color: var(--cq-text); border-left: var(--cq-border-thin) solid var(--cq-line); box-shadow: var(--cq-shadow-overlay); animation: var(--cq-kibo-panel); }
+.kb-menu { position: absolute; right: 0; top: calc(100% + var(--cq-space-2)); z-index: 50; width: min(360px, calc(100vw - 32px)); display: grid; gap: var(--cq-space-4); padding: var(--cq-space-5); border-radius: var(--cq-radius-card); background: var(--cq-surface); border: var(--cq-border-thin) solid var(--cq-line); box-shadow: var(--cq-shadow-overlay); animation: var(--cq-move-open); }
+.kb-toast { position: fixed; left: 50%; bottom: var(--cq-space-6); z-index: 70; translate: -50% 0; display: flex; align-items: center; gap: var(--cq-space-4); width: max-content; max-width: calc(100vw - 32px); padding: var(--cq-space-3) var(--cq-space-5); border-radius: var(--cq-radius-soft); background: var(--cq-surface); color: var(--cq-text); border: var(--cq-border-thin) solid var(--cq-line); box-shadow: var(--cq-shadow-overlay); }
+
+/* ---- Sidebar details ---- */
+.kb-nav-label { padding: var(--cq-space-4) var(--cq-space-3) var(--cq-space-1); font-size: var(--cq-size-label); font-weight: 700; color: var(--cq-muted); }
+.kb-dot { width: 10px; height: 10px; border-radius: var(--cq-radius-pill); flex: none; }
+.kibo-nav-item > .kb-nav-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; padding-block: var(--cq-space-1); }
+.kibo-nav-item[aria-disabled="true"], .kibo-nav-item[aria-disabled="true"]:hover { background: transparent; color: var(--cq-muted); }
+.kb-sidebar-foot .kibo-nav-item { width: 100%; cursor: pointer; }
+.kb-sidebar-foot { margin-top: auto; padding-top: var(--cq-space-4); display: grid; gap: var(--cq-space-1); }
+
+/* ---- Phone: menu drawer and bottom bar ---- */
+.kb-phone-only { display: none; }
+.kb-tabbar { display: none; }
+@media (min-width: 821px) { .kb-phone-row { display: none; } }
+@media (max-width: 820px) {
+  .kb-page { padding: var(--cq-space-5) var(--cq-space-4) calc(var(--cq-space-16) + var(--cq-space-10) + env(safe-area-inset-bottom)); gap: var(--cq-space-6); }
+  .kb-phone-only { display: inline-flex; }
+  .kibo-sidebar:not([data-open="true"]) { display: none; }
+  .kibo-sidebar[data-open="true"] { position: fixed; inset: 0 auto 0 0; z-index: 61; width: min(300px, 86vw); height: 100dvh; animation: var(--cq-move-open); }
+  .kb-tabbar { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: var(--cq-space-1) var(--cq-space-2) calc(var(--cq-space-1) + env(safe-area-inset-bottom)); background: var(--cq-surface); border-top: var(--cq-border-thin) solid var(--cq-hair); }
+  .kb-tabbar > * { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; border: 0; border-radius: var(--cq-radius-soft); background: transparent; color: var(--cq-muted); font-family: inherit; font-size: var(--cq-size-label); font-weight: 700; text-decoration: none; }
+  .kb-tabbar > [aria-current="page"] { background: var(--cq-selected); color: var(--cq-on-selected); }
+  .kibo-home-primary { padding: var(--cq-space-5); }
+  .kb-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .kibo-shell[data-focus="true"] .kb-tabbar { display: none; }
+}
+@media print { .kb-tabbar, .kb-toast, .kb-scrim { display: none !important; } }
+
+/* ---- Home ---- */
+.kibo-course-list > li { position: relative; }
+.kb-course-name { color: var(--cq-text); font-weight: 700; text-decoration: none; }
+.kb-course-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }

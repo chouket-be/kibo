@@ -1,0 +1,475 @@
+/* Kibo Carnet layout, navigation, states and desktop-first study desk grammar.
+   Load @chouket-be/tokens (tokens.css, fonts.css, motion.css) before this file.
+   Uses only --cq-* roles so light, dark and system themes work with zero hardcoded colors. */
+
+.kibo-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+}
+
+.kibo-shell[data-assistant="open"] {
+  grid-template-columns: 248px minmax(0, 1fr) 340px;
+}
+
+.kibo-shell[data-focus="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kibo-shell[data-focus="true"] :is(.kibo-sidebar, .kibo-assistant, .kibo-tabs) {
+  display: none;
+}
+
+.kibo-shell :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: var(--cq-border-focus) solid var(--cq-focus);
+  outline-offset: var(--cq-border-focus);
+}
+
+/* Petrol sidebar: apply data-cq-theme="dark" on the element in the host app. */
+.kibo-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cq-space-1);
+  padding: var(--cq-space-5) var(--cq-space-3) var(--cq-space-4);
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  border-right: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.kibo-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-1) var(--cq-space-3) var(--cq-space-5);
+}
+
+.kibo-wordmark {
+  font-family: var(--cq-font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  color: var(--cq-text);
+}
+
+.kibo-brand .kibo-bookmark {
+  margin-left: auto;
+  width: 12px;
+  height: 22px;
+  flex: none;
+}
+
+.kibo-nav {
+  display: grid;
+  gap: var(--cq-space-1);
+}
+
+.kibo-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-3);
+  min-height: 42px;
+  padding: 0 var(--cq-space-3);
+  border: 0;
+  border-radius: var(--cq-radius-soft);
+  background: transparent;
+  color: var(--cq-text);
+  font-size: 0.9375rem;
+  text-decoration: none;
+  text-align: left;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-nav-item:hover {
+  background: var(--cq-surface);
+}
+
+.kibo-nav-item[aria-current="page"] {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  font-weight: 700;
+}
+
+.kibo-nav-note {
+  margin-left: auto;
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.kibo-nav-count {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 1px var(--cq-space-2);
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-action-soft);
+  color: var(--cq-action);
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.kibo-course-progress {
+  height: 3px;
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-quiet);
+  overflow: hidden;
+}
+
+.kibo-course-progress > i {
+  display: block;
+  height: 100%;
+  background: var(--cq-accent);
+  border-radius: var(--cq-radius-pill);
+  transition: var(--cq-kibo-progress, width var(--cq-motion-standard) var(--cq-easing-standard));
+}
+
+/* Main workspace and course header with six tabs plus optional extra modes. */
+.kibo-workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--cq-canvas);
+}
+
+.kibo-header {
+  padding: var(--cq-space-5) var(--cq-space-8) 0;
+  background: var(--cq-surface);
+  border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.kibo-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--cq-space-4);
+  margin-bottom: var(--cq-space-3);
+}
+
+.kibo-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2);
+  flex: none;
+}
+
+.kibo-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-5);
+  overflow-x: auto;
+}
+
+.kibo-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+  min-height: var(--cq-control-min);
+  padding: 0 2px;
+  border: 0;
+  border-bottom: var(--cq-border-strong) solid transparent;
+  background: transparent;
+  color: var(--cq-muted);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-tab:hover {
+  color: var(--cq-text);
+}
+
+.kibo-tab[aria-selected="true"],
+.kibo-tab[aria-current="page"] {
+  color: var(--cq-text);
+  font-weight: 700;
+  border-bottom-color: var(--cq-action);
+}
+
+.kibo-tab-extra {
+  margin-left: auto;
+  margin-bottom: var(--cq-space-1);
+  padding: var(--cq-space-1) var(--cq-space-3);
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-well);
+  color: var(--cq-text);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Home view: one primary suggestion, course progress list, sync/update strip. */
+.kibo-home-primary {
+  display: grid;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-6) var(--cq-space-8);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+}
+
+.kibo-course-list {
+  display: grid;
+  gap: var(--cq-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kibo-course-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.kibo-sync-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-well);
+  font-size: var(--cq-size-caption);
+  color: var(--cq-muted);
+}
+
+/* Automatic planning: no manual drag or move handles. */
+.kibo-plan-list {
+  display: grid;
+  gap: var(--cq-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kibo-plan-slot {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  font-size: var(--cq-size-caption);
+}
+
+.kibo-plan-slot > .kibo-plan-time {
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--cq-muted);
+}
+
+.kibo-plan-break,
+.kibo-plan-commute {
+  background: var(--cq-well);
+  border-style: dashed;
+  color: var(--cq-muted);
+}
+
+.kibo-plan-revoir {
+  background: var(--cq-warning-soft);
+  border-left: 3px solid var(--cq-warning);
+}
+
+/* To review grouped by subject. */
+.kibo-review-group {
+  display: grid;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-5);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+/* Adaptive daily recap (bilan). */
+.kibo-bilan {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.9fr);
+  gap: var(--cq-space-8);
+  align-items: start;
+}
+
+.kibo-keys {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  border-radius: var(--cq-radius-pill);
+  background: var(--cq-well);
+}
+
+.kibo-keys button {
+  min-height: 40px;
+  border: 0;
+  border-radius: var(--cq-radius-pill);
+  background: transparent;
+  color: var(--cq-text);
+  font-size: var(--cq-size-caption);
+  font-weight: 700;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-keys button[aria-pressed="true"] {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+}
+
+.kibo-tomorrow {
+  display: grid;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+}
+
+/* Focus mode reading surface and tabular timer. */
+.kibo-focus {
+  max-width: 72ch;
+  margin-inline: auto;
+  padding: var(--cq-space-8) var(--cq-space-6);
+}
+
+.kibo-timer {
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--cq-size-heading);
+  line-height: 1;
+  color: var(--cq-text);
+}
+
+/* Optional contextual assistant: absent from the grid when closed so no empty gap remains. */
+.kibo-assistant {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-5);
+  background: var(--cq-surface);
+  border-left: var(--cq-border-thin) solid var(--cq-hair);
+  animation: var(--cq-kibo-panel, var(--cq-move-panel));
+}
+
+.kibo-shell:not([data-assistant="open"]) .kibo-assistant {
+  display: none;
+}
+
+/* Status chips: always pair micro-icon SVG + text, never color alone. */
+.kibo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: var(--cq-radius-pill);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.kibo-chip-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kibo-chip-ok { background: var(--cq-success-soft); color: var(--cq-success); }
+.kibo-chip-warn { background: var(--cq-warning-soft); color: var(--cq-warning); }
+.kibo-chip-err { background: var(--cq-danger-soft); color: var(--cq-danger); }
+.kibo-chip-info { background: var(--cq-selected); color: var(--cq-on-selected); }
+.kibo-chip-act { background: var(--cq-action-soft); color: var(--cq-action); }
+.kibo-chip-muted { background: var(--cq-quiet); color: var(--cq-text); }
+
+/* Utility states: empty, loading skeleton, error, offline, confirmation. */
+.kibo-empty,
+.kibo-error,
+.kibo-offline,
+.kibo-confirm {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-soft);
+  font-size: var(--cq-size-caption);
+}
+
+.kibo-empty { background: var(--cq-surface); border: var(--cq-border-thin) dashed var(--cq-line); color: var(--cq-muted); }
+.kibo-error { background: var(--cq-danger-soft); border-left: 4px solid var(--cq-danger); color: var(--cq-text); }
+.kibo-offline { background: var(--cq-selected); border-left: 4px solid var(--cq-focus); color: var(--cq-on-selected); }
+.kibo-confirm { background: var(--cq-success-soft); border-left: 4px solid var(--cq-success); color: var(--cq-text); animation: var(--cq-kibo-bilan, var(--cq-move-open)); }
+
+.kibo-skeleton {
+  height: 14px;
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-well);
+  animation: var(--cq-move-wait);
+}
+
+@media (max-width: 1120px) {
+  .kibo-shell,
+  .kibo-shell[data-assistant="open"] {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .kibo-bilan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .kibo-shell,
+  .kibo-shell[data-assistant="open"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kibo-sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+  }
+  .kibo-header {
+    padding: var(--cq-space-4) var(--cq-space-4) 0;
+  }
+}
+
+@media print {
+  .kibo-sidebar,
+  .kibo-assistant,
+  .kibo-header-actions,
+  .kibo-tabs,
+  .kibo-sync-strip {
+    display: none !important;
+  }
+  .kibo-shell {
+    display: block;
+  }
+}

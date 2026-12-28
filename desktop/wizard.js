@@ -15,6 +15,8 @@ const I18N = {
     pageTitle: 'Kibo — Guided Setup',
     brandSub: 'Guided setup',
     themeGroupAria: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
     langGroupAria: 'Language',
     openExisting: 'Open existing app',
     stepperAria: 'Setup steps',
@@ -45,8 +47,8 @@ const I18N = {
     presetEarly: 'Early bird full-time (08:00 – 19:30)',
     presetSemester: 'During semester (evenings + weekends)',
     commuteLabel: 'One-way commute (min)',
-    continueBtn: 'Continue →',
-    backBtn: '← Back',
+    continueBtn: 'Continue',
+    backBtn: 'Back',
     step2Title: 'How do you want to add your courses?',
     step2Lead: 'Every option works — you never have to type courses by hand if you prefer not to.',
     courseModeAria: 'Course setup mode',
@@ -64,7 +66,7 @@ const I18N = {
     noteNoneText:
       'Your workspace will start clean and ready to use without any agent. Import your .ics timetable or add courses anytime inside Kibo.',
     yourCourses: 'Your courses',
-    addCourseBtn: '+ Add course',
+    addCourseBtn: 'Add course',
     courseRowLabel: 'Course',
     removeBtn: 'Remove',
     fieldCode: 'Code',
@@ -90,11 +92,11 @@ const I18N = {
     preparingBtn: 'Preparing workspace…',
     detectedLabel: ' (detected on this computer)',
     autoInstallPrefix: 'Automatically install Kibo skill for ',
-    readyBadge: '✓ Workspace ready',
+    readyBadge: 'Workspace ready',
     step4Title: 'You’re all set',
     openFolderBtn: 'Open Workspace Folder',
     openCaptureBtn: 'Capture from Moodle / LMS',
-    launchAppBtn: 'Launch Kibo →',
+    launchAppBtn: 'Launch Kibo',
     errNoFolder: 'Please choose a folder for your Kibo workspace first.',
     errBadDates: 'Check your start and end dates under "More options".',
     errCourseRow: 'Each course row needs both a code and a title (or click Remove).',
@@ -188,16 +190,16 @@ const I18N = {
       },
     ],
     readyNoAgentHtml: `
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">1</span><h3>Open Kibo</h3></div>
-        <p>Click <strong>Launch Kibo →</strong> below. Everything runs locally on your computer with zero account required.</p>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>Open Kibo</h3></div>
+        <p>Click <strong>Launch Kibo</strong> below. Everything runs locally on your computer with zero account required.</p>
       </div>
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">2</span><h3>Import your timetable or add courses</h3></div>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>Import your timetable or add courses</h3></div>
         <p>Drop your university <code>.ics</code> calendar file in the Schedule view, or add courses and notes directly.</p>
       </div>
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">3</span><h3>Connect an agent later (optional)</h3></div>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>Connect an agent later (optional)</h3></div>
         <p>Whenever you want help turning PDFs into flashcards and quizzes, open the <strong>Import / Agents</strong> tab inside Kibo.</p>
       </div>
     `,
@@ -212,7 +214,7 @@ const I18N = {
     readyAgentWeeklyIntro: 'add new PDFs to <code>sources/</code> and ask:',
     readyAgentSynthLabel: 'Before the exam:',
     readyAgentSynth:
-      'Export a 1-file synthesis pack from Kibo (Course → Export synthesis pack) and attach it here to build a concise exam cheat sheet focused on my open errors.',
+      'Export a 1-file synthesis pack from Kibo (Course Export synthesis pack) and attach it here to build a concise exam cheat sheet focused on my open errors.',
     readyAgent3Title: 'Launch Kibo',
     readyAgent3Body: 'No build step needed: Kibo reloads live from <code>workspace-bundle.json</code>.',
     weeklyPrompt:
@@ -230,6 +232,8 @@ const I18N = {
     pageTitle: 'Kibo — Configuration guidée',
     brandSub: 'Configuration guidée',
     themeGroupAria: 'Thème',
+    themeLight: 'Clair',
+    themeDark: 'Nuit',
     langGroupAria: 'Langue',
     openExisting: 'Ouvrir l’app existante',
     stepperAria: 'Étapes de configuration',
@@ -260,8 +264,8 @@ const I18N = {
     presetEarly: 'Lève-tôt temps plein (08:00 – 19:30)',
     presetSemester: 'En quadrimestre (soirs + week-ends)',
     commuteLabel: 'Trajet aller (min)',
-    continueBtn: 'Continuer →',
-    backBtn: '← Retour',
+    continueBtn: 'Continuer',
+    backBtn: 'Retour',
     step2Title: 'Comment voulez-vous ajouter vos cours\u00a0?',
     step2Lead: 'Toutes les options fonctionnent — vous n’êtes jamais obligé de saisir vos cours à la main.',
     courseModeAria: 'Mode d’ajout des cours',
@@ -279,7 +283,7 @@ const I18N = {
     noteNoneText:
       'Votre espace démarre proprement, prêt à l’emploi sans aucun agent. Importez votre horaire .ics ou ajoutez vos cours à tout moment dans Kibo.',
     yourCourses: 'Vos cours',
-    addCourseBtn: '+ Ajouter un cours',
+    addCourseBtn: 'Ajouter un cours',
     courseRowLabel: 'Cours',
     removeBtn: 'Retirer',
     fieldCode: 'Code',
@@ -305,11 +309,11 @@ const I18N = {
     preparingBtn: 'Préparation de l’espace…',
     detectedLabel: ' (détecté sur cet ordinateur)',
     autoInstallPrefix: 'Installer automatiquement le skill Kibo pour ',
-    readyBadge: '✓ Espace prêt',
+    readyBadge: 'Espace prêt',
     step4Title: 'Tout est prêt',
     openFolderBtn: 'Ouvrir le dossier',
     openCaptureBtn: 'Capturer depuis Moodle / LMS',
-    launchAppBtn: 'Lancer Kibo →',
+    launchAppBtn: 'Lancer Kibo',
     errNoFolder: 'Veuillez d’abord choisir un dossier pour votre espace Kibo.',
     errBadDates: 'Vérifiez vos dates de début et de fin dans «\u00a0Plus d’options\u00a0».',
     errCourseRow: 'Chaque cours nécessite un code et un titre (ou cliquez sur Retirer).',
@@ -403,16 +407,16 @@ const I18N = {
       },
     ],
     readyNoAgentHtml: `
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">1</span><h3>Ouvrir Kibo</h3></div>
-        <p>Cliquez sur <strong>Lancer Kibo →</strong> ci-dessous. Tout tourne localement sur votre ordinateur, sans compte requis.</p>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>Ouvrir Kibo</h3></div>
+        <p>Cliquez sur <strong>Lancer Kibo</strong> ci-dessous. Tout tourne localement sur votre ordinateur, sans compte requis.</p>
       </div>
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">2</span><h3>Importer votre horaire ou ajouter des cours</h3></div>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>Importer votre horaire ou ajouter des cours</h3></div>
         <p>Déposez le fichier <code>.ics</code> de votre université dans le Planning, ou ajoutez vos cours et notes directement.</p>
       </div>
-      <div class="guide-card">
-        <div class="guide-card-head"><span class="guide-num">3</span><h3>Connecter un agent plus tard (optionnel)</h3></div>
+      <div class="kb-card">
+        <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>Connecter un agent plus tard (optionnel)</h3></div>
         <p>Quand vous voudrez transformer des PDF en flashcards et quiz, ouvrez l’onglet <strong>Importer / Agents</strong> dans Kibo.</p>
       </div>
     `,
@@ -427,7 +431,7 @@ const I18N = {
     readyAgentWeeklyIntro: 'ajoutez vos nouveaux PDF dans <code>sources/</code> et demandez\u00a0:',
     readyAgentSynthLabel: 'Avant l’examen\u00a0:',
     readyAgentSynth:
-      'Exportez un pack de synthèse en 1 fichier depuis Kibo (Cours → Pack de synthèse agent) et joignez-le ici pour obtenir une fiche de révision ciblée sur vos erreurs ouvertes.',
+      'Exportez un pack de synthèse en 1 fichier depuis Kibo (Cours Pack de synthèse agent) et joignez-le ici pour obtenir une fiche de révision ciblée sur vos erreurs ouvertes.',
     readyAgent3Title: 'Lancer Kibo',
     readyAgent3Body: 'Aucune compilation nécessaire\u00a0: Kibo recharge directement depuis <code>workspace-bundle.json</code>.',
     weeklyPrompt:
@@ -531,13 +535,13 @@ function isoDateOffset(days) {
 function showError(step, msg) {
   const box = document.getElementById(`error-step${step}`);
   if (!box) return;
-  box.textContent = msg;
+  box.querySelector('span').textContent = msg;
   box.hidden = !msg;
 }
 
 function applyTheme(theme) {
   state.theme = theme;
-  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.setAttribute('data-cq-theme', theme);
   document.querySelectorAll('[data-set-theme]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-theme') === theme));
   });
@@ -550,8 +554,13 @@ function goToStep(step) {
   });
   document.querySelectorAll('[data-step-indicator]').forEach((pill) => {
     const n = Number(pill.getAttribute('data-step-indicator'));
-    pill.classList.toggle('active', n === step);
-    pill.classList.toggle('done', n < step);
+    pill.classList.toggle('kibo-chip-info', n === step);
+    pill.classList.toggle('kibo-chip-ok', n < step);
+    pill.classList.toggle('kibo-chip-muted', n > step);
+    if (n === step) pill.setAttribute('aria-current', 'step');
+    else pill.removeAttribute('aria-current');
+    const icon = n < step ? 'mastered' : n === step ? 'progress' : 'todo';
+    pill.querySelector('use').setAttribute('href', `#kibo-st-${icon}`);
   });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -612,11 +621,12 @@ function applyCourseMode(mode) {
 
 function makeInput(labelKey, name, value, type, placeholderKey = '') {
   const label = document.createElement('label');
-  label.className = 'field';
+  label.className = 'kb-field';
   const span = document.createElement('span');
   span.setAttribute('data-i18n', labelKey);
   span.textContent = t()[labelKey];
   const input = document.createElement('input');
+  input.className = 'kb-input';
   input.type = type;
   input.name = name;
   input.value = value;
@@ -634,11 +644,12 @@ function makeInput(labelKey, name, value, type, placeholderKey = '') {
 
 function makeSelect(labelKey, name, options, selected) {
   const label = document.createElement('label');
-  label.className = 'field';
+  label.className = 'kb-field';
   const span = document.createElement('span');
   span.setAttribute('data-i18n', labelKey);
   span.textContent = t()[labelKey];
   const select = document.createElement('select');
+  select.className = 'kb-input';
   select.name = name;
   for (const [optVal, optKey] of options) {
     const opt = document.createElement('option');
@@ -665,23 +676,23 @@ function updateCourseRowLabels() {
 
 function createCourseRow(defaults = {}) {
   const wrapper = document.createElement('div');
-  wrapper.className = 'course-item';
+  wrapper.className = 'course-item kb-card';
 
   const head = document.createElement('div');
-  head.className = 'course-item-head';
-  const titleSpan = document.createElement('span');
+  head.className = 'kb-row kb-split';
+  const titleSpan = document.createElement('strong');
   titleSpan.setAttribute('data-i18n', 'courseRowLabel');
   titleSpan.textContent = t().courseRowLabel;
   const removeBtn = document.createElement('button');
   removeBtn.type = 'button';
-  removeBtn.className = 'btn danger';
+  removeBtn.className = 'kb-btn kb-btn-danger';
   removeBtn.setAttribute('data-i18n', 'removeBtn');
   removeBtn.textContent = t().removeBtn;
   removeBtn.addEventListener('click', () => wrapper.remove());
   head.append(titleSpan, removeBtn);
 
   const gridMain = document.createElement('div');
-  gridMain.className = 'grid-3';
+  gridMain.className = 'wz-grid-3';
   gridMain.append(
     makeInput('fieldCode', 'code', defaults.code || '', 'text', 'fieldCodePlaceholder'),
     makeInput('fieldTitle', 'title', defaults.title || '', 'text', 'fieldTitlePlaceholder'),
@@ -689,7 +700,7 @@ function createCourseRow(defaults = {}) {
   );
 
   const tbaWrap = document.createElement('label');
-  tbaWrap.className = 'inline-check';
+  tbaWrap.className = 'wz-check';
   const tbaCb = document.createElement('input');
   tbaCb.type = 'checkbox';
   tbaCb.name = 'examTba';
@@ -700,19 +711,19 @@ function createCourseRow(defaults = {}) {
   tbaWrap.append(tbaCb, tbaText);
 
   const details = document.createElement('details');
-  details.className = 'more-box';
+  details.className = 'wz-more';
   const summary = document.createElement('summary');
   summary.setAttribute('data-i18n', 'optionalDetails');
   summary.textContent = t().optionalDetails;
   const detailGrid1 = document.createElement('div');
-  detailGrid1.className = 'grid-3';
+  detailGrid1.className = 'wz-grid-3';
   detailGrid1.append(
     makeInput('fieldStartTime', 'timeStart', defaults.timeStart || '09:00', 'time'),
     makeInput('fieldEndTime', 'timeEnd', defaults.timeEnd || '12:00', 'time'),
     makeInput('fieldProfessor', 'professor', defaults.professor || '', 'text', 'Prof. TBA')
   );
   const detailGrid2 = document.createElement('div');
-  detailGrid2.className = 'grid-3 subtle-inline';
+  detailGrid2.className = 'wz-grid-3';
   detailGrid2.append(
     makeInput('fieldRoom', 'room', defaults.room || '', 'text', 'TBA'),
     makeSelect(
@@ -748,12 +759,12 @@ function renderProviders() {
   for (const p of providers) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'choice-card';
+    btn.className = 'wz-choice';
     btn.setAttribute('aria-pressed', String(state.providerId === p.id));
     btn.innerHTML = `
-      <span class="choice-title">${p.name}</span>
-      <span class="choice-desc">${p.desc}</span>
-      <span class="choice-tag">${p.tag}</span>
+      <span class="wz-choice-title">${p.name}</span>
+      <span class="wz-choice-desc">${p.desc}</span>
+      <span class="kb-caption">${p.tag}</span>
     `;
     btn.addEventListener('click', () => {
       state.providerId = p.id;
@@ -772,7 +783,7 @@ function renderProviders() {
 
   const installBoxHtml = active.skillTarget
     ? `
-      <label class="skill-install-row">
+      <label class="wz-check">
         <input id="auto-install-skill" type="checkbox" ${state.autoInstallSkill ? 'checked' : ''} />
         <span>${t().autoInstallPrefix}<strong>${active.name}</strong>${detectedLabel}</span>
       </label>
@@ -780,7 +791,7 @@ function renderProviders() {
     : '';
 
   providerGuide.innerHTML = `
-    <h3>${active.title}</h3>
+    <h2 class="kb-heading">${active.title}</h2>
     <ol>${stepsHtml}</ol>
     ${installBoxHtml}
   `;
@@ -824,26 +835,26 @@ function renderReadyGuide() {
   const prompt = buildStarterPrompt();
 
   readyGuide.innerHTML = `
-    <div class="guide-card">
-      <div class="guide-card-head"><span class="guide-num">1</span><h3>${t().readyAgent1Title}</h3></div>
+    <div class="kb-card">
+      <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>${t().readyAgent1Title}</h3></div>
       <p>${t().readyAgent1Body}</p>
     </div>
-    <div class="guide-card">
-      <div class="guide-card-head"><span class="guide-num">2</span><h3>${fmt(t().readyAgent2Title, { name: provider.name })}</h3></div>
+    <div class="kb-card">
+      <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>${fmt(t().readyAgent2Title, { name: provider.name })}</h3></div>
       <p>${provider.id === 'web' ? t().readyAgent2Web : fmt(t().readyAgent2Cli, { name: provider.name })}</p>
-      <pre class="prompt-box" id="starter-prompt-box"></pre>
-      <div class="btn-row">
-        <button type="button" class="btn small primary" id="copy-starter-prompt">${t().copyPromptBtn}</button>
-        <span id="copy-feedback" class="copy-feedback" hidden>${t().copiedFeedback}</span>
+      <pre class="kibo-code wz-prompt" id="starter-prompt-box"></pre>
+      <div class="kb-row">
+        <button type="button" class="kb-btn kb-btn-second" id="copy-starter-prompt">${t().copyPromptBtn}</button>
+        <span id="copy-feedback" class="kibo-chip kibo-chip-ok" role="status" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-mastered" /></svg>${t().copiedFeedback}</span>
       </div>
-      <details class="more-box">
+      <details class="wz-more">
         <summary>${t().readyAgentMore}</summary>
-        <p style="margin-top:4px;"><strong>${t().readyAgentWeeklyLabel}</strong> ${t().readyAgentWeeklyIntro} <code>${t().weeklyPrompt}</code></p>
-        <p style="margin-bottom:0;"><strong>${t().readyAgentSynthLabel}</strong> ${t().readyAgentSynth}</p>
+        <p><strong>${t().readyAgentWeeklyLabel}</strong> ${t().readyAgentWeeklyIntro} <code>${t().weeklyPrompt}</code></p>
+        <p><strong>${t().readyAgentSynthLabel}</strong> ${t().readyAgentSynth}</p>
       </details>
     </div>
-    <div class="guide-card">
-      <div class="guide-card-head"><span class="guide-num">3</span><h3>${t().readyAgent3Title}</h3></div>
+    <div class="kb-card">
+      <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>${t().readyAgent3Title}</h3></div>
       <p>${t().readyAgent3Body}</p>
     </div>
   `;

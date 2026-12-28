@@ -1,6 +1,7 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyKiboPackage } from '../../scripts/kibo-package.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptDir, '../..');
@@ -41,6 +42,16 @@ mkdirSync(templateDir, { recursive: true });
 
 cpSync(sourceDist, appDistDir, { recursive: true });
 cpSync(join(rootDir, 'functions/lib/calendar-reader.mjs'), join(resourcesDir, 'calendar-reader.mjs'));
+
+// Styles, fonts and artwork of the setup and capture pages. A file:// page may not
+// reference an external SVG sprite, so a script puts its symbols in the document.
+const kiboDir = join(resourcesDir, 'kibo');
+copyKiboPackage(kiboDir, ['k-pupitre.svg', 'k-pupitre-dark.svg', 'kibo-bookmark.svg']);
+const sprite = readFileSync(join(rootDir, 'public/kibo/kibo-status-sprite.svg'), 'utf8');
+writeFileSync(
+  join(kiboDir, 'icons.js'),
+  `document.body.insertAdjacentHTML('afterbegin', ${JSON.stringify(sprite.replace('<svg ', '<svg class="wz-sprite" aria-hidden="true" '))});\n`
+);
 
 for (const entry of TEMPLATE_ENTRIES) {
   const src = join(rootDir, entry);

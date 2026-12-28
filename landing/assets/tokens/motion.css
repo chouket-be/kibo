@@ -1,0 +1,57 @@
+/* Shared Chouket interface motion. Load tokens.css from @chouket-be/identity first: durations, curves and distances
+   come from it, and every duration is zero for people who ask for less motion.
+   Each --cq-move variable is a complete value for `animation`, except -touch, -thumb and -line-ready, which are for `transition`.
+   Load brand-specific motion (desk/motion.css, atlas/motion.css) after this file when needed. */
+:root {
+  /* A page takes the place of another. */
+  --cq-move-page: cq-move-rise var(--cq-motion-slow) var(--cq-easing-standard);
+  /* A form unfolds under its button, or a short message arrives. */
+  --cq-move-open: cq-move-rise var(--cq-motion-standard) var(--cq-easing-enter);
+  /* Says that something loads, only once the wait is felt. The delay stays without motion. */
+  --cq-move-wait: cq-move-show var(--cq-motion-standard) var(--cq-easing-enter) 400ms both;
+  /* A number that is new or has changed. */
+  --cq-move-count: cq-move-pop var(--cq-motion-slow) var(--cq-easing-standard);
+  /* On a phone, a sheet comes from the bottom and follows the finger. Set --cq-move-from-y (and -from-x / -from-turn
+     for card gestures) to where the finger let go. Close the dialog once -leave has ended. */
+  --cq-move-sheet: cq-move-lift var(--cq-motion-slow) var(--cq-easing-standard);
+  --cq-move-sheet-leave: cq-move-drop var(--cq-motion-standard) var(--cq-easing-exit) both;
+  --cq-move-release: cq-move-return var(--cq-motion-standard) var(--cq-easing-standard);
+  /* The scrim behind a sheet or a drawer. */
+  --cq-move-scrim: cq-move-show var(--cq-motion-slow) var(--cq-easing-enter) both;
+  --cq-move-scrim-leave: cq-move-fade var(--cq-motion-standard) var(--cq-easing-exit) both;
+  /* On a computer, a panel comes from the start side and goes back there. */
+  --cq-move-panel: cq-move-side var(--cq-motion-slow) var(--cq-easing-standard);
+  --cq-move-panel-leave: cq-move-aside var(--cq-motion-standard) var(--cq-easing-exit) both;
+  /* A mark that says « at work », for as long as it lasts. Never alone: a word says it too. */
+  --cq-move-pulse: cq-move-beat var(--cq-motion-pulse) ease-in-out infinite;
+  /* A line of a list, sent to one side by a finger. Set --cq-move-from-x to where the finger let go, and --cq-move-to-x to
+     the side it was sent to: 100% or -100%. The first three play together, as one movement: the line leaves at the pace of the
+     finger, what it uncovered fades, and its place closes before the line is quite gone. Put back, its place opens while it
+     comes home. -line-close and -line-open are for a grid whose only row is 1fr, and which clips what it holds. Let go too
+     early, the line takes -release. */
+  --cq-move-line-leave: cq-move-send var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-move-line-fade: cq-move-fade var(--cq-motion-slow) var(--cq-easing-standard) calc(var(--cq-motion-fast) / 2) both;
+  --cq-move-line-close: cq-move-shut var(--cq-motion-slow) var(--cq-easing-standard) calc(var(--cq-motion-fast) / 2) both;
+  --cq-move-line-open: cq-move-unshut var(--cq-motion-slow) var(--cq-easing-standard) both;
+  --cq-move-line-back: cq-move-home var(--cq-motion-slow) var(--cq-easing-standard) both;
+  /* What the line uncovers takes its full color and size once letting go is enough. */
+  --cq-move-line-ready: scale var(--cq-motion-standard) cubic-bezier(0.3, 1.25, 0.4, 1), background-color var(--cq-motion-fast) var(--cq-easing-standard), color var(--cq-motion-fast) var(--cq-easing-standard);
+  /* The marker slides under the current tab and settles with a slight rebound. */
+  --cq-move-thumb: translate var(--cq-motion-slow) cubic-bezier(0.3, 1.25, 0.4, 1);
+  /* A control answers a pointer or a finger. */
+  --cq-move-touch: background-color var(--cq-motion-fast) var(--cq-easing-standard), border-color var(--cq-motion-fast) var(--cq-easing-standard), color var(--cq-motion-fast) var(--cq-easing-standard), scale var(--cq-motion-fast) var(--cq-easing-standard);
+}
+@keyframes cq-move-rise { from { opacity: 0; translate: 0 var(--cq-space-3); } }
+@keyframes cq-move-show { from { opacity: 0; visibility: hidden; } }
+@keyframes cq-move-pop { from { opacity: 0; scale: 0.6; } }
+@keyframes cq-move-lift { from { translate: 0 100%; } }
+@keyframes cq-move-drop { from { translate: 0 var(--cq-move-from-y, 0px); } to { translate: 0 100%; } }
+@keyframes cq-move-return { from { translate: var(--cq-move-from-x, 0px) var(--cq-move-from-y, 0px); rotate: var(--cq-move-from-turn, 0deg); } }
+@keyframes cq-move-side { from { translate: -100% 0; } }
+@keyframes cq-move-aside { to { translate: -100% 0; } }
+@keyframes cq-move-beat { 50% { opacity: 0.3; } }
+@keyframes cq-move-fade { to { opacity: 0; } }
+@keyframes cq-move-send { from { translate: var(--cq-move-from-x, 0px); } to { translate: var(--cq-move-to-x, 100%); } }
+@keyframes cq-move-home { from { translate: var(--cq-move-to-x, 100%); } }
+@keyframes cq-move-shut { to { grid-template-rows: 0fr; } }
+@keyframes cq-move-unshut { from { grid-template-rows: 0fr; } }

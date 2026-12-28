@@ -1,797 +1,171 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#175A63" />
     <title>Kibo — One calm desk for your whole semester</title>
-    <style>
-      /* ======================================================================
-         Kibo Landing Page — Chouket Identity Foundations
-         Pure Chouket Identity: Chouket Clair (light) & Chouket Nuit (dark).
-         100% standalone (zero external CDN requests).
-         ====================================================================== */
-      :root,
-      [data-theme="light"] {
-        color-scheme: light;
-        --canvas: #FCF5E7;
-        --surface: #FFFCF6;
-        --well: #F6EDDA;
-        --ink: #0E393E;
-        --muted: #496469;
-        --action: #9B4829;
-        --action-hover: #76331C;
-        --on-action: #FCF5E7;
-        --focus: #175A63;
-        --selected: #D9ECEB;
-        --on-selected: #143F43;
-        --line: rgba(153, 80, 44, 0.28);
-        --hair: rgba(153, 80, 44, 0.16);
-        --ok: #26644C;
-        --ok-soft: #DFECDF;
-        --mark-a: #175A63;
-        --mark-b: #B25841;
-        --c1: #175A63;
-        --c2: #9B4829;
-        --c3: #62468B;
-      }
-
-      [data-theme="dark"] {
-        color-scheme: dark;
-        --canvas: #063136;
-        --surface: #103F44;
-        --well: #082D31;
-        --ink: #FFF1D9;
-        --muted: #B4D1CD;
-        --action: #E8A07A;
-        --action-hover: #FBC5A8;
-        --on-action: #082E32;
-        --focus: #9CDBDA;
-        --selected: #205357;
-        --on-selected: #E6FAF8;
-        --line: rgba(200, 137, 96, 0.34);
-        --hair: rgba(200, 137, 96, 0.18);
-        --ok: #95DCBB;
-        --ok-soft: #17493F;
-        --mark-a: #68ABB2;
-        --mark-b: #B25841;
-        --c1: #68CDD1;
-        --c2: #E8A07A;
-        --c3: #C3ABF5;
-      }
-
-      * { box-sizing: border-box; }
-
-      body {
-        margin: 0;
-        background: var(--canvas);
-        color: var(--ink);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
-        line-height: 1.55;
-        transition: background-color 220ms ease, color 220ms ease;
-      }
-
-      a { color: inherit; }
-
-      .wrap {
-        max-width: 1040px;
-        margin: 0 auto;
-        padding: 28px 20px 72px;
-      }
-
-      /* Header */
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        margin-bottom: 52px;
-      }
-
-      .brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 12px;
-        text-decoration: none;
-      }
-
-      .brand-mark {
-        height: 28px;
-        width: auto;
-        display: block;
-      }
-
-      .mark-a { fill: var(--mark-a); transition: fill 220ms ease; }
-      .mark-b { fill: var(--mark-b); transition: fill 220ms ease; }
-
-      .brand-word {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.05;
-      }
-
-      .brand-word strong {
-        font-family: Georgia, Cambria, "Times New Roman", serif;
-        font-size: 1.35rem;
-        letter-spacing: -0.02em;
-      }
-
-      .brand-word span {
-        font-size: 0.72rem;
-        color: var(--muted);
-        font-weight: 600;
-      }
-
-      .header-right {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .theme-pills {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px;
-        border-radius: 999px;
-        background: var(--well);
-        border: 1px solid var(--hair);
-      }
-
-      .theme-btn {
-        appearance: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 10px;
-        border-radius: 999px;
-        border: 1px solid transparent;
-        background: transparent;
-        color: var(--muted);
-        font: inherit;
-        font-size: 0.78rem;
-        font-weight: 600;
-        cursor: pointer;
-      }
-
-      .theme-btn[aria-pressed="true"] {
-        background: var(--surface);
-        color: var(--ink);
-        border-color: var(--focus);
-      }
-
-      .swatch {
-        width: 11px;
-        height: 11px;
-        border-radius: 999px;
-        border: 1px solid rgba(128, 128, 128, 0.35);
-      }
-
-      /* Buttons */
-      .btn {
-        appearance: none;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 11px 19px;
-        border-radius: 10px;
-        border: 1px solid var(--line);
-        background: var(--surface);
-        color: var(--ink);
-        font: inherit;
-        font-size: 0.92rem;
-        font-weight: 600;
-        text-decoration: none;
-        cursor: pointer;
-        transition: background-color 140ms ease, transform 100ms ease;
-      }
-
-      .btn:hover { background: var(--selected); }
-      .btn:active { transform: scale(0.98); }
-
-      .btn.primary {
-        background: var(--action);
-        border-color: var(--action);
-        color: var(--on-action);
-      }
-
-      .btn.primary:hover {
-        background: var(--action-hover);
-        border-color: var(--action-hover);
-      }
-
-      .btn.small {
-        padding: 7px 14px;
-        font-size: 0.84rem;
-      }
-
-      /* Hero */
-      .hero {
-        display: grid;
-        grid-template-columns: 1.15fr 0.95fr;
-        gap: 32px;
-        align-items: center;
-        margin-bottom: 64px;
-      }
-
-      @media (max-width: 820px) {
-        .hero { grid-template-columns: 1fr; gap: 28px; }
-      }
-
-      .eyebrow {
-        margin: 0 0 10px;
-        font-size: 0.78rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--action);
-      }
-
-      h1 {
-        font-family: Georgia, Cambria, "Times New Roman", serif;
-        font-size: clamp(2.1rem, 4.6vw, 3.3rem);
-        line-height: 1.07;
-        letter-spacing: -0.025em;
-        margin: 0 0 16px;
-      }
-
-      .hero-lead {
-        font-size: 1.06rem;
-        color: var(--muted);
-        max-width: 48ch;
-        margin: 0 0 26px;
-      }
-
-      .cta-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-
-      /* Live desk preview card */
-      .preview {
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      .preview-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding-bottom: 12px;
-        border-bottom: 1px solid var(--hair);
-      }
-
-      .preview-brand {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-weight: 700;
-        font-size: 0.9rem;
-      }
-
-      .preview-brand svg { height: 18px; width: auto; }
-
-      .pill-ok {
-        font-size: 0.74rem;
-        font-weight: 700;
-        color: var(--ok);
-        background: var(--ok-soft);
-        padding: 3px 9px;
-        border-radius: 999px;
-      }
-
-      .preview-course {
-        background: var(--well);
-        border: 1px solid var(--hair);
-        border-radius: 14px;
-        padding: 14px;
-      }
-
-      .course-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        font-size: 0.88rem;
-        font-weight: 600;
-      }
-
-      .course-dot {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
-        display: inline-block;
-        margin-right: 7px;
-      }
-
-      .bar {
-        height: 7px;
-        border-radius: 999px;
-        background: var(--surface);
-        border: 1px solid var(--hair);
-        overflow: hidden;
-        margin-top: 8px;
-      }
-
-      .bar > span {
-        display: block;
-        height: 100%;
-        border-radius: 999px;
-      }
-
-      .preview-meta {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.78rem;
-        color: var(--muted);
-        margin-top: 6px;
-      }
-
-      .preview-footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.78rem;
-        color: var(--muted);
-        padding-top: 4px;
-      }
-
-      /* Sections */
-      .section-title {
-        font-family: Georgia, Cambria, "Times New Roman", serif;
-        font-size: clamp(1.35rem, 2.5vw, 1.75rem);
-        letter-spacing: -0.015em;
-        margin: 0 0 18px;
-      }
-
-      .grid-3 {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-        margin-bottom: 52px;
-      }
-
-      .grid-2 {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        margin-bottom: 24px;
-      }
-
-      @media (max-width: 780px) {
-        .grid-3, .grid-2 { grid-template-columns: 1fr; }
-      }
-
-      .card {
-        background: var(--surface);
-        border: 1px solid var(--hair);
-        border-radius: 16px;
-        padding: 20px;
-      }
-
-      .step-num {
-        display: inline-block;
-        font-size: 0.74rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--action);
-        margin-bottom: 6px;
-      }
-
-      .card h3 {
-        margin: 0 0 6px;
-        font-size: 1.04rem;
-      }
-
-      .card p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
-
-      .card code,
-      details code {
-        background: var(--well);
-        border: 1px solid var(--hair);
-        padding: 1px 5px;
-        border-radius: 5px;
-        font-size: 0.84em;
-        color: var(--ink);
-      }
-
-      details.note {
-        background: var(--well);
-        border: 1px solid var(--hair);
-        border-radius: 14px;
-        padding: 14px 18px;
-        margin-bottom: 48px;
-        font-size: 0.88rem;
-        color: var(--muted);
-      }
-
-      details.note > summary {
-        cursor: pointer;
-        font-weight: 600;
-        color: var(--ink);
-      }
-
-      details.note ul {
-        margin: 10px 0 0;
-        padding-left: 18px;
-      }
-
-      details.note li { margin-bottom: 4px; }
-
-      footer {
-        padding-top: 22px;
-        border-top: 1px solid var(--hair);
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 10px;
-        font-size: 0.85rem;
-        color: var(--muted);
-      }
-
-      footer a {
-        color: var(--action);
-        text-decoration: none;
-        font-weight: 600;
-      }
-    </style>
+    <link rel="icon" href="assets/kibo/k-pupitre.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/tokens/fonts.css" />
+    <link rel="stylesheet" href="assets/tokens/tokens.css" />
+    <link rel="stylesheet" href="assets/tokens/motion.css" />
+    <link rel="stylesheet" href="assets/styles/motion.css" />
+    <link rel="stylesheet" href="assets/styles/carnet.css" />
+    <link rel="stylesheet" href="assets/styles/pedagogy.css" />
+    <link rel="stylesheet" href="assets/styles/lesson.css" />
+    <link rel="stylesheet" href="assets/styles/kibo-app.css" />
+    <link rel="stylesheet" href="landing.css" />
+    <script src="theme.js"></script>
   </head>
   <body>
-    <main class="wrap">
-      <header>
-        <a class="brand" href="#">
-          <svg class="brand-mark" viewBox="0 0 108 112" role="img" aria-label="Kibo">
-            <path class="mark-a" d="M0 11Q0 0 11 0H23V33H67Q82 33 82 18V0H105V19C105 39 89 56 67 56H23L0 69Z" />
-            <path class="mark-b" d="M0 69L23 56H67C89 56 105 73 105 93V112H82V94Q82 79 67 79H23V112H11Q0 112 0 101Z" />
-          </svg>
-          <div class="brand-word">
-            <strong>Kibo</strong>
-            <span>by Chouket</span>
-          </div>
-        </a>
-
-        <div class="header-right">
-          <div class="theme-pills" role="group" aria-label="Preview theme" data-i18n-aria-label="themeGroupAria">
-            <button type="button" class="theme-btn" data-set-theme="light" aria-pressed="true" title="Chouket Clair">
-              <span class="swatch" style="background: linear-gradient(135deg, #FCF5E7 50%, #175A63 50%);"></span>
-              Clair
-            </button>
-            <button type="button" class="theme-btn" data-set-theme="dark" aria-pressed="false" title="Chouket Nuit">
-              <span class="swatch" style="background: linear-gradient(135deg, #063136 50%, #E8A07A 50%);"></span>
-              Nuit
-            </button>
-          </div>
-          <div class="theme-pills" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
-            <button type="button" class="theme-btn" data-set-lang="en" aria-pressed="true">EN</button>
-            <button type="button" class="theme-btn" data-set-lang="fr" aria-pressed="false">FR</button>
-          </div>
-          <a class="btn small" href="https://github.com/chouket-be/kibo">GitHub</a>
+    <header class="kl-wrap kl-header">
+      <a class="kl-brand" href="./">
+        <img class="kl-mark kl-mark-light" src="assets/kibo/k-pupitre.svg" alt="" width="108" height="112" />
+        <img class="kl-mark kl-mark-dark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
+        <span class="kibo-wordmark">Kibo</span>
+        <span class="kb-caption">by Chouket</span>
+      </a>
+      <div class="kb-row">
+        <a class="kb-btn kb-btn-quiet kl-wide" href="https://github.com/chouket-be/kibo">GitHub</a>
+        <div class="kibo-keys js-only" role="group" aria-label="Theme" data-i18n-aria-label="themeAria" hidden>
+          <button type="button" data-set-theme="auto" aria-pressed="true" data-i18n="themeAuto">Auto</button>
+          <button type="button" data-set-theme="light" aria-pressed="false" data-i18n="themeLight">Light</button>
+          <button type="button" data-set-theme="dark" aria-pressed="false" data-i18n="themeDark">Dark</button>
         </div>
-      </header>
+        <div class="kibo-keys js-only" role="group" aria-label="Language" data-i18n-aria-label="langAria" hidden>
+          <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-set-lang="fr" aria-pressed="false">FR</button>
+        </div>
+      </div>
+    </header>
 
-      <section class="hero">
-        <div>
-          <p class="eyebrow" data-i18n="eyebrow">Open-core · Apache-2.0 · Local-first</p>
+    <main>
+      <section class="kl-wrap kl-hero">
+        <div class="kl-pitch">
           <h1 data-i18n="heroTitle">One calm desk for your whole semester.</h1>
-          <p class="hero-lead" data-i18n="heroLead">
-            Adaptive schedules with multi-campus commutes, SM-2 flashcards, quizzes, exercises, and mock exams. Everything stays on your device — use it with your own agents or on its own.
-          </p>
-          <div class="cta-row">
-            <a class="btn primary" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="ctaDownload">Download Desktop App</a>
-            <a class="btn" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="ctaGuide">Local Guide</a>
+          <p class="kl-lead" data-i18n="heroLead">Your schedule, your courses and your revision in one place. Everything stays on your device.</p>
+          <div class="kb-row kl-actions">
+            <a class="kb-btn kl-download" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="download">Download the desktop app</a>
+            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="guide">Local guide</a>
           </div>
+          <p class="kb-caption" data-i18n="facts">Open-core · Apache-2.0 · Local-first</p>
         </div>
 
-        <aside class="preview" aria-label="Sample study desk preview" data-i18n-aria-label="previewAria">
-          <div class="preview-top">
-            <div class="preview-brand">
-              <svg viewBox="0 0 108 112" aria-hidden="true">
-                <path class="mark-a" d="M0 11Q0 0 11 0H23V33H67Q82 33 82 18V0H105V19C105 39 89 56 67 56H23L0 69Z" />
-                <path class="mark-b" d="M0 69L23 56H67C89 56 105 73 105 93V112H82V94Q82 79 67 79H23V112H11Q0 112 0 101Z" />
-              </svg>
-              <span data-i18n="previewTerm">Spring Term</span>
+        <figure class="kl-shot">
+          <img class="kl-ribbon" src="assets/kibo/kibo-bookmark.svg" alt="" width="24" height="36" />
+          <div class="kl-window">
+            <div class="kl-rail" data-cq-theme="dark" aria-hidden="true">
+              <div class="kl-rail-brand">
+                <img class="kl-mark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
+                <span class="kibo-wordmark">Kibo</span>
+              </div>
+              <div class="kibo-nav">
+                <span class="kibo-nav-item" aria-current="page"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-resume" /></svg><span data-i18n="navToday">Today</span></span>
+                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-planning" /></svg><span data-i18n="navSchedule">Schedule</span></span>
+                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-review" /></svg><span data-i18n="navReview">Needs review</span></span>
+                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-revisit" /></svg><span data-i18n="navErrors">Error notebook</span></span>
+                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-assistant" /></svg><span data-i18n="navImport">Import / Agents</span></span>
+              </div>
             </div>
-            <span class="pill-ok" data-i18n="previewStatus">On track · 12 cards due</span>
-          </div>
-
-          <div class="preview-course">
-            <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c1);"></span><span data-i18n="c1Name">Linear Algebra</span></span>
-              <span>72%</span>
-            </div>
-            <div class="bar"><span style="width: 72%; background: var(--c1);"></span></div>
-            <div class="preview-meta">
-              <span data-i18n="c1Left">Exam in 14 days</span>
-              <span data-i18n="c1Right">Campus North · 15 min commute</span>
-            </div>
-          </div>
-
-          <div class="preview-course">
-            <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c2);"></span><span data-i18n="c2Name">Operating Systems</span></span>
-              <span>54%</span>
-            </div>
-            <div class="bar"><span style="width: 54%; background: var(--c2);"></span></div>
-            <div class="preview-meta">
-              <span data-i18n="c2Left">Exam TBA</span>
-              <span data-i18n="c2Right">Chapter 4 notes ready</span>
-            </div>
-          </div>
-
-          <div class="preview-course">
-            <div class="course-row">
-              <span><span class="course-dot" style="background: var(--c3);"></span><span data-i18n="c3Name">Databases</span></span>
-              <span>88%</span>
-            </div>
-            <div class="bar"><span style="width: 88%; background: var(--c3);"></span></div>
-            <div class="preview-meta">
-              <span data-i18n="c3Left">Synthesis pack exported</span>
-              <span data-i18n="c3Right">0 open errors</span>
+            <div class="kl-screen">
+              <div class="kibo-home-primary">
+                <div class="kb-caption"><span class="kb-num">10:30–12:30</span> · SAMPLE101</div>
+                <div class="kb-title">Spaced Repetition &amp; Active Recall</div>
+                <div class="kb-row" aria-hidden="true">
+                  <span class="kb-btn" data-i18n="openChapter">Open chapter</span>
+                  <span class="kb-btn kb-btn-second" data-i18n="openSchedule">Open schedule</span>
+                </div>
+              </div>
+              <div class="kibo-sync-strip">
+                <span class="kb-row">
+                  <svg class="kb-icon" aria-hidden="true"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-flashcards" /></svg>
+                  <span data-i18n="reviewCards">Review cards · 6 due</span>
+                </span>
+              </div>
+              <div class="kb-heading" data-i18n="courses">Courses</div>
+              <ul class="kibo-course-list">
+                <li>
+                  <div class="kb-stack">
+                    <strong data-i18n="sampleCourse">Sample Course</strong>
+                    <div class="kb-segments" aria-hidden="true"><i></i><i></i><i></i></div>
+                  </div>
+                  <span class="kb-num kb-caption" data-i18n="daysLeft">17d left</span>
+                </li>
+              </ul>
             </div>
           </div>
-
-          <div class="preview-footer">
-            <span data-i18n="previewFootLeft">Switch Clair / Nuit above</span>
-            <span data-i18n="previewFootRight">Stored locally · Offline ready</span>
-          </div>
-        </aside>
+          <figcaption class="kb-caption" data-i18n="shotCaption">The home of the app, with its sample course.</figcaption>
+        </figure>
       </section>
 
-      <h2 class="section-title" data-i18n="whyTitle">Built for how students actually study</h2>
-      <section class="grid-3">
-        <article class="card">
-          <h3 data-i18n="f1Title">Blocus or full semester</h3>
-          <p data-i18n="f1Desc">The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.</p>
-        </article>
-        <article class="card">
-          <h3 data-i18n="f2Title">With agents, or without</h3>
-          <p data-i18n-html="f2Desc">Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.</p>
-        </article>
-        <article class="card">
-          <h3 data-i18n="f3Title">Chouket identity, zero clutter</h3>
-          <p data-i18n="f3Desc">Switch anytime between Chouket Clair and Chouket Nuit. Your progress never leaves your device.</p>
-        </article>
-      </section>
-
-      <h2 class="section-title" data-i18n="stepsTitle">From syllabus to exam day in 3 steps</h2>
-      <section class="grid-3">
-        <article class="card">
-          <span class="step-num" data-i18n="s1Num">Step 1</span>
-          <h3 data-i18n="s1Title">Guided 4-step setup</h3>
-          <p data-i18n="s1Desc">Pick your moment, folder, and theme. Start empty, let your agent build everything, or add courses in seconds.</p>
-        </article>
-        <article class="card">
-          <span class="step-num" data-i18n="s2Num">Step 2</span>
-          <h3 data-i18n="s2Title">Courses &amp; timetable</h3>
-          <p data-i18n-html="s2Desc">Drop your <code>.ics</code> calendar for automatic multi-campus commutes and capture lecture files safely from Moodle / LMS.</p>
-        </article>
-        <article class="card">
-          <span class="step-num" data-i18n="s3Num">Step 3</span>
-          <h3 data-i18n="s3Title">Review &amp; synthesize</h3>
-          <p data-i18n="s3Desc">Study with SM-2 flashcards, quizzes, exercises, and an error notebook. Export a single synthesis pack before each exam.</p>
-        </article>
-      </section>
-
-      <h2 class="section-title" data-i18n="installTitle">Install your way</h2>
-      <section class="grid-2">
-        <article class="card">
-          <h3 data-i18n="inst1Title">Desktop App (macOS, Windows, Linux)</h3>
-          <p style="margin-bottom: 14px;" data-i18n-html="inst1Desc">
-            Installers for Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>), and Linux (<code>.AppImage</code>) with SHA-256 checksums and zero-build workspace serving.
-          </p>
-          <a class="btn primary small" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="inst1Btn">Latest release →</a>
-        </article>
-        <article class="card">
-          <h3 data-i18n="inst2Title">Installable Web App (PWA)</h3>
-          <p style="margin-bottom: 14px;" data-i18n-html="inst2Desc">
-            Host the static build free on Cloudflare Pages or GitHub Pages. Click <strong>Install App</strong> in Chrome, Edge, or Safari for an offline window with zero OS warnings.
-          </p>
-          <a class="btn small" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="inst2Btn">Setup guide →</a>
-        </article>
-      </section>
-
-      <details class="note">
-        <summary data-i18n="noteSummary">First launch on unsigned desktop builds (macOS, Windows, Linux)</summary>
-        <ul data-i18n-html="noteList">
-          <li><strong>macOS (<code>arm64</code> / <code>x64</code>):</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li>
-          <li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
-          <li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>
+      <section class="kl-wrap kl-section">
+        <div class="kb-stack">
+          <h2 data-i18n="planTitle">A schedule that follows your results</h2>
+          <p class="kl-lead" data-i18n="planLead">Three weeks before the exams or at the start of the year: the guided setup adapts. Weak chapters come back sooner.</p>
+          <p data-i18n-html="planMore">Drop your <code>.ics</code> calendar to count the trips between campuses, and capture your course files from Moodle or another LMS.</p>
+        </div>
+        <ul class="kibo-plan-list" aria-label="Sample day" data-i18n-aria-label="dayAria">
+          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">10:00</span><span data-i18n="slotBreakfast">Breakfast &amp; plan review</span></li>
+          <li class="kibo-plan-slot"><span class="kibo-plan-time">10:30</span><strong>Spaced Repetition &amp; Active Recall</strong></li>
+          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">12:30</span><span data-i18n="slotLunch">Lunch break</span></li>
+          <li class="kibo-plan-slot"><span class="kibo-plan-time">13:30</span><strong>Following an IPv4 packet</strong></li>
+          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">15:15</span><span data-i18n="slotPause">Afternoon recharge</span></li>
+          <li class="kibo-plan-slot"><span class="kibo-plan-time">15:45</span><strong>Binary search</strong></li>
         </ul>
-      </details>
+      </section>
 
-      <footer>
-        <span data-i18n="footerMeta">Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
-        <span>
-          <a href="https://github.com/chouket-be/kibo">GitHub</a> ·
-          <a href="https://github.com/chouket-be/kibo/releases" data-i18n="footerReleases">Releases</a>
-        </span>
-      </footer>
+      <section class="kl-wrap kl-section kl-flip">
+        <div class="kb-stack">
+          <h2 data-i18n="studyTitle">Revise until it holds</h2>
+          <p class="kl-lead" data-i18n="studyLead">SM-2 flashcards, quizzes, exercises, mock exams and an error notebook.</p>
+          <p data-i18n="studyMore">Before each exam, export a single synthesis pack.</p>
+        </div>
+        <figure class="kibo-figure">
+          <img class="kibo-illustration" src="assets/kibo/binary-search.svg" alt="Binary search on a sorted array: the first half is ruled out, the middle of the rest is highlighted." data-i18n-alt="figureAlt" width="640" height="200" />
+          <figcaption class="kibo-figure-legend" data-i18n="figureLegend">Binary search, a chapter of the sample course.</figcaption>
+        </figure>
+      </section>
+
+      <section class="kl-wrap kl-section">
+        <h2 data-i18n="agentsTitle">With agents, or without</h2>
+        <div class="kb-stack">
+          <p class="kl-lead" data-i18n="agentsLead">Step-by-step guides for Claude Code, Codex, Antigravity, Cursor or a web chat.</p>
+          <p data-i18n-html="agentsMore">Or do everything yourself, starting with the <code>.ics</code> import. Your progress never leaves your device.</p>
+        </div>
+      </section>
+
+      <section class="kl-wrap kl-install">
+        <h2 data-i18n="installTitle">Install your way</h2>
+        <div class="kl-ways">
+          <div class="kb-stack">
+            <h3 data-i18n="desktopTitle">Desktop app</h3>
+            <p data-i18n-html="desktopText">macOS (<code>arm64</code>, <code>x64</code>), Windows (<code>.exe</code>) and Linux (<code>.AppImage</code>), with SHA-256 checksums.</p>
+            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="latest">Latest release</a>
+          </div>
+          <div class="kb-stack">
+            <h3 data-i18n="webTitle">Installable web app</h3>
+            <p data-i18n-html="webText">Host the static build free on Cloudflare Pages or GitHub Pages, then click <strong>Install app</strong> in Chrome, Edge or Safari. It works offline, with no system warning.</p>
+            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="setupGuide">Setup guide</a>
+          </div>
+        </div>
+        <details class="kibo-callout kibo-note">
+          <summary data-i18n="unsignedTitle">First launch of the unsigned desktop builds</summary>
+          <ul data-i18n-html="unsignedList">
+            <li><strong>macOS:</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li>
+            <li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
+            <li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>
+          </ul>
+        </details>
+      </section>
     </main>
 
-    <script>
-      const root = document.documentElement;
-      document.querySelectorAll('[data-set-theme]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const theme = btn.getAttribute('data-set-theme');
-          root.setAttribute('data-theme', theme);
-          document.querySelectorAll('[data-set-theme]').forEach((b) =>
-            b.setAttribute('aria-pressed', String(b === btn))
-          );
-        });
-      });
+    <footer class="kl-wrap kl-footer kb-caption">
+      <span data-i18n="footer">Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
+      <span class="kb-row">
+        <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo">GitHub</a>
+        <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/releases" data-i18n="releases">Releases</a>
+      </span>
+    </footer>
 
-      const LANG_KEY = 'kibo-lang';
-      const I18N = {
-        en: {
-          pageTitle: 'Kibo — One calm desk for your whole semester',
-          themeGroupAria: 'Preview theme',
-          langGroupAria: 'Language',
-          eyebrow: 'Open-core · Apache-2.0 · Local-first',
-          heroTitle: 'One calm desk for your whole semester.',
-          heroLead: 'Adaptive schedules with multi-campus commutes, SM-2 flashcards, quizzes, exercises, and mock exams. Everything stays on your device — use it with your own agents or on its own.',
-          ctaDownload: 'Download Desktop App',
-          ctaGuide: 'Local Guide',
-          previewAria: 'Sample study desk preview',
-          previewTerm: 'Spring Term',
-          previewStatus: 'On track · 12 cards due',
-          c1Name: 'Linear Algebra',
-          c1Left: 'Exam in 14 days',
-          c1Right: 'Campus North · 15 min commute',
-          c2Name: 'Operating Systems',
-          c2Left: 'Exam TBA',
-          c2Right: 'Chapter 4 notes ready',
-          c3Name: 'Databases',
-          c3Left: 'Synthesis pack exported',
-          c3Right: '0 open errors',
-          previewFootLeft: 'Switch Clair / Nuit above',
-          previewFootRight: 'Stored locally · Offline ready',
-          whyTitle: 'Built for how students actually study',
-          f1Title: 'Blocus or full semester',
-          f1Desc: 'The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.',
-          f2Title: 'With agents, or without',
-          f2Desc: 'Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.',
-          f3Title: 'Chouket identity, zero clutter',
-          f3Desc: 'Switch anytime between Chouket Clair and Chouket Nuit. Your progress never leaves your device.',
-          stepsTitle: 'From syllabus to exam day in 3 steps',
-          s1Num: 'Step 1',
-          s1Title: 'Guided 4-step setup',
-          s1Desc: 'Pick your moment, folder, and theme. Start empty, let your agent build everything, or add courses in seconds.',
-          s2Num: 'Step 2',
-          s2Title: 'Courses & timetable',
-          s2Desc: 'Drop your <code>.ics</code> calendar for automatic multi-campus commutes and capture lecture files safely from Moodle / LMS.',
-          s3Num: 'Step 3',
-          s3Title: 'Review & synthesize',
-          s3Desc: 'Study with SM-2 flashcards, quizzes, exercises, and an error notebook. Export a single synthesis pack before each exam.',
-          installTitle: 'Install your way',
-          inst1Title: 'Desktop App (macOS, Windows, Linux)',
-          inst1Desc: 'Installers for Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>), and Linux (<code>.AppImage</code>) with SHA-256 checksums and zero-build workspace serving.',
-          inst1Btn: 'Latest release →',
-          inst2Title: 'Installable Web App (PWA)',
-          inst2Desc: 'Host the static build free on Cloudflare Pages or GitHub Pages. Click <strong>Install App</strong> in Chrome, Edge, or Safari for an offline window with zero OS warnings.',
-          inst2Btn: 'Setup guide →',
-          noteSummary: 'First launch on unsigned desktop builds (macOS, Windows, Linux)',
-          noteList: '<li><strong>macOS (<code>arm64</code> / <code>x64</code>):</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li><li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li><li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>',
-          footerMeta: 'Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately',
-          footerReleases: 'Releases',
-        },
-        fr: {
-          pageTitle: 'Kibo — Un bureau serein pour tout votre semestre',
-          themeGroupAria: 'Aperçu du thème',
-          langGroupAria: 'Langue',
-          eyebrow: 'Open-core · Apache-2.0 · Local-first',
-          heroTitle: 'Un bureau serein pour tout votre semestre.',
-          heroLead: 'Plannings adaptatifs avec trajets multi-campus, flashcards SM-2, quiz, exercices et examens blancs. Tout reste sur votre appareil — avec vos propres agents ou en toute autonomie.',
-          ctaDownload: 'Télécharger l’app desktop',
-          ctaGuide: 'Guide local',
-          previewAria: 'Aperçu du bureau d’étude',
-          previewTerm: 'Quadrimestre de printemps',
-          previewStatus: 'En bonne voie · 12 cartes dues',
-          c1Name: 'Algèbre linéaire',
-          c1Left: 'Examen dans 14 jours',
-          c1Right: 'Campus Nord · 15 min de trajet',
-          c2Name: 'Systèmes d’exploitation',
-          c2Left: 'Examen à confirmer',
-          c2Right: 'Notes du chapitre 4 prêtes',
-          c3Name: 'Bases de données',
-          c3Left: 'Pack de synthèse exporté',
-          c3Right: '0 erreur ouverte',
-          previewFootLeft: 'Basculez Clair / Nuit ci-dessus',
-          previewFootRight: 'Stocké en local · Prêt hors ligne',
-          whyTitle: 'Pensé pour la façon dont vous étudiez vraiment',
-          f1Title: 'Blocus ou semestre complet',
-          f1Desc: 'La configuration guidée s’adapte automatiquement que vous commenciez trois semaines avant les examens ou dès la rentrée.',
-          f2Title: 'Avec agents, ou sans',
-          f2Desc: 'Suivez les guides pas à pas pour Claude Code, Codex, Antigravity, Cursor ou les chats web — ou utilisez Kibo à la main avec l’import <code>.ics</code>.',
-          f3Title: 'Identité Chouket, zéro distraction',
-          f3Desc: 'Basculez quand vous voulez entre Chouket Clair et Chouket Nuit. Votre progression ne quitte jamais votre appareil.',
-          stepsTitle: 'Du syllabus à l’examen en 3 étapes',
-          s1Num: 'Étape 1',
-          s1Title: 'Configuration guidée en 4 étapes',
-          s1Desc: 'Choisissez votre moment, votre dossier et votre thème. Démarrez vide, laissez votre agent tout construire ou ajoutez vos cours en quelques secondes.',
-          s2Num: 'Étape 2',
-          s2Title: 'Cours et emploi du temps',
-          s2Desc: 'Déposez votre calendrier <code>.ics</code> pour calculer automatiquement vos trajets multi-campus et récupérez vos supports depuis Moodle / LMS en toute sécurité.',
-          s3Num: 'Étape 3',
-          s3Title: 'Réviser et synthétiser',
-          s3Desc: 'Étudiez avec les flashcards SM-2, quiz, exercices et carnet d’erreurs. Exportez un seul pack de synthèse avant chaque examen.',
-          installTitle: 'Installez à votre façon',
-          inst1Title: 'App Desktop (macOS, Windows, Linux)',
-          inst1Desc: 'Installateurs pour Apple Silicon (<code>arm64</code>), Intel Mac (<code>x64</code>), Windows (<code>.exe</code>) et Linux (<code>.AppImage</code>) avec sommes de contrôle SHA-256 et espace servi sans compilation.',
-          inst1Btn: 'Dernière version →',
-          inst2Title: 'Application web installable (PWA)',
-          inst2Desc: 'Hébergez le build statique gratuitement sur Cloudflare Pages ou GitHub Pages. Cliquez sur <strong>Installer l’application</strong> dans Chrome, Edge ou Safari pour une fenêtre hors ligne sans avertissement OS.',
-          inst2Btn: 'Guide d’installation →',
-          noteSummary: 'Premier lancement sur les versions desktop non signées (macOS, Windows, Linux)',
-          noteList: '<li><strong>macOS (<code>arm64</code> / <code>x64</code>) :</strong> glissez <code>Kibo.app</code> dans Applications, puis lancez <code>xattr -cr "/Applications/Kibo.app"</code> (ou Réglages Système → Confidentialité et sécurité → Ouvrir quand même).</li><li><strong>Windows :</strong> si SmartScreen apparaît, cliquez sur <strong>Informations complémentaires → Exécuter quand même</strong>.</li><li><strong>Linux :</strong> lancez <code>chmod +x Kibo*.AppImage</code> avant de démarrer.</li>',
-          footerMeta: 'Kibo by Chouket · Open-core Apache-2.0 · Options Chouket Cloud gérées prévues séparément',
-          footerReleases: 'Versions',
-        },
-      };
-
-      function detectLang() {
-        try {
-          const qp = new URLSearchParams(window.location.search).get('lang');
-          if (qp === 'fr' || qp === 'en') return qp;
-        } catch {
-          // ignore URL parse errors
-        }
-        try {
-          const saved = localStorage.getItem(LANG_KEY);
-          if (saved === 'fr' || saved === 'en') return saved;
-        } catch {
-          // ignore storage errors
-        }
-        return navigator.language && navigator.language.startsWith('fr') ? 'fr' : 'en';
-      }
-
-      function applyLang(lang, persist) {
-        const active = lang === 'fr' ? 'fr' : 'en';
-        const dict = I18N[active];
-        root.setAttribute('lang', active);
-        document.title = dict.pageTitle;
-        if (persist) {
-          try {
-            localStorage.setItem(LANG_KEY, active);
-          } catch {
-            // ignore storage errors
-          }
-        }
-        document.querySelectorAll('[data-set-lang]').forEach((btn) =>
-          btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-lang') === active))
-        );
-        document.querySelectorAll('[data-i18n]').forEach((el) => {
-          const k = el.getAttribute('data-i18n');
-          if (k in dict) el.textContent = dict[k];
-        });
-        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
-          const k = el.getAttribute('data-i18n-html');
-          if (k in dict) el.innerHTML = dict[k];
-        });
-        document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
-          const k = el.getAttribute('data-i18n-aria-label');
-          if (k in dict) el.setAttribute('aria-label', dict[k]);
-        });
-      }
-
-      document.querySelectorAll('[data-set-lang]').forEach((btn) => {
-        btn.addEventListener('click', () => applyLang(btn.getAttribute('data-set-lang'), true));
-      });
-      applyLang(detectLang(), false);
-    </script>
+    <script src="landing.js"></script>
   </body>
 </html>
