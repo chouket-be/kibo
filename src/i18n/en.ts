@@ -482,6 +482,8 @@ export const en = {
     feelingHigh: 'Your energy level allows the usual study pace.',
     whatDidYouStudy: 'What did you study?',
     offPlan: 'Off schedule',
+    unrated: 'Not rated',
+    confirmScore: 'Confirm {pct}%',
     studied: 'Studied',
     notStudied: 'Not studied',
     understandingAria: 'Understanding for {title}',

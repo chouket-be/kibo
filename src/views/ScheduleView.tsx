@@ -533,7 +533,7 @@ function DayCheckinPanel({
     const m: Mastery | undefined = chapters.find((c) => c.key === key)?.mastery;
     return m && (m.quizAnswered || m.failedExercises) ? Math.round(m.level / 5) * 5 : 60;
   };
-  const scoreOf = (key: string) => scores[key] ?? day.feedback?.lessons[key]?.score ?? measured(key);
+  const scoreOf = (key: string) => scores[key] ?? day.feedback?.lessons[key]?.score;
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const isStudied = (l: { key: string; done: boolean }) => toggled[l.key] ?? (l.done || !!day.feedback?.lessons[l.key]);
   const [note, setNote] = useState<string>(day.feedback?.note ?? '');
@@ -547,13 +547,14 @@ function DayCheckinPanel({
     for (const l of uniqueLessons) {
       if (l.planned && isStudied(l) !== l.done) studied[l.key] = isStudied(l);
       if (!l.planned && !isStudied(l)) excluded.push(l.key);
-      if (!isStudied(l)) continue;
+      const score = scoreOf(l.key);
+      if (!isStudied(l) || score === undefined) continue;
       lessons[l.key] = {
         key: l.key,
         courseId: l.courseId,
         chapterId: l.chapterId,
         chapterTitle: l.title,
-        score: scoreOf(l.key),
+        score,
       };
     }
     onSave({
@@ -649,7 +650,8 @@ function DayCheckinPanel({
             <div className="ci-lessons">
               {uniqueLessons.map((l) => {
                 const course = getCourse(l.courseId);
-                const val = scoreOf(l.key);
+                const score = scoreOf(l.key);
+                const val = score ?? measured(l.key);
                 const studied = isStudied(l);
                 const cons = getConsequence(val);
                 return (
@@ -682,9 +684,18 @@ function DayCheckinPanel({
                       max="100"
                       step="5"
                       aria-label={fmt(t.schedule.understandingAria, { title: l.title })}
+                      aria-valuetext={score === undefined ? t.schedule.unrated : `${score}%`}
                       value={val}
                       onChange={(e) => setScores((prev) => ({ ...prev, [l.key]: Number(e.target.value) }))}
                     />
+                    {score === undefined ? (
+                      <div className="preset-row">
+                        <span className="muted">{t.schedule.unrated}</span>
+                        <button type="button" className="preset-btn" onClick={() => setScores((prev) => ({ ...prev, [l.key]: val }))}>
+                          {fmt(t.schedule.confirmScore, { pct: val })}
+                        </button>
+                      </div>
+                    ) : (
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className={`status-tag ${cons.cls}`} style={{ fontSize: '0.68rem', padding: '1px 6px' }}>
                         {cons.label}
@@ -693,6 +704,7 @@ function DayCheckinPanel({
                         {val}%
                       </span>
                     </div>
+                    )}
                     </>)}
                   </div>
                 );

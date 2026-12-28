@@ -484,6 +484,8 @@ export const fr: TranslationDict = {
     feelingHigh: 'Votre énergie permet de garder le rythme habituel.',
     whatDidYouStudy: 'Qu’avez-vous étudié\u00a0?',
     offPlan: 'Hors planning',
+    unrated: 'Non évalué',
+    confirmScore: 'Confirmer {pct}\u00a0%',
     studied: 'Étudié',
     notStudied: 'Non étudié',
     understandingAria: 'Compréhension pour {title}',
