@@ -1,5 +1,5 @@
 const CACHE_NAME = `kibo-${self.KIBO_FILES?.find(file => /^assets\/index-.*\.js$/.test(file)) ?? 'v1'}`;
-const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './kibo-mark.svg', './normal-distribution.svg', ...(self.KIBO_FILES ?? [])];
+const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', ...(self.KIBO_FILES ?? [])];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

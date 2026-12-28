@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { LABS, PROF_SIMS } from './src/data/labs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -11,18 +11,21 @@ export default defineConfig({
       name: 'kibo-offline',
       apply: 'build',
       generateBundle(_, bundle) {
-        const files = [
-          ...Object.keys(bundle).filter(file => file.startsWith('assets/')),
-          ...LABS.flatMap(({ id }) => [`labs/${id}.json`, `labs/${id}.ipynb`]),
-          ...Object.values(PROF_SIMS).flatMap(course =>
-            Object.values(course).flatMap(sims => sims.map(([id]) => `cnp3/${id}.html`))
-          ),
-        ];
+        const files = Object.keys(bundle).filter(file => file.startsWith('assets/'));
+        const { publicDir } = this.environment.config;
+        for (const entry of readdirSync(publicDir, { recursive: true, withFileTypes: true })) {
+          if (!entry.isFile()) continue;
+          const path = relative(publicDir, join(entry.parentPath, entry.name)).split(sep);
+          if (path.some(part => part.startsWith('.'))) continue;
+          if (['cnp3', 'labs', 'figures'].includes(path[0]) || /\.(avif|gif|jpe?g|png|svg|webp)$/i.test(entry.name)) {
+            files.push(path.map(encodeURIComponent).join('/'));
+          }
+        }
         const worker = readFileSync(new URL('./public/sw.js', import.meta.url), 'utf8');
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
-          source: `self.KIBO_FILES = ${JSON.stringify([...new Set(files)])};\n${worker}`,
+          source: `self.KIBO_FILES = ${JSON.stringify(files)};\n${worker}`,
         });
       },
     },

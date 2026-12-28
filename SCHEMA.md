@@ -109,6 +109,7 @@ When adding lectures/TDs/labs during the semester:
 - **Interactive simulators**: add React components under `src/simulators/<courseId>/` (reusing `src/simulators/kit.tsx`) and register them in `src/simulators/registry.tsx`.
 - **Inline SVG figures**: add `Figure[]` modules under `src/figures/<courseId>.ts` and register them in `src/figures/index.ts`.
 - **Notebook / HTML labs**: add metadata to `src/data/labs.ts` and static files under `public/labs/`.
+- **Offline assets**: put local illustrations in `public/figures/` and keep each notebook or sandboxed HTML activity's dependencies under `public/labs/` or `public/cnp3/`. The build precaches these directories and public images. Use relative URLs, never remote dependencies. Prefer self-contained HTML: sandboxed frames may not be controlled by the app's service worker. Verify each activity after disconnecting; downloading a notebook does not provide a local kernel.
 
 ## 7. Validation gate
 
