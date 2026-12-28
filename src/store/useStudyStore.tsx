@@ -136,7 +136,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       root.removeAttribute('data-cq-theme');
     } else {
       root.setAttribute('data-theme', state.theme);
-      root.setAttribute('data-cq-theme', state.theme === 'dark' || state.theme === 'nordic' ? 'dark' : 'light');
+      root.setAttribute('data-cq-theme', state.theme === 'dark' ? 'dark' : 'light');
     }
   }, [state.theme]);
 
@@ -157,7 +157,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const cycleTheme = useCallback(() => {
     setState((prev) => {
-      const order: ThemeMode[] = ['light', 'dark', 'sepia', 'nordic', 'system'];
+      const order: ThemeMode[] = ['light', 'dark', 'system'];
       const next = order[(order.indexOf(prev.theme) + 1) % order.length];
       return { ...prev, theme: next };
     });

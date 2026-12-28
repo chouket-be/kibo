@@ -55,7 +55,7 @@ export function ReadingMenu() {
           <Choice<ReadingSettings['width']> label={t.readingMenu.lineWidth} value={r.width} options={[['narrow', t.readingMenu.narrow], ['normal', t.readingMenu.normal], ['wide', t.readingMenu.wide]]} onPick={(width) => setReading({ width })} />
           <Choice<ReadingSettings['spacing']> label={t.readingMenu.spacing} value={r.spacing} options={[['compact', t.readingMenu.compact], ['normal', t.readingMenu.normal], ['airy', t.readingMenu.airy]]} onPick={(spacing) => setReading({ spacing })} />
           <Choice label={t.readingMenu.font} value={state.readingFont} options={[['sans', t.readingMenu.sans], ['serif', t.readingMenu.serif]]} onPick={(f) => f !== state.readingFont && toggleReadingFont()} />
-          <Choice<ThemeMode> label={t.readingMenu.background} value={state.theme} options={[['light', t.themes.light], ['dark', t.themes.dark], ['sepia', t.themes.sepia], ['nordic', t.themes.nordic], ['system', t.themes.system]]} onPick={setTheme} />
+          <Choice<ThemeMode> label={t.readingMenu.background} value={state.theme} options={[['light', t.themes.light], ['dark', t.themes.dark], ['system', t.themes.system]]} onPick={setTheme} />
           <Choice label={t.readingMenu.show} value={r.stepped ? 'one' : 'all'} options={[['one', t.readingMenu.oneSection], ['all', t.readingMenu.wholeChapter]]} onPick={(v) => setReading({ stepped: v === 'one' })} />
         </div>
       )}

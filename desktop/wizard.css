@@ -1,7 +1,6 @@
 /* ==========================================================================
    Kibo Setup Wizard — Chouket Identity Foundations
-   4 validated themes: Chouket Clair (light), Chouket Nuit (dark),
-   Papier Sépia (sepia), Encre Nordique (nordic).
+   Pure Chouket Identity: Chouket Clair (light) & Chouket Nuit (dark).
    ========================================================================== */
 
 :root,
@@ -49,52 +48,6 @@
   --bad-soft: #4A3A3F;
   --mark-a: #68ABB2;
   --mark-b: #B25841;
-}
-
-[data-theme="sepia"] {
-  color-scheme: light;
-  --canvas: #F6EFE2;
-  --surface: #FBF7EF;
-  --well: #ECE2D0;
-  --ink: #2F251E;
-  --muted: #6A5A4E;
-  --action: #9A4D33;
-  --action-hover: #7A3822;
-  --on-action: #FBF7EF;
-  --focus: #3E6B6E;
-  --selected: #E2EBE9;
-  --on-selected: #2F251E;
-  --line: rgba(111, 79, 54, 0.28);
-  --hair: rgba(111, 79, 54, 0.16);
-  --ok: #3B6B4C;
-  --ok-soft: #DFE8DC;
-  --bad: #9C3A3A;
-  --bad-soft: #F5E0DC;
-  --mark-a: #3E6B6E;
-  --mark-b: #9A4D33;
-}
-
-[data-theme="nordic"] {
-  color-scheme: dark;
-  --canvas: #141923;
-  --surface: #1C2331;
-  --well: #0F141C;
-  --ink: #EDF0F5;
-  --muted: #9BA6B8;
-  --action: #7FB3D5;
-  --action-hover: #A7D0EB;
-  --on-action: #0F141C;
-  --focus: #89C2E3;
-  --selected: #263449;
-  --on-selected: #EDF0F5;
-  --line: rgba(137, 194, 227, 0.28);
-  --hair: rgba(137, 194, 227, 0.15);
-  --ok: #88CFA8;
-  --ok-soft: #1B362A;
-  --bad: #EE9B9B;
-  --bad-soft: #3B2024;
-  --mark-a: #7FB3D5;
-  --mark-b: #D99573;
 }
 
 * { box-sizing: border-box; }

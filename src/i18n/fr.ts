@@ -52,10 +52,8 @@ export const fr: TranslationDict = {
     solid: 'Solide',
   },
   themes: {
-    light: 'Chouket',
+    light: 'Clair',
     dark: 'Nuit',
-    sepia: 'Sépia',
-    nordic: 'Nordic',
     system: 'Auto',
   },
   app: {

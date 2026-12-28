@@ -2,7 +2,7 @@ import { TERM_CONFIG } from '../term.config';
 import type { CourseId } from '../types/course';
 import type { DayFeedback, DayMode, DayPlan, Pins } from '../types/schedule';
 
-export type ThemeMode = 'light' | 'dark' | 'sepia' | 'nordic' | 'system';
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface ReadingSettings {
   size: number; // percent
@@ -123,7 +123,7 @@ const MAP_FIELDS = [
 ] as const;
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'sepia', 'nordic', 'system']);
+const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'system']);
 const VALID_WIDTHS = new Set<ReadingSettings['width']>(['narrow', 'normal', 'wide']);
 const VALID_SPACINGS = new Set<ReadingSettings['spacing']>(['compact', 'normal', 'airy']);
 
@@ -167,8 +167,14 @@ export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersiste
   if (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)) {
     out.updatedAt = raw.updatedAt;
   }
-  if (typeof raw.theme === 'string' && VALID_THEMES.has(raw.theme as ThemeMode)) {
-    out.theme = raw.theme as ThemeMode;
+  if (typeof raw.theme === 'string') {
+    if (VALID_THEMES.has(raw.theme as ThemeMode)) {
+      out.theme = raw.theme as ThemeMode;
+    } else if (raw.theme === 'sepia') {
+      out.theme = 'light';
+    } else if (raw.theme === 'nordic') {
+      out.theme = 'dark';
+    }
   }
   if (raw.readingFont === 'sans' || raw.readingFont === 'serif') {
     out.readingFont = raw.readingFont;

@@ -1,4 +1,4 @@
-import { Calendar, Clock, Layers, Play, ScrollText, Search } from 'lucide-react';
+import { BookOpen, Calendar, Clock, Layers, Play, ScrollText, Search } from 'lucide-react';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
@@ -44,6 +44,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const notStarted = todayStr < periodStart;
   // The session of now, or the next one to do
   const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
+  const transferBlockToday = todayPlan?.blocks.find((b) => b.kind === 'commute' || b.title.toLowerCase().includes('transfer') || b.title.toLowerCase().includes('trajet'));
   const nextCourse =
     courses.find((c) => {
       if (!c.exam.dateIso || c.exam.dateIso === 'TBA') return false;
@@ -239,12 +240,12 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         </div>
       </section>
 
-      {/* Today's Blocus Schedule strip */}
+      {/* Today's Desk .visit Card */}
       {todayPlan && (
-        <section className="panel hub-schedule-strip" aria-label={t.hub.todayScheduleAria}>
+        <section className="hub-today-visit" aria-label={t.hub.todayScheduleAria}>
           <div style={{ minWidth: 0 }}>
-            <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Calendar size={13} />
+            <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Calendar size={14} />
               <span>
                 {notStarted
                   ? fmt(t.hub.planStartsOn, { date: formatLongDate(todayPlan.date, t.locale) })
@@ -256,29 +257,30 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                 !notStarted && <span className="status-tag warn">{t.hub.checkinPending}</span>
               )}
             </div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 4 }}>
-              {focusBlock ? (
-                <>
-                  <span className="mono muted" style={{ fontSize: '0.84rem', marginRight: 8 }}>
-                    {focusBlock.start}–{focusBlock.end}
-                  </span>
+            {focusBlock ? (
+              <>
+                <div className="hub-visit-time">{focusBlock.start}</div>
+                <div className="hub-visit-title">
                   {focusBlock.courseId && (
-                    <span style={{ color: getCourse(focusBlock.courseId).colorVar, marginRight: 6 }}>
+                    <span style={{ color: getCourse(focusBlock.courseId).colorVar, marginRight: 8 }}>
                       {getCourse(focusBlock.courseId).code}
                     </span>
                   )}
                   {focusBlock.title}
-                </>
-              ) : (
-                t.hub.restDay
-              )}
-            </div>
-            <div className="muted" style={{ fontSize: '0.82rem' }}>
-              {focusBlock?.adaptiveReason ?? fmt(t.hub.studyBlocksCount, { n: studyBlocksToday.length })}
-            </div>
+                </div>
+                <div className="hub-visit-sub">
+                  {focusBlock.start}–{focusBlock.end} · {focusBlock.adaptiveReason ?? fmt(t.hub.studyBlocksCount, { n: studyBlocksToday.length })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="hub-visit-title">{t.hub.restDay}</div>
+                <div className="hub-visit-sub">{fmt(t.hub.studyBlocksCount, { n: studyBlocksToday.length })}</div>
+              </>
+            )}
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
-            <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-secondary">
+          <div className="hub-visit-actions">
+            <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-plain">
               {t.hub.openSchedule}
             </a>
             {!notStarted && (
@@ -287,16 +289,24 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
               </a>
             )}
           </div>
+          {transferBlockToday && (
+            <div className="hub-visit-transfer">
+              <span>{transferBlockToday.title}</span>
+              <span className="mono">{transferBlockToday.start}–{transferBlockToday.end}</span>
+            </div>
+          )}
         </section>
       )}
 
-      {/* Courses Overview */}
+      {/* Courses Overview — Desk .ledger */}
       <section>
         <h2 className="section-heading">{t.hub.courses}</h2>
         <div className="course-list">
           {courses.map((course) => {
             const st = getCourseStats(course);
             const outlook = studyPlan.courses.find((c) => c.courseId === course.id)!;
+            const tintTone =
+              outlook.projected >= 75 ? 'tone-ok' : outlook.projected < 50 ? 'tone-warn' : 'tone-sel';
             return (
               <a
                 key={course.id}
@@ -304,6 +314,9 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                 data-course={course.id}
                 className="course-row"
               >
+                <span className={`desk-tint ${tintTone}`} aria-hidden="true">
+                  <BookOpen size={20} strokeWidth={1.75} />
+                </span>
                 <div>
                   <div className="course-row-head">
                     <span className="course-code-pill">{course.code}</span>

@@ -8,8 +8,7 @@
     <style>
       /* ======================================================================
          Kibo Landing Page — Chouket Identity Foundations
-         4 validated themes: Chouket Clair (light), Chouket Nuit (dark),
-         Papier Sépia (sepia), Encre Nordique (nordic).
+         Pure Chouket Identity: Chouket Clair (light) & Chouket Nuit (dark).
          100% standalone (zero external CDN requests).
          ====================================================================== */
       :root,
@@ -59,54 +58,6 @@
         --c1: #68CDD1;
         --c2: #E8A07A;
         --c3: #C3ABF5;
-      }
-
-      [data-theme="sepia"] {
-        color-scheme: light;
-        --canvas: #F6EFE2;
-        --surface: #FBF7EF;
-        --well: #ECE2D0;
-        --ink: #2F251E;
-        --muted: #6A5A4E;
-        --action: #9A4D33;
-        --action-hover: #7A3822;
-        --on-action: #FBF7EF;
-        --focus: #3E6B6E;
-        --selected: #E2EBE9;
-        --on-selected: #2F251E;
-        --line: rgba(111, 79, 54, 0.28);
-        --hair: rgba(111, 79, 54, 0.16);
-        --ok: #3B6B4C;
-        --ok-soft: #DFE8DC;
-        --mark-a: #3E6B6E;
-        --mark-b: #9A4D33;
-        --c1: #3E6B6E;
-        --c2: #9A4D33;
-        --c3: #6A527A;
-      }
-
-      [data-theme="nordic"] {
-        color-scheme: dark;
-        --canvas: #141923;
-        --surface: #1C2331;
-        --well: #0F141C;
-        --ink: #EDF0F5;
-        --muted: #9BA6B8;
-        --action: #7FB3D5;
-        --action-hover: #A7D0EB;
-        --on-action: #0F141C;
-        --focus: #89C2E3;
-        --selected: #263449;
-        --on-selected: #EDF0F5;
-        --line: rgba(137, 194, 227, 0.28);
-        --hair: rgba(137, 194, 227, 0.15);
-        --ok: #88CFA8;
-        --ok-soft: #1B362A;
-        --mark-a: #7FB3D5;
-        --mark-b: #D99573;
-        --c1: #7FB3D5;
-        --c2: #D99573;
-        --c3: #B9A7E6;
       }
 
       * { box-sizing: border-box; }
@@ -524,14 +475,6 @@
               <span class="swatch" style="background: linear-gradient(135deg, #063136 50%, #E8A07A 50%);"></span>
               Nuit
             </button>
-            <button type="button" class="theme-btn" data-set-theme="sepia" aria-pressed="false" title="Papier Sépia">
-              <span class="swatch" style="background: linear-gradient(135deg, #F6EFE2 50%, #9A4D33 50%);"></span>
-              Sépia
-            </button>
-            <button type="button" class="theme-btn" data-set-theme="nordic" aria-pressed="false" title="Encre Nordique">
-              <span class="swatch" style="background: linear-gradient(135deg, #141923 50%, #7FB3D5 50%);"></span>
-              Nordic
-            </button>
           </div>
           <div class="theme-pills" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
             <button type="button" class="theme-btn" data-set-lang="en" aria-pressed="true">EN</button>
@@ -603,7 +546,7 @@
           </div>
 
           <div class="preview-footer">
-            <span data-i18n="previewFootLeft">Try the 4 themes above</span>
+            <span data-i18n="previewFootLeft">Switch Clair / Nuit above</span>
             <span data-i18n="previewFootRight">Stored locally · Offline ready</span>
           </div>
         </aside>
@@ -620,8 +563,8 @@
           <p data-i18n-html="f2Desc">Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.</p>
         </article>
         <article class="card">
-          <h3 data-i18n="f3Title">4 themes, zero clutter</h3>
-          <p data-i18n="f3Desc">Switch anytime between Chouket Clair, Chouket Nuit, Papier Sépia, and Encre Nordique. Your progress never leaves your device.</p>
+          <h3 data-i18n="f3Title">Chouket identity, zero clutter</h3>
+          <p data-i18n="f3Desc">Switch anytime between Chouket Clair and Chouket Nuit. Your progress never leaves your device.</p>
         </article>
       </section>
 
@@ -715,15 +658,15 @@
           c3Name: 'Databases',
           c3Left: 'Synthesis pack exported',
           c3Right: '0 open errors',
-          previewFootLeft: 'Try the 4 themes above',
+          previewFootLeft: 'Switch Clair / Nuit above',
           previewFootRight: 'Stored locally · Offline ready',
           whyTitle: 'Built for how students actually study',
           f1Title: 'Blocus or full semester',
           f1Desc: 'The guided setup adapts automatically whether you start three weeks before exams or at the beginning of the year.',
           f2Title: 'With agents, or without',
           f2Desc: 'Use step-by-step guides for Claude Code, Codex, Antigravity, Cursor, or web chats — or run Kibo completely manually with <code>.ics</code> import.',
-          f3Title: '4 themes, zero clutter',
-          f3Desc: 'Switch anytime between Chouket Clair, Chouket Nuit, Papier Sépia, and Encre Nordique. Your progress never leaves your device.',
+          f3Title: 'Chouket identity, zero clutter',
+          f3Desc: 'Switch anytime between Chouket Clair and Chouket Nuit. Your progress never leaves your device.',
           stepsTitle: 'From syllabus to exam day in 3 steps',
           s1Num: 'Step 1',
           s1Title: 'Guided 4-step setup',
@@ -767,15 +710,15 @@
           c3Name: 'Bases de données',
           c3Left: 'Pack de synthèse exporté',
           c3Right: '0 erreur ouverte',
-          previewFootLeft: 'Essayez les 4 thèmes ci-dessus',
+          previewFootLeft: 'Basculez Clair / Nuit ci-dessus',
           previewFootRight: 'Stocké en local · Prêt hors ligne',
           whyTitle: 'Pensé pour la façon dont vous étudiez vraiment',
           f1Title: 'Blocus ou semestre complet',
           f1Desc: 'La configuration guidée s’adapte automatiquement que vous commenciez trois semaines avant les examens ou dès la rentrée.',
           f2Title: 'Avec agents, ou sans',
           f2Desc: 'Suivez les guides pas à pas pour Claude Code, Codex, Antigravity, Cursor ou les chats web — ou utilisez Kibo à la main avec l’import <code>.ics</code>.',
-          f3Title: '4 thèmes, zéro distraction',
-          f3Desc: 'Basculez quand vous voulez entre Chouket Clair, Chouket Nuit, Papier Sépia et Encre Nordique. Votre progression ne quitte jamais votre appareil.',
+          f3Title: 'Identité Chouket, zéro distraction',
+          f3Desc: 'Basculez quand vous voulez entre Chouket Clair et Chouket Nuit. Votre progression ne quitte jamais votre appareil.',
           stepsTitle: 'Du syllabus à l’examen en 3 étapes',
           s1Num: 'Étape 1',
           s1Title: 'Configuration guidée en 4 étapes',

@@ -50,10 +50,8 @@ export const en = {
     solid: 'Solid',
   },
   themes: {
-    light: 'Chouket',
-    dark: 'Night',
-    sepia: 'Sepia',
-    nordic: 'Nordic',
+    light: 'Light',
+    dark: 'Dark',
     system: 'Auto',
   },
   app: {

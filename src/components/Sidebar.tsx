@@ -3,7 +3,6 @@ import {
   BookOpen,
   Calendar,
   Cloud,
-  Coffee,
   CloudOff,
   Download,
   Home,
@@ -13,7 +12,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Snowflake,
   Sun,
   Type,
   Upload,
@@ -94,21 +92,12 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
   };
   const themeLabel = t.themes[state.theme];
 
-  const ThemeIcon =
-    state.theme === 'dark'
-      ? Moon
-      : state.theme === 'light'
-        ? Sun
-        : state.theme === 'sepia'
-          ? Coffee
-          : state.theme === 'nordic'
-            ? Snowflake
-            : Monitor;
+  const ThemeIcon = state.theme === 'dark' ? Moon : state.theme === 'light' ? Sun : Monitor;
 
   return (
     <>
       {open && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
-      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label={t.sidebar.primaryNav}>
+      <aside className={`sidebar ${open ? 'open' : ''}`} data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
         <div className="sidebar-head">
           <a href="#/" className="brand" onClick={onCloseMobile}>
             <KiboMark height={22} label="" />
