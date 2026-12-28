@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import { buildPlan, StudyPlan } from '../utils/planner';
 import { useCourseCatalog } from './courseStore';
 import { useStudyStore } from './useStudyStore';
 
-/** The study plan, computed again when the results or catalog change and every five minutes. */
+/** The study plan, computed again when the results, catalog, or language change and every five minutes. */
 export function usePlan(): StudyPlan {
+  const { lang } = useI18n();
   const { courses, termConfig } = useCourseCatalog();
   const { state, syncStatus, freezeDay } = useStudyStore();
   const [now, setNow] = useState(() => Date.now());
@@ -20,9 +22,10 @@ export function usePlan(): StudyPlan {
         courses,
         { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins },
         Math.max(now, Date.now()),
-        termConfig
+        termConfig,
+        lang
       ),
-    [courses, termConfig, readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, now]
+    [courses, termConfig, readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, now, lang]
   );
 
   // Wait for the first synchronisation: the plan must use the newest results.

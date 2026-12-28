@@ -13,6 +13,7 @@ import {
   getStudySlotsForDate,
   lessonKey,
   makeFixedBlocks,
+  ScheduleLang,
   StudySlotTemplate,
 } from './scheduleEngine';
 
@@ -69,14 +70,69 @@ interface Sim {
 
 const FORGETTING = 1.2; // extra time for the reviews
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-const SUBTITLES: Record<StudyPurpose, string> = {
-  learn: 'Read the sections, then do the flashcards',
-  practice: 'Exercises first, then the questions of the quiz',
-  reinforce: 'Redo your errors, then read the weak sections again',
-  review: 'Flashcards and errors, without your notes',
-  'oral-prep': 'Explain the chapter aloud, then check with the simulators',
-  'exam-warmup': 'Short recap, nothing new',
+const SUBTITLES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
+  en: {
+    learn: 'Read the sections, then do the flashcards',
+    practice: 'Exercises first, then the questions of the quiz',
+    reinforce: 'Redo your errors, then read the weak sections again',
+    review: 'Flashcards and errors, without your notes',
+    'oral-prep': 'Explain the chapter aloud, then check with the simulators',
+    'exam-warmup': 'Short recap, nothing new',
+  },
+  fr: {
+    learn: 'Lisez les sections, puis faites les flashcards',
+    practice: 'Exercices d’abord, puis les questions du quiz',
+    reinforce: 'Refaites vos erreurs, puis relisez les sections faibles',
+    review: 'Flashcards et erreurs, sans vos notes',
+    'oral-prep': 'Expliquez le chapitre à voix haute, puis vérifiez avec les simulateurs',
+    'exam-warmup': 'Bref rappel, rien de nouveau',
+  },
 };
+
+const PLAN_TEXT = {
+  en: {
+    dateLocale: 'en-GB',
+    examTomorrow: 'exam tomorrow',
+    examInDays: (n: number) => `exam in ${n} days`,
+    spacedReview: (gone: number, exam: string) =>
+      `Spaced review, ${gone === 1 ? '1 day' : `${gone} days`} after the last session · ${exam}`,
+    missedOn: (d: string) => `missed on ${d}`,
+    quizAt: (pct: number) => `quiz at ${pct}%`,
+    failedEx: (n: number) => `${n} failed exercise${n > 1 ? 's' : ''}`,
+    ratedPct: (pct: number) => `you rated it ${pct}%`,
+    toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} to redo`,
+    notStarted: 'not started yet',
+    levelTarget: (lv: number, target: number) => `level ${lv}%, target ${target}%`,
+    multiExamNote: (n: number) => `${n} exams today: pace yourself and rest between them.`,
+    singleExamNote: 'Exam day: a short recap, then rest before the exam.',
+    userChose: 'You chose this session',
+    restNote: 'Rest day: the sessions move to the other days.',
+    noSessionNote: 'No session was recorded for this day.',
+    missedNote: (n: number) => `${n} missed session${n > 1 ? 's' : ''}: already planned again on the next days.`,
+    recoveryNote: 'Your last check-in was low: the evening is only light recall.',
+  },
+  fr: {
+    dateLocale: 'fr-FR',
+    examTomorrow: 'examen demain',
+    examInDays: (n: number) => `examen dans ${n} jours`,
+    spacedReview: (gone: number, exam: string) =>
+      `Révision espacée, ${gone === 1 ? '1 jour' : `${gone} jours`} après la dernière session · ${exam}`,
+    missedOn: (d: string) => `manqué le ${d}`,
+    quizAt: (pct: number) => `quiz à ${pct}\u00a0%`,
+    failedEx: (n: number) => `${n} exercice${n > 1 ? 's' : ''} échoué${n > 1 ? 's' : ''}`,
+    ratedPct: (pct: number) => `évalué à ${pct}\u00a0%`,
+    toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} à refaire`,
+    notStarted: 'pas encore commencé',
+    levelTarget: (lv: number, target: number) => `niveau ${lv}\u00a0%, objectif ${target}\u00a0%`,
+    multiExamNote: (n: number) => `${n} examens aujourd’hui\u00a0: gérez votre rythme et reposez-vous entre les épreuves.`,
+    singleExamNote: 'Jour d’examen\u00a0: un bref rappel, puis du repos avant l’épreuve.',
+    userChose: 'Vous avez choisi cette session',
+    restNote: 'Jour de repos\u00a0: les sessions sont reportées sur les autres jours.',
+    noSessionNote: 'Aucune session enregistrée pour cette journée.',
+    missedNote: (n: number) => `${n} session${n > 1 ? 's' : ''} manquée${n > 1 ? 's' : ''}\u00a0: déjà replanifiée${n > 1 ? 's' : ''} les jours suivants.`,
+    recoveryNote: 'Votre dernier bilan était bas\u00a0: la soirée se limite à un rappel léger.',
+  },
+} as const;
 
 const levelOn = (s: Sim, date: string) => (s.last ? s.peak * retention(daysBetween(s.last, date), s.studyDays) : s.level);
 
@@ -84,8 +140,11 @@ export function buildPlan(
   courses: CourseMeta[],
   state: PlannerState,
   nowMs: number,
-  config: Pick<TermConfig, 'period' | 'schedulePreset' | 'personalSchedule' | 'chapterWeights'> = TERM_CONFIG
+  config: Pick<TermConfig, 'period' | 'schedulePreset' | 'personalSchedule' | 'chapterWeights'> = TERM_CONFIG,
+  lang: ScheduleLang = 'en'
 ): StudyPlan {
+  const tx = PLAN_TEXT[lang];
+  const subtitles = SUBTITLES[lang];
   const period = config.period;
   const preset = config.schedulePreset ?? 'blocus';
   const personal = config.personalSchedule;
@@ -108,7 +167,7 @@ export function buildPlan(
   const slotsOf = (date: string, modes: Record<string, DayMode>): StudySlotTemplate[] => {
     const mode = modeOf(date, modes);
     if (examDates[date]?.length || mode === 'rest') return [];
-    if (personal) return computePersonalDay(date, mode, personal).slots;
+    if (personal) return computePersonalDay(date, mode, personal, lang).slots;
     return getStudySlotsForDate(date, mode, preset);
   };
 
@@ -236,19 +295,19 @@ export function buildPlan(
 
   const reasonOf = (s: Sim, date: string): string => {
     const left = daysBetween(date, examDateOf(s.courseId));
-    const exam = left === 1 ? 'exam tomorrow' : `exam in ${left} days`;
+    const exam = left === 1 ? tx.examTomorrow : tx.examInDays(left);
     if (s.planned > 0) {
       const gone = daysBetween(s.last!, date);
-      return `Spaced review, ${gone === 1 ? '1 day' : `${gone} days`} after the last session · ${exam}`;
+      return tx.spacedReview(gone, exam);
     }
     const m = s.real, why: string[] = [];
-    if (s.missed) why.push(`missed on ${formatShortDate(s.missed)}`);
-    if (m.difficult && m.quizAnswered >= 4 && m.quizAccuracy! < 60) why.push(`quiz at ${m.quizAccuracy}%`);
-    if (m.failedExercises) why.push(`${m.failedExercises} failed exercise${m.failedExercises > 1 ? 's' : ''}`);
-    if (m.rating !== undefined && m.rating < 50) why.push(`you rated it ${m.rating}%`);
-    if (!why.length && m.openErrors) why.push(`${m.openErrors} question${m.openErrors > 1 ? 's' : ''} to redo`);
-    if (!m.started) why.push('not started yet');
-    else if (why.length < 2) why.push(`level ${m.level}%, target ${TARGET}%`);
+    if (s.missed) why.push(tx.missedOn(formatShortDate(s.missed, tx.dateLocale)));
+    if (m.difficult && m.quizAnswered >= 4 && m.quizAccuracy! < 60) why.push(tx.quizAt(m.quizAccuracy!));
+    if (m.failedExercises) why.push(tx.failedEx(m.failedExercises));
+    if (m.rating !== undefined && m.rating < 50) why.push(tx.ratedPct(m.rating));
+    if (!why.length && m.openErrors) why.push(tx.toRedo(m.openErrors));
+    if (!m.started) why.push(tx.notStarted);
+    else if (why.length < 2) why.push(tx.levelTarget(m.level, TARGET));
     const text = [...why.slice(0, 2), exam].join(' · ');
     return text[0].toUpperCase() + text.slice(1);
   };
@@ -264,7 +323,7 @@ export function buildPlan(
     return {
       id: `${date}-s${s.slot + 1}`, start: slot.start, end: slot.end, durationMin: slot.durationMin, kind: 'study',
       courseId: sim.courseId, chapterId: sim.chapter.id, chapterNum: sim.chapter.num, title: sim.chapter.title,
-      subtitle: SUBTITLES[s.purpose], purpose: s.purpose, adaptiveReason: s.reason,
+      subtitle: subtitles[s.purpose], purpose: s.purpose, adaptiveReason: s.reason,
       slot: s.slot, done, missed: !done && isOver(date, slot), pinned: s.pinned,
     };
   };
@@ -287,8 +346,8 @@ export function buildPlan(
         ...base,
         isExamDay: true,
         examCourseId: firstExam.courseId,
-        blocks: buildExamDayBlocks(date, exams, warmUp),
-        adaptiveNote: exams.length > 1 ? `${exams.length} exams today: pace yourself and rest between them.` : 'Exam day: a short recap, then rest before the exam.',
+        blocks: buildExamDayBlocks(date, exams, warmUp, lang),
+        adaptiveNote: exams.length > 1 ? tx.multiExamNote(exams.length) : tx.singleExamNote,
       };
     }
 
@@ -310,7 +369,7 @@ export function buildPlan(
           const pin = pinned.find(([n]) => Number(n) === i)?.[1];
           const sim = pin ? sims.get(pin)! : pick(date, slot, used, recallOnly) ?? pick(date, slot, used, false);
           if (!sim) return;
-          s = { slot: i, key: sim.key, purpose: purposeOf(sim, date, slot, recallOnly), reason: pin ? 'You chose this session' : reasonOf(sim, date), ...(pin ? { pinned: true } : {}) };
+          s = { slot: i, key: sim.key, purpose: purposeOf(sim, date, slot, recallOnly), reason: pin ? tx.userChose : reasonOf(sim, date), ...(pin ? { pinned: true } : {}) };
           sessions.push(s);
           used.add(sim.key);
         }
@@ -330,17 +389,17 @@ export function buildPlan(
     });
     const missed = blocks.filter((b) => b?.missed).length;
     const adaptiveNote =
-      mode === 'rest' ? 'Rest day: the sessions move to the other days.'
-      : date < today && !sessions.length ? 'No session was recorded for this day.'
-      : date < today && missed ? `${missed} missed session${missed > 1 ? 's' : ''}: already planned again on the next days.`
-      : recoveryMode ? 'Your last check-in was low: the evening is only light recall.'
+      mode === 'rest' ? tx.restNote
+      : date < today && !sessions.length ? tx.noSessionNote
+      : date < today && missed ? tx.missedNote(missed)
+      : recoveryMode ? tx.recoveryNote
       : undefined;
     return {
       ...base,
       isExamDay: false,
       blocks: personal
-        ? assemblePersonalBlocks(date, computePersonalDay(date, mode, personal).fixedBlocks, blocks, personal.dayEnd)
-        : makeFixedBlocks(date, mode, blocks, preset),
+        ? assemblePersonalBlocks(date, computePersonalDay(date, mode, personal, lang).fixedBlocks, blocks, personal.dayEnd, lang)
+        : makeFixedBlocks(date, mode, blocks, preset, lang),
       adaptiveNote,
     };
   });

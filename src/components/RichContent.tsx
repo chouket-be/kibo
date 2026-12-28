@@ -3,6 +3,7 @@ import katex from 'katex';
 import { marked } from 'marked';
 import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
+import { type Lang, useI18n } from '../i18n';
 
 function escapeHtml(str: string): string {
   return str
@@ -60,17 +61,36 @@ marked.use({
   },
 });
 
-const CALLOUT_LABELS: Record<string, string> = {
-  def: 'Definition',
-  theorem: 'Theorem / Property',
-  algo: 'Algorithm',
-  example: 'Example',
-  intuition: 'Intuition',
-  warn: 'Careful',
-  exam: 'Exam alert',
-  code: 'Implementation',
-  note: 'Note',
-  tip: 'Tip',
+const CALLOUT_LABELS: Record<Lang, Record<string, string>> = {
+  en: {
+    def: 'Definition',
+    theorem: 'Theorem / Property',
+    algo: 'Algorithm',
+    example: 'Example',
+    intuition: 'Intuition',
+    warn: 'Careful',
+    exam: 'Exam alert',
+    code: 'Implementation',
+    note: 'Note',
+    tip: 'Tip',
+  },
+  fr: {
+    def: 'Définition',
+    theorem: 'Théorème / Propriété',
+    algo: 'Algorithme',
+    example: 'Exemple',
+    intuition: 'Intuition',
+    warn: 'Attention',
+    exam: 'Alerte examen',
+    code: 'Implémentation',
+    note: 'Note',
+    tip: 'Astuce',
+  },
+};
+
+const TRY_SIM_LABEL: Record<Lang, string> = {
+  en: 'Try it in the simulator →',
+  fr: 'Essayer dans le simulateur →',
 };
 
 function renderMathSafe(tex: string, displayMode: boolean): string {
@@ -136,7 +156,7 @@ export function renderInlineHtml(input: string): string {
  * Body with **markdown** and $math$.
  * :::
  */
-export function renderRichHtml(markdown: string): string {
+export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
   if (!markdown) return '';
 
   const fencedBlocks: string[] = [];
@@ -147,11 +167,12 @@ export function renderRichHtml(markdown: string): string {
   });
 
   const calloutRegex = /^:::(def|theorem|algo|example|intuition|warn|exam|code|note|tip)(?:[ \t]+([^\n]*))?\r?\n([\s\S]*?)\r?\n:::[ \t]*$/gm;
+  const calloutLabels = CALLOUT_LABELS[lang];
 
   const calloutBlocks: string[] = [];
   const withCallouts = withoutFences.replace(calloutRegex, (_match, type: string, customTitle: string | undefined, body: string) => {
     const restoredBody = body.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
-    const label = (customTitle && customTitle.trim()) || CALLOUT_LABELS[type] || type;
+    const label = (customTitle && customTitle.trim()) || calloutLabels[type] || type;
     const bodyHtml = renderMarkdownWithMath(restoredBody);
     const token = `\n\n\uE002CALLOUT${calloutBlocks.length}\uE003\n\n`;
     calloutBlocks.push(
@@ -180,19 +201,20 @@ export function RichInline({ text }: { text: string }) {
 }
 
 /** Section Markdown with its figures; `simHref` gives the page of the simulators of the chapter. */
-export function renderWithFigures(markdown: string, figures: Figure[], simHref?: string): string {
-  if (!figures.length) return renderRichHtml(markdown);
-  const html = renderRichHtml(placeFigures(markdown, figures).markdown);
+export function renderWithFigures(markdown: string, figures: Figure[], simHref?: string, lang: Lang = 'en'): string {
+  if (!figures.length) return renderRichHtml(markdown, lang);
+  const html = renderRichHtml(placeFigures(markdown, figures).markdown, lang);
   return html.replace(/(?:<p>\s*)?\uE010(\d+)\uE011(?:\s*<\/p>)?/g, (_m, i: string) => {
     const f = figures[Number(i)];
     if (!f) return '';
-    const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">Try it in the simulator →</a>` : '';
+    const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">${TRY_SIM_LABEL[lang]}</a>` : '';
     return `<figure class="fig"><div class="fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption>${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });
 }
 
 export function RichContent({ markdown, className, figures, simHref }: RichContentProps) {
-  const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref), [markdown, figures, simHref]);
+  const { lang } = useI18n();
+  const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang), [markdown, figures, simHref, lang]);
   return (
     <div
       className={className ? `rich-content ${className}` : 'rich-content'}

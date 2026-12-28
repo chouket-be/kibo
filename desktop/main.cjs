@@ -58,6 +58,80 @@ const SLUG_RE = /^[a-z0-9-]+$/;
 const DEFAULT_SERVER_PORT = 47321;
 const IS_SMOKE_TEST = process.argv.includes('--smoke-test');
 
+const DESKTOP_I18N = {
+  en: {
+    captureTitle: 'Kibo — Moodle / LMS Capture',
+    lmsLoginTitle: 'Sign in to your Course Platform (Ephemeral Session)',
+    menuRunWizard: 'Run Setup Wizard / New Term',
+    menuCapture: 'Capture Course Materials (Moodle / LMS)…',
+    menuOpenFolder: 'Open Workspace Folder',
+    menuReload: 'Reload',
+    menuDevTools: 'Toggle Developer Tools',
+    menuQuit: 'Quit',
+    menuEdit: 'Edit',
+    pickFolderTitle: 'Choose folder for your Kibo workspace',
+    overwriteTitle: 'Workspace Already Exists',
+    overwriteMsg: 'This folder already contains a Kibo workspace.',
+    overwriteDetail: 'Continuing will overwrite src/term.config.ts, src/data/index.ts, starter chapters, and workspace-bundle.json.',
+    cancel: 'Cancel',
+    overwriteBtn: 'Overwrite Workspace',
+    errMissingTemplate: 'Bundled template resources are missing. Rebuild the desktop app.',
+    errCancelledOverwrite: 'Cancelled: existing workspace was not modified.',
+    errOpenLoginFirst: 'Open the login window first.',
+    errLoginClosed: 'Login window is closed. Re-open it and sign in first.',
+    errRunWizardFirst: 'Run the Setup Wizard first to create your workspace folder.',
+    errNoFilesSelected: 'No files selected.',
+    errInvalidUrl: 'Invalid URL (expected http:// or https://).',
+    errBlockedUrl: 'Local or private network URLs are not allowed.',
+  },
+  fr: {
+    captureTitle: 'Kibo — Capture Moodle / LMS',
+    lmsLoginTitle: 'Connexion à votre plateforme de cours (session temporaire)',
+    menuRunWizard: 'Lancer la configuration / Nouvelle session',
+    menuCapture: 'Capturer les supports de cours (Moodle / LMS)…',
+    menuOpenFolder: 'Ouvrir le dossier d’étude',
+    menuReload: 'Recharger',
+    menuDevTools: 'Outils de développement',
+    menuQuit: 'Quitter',
+    menuEdit: 'Édition',
+    pickFolderTitle: 'Choisir le dossier de votre espace Kibo',
+    overwriteTitle: 'Espace déjà existant',
+    overwriteMsg: 'Ce dossier contient déjà un espace Kibo.',
+    overwriteDetail: 'Continuer écrasera src/term.config.ts, src/data/index.ts, les chapitres de départ et workspace-bundle.json.',
+    cancel: 'Annuler',
+    overwriteBtn: 'Écraser l’espace',
+    errMissingTemplate: 'Les ressources du modèle intégré sont absentes. Recompilez l’application desktop.',
+    errCancelledOverwrite: 'Annulé\u00a0: l’espace existant n’a pas été modifié.',
+    errOpenLoginFirst: 'Ouvrez d’abord la fenêtre de connexion.',
+    errLoginClosed: 'La fenêtre de connexion est fermée. Rouvrez-la et connectez-vous d’abord.',
+    errRunWizardFirst: 'Lancez d’abord l’assistant de configuration pour créer votre dossier d’étude.',
+    errNoFilesSelected: 'Aucun fichier sélectionné.',
+    errInvalidUrl: 'URL invalide (http:// ou https:// attendu).',
+    errBlockedUrl: 'Les adresses locales ou réseau privé ne sont pas autorisées.',
+  },
+};
+
+function getDesktopLang() {
+  try {
+    const saved = readSavedConfig();
+    if (saved && (saved.lang === 'fr' || saved.lang === 'en')) return saved.lang;
+  } catch {
+    // ignore config read failures
+  }
+  try {
+    const loc = app.getLocale && app.getLocale();
+    if (loc && loc.startsWith('fr')) return 'fr';
+  } catch {
+    // ignore locale lookup failures
+  }
+  return 'en';
+}
+
+function dt(key) {
+  const lang = getDesktopLang();
+  return DESKTOP_I18N[lang][key] || DESKTOP_I18N.en[key] || key;
+}
+
 let mainWindow = null;
 let mainWindowMode = null;
 let captureWindow = null;
@@ -889,7 +963,7 @@ function openCaptureWindow() {
     height: 760,
     minWidth: 640,
     minHeight: 500,
-    title: 'Kibo — Moodle / LMS Capture',
+    title: dt('captureTitle'),
     backgroundColor: '#131620',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -934,15 +1008,15 @@ function buildMenu() {
       label: 'Kibo',
       submenu: [
         {
-          label: 'Run Setup Wizard / New Term',
+          label: dt('menuRunWizard'),
           click: () => loadWizard(),
         },
         {
-          label: 'Capture Course Materials (Moodle / LMS)…',
+          label: dt('menuCapture'),
           click: () => openCaptureWindow(),
         },
         {
-          label: 'Open Workspace Folder',
+          label: dt('menuOpenFolder'),
           click: () => {
             const saved = readSavedConfig();
             if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
@@ -953,14 +1027,14 @@ function buildMenu() {
           },
         },
         { type: 'separator' },
-        { label: 'Reload', role: 'reload' },
-        { label: 'Toggle Developer Tools', role: 'toggleDevTools' },
+        { label: dt('menuReload'), role: 'reload' },
+        { label: dt('menuDevTools'), role: 'toggleDevTools' },
         { type: 'separator' },
-        { label: 'Quit', role: 'quit' },
+        { label: dt('menuQuit'), role: 'quit' },
       ],
     },
     {
-      label: 'Edit',
+      label: dt('menuEdit'),
       submenu: [
         { role: 'undo' },
         { role: 'redo' },
@@ -1087,7 +1161,7 @@ ipcMain.handle('atelier:get-status', (event) => {
 ipcMain.handle('atelier:pick-folder', async (event) => {
   assertSender(event, isWizardSender);
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Choose folder for your Study Atelier workspace',
+    title: dt('pickFolderTitle'),
     properties: ['openDirectory', 'createDirectory'],
   });
   if (result.canceled || !result.filePaths.length) return null;
@@ -1173,19 +1247,19 @@ ipcMain.handle('atelier:lms-get-courses', (event) => {
 ipcMain.handle('atelier:lms-open', async (event, url) => {
   assertSender(event, isCaptureSender);
   if (typeof url !== 'string') {
-    throw new Error('Invalid URL (expected http:// or https://).');
+    throw new Error(dt('errInvalidUrl'));
   }
   let parsed;
   try {
     parsed = new URL(url.trim());
   } catch {
-    throw new Error('Invalid URL (expected http:// or https://).');
+    throw new Error(dt('errInvalidUrl'));
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('Invalid URL (expected http:// or https://).');
+    throw new Error(dt('errInvalidUrl'));
   }
   if (isPrivateOrLocalHost(parsed.hostname)) {
-    throw new Error('Local or private network URLs are not allowed.');
+    throw new Error(dt('errBlockedUrl'));
   }
   const trimmedUrl = parsed.href;
   lmsInitialOrigin = parsed.origin;
@@ -1198,7 +1272,7 @@ ipcMain.handle('atelier:lms-open', async (event, url) => {
   lmsWindow = new BrowserWindow({
     width: 1080,
     height: 760,
-    title: 'Sign in to your Course Platform (Ephemeral Session)',
+    title: dt('lmsLoginTitle'),
     webPreferences: {
       session: ephemeralSession,
       contextIsolation: true,
@@ -1232,7 +1306,7 @@ ipcMain.handle('atelier:lms-open', async (event, url) => {
 ipcMain.handle('atelier:lms-scan', async (event) => {
   assertSender(event, isCaptureSender);
   if (!lmsWindow || lmsWindow.isDestroyed()) {
-    throw new Error('Open the login window first.');
+    throw new Error(dt('errOpenLoginFirst'));
   }
   const result = await lmsWindow.webContents.executeJavaScript(`(() => {
     const seen = new Set();
@@ -1257,15 +1331,15 @@ ipcMain.handle('atelier:lms-scan', async (event) => {
 ipcMain.handle('atelier:lms-download', async (event, payload) => {
   assertSender(event, isCaptureSender);
   if (!lmsWindow || lmsWindow.isDestroyed()) {
-    throw new Error('Login window is closed. Re-open it and sign in first.');
+    throw new Error(dt('errLoginClosed'));
   }
   const saved = readSavedConfig();
   if (!saved.workspacePath) {
-    throw new Error('Run the Setup Wizard first to create your workspace folder.');
+    throw new Error(dt('errRunWizardFirst'));
   }
   const courseId = slugifyCourseId(payload?.courseId || 'general');
   const items = Array.isArray(payload?.items) ? payload.items.slice(0, MAX_LMS_FILES) : [];
-  if (!items.length) throw new Error('No files selected.');
+  if (!items.length) throw new Error(dt('errNoFilesSelected'));
 
   const rawDir = path.join(saved.workspacePath, 'sources', courseId, 'raw');
   const preDir = path.join(saved.workspacePath, 'sources', courseId, 'preprocessed');
@@ -1382,7 +1456,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
   const cfg = validateAndNormalizeConfig(rawConfig);
   const templateDir = getResourcePath('template');
   if (!fs.existsSync(templateDir)) {
-    throw new Error('Bundled template resources are missing. Rebuild the desktop app.');
+    throw new Error(dt('errMissingTemplate'));
   }
 
   const existingMarker =
@@ -1391,15 +1465,15 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
   if (existingMarker && !rawConfig?.allowOverwrite) {
     const choice = await dialog.showMessageBox(mainWindow, {
       type: 'warning',
-      buttons: ['Cancel', 'Overwrite Workspace'],
+      buttons: [dt('cancel'), dt('overwriteBtn')],
       defaultId: 0,
       cancelId: 0,
-      title: 'Workspace Already Exists',
-      message: 'This folder already contains a Kibo workspace.',
-      detail: 'Continuing will overwrite src/term.config.ts, src/data/index.ts, starter chapters, and workspace-bundle.json.',
+      title: dt('overwriteTitle'),
+      message: dt('overwriteMsg'),
+      detail: dt('overwriteDetail'),
     });
     if (choice.response !== 1) {
-      throw new Error('Cancelled: existing workspace was not modified.');
+      throw new Error(dt('errCancelledOverwrite'));
     }
   }
 
@@ -1557,13 +1631,16 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
   }
 
   const saved = readSavedConfig();
+  const nextLang = rawConfig && (rawConfig.lang === 'fr' || rawConfig.lang === 'en') ? rawConfig.lang : saved.lang;
   writeSavedConfig({
     ...saved,
     workspacePath: cfg.workspaceDir,
     theme: cfg.theme,
     entryMode: cfg.entryMode,
+    ...(nextLang ? { lang: nextLang } : {}),
     updatedAt: Date.now(),
   });
+  buildMenu();
 
   return {
     ok: true,
