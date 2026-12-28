@@ -25,6 +25,7 @@ const TEMPLATE_ENTRIES = [
   'SCHEMA.md',
   'README.md',
   'LOCAL-GUIDE.md',
+  '.npmrc',
   '.gitignore',
 ];
 

@@ -13,10 +13,12 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Snowflake,
   Sun,
   Type,
   Upload,
 } from 'lucide-react';
+import { KiboMark } from './KiboMark';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
@@ -81,7 +83,16 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     e.target.value = '';
   };
 
-  const ThemeIcon = state.theme === 'dark' ? Moon : state.theme === 'light' ? Sun : state.theme === 'sepia' ? Coffee : Monitor;
+  const ThemeIcon =
+    state.theme === 'dark'
+      ? Moon
+      : state.theme === 'light'
+        ? Sun
+        : state.theme === 'sepia'
+          ? Coffee
+          : state.theme === 'nordic'
+            ? Snowflake
+            : Monitor;
 
   return (
     <>
@@ -89,7 +100,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary navigation">
         <div className="sidebar-head">
           <a href="#/" className="brand" onClick={onCloseMobile}>
-            <span className="brand-mark">{termConfig.appName.slice(0, 1).toUpperCase()}</span>
+            <KiboMark height={22} label="" />
             <span>{termConfig.appName}</span>
           </a>
           <span className="mono muted" style={{ fontSize: '0.7rem' }}>
@@ -146,7 +157,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Upload size={15} />
-            <span>Import / AI</span>
+            <span>Import / Agents</span>
           </a>
 
           <div className="sidebar-section-label" style={{ marginTop: 10 }}>

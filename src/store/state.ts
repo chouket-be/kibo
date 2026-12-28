@@ -2,7 +2,7 @@ import { TERM_CONFIG } from '../term.config';
 import type { CourseId } from '../types/course';
 import type { DayFeedback, DayMode, DayPlan, Pins } from '../types/schedule';
 
-export type ThemeMode = 'light' | 'sepia' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark' | 'sepia' | 'nordic' | 'system';
 
 export interface ReadingSettings {
   size: number; // percent
@@ -123,7 +123,7 @@ const MAP_FIELDS = [
 ] as const;
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const VALID_THEMES = new Set<ThemeMode>(['light', 'sepia', 'dark', 'system']);
+const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'sepia', 'nordic', 'system']);
 const VALID_WIDTHS = new Set<ReadingSettings['width']>(['narrow', 'normal', 'wide']);
 const VALID_SPACINGS = new Set<ReadingSettings['spacing']>(['compact', 'normal', 'airy']);
 
