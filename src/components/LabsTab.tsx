@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, ExternalLink } from 'lucide-react';
 import { Lab } from '../data/labs';
 import { useI18n } from '../i18n';
+import { Chip } from './Kibo';
 import { RichContent, RichInline } from './RichContent';
 
 interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string }[]; fold?: string; k?: 'setup' | 'data' | 'fold' | 'todo' | 'solution' | 'plot' }
@@ -25,19 +25,19 @@ export function useText(url: string | null): string | null | undefined {
 function NotebookCell({ cell }: { cell: Cell }) {
   const { t } = useI18n();
   if (cell.t === 'md') return <RichContent markdown={cell.s} />;
-  const code = <pre className="nb-code"><code>{cell.s}</code></pre>;
+  const code = <pre className="kibo-code"><code>{cell.s}</code></pre>;
   const outputs = cell.o?.map((o, i) => {
     if (o.img) {
       const isSafeImg = !/^[a-z]+:/i.test(o.img) && !o.img.includes('..') && !o.img.startsWith('/');
-      return isSafeImg ? <img key={i} className="nb-img" src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /> : null;
+      return isSafeImg ? <img key={i} className="kb-nb-img" src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /> : null;
     }
-    return <pre key={i} className="nb-out">{o.text}</pre>;
+    return <pre key={i} className="kibo-code kb-nb-out">{o.text}</pre>;
   });
-  if (cell.k === 'plot') return <div className="nb-cell">{outputs}<details className="nb-plot"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
-  if (cell.fold) return <details className={`nb-fold ${cell.k ?? ''}`}><summary>{cell.fold}</summary>{code}{outputs}</details>;
+  if (cell.k === 'plot') return <div className="kb-stack">{outputs}<details className="kb-disclosure"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
+  if (cell.fold) return <details className="kb-disclosure"><summary>{cell.fold}</summary>{code}{outputs}</details>;
   return (
-    <div className="nb-cell">
-      {cell.k === 'todo' && <p className="nb-todo">{t.labs.toComplete}</p>}
+    <div className="kb-stack">
+      {cell.k === 'todo' && <div><Chip tone="warn" icon="todo">{t.labs.toComplete}</Chip></div>}
       {code}
       {outputs}
     </div>
@@ -81,35 +81,37 @@ function LabView({ lab }: { lab: Lab }) {
   };
 
   return (
-    <div>
+    <div className="kb-stack">
       <div className="lab-head">
-        <h2 className="serif">{lab.title}</h2>
-        <p>{lab.goal}</p>
-        <div className="sim-row">
-          {hasSafeId && (
-            <button type="button" className="btn btn-sm" disabled={download === 'pending'} onClick={downloadNotebook}>
-              <Download size={14} /> {t.labs.downloadNotebook}
-            </button>
-          )}
-          {download === 'failed' && <span role="alert">{t.labs.downloadError}</span>}
-          {hasColab && (
-            <a
-              className="btn btn-secondary btn-sm"
-              href={`https://colab.research.google.com/drive/${lab.colab}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLink size={14} /> {t.labs.profOriginal}
-            </a>
-          )}
-        </div>
-        <div className="keypoints-box">
-          <strong>{t.labs.whatToRemember}</strong>
-          <ul>{lab.takeaways.map((k) => <li key={k}><RichInline text={k} /></li>)}</ul>
+        <div>
+          <h2 className="kb-heading">{lab.title}</h2>
+          <p>{lab.goal}</p>
         </div>
       </div>
-      {raw === undefined && <p className="muted">{t.labs.loading}</p>}
-      {(raw === null || (raw !== undefined && !cells)) && <div className="empty-state">{t.labs.loadError}</div>}
+      <div className="kb-row">
+        {hasSafeId && (
+          <button type="button" className="kb-btn" disabled={download === 'pending'} onClick={downloadNotebook}>
+            {t.labs.downloadNotebook}
+          </button>
+        )}
+        {download === 'failed' && <span className="kibo-error" role="alert">{t.labs.downloadError}</span>}
+        {hasColab && (
+          <a
+            className="kb-link kb-touch"
+            href={`https://colab.research.google.com/drive/${lab.colab}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t.labs.profOriginal}
+          </a>
+        )}
+      </div>
+      <div className="kibo-takeaway">
+        <strong>{t.labs.whatToRemember}</strong>
+        <ul>{lab.takeaways.map((k) => <li key={k}><RichInline text={k} /></li>)}</ul>
+      </div>
+      {raw === undefined && <p className="kb-lead">{t.labs.loading}</p>}
+      {(raw === null || (raw !== undefined && !cells)) && <div className="kibo-error">{t.labs.loadError}</div>}
       {cells?.map((c, i) => <NotebookCell key={i} cell={c} />)}
     </div>
   );
@@ -125,7 +127,7 @@ export function LabsTab({ labs }: { labs: Lab[] }) {
     <div className="lab">
       {safeLabs.length > 1 && (
         <div className="sim-row" role="group" aria-label={t.labs.groupAria}>
-          {safeLabs.map((l) => <button key={l.id} type="button" className={`preset-btn ${l.id === lab.id ? 'active' : ''}`} onClick={() => setId(l.id)}>{l.title}</button>)}
+          {safeLabs.map((l) => <button key={l.id} type="button" aria-pressed={l.id === lab.id} onClick={() => setId(l.id)}>{l.title}</button>)}
         </div>
       )}
       <LabView key={lab.id} lab={lab} />

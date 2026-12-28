@@ -1,14 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink } from 'lucide-react';
+import tokensCss from '@chouket-be/tokens/tokens.css?inline';
+import activitiesCss from '../styles/kibo/activities.css?inline';
 import type { ProfSim } from '../data/labs';
 import { useI18n } from '../i18n';
+import { useStudyStore } from '../store/useStudyStore';
 import { useText } from './LabsTab';
 
 const SAFE_ID_RE = /^[\w-]+$/;
 
+/**
+ * A sandboxed page cannot load the stylesheets of the app: they travel inside it, with the theme of the app.
+ * They come first, so that the rules of the page win.
+ */
+function themed(html: string, theme: string) {
+  return html
+    .replace('<html', () => (theme === 'system' ? '<html' : `<html data-cq-theme="${theme}"`))
+    .replace('<head>', () => `<head><style>${tokensCss}${activitiesCss}</style>`);
+}
+
 /** HTML simulators served from public/cnp3 and shown in a sandboxed iframe. */
 export function ProfSims({ sims }: { sims: ProfSim[] }) {
   const { t } = useI18n();
+  const { state } = useStudyStore();
   const safeSims = sims.filter(([k]) => SAFE_ID_RE.test(k));
   const [id, setId] = useState(safeSims[0]?.[0] ?? '');
   const [height, setHeight] = useState(900);
@@ -37,16 +50,16 @@ export function ProfSims({ sims }: { sims: ProfSim[] }) {
     <div className="sim-panel">
       <div className="sim-head">
         <div>
-          <h3 className="serif">{active?.[1]}</h3>
+          <h3>{active?.[1]}</h3>
         </div>
-        <a className="btn btn-secondary btn-sm" href={`cnp3/${activeId}.html`} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={14} /> {t.profSims.fullPage}
+        <a className="kb-link kb-touch" href={`cnp3/${activeId}.html`} target="_blank" rel="noopener noreferrer">
+          {t.profSims.fullPage}
         </a>
       </div>
       {safeSims.length > 1 && (
         <div className="sim-row" role="group" aria-label={t.profSims.groupAria}>
           {safeSims.map(([k, title]) => (
-            <button key={k} type="button" className={`preset-btn ${k === activeId ? 'active' : ''}`} onClick={() => setId(k)}>
+            <button key={k} type="button" aria-pressed={k === activeId} onClick={() => setId(k)}>
               {title}
             </button>
           ))}
@@ -55,11 +68,11 @@ export function ProfSims({ sims }: { sims: ProfSim[] }) {
       <iframe
         key={activeId}
         ref={frame}
-        className="prof-frame"
+        className="kb-frame"
         sandbox="allow-scripts"
         title={active?.[1]}
         src={html === null ? `cnp3/${activeId}.html` : undefined}
-        srcDoc={html === null ? undefined : (html ?? '')}
+        srcDoc={html === null ? undefined : themed(html ?? '', state.theme)}
         style={{ height }}
       />
     </div>

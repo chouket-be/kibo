@@ -1,18 +1,25 @@
 import { ReactNode, useEffect, useId, useState } from 'react';
-import { Pause, Play, RotateCcw, SkipBack, StepForward } from 'lucide-react';
+import { ActivityGlyph, StatusIcon, type StatusName } from '../components/Kibo';
 import { RichInline } from '../components/RichContent';
 
 export type MetricTone = 'ok' | 'bad' | 'warn';
+
+/** State of the package and icon of each tone. */
+const TONES: Record<MetricTone, [state: string, icon: StatusName]> = {
+  ok: ['valid', 'mastered'],
+  bad: ['invalid', 'error'],
+  warn: ['warning', 'revisit'],
+};
 
 export function Sim({ title, intro, onReset, children }: { title: string; intro: string; onReset?: () => void; children: ReactNode }) {
   return (
     <div className="sim-panel">
       <div className="sim-head">
         <div>
-          <h3 className="serif">{title}</h3>
-          <p className="muted"><RichInline text={intro} /></p>
+          <h3>{title}</h3>
+          <p><RichInline text={intro} /></p>
         </div>
-        {onReset && <button type="button" className="btn btn-secondary btn-sm" onClick={onReset}><RotateCcw size={14} /> Reset</button>}
+        {onReset && <div className="sim-row"><button type="button" onClick={onReset}><ActivityGlyph name="reset" /> Reset</button></div>}
       </div>
       {children}
     </div>
@@ -22,8 +29,8 @@ export function Sim({ title, intro, onReset, children }: { title: string; intro:
 export function Pick<T extends string | number | boolean>({ label, items, value, onChange }: { label?: string; items: [T, string][]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="sim-row" role="group" aria-label={label}>
-      {label && <span className="lbl">{label}</span>}
-      {items.map(([v, l]) => <button key={String(v)} type="button" aria-pressed={v === value} className={`preset-btn ${v === value ? 'active' : ''}`} onClick={() => onChange(v)}>{l}</button>)}
+      {label && <span className="kb-caption">{label}</span>}
+      {items.map(([v, l]) => <button key={String(v)} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{l}</button>)}
     </div>
   );
 }
@@ -34,7 +41,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, fmt }: { la
   const id = useId();
   return (
     <div className="sim-control">
-      <label htmlFor={id}><span>{label}</span><span className="mono">{fmt ? fmt(value) : value}</span></label>
+      <label htmlFor={id}><span>{label}</span><span className="sim-value">{fmt ? fmt(value) : value}</span></label>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   );
@@ -44,16 +51,21 @@ export function Metrics({ items }: { items: [string, ReactNode, MetricTone?][] }
   return (
     <div className="sim-metrics">
       {items.map(([l, v, tone]) => (
-        <div key={l} className="metric-cell" style={tone && { borderColor: `var(--${tone}-border)`, background: `var(--${tone}-soft)` }}>
-          <div className="m-label">{l}</div>
-          <div className="m-val" style={tone && { color: `var(--${tone})` }}>{v}</div>
+        <div key={l} className="metric-cell" data-state={tone && TONES[tone][0]}>
+          <div>{l}</div>
+          <strong className="kb-row">{tone && <StatusIcon name={TONES[tone][1]} />}{v}</strong>
         </div>
       ))}
     </div>
   );
 }
 
-export const Note = ({ tone, children }: { tone?: MetricTone; children: ReactNode }) => <div className={`sim-note ${tone ?? ''}`} role="status">{children}</div>;
+export const Note = ({ tone, children }: { tone?: MetricTone; children: ReactNode }) => (
+  <div className="sim-note" data-state={tone && TONES[tone][0]} role="status">
+    {tone && <StatusIcon name={TONES[tone][1]} />}
+    <div>{children}</div>
+  </div>
+);
 
 /** Drawing made with figures/draw.ts. */
 export function Svg({ w = 600, h, children, label }: { w?: number; h: number; children: string; label: string }) {
@@ -78,12 +90,12 @@ export function useStepper(length: number, key: string, ms = 500) {
     return () => clearTimeout(id);
   }, [auto, end, i, key, ms]);
   const bar = (
-    <div className="sim-row">
-      <button type="button" className="btn btn-sm" disabled={end} onClick={() => set(i + 1)}><StepForward size={14} /> Next step</button>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={end} onClick={() => setAuto(!auto)}>{auto ? <Pause size={14} /> : <Play size={14} />} {auto ? 'Pause' : 'Play'}</button>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={i === 0} onClick={() => set(i - 1)}><SkipBack size={14} /> Back</button>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={end} onClick={() => set(length - 1)}>End</button>
-      <span className="muted mono" style={{ fontSize: '0.8rem' }}>{i} / {length - 1}</span>
+    <div className="sim-transport">
+      <button type="button" data-role="primary" disabled={end} onClick={() => set(i + 1)}><ActivityGlyph name="step-next" /> Next step</button>
+      <button type="button" disabled={end} onClick={() => setAuto(!auto)}><ActivityGlyph name={auto ? 'pause' : 'play'} /> {auto ? 'Pause' : 'Play'}</button>
+      <button type="button" disabled={i === 0} onClick={() => set(i - 1)}><ActivityGlyph name="step-back" /> Back</button>
+      <button type="button" disabled={end} onClick={() => set(length - 1)}>End</button>
+      <span className="kb-num kb-caption">{i} / {length - 1}</span>
     </div>
   );
   return { i, set, bar, end };
@@ -96,9 +108,15 @@ export function Predict({ q, options, answer, why }: { q: string; options: strin
     <div className="predict">
       <p>Predict first: <RichInline text={q} /></p>
       <div className="sim-row">
-        {options.map((o, i) => (
-          <button key={o} type="button" className="preset-btn" style={pick === null ? undefined : i === answer ? { borderColor: 'var(--ok)', background: 'var(--ok-soft)' } : i === pick ? { borderColor: 'var(--bad)', background: 'var(--bad-soft)' } : undefined} onClick={() => setPick(i)}><RichInline text={o} /></button>
-        ))}
+        {options.map((o, i) => {
+          const verdict = pick === null ? undefined : i === answer ? 'right' : i === pick ? 'miss' : undefined;
+          return (
+            <button key={o} type="button" className="kb-answer" data-state={verdict} aria-pressed={i === pick} onClick={() => setPick(i)}>
+              {verdict && <StatusIcon name={verdict === 'right' ? 'corrected' : 'error'} />}
+              <RichInline text={o} />
+            </button>
+          );
+        })}
       </div>
       {pick !== null && <div role="status"><strong>{pick === answer ? 'Correct. ' : 'Not quite. '}</strong><RichInline text={why} /></div>}
     </div>

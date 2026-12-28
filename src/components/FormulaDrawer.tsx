@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { X } from 'lucide-react';
 import { fmt, useI18n } from '../i18n';
 import { CourseMeta } from '../types/course';
 import { RichContent } from './RichContent';
@@ -25,21 +24,21 @@ export function FormulaDrawer({ open, course, onClose }: FormulaDrawerProps) {
 
   return (
     <>
-      <div className="drawer-backdrop" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={fmt(t.formulaDrawer.dialogAria, { code: course.code })}>
-        <div className="drawer-head">
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{fmt(t.formulaDrawer.title, { code: course.code })}</div>
-            <div className="muted mono" style={{ fontSize: '0.72rem' }}>
-              {t.formulaDrawer.hint}
+      <div className="kb-scrim" onClick={onClose} />
+      <aside className="kb-drawer" role="dialog" aria-modal="true" aria-label={fmt(t.formulaDrawer.dialogAria, { code: course.code })}>
+        <div className="kb-stack">
+          <div className="kb-row kb-split kb-nowrap">
+            <div className="kb-stack kb-tight">
+              <strong>{fmt(t.formulaDrawer.title, { code: course.code })}</strong>
+              <span className="kb-caption">{t.formulaDrawer.hint}</span>
             </div>
+            <button type="button" className="kb-btn kb-btn-second" onClick={onClose} aria-label={t.formulaDrawer.closeAria}>
+              {t.common.close}
+            </button>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t.formulaDrawer.closeAria}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="drawer-body">
-          <RichContent markdown={course.formulaSheetMarkdown} />
+          <div className="kibo-sheet">
+            <RichContent markdown={course.formulaSheetMarkdown} />
+          </div>
         </div>
       </aside>
     </>

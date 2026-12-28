@@ -8,30 +8,9 @@
    - 12px controls, 18px cards, 28px mobile drawer, 44px touch targets
    ========================================================================== */
 
-.chapter-header { position: relative; padding-right: 36px; }
-.chapter-header .kibo-bookmark { position: absolute; right: 0; top: -36px; width: 24px; height: 60px; }
-.study-section-head h2 { font: 400 1.8rem/1.2 var(--cq-font-display); }
-.study-section .keypoints-box {
-  border: none;
-  border-left: 3px solid var(--cq-brand-copper);
-  border-radius: 0;
-  background: transparent;
-}
-.study-section .keypoints-box summary { font-size: 1rem; }
-.study-section .keypoints-box ul { padding-bottom: 6px; }
 .chapter-tab { padding-inline: 10px; min-height: 44px; }
 .chapter-tab.active { border-radius: var(--cq-radius-soft) var(--cq-radius-soft) 0 0; background: var(--cq-well); }
-.chapter-pager { flex-wrap: wrap; }
-.chapter-pager .btn { white-space: normal; }
-.sim-row input[type="number"] { color: var(--cq-text); background: var(--cq-canvas); border: 1px solid var(--border-strong); border-radius: var(--cq-radius-soft); padding: 10px; max-width: 100%; }
-.sim-panel .preset-btn, .quiz-opt { min-height: 44px; }
-.sim-head { flex-wrap: wrap; }
-.sim-head > div { flex: 1 1 200px; }
-.sim-controls-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
-@media (max-width: 780px) {
-  .chapter-header .kibo-bookmark { top: -20px; height: 46px; }
-  .sim-panel { padding: 16px; }
-}
+.quiz-opt { min-height: 44px; }
 /* ---------- Base typography & focus ---------- */
 html, body {
   background: var(--cq-canvas);
@@ -376,7 +355,6 @@ html, body {
 .panel,
 .timeline-node,
 .mq-tile,
-.reading-menu,
 .command-palette,
 .formula-drawer {
   border: 0;
@@ -389,7 +367,6 @@ html, body {
   padding: 22px 24px;
 }
 
-.reading-menu,
 .command-palette {
   box-shadow: var(--cq-shadow-overlay);
 }
@@ -682,7 +659,6 @@ html, body {
 
 .flashcard,
 .quiz-question,
-.exercise-card,
 .chapter-card {
   border: 0;
   border-radius: var(--cq-radius-card);

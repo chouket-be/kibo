@@ -1,5 +1,4 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Highlighter, MessageSquarePlus, Trash2 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { Highlight, useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
@@ -118,7 +117,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   useEffect(() => {
     if (!popup) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.hl-popup')) setPopup(null);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.kb-hl-popup')) setPopup(null);
     };
     document.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -129,7 +128,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   }, [popup]);
 
   const onClick = (e: React.MouseEvent) => {
-    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .hl-popup')) return;
+    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .kb-hl-popup')) return;
     for (const [key, h] of own) {
       const r = rangeOf(root.current!, h);
       const box = r && [...r.range.getClientRects()].find((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom);
@@ -153,13 +152,11 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
     <div ref={root} onClick={onClick}>
       {children}
       {popup?.kind === 'new' && (
-        <div className="hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => add(false)}>
-            <Highlighter size={14} />
+        <div className="kb-hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
+          <button type="button" className="kb-btn kb-btn-quiet" onClick={() => add(false)}>
             {t.highlights.highlight}
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => add(true)}>
-            <MessageSquarePlus size={14} />
+          <button type="button" className="kb-btn kb-btn-quiet" onClick={() => add(true)}>
             {t.highlights.addNote}
           </button>
         </div>
@@ -188,14 +185,13 @@ function NoteEditor({ x, y, note, onSave, onDelete }: { x: number; y: number; no
   const { t } = useI18n();
   const [text, setText] = useState(note);
   return (
-    <div className="hl-popup hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
-      <textarea className="quiz-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <button type="button" className="btn btn-sm" onClick={() => onSave(text.trim())}>
+    <div className="kb-hl-popup kb-hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
+      <textarea className="kb-input kb-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="kb-row kb-split">
+        <button type="button" className="kb-btn" onClick={() => onSave(text.trim())}>
           {t.common.save}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}>
-          <Trash2 size={13} />
+        <button type="button" className="kb-btn kb-btn-quiet" onClick={onDelete}>
           {t.highlights.removeHighlight}
         </button>
       </div>

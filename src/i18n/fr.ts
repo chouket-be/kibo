@@ -433,6 +433,8 @@ export const fr: TranslationDict = {
     noGlossaryMatch: 'Aucune entrée du glossaire ne correspond à «\u00a0{query}\u00a0».',
     glossaryTerm: 'Terme',
     glossaryDef: 'Définition',
+    answerRight: 'Bonne réponse',
+    answerWrong: 'Votre réponse, fausse',
   },
   notes: {
     myNotesLabel: 'Mes notes sur ce chapitre',
