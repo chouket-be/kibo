@@ -242,6 +242,7 @@ export const fr: TranslationDict = {
     quizExStats: '{qc}/{qt} quiz · {ed}/{et} ex.',
   },
   course: {
+    examDetails: 'Détails de l’examen',
     examDate: 'Date de l’examen',
     slotRoom: 'Horaire et salle',
     formatConditions: 'Format et conditions',

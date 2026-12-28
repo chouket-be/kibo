@@ -55,38 +55,27 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         <h1 className="page-title">{course.title}</h1>
 
-        <div className="course-facts">
-          <div>
-            <div className="fact-label">{t.course.examDate}</div>
-            <div className="fact-value">{course.exam.dateLabel}</div>
+        <p className="course-meta-line">
+          {course.exam.dateLabel} · {course.exam.timeLabel} · {course.exam.room}
+        </p>
+
+        <details className="desk-details">
+          <summary>
+            <span>{t.course.examDetails}</span>
+            <ChevronDown size={15} className="muted" />
+          </summary>
+          <div className="desk-details-body">
+            <span>{course.professor}</span>
+            <span>{course.exam.format} ({course.exam.durationLabel}) · {course.exam.conditions}</span>
+            <span>{course.exam.weightSummary}</span>
           </div>
-          <div>
-            <div className="fact-label">{t.course.slotRoom}</div>
-            <div className="fact-value">
-              {course.exam.timeLabel} · {course.exam.room}
-            </div>
-          </div>
-          <div>
-            <div className="fact-label">{t.course.formatConditions}</div>
-            <div className="fact-value">
-              {course.exam.format} ({course.exam.durationLabel}) · {course.exam.conditions}
-            </div>
-          </div>
-          <div>
-            <div className="fact-label">{t.course.weighting}</div>
-            <div className="fact-value">{course.exam.weightSummary}</div>
-          </div>
-        </div>
+        </details>
 
         {/* Segmented readiness bar */}
-        <div style={{ marginTop: 14 }}>
+        <div style={{ marginTop: 18 }}>
           <div className="course-metric-line" style={{ marginBottom: 6 }}>
-            <span>
-              {t.course.coveragePrefix} <strong>{stats.authoredCount}</strong> {fmt(t.course.coverageMiddle, { total: stats.plannedCount })}
-            </span>
-            <span className="mono">
-              {fmt(t.course.masteryMeta, { pct: stats.pct, due: stats.cardsDue })}
-            </span>
+            <span className="mono">{stats.pct}%</span>
+            <span className="muted mono">{stats.authoredCount}/{stats.plannedCount}</span>
           </div>
           <div className="segmented-bar" aria-label={t.course.segmentsAria}>
             {course.plannedChapters.map((pc) => {
@@ -96,7 +85,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
                 <span
                   key={pc.id}
                   title={`${String(pc.num).padStart(2, '0')}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
-                  className={`seg ${chPct >= 85 ? 'mastered' : ch ? 'authored' : ''}`}
+                  className={`seg ${chPct >= 85 ? 'lv-solid' : ch ? 'lv-fragile' : ''}`}
                 />
               );
             })}
@@ -113,37 +102,37 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
           </a>
           <a
             href={routeToHash({ name: 'course-flashcards', courseId: course.id })}
-            className="btn btn-secondary"
+            className="btn btn-plain"
           >
             <Layers size={15} />
             {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
           </a>
-          <a
-            href={routeToHash({ name: 'course-glossary', courseId: course.id })}
-            className="btn btn-secondary"
-          >
-            <BookOpen size={15} />
-            {t.course.courseGlossary}
-          </a>
-          {course.formulaSheetMarkdown && (
-            <button type="button" className="btn btn-secondary" onClick={onOpenFormula}>
-              <ScrollText size={15} />
-              {t.common.formulaSheetKey}
-            </button>
-          )}
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-plain"
             onClick={() => downloadSynthesisPack(course, state)}
             title={t.course.synthesisPackTitle}
           >
             <Download size={15} />
             {t.course.synthesisPack}
           </button>
+          <a
+            href={routeToHash({ name: 'course-glossary', courseId: course.id })}
+            className="btn btn-plain"
+          >
+            <BookOpen size={15} />
+            {t.course.courseGlossary}
+          </a>
+          {course.formulaSheetMarkdown && (
+            <button type="button" className="btn btn-plain" onClick={onOpenFormula}>
+              <ScrollText size={15} />
+              {t.common.formulaSheetKey}
+            </button>
+          )}
         </div>
       </header>
 
-      <details className="advice-disclosure" open>
+      <details className="advice-disclosure">
         <summary>
           <span>{t.course.professorGuidance}</span>
           <ChevronDown size={16} className="muted" />

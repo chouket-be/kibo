@@ -240,6 +240,7 @@ export const en = {
     quizExStats: '{qc}/{qt} quiz · {ed}/{et} ex',
   },
   course: {
+    examDetails: 'Exam details',
     examDate: 'Exam date',
     slotRoom: 'Slot & room',
     formatConditions: 'Format & conditions',

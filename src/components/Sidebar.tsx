@@ -22,7 +22,6 @@ import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
 import { collectErrors } from '../views/ErrorsView';
-import { formatCountdown } from '../utils/examTime';
 import { Route, routeToHash } from '../utils/router';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { daysBetween } from '../utils/mastery';
@@ -54,6 +53,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
   const dueTotal = getDueCardKeys(allChapters).length;
   const errors = collectErrors(state, Date.now(), undefined, allChapters);
+  const errorsCount = errors.questions.length + errors.exercises.length;
   const activeCourse = activeCourseId ? courses.find((c) => c.id === activeCourseId) : null;
   const todayStr = getTodayDateStr();
   const periodStart = termConfig.period.start;
@@ -83,13 +83,6 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     e.target.value = '';
   };
 
-  const countdownLabels = {
-    tba: t.common.tba,
-    daysLeft: t.common.daysLeft,
-    tomorrow: t.common.tomorrow,
-    today: t.common.today,
-    done: t.common.done,
-  };
   const themeLabel = t.themes[state.theme];
 
   const ThemeIcon = state.theme === 'dark' ? Moon : state.theme === 'light' ? Sun : Monitor;
@@ -131,7 +124,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           >
             <Layers size={15} />
             <span>{t.sidebar.dailyReview}</span>
-            <span className="nav-meta">{fmt(t.sidebar.dueCount, { n: dueTotal })}</span>
+            {dueTotal > 0 && <span className="nav-pill">{dueTotal}</span>}
           </a>
           <a
             href="#/errors"
@@ -140,7 +133,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           >
             <RotateCcw size={15} />
             <span>{t.sidebar.errorNotebook}</span>
-            <span className="nav-meta">{fmt(t.sidebar.toRedoCount, { n: errors.questions.length + errors.exercises.length })}</span>
+            {errorsCount > 0 && <span className="nav-pill">{errorsCount}</span>}
           </a>
           <a
             href="#/schedule"
@@ -149,9 +142,9 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
           >
             <Calendar size={15} />
             <span>{termConfig.period.label}</span>
-            <span className="nav-meta">
-              {blocusDayNum ? fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 }) : t.sidebar.plan}
-            </span>
+            {blocusDayNum && (
+              <span className="nav-meta">{fmt(t.sidebar.dayOf, { day: blocusDayNum, total: daysBetween(periodStart, periodEnd) + 1 })}</span>
+            )}
           </a>
           <a
             href="#/import"
@@ -176,8 +169,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                 onClick={onCloseMobile}
               >
                 <span className="course-dot" style={{ background: course.colorVar }} />
-                <span>{course.code}</span>
-                <span className="nav-meta">{formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}</span>
+                <span>{course.shortTitle || course.code}</span>
               </a>
             );
           })}

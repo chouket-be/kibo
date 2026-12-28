@@ -106,9 +106,6 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
         </div>
         <h1 className="page-title">{chapter.title}</h1>
         <p className="page-lead">{chapter.summary}</p>
-        <div className="muted mono" style={{ fontSize: '0.74rem', marginTop: 10 }}>
-          {t.common.sources}: {chapter.sources.join(' · ')}
-        </div>
       </header>
 
       <nav className="chapter-tabs" aria-label={t.chapter.chapterSectionsAria}>
