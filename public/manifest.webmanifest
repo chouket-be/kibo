@@ -1,0 +1,24 @@
+{
+  "name": "Study Atelier",
+  "short_name": "Atelier",
+  "description": "Free, offline-capable multi-course exam study desk with adaptive scheduling, SM-2 flashcards, quizzes, and AI JSON import.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#131620",
+  "theme_color": "#131620",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

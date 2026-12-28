@@ -7,6 +7,14 @@ import { App } from './App';
 import { CourseProvider } from './store/courseStore';
 import { StudyProvider } from './store/useStudyStore';
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Ignore registration failures (e.g. restricted browsing contexts).
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <CourseProvider>
