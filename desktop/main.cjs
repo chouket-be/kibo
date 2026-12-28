@@ -695,22 +695,23 @@ function buildDataIndexTs(courses) {
     .join('\n');
   const list = courses.map((c) => toIdentifier(c.id)).join(', ');
   return `import { Chapter, CourseId, CourseMeta } from '../types/course';
-${imports}
-
+${imports ? imports + '\n' : ''}
 /** Ordered chronologically by exam date. */
 export const COURSES: CourseMeta[] = [${list}];
 
-export function getCourse(id: CourseId): CourseMeta {
+export function getCourse(id: CourseId): CourseMeta | undefined {
   return COURSES.find((c) => c.id === id) ?? COURSES[0];
 }
 
 export function getChapter(courseId: CourseId, chapterId: string): Chapter | undefined {
-  return getCourse(courseId).chapters.find((ch) => ch.id === chapterId);
+  return getCourse(courseId)?.chapters.find((ch) => ch.id === chapterId);
 }
 
 export const ALL_CHAPTERS: Chapter[] = COURSES.flatMap((c) => c.chapters);
 `;
 }
+
+const VALID_WIZARD_THEMES = new Set(['light', 'dark', 'sepia', 'nordic']);
 
 function validateAndNormalizeConfig(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid configuration payload.');
@@ -720,7 +721,7 @@ function validateAndNormalizeConfig(raw) {
     throw new Error('Please choose a valid workspace folder.');
   }
 
-  const appName = String(raw.appName || 'Atelier').trim().slice(0, 40) || 'Atelier';
+  const appName = String(raw.appName || 'Kibo').trim().slice(0, 40) || 'Kibo';
   const termBadge = String(raw.termBadge || 'Term').trim().slice(0, 20) || 'Term';
   const periodStart = String(raw.periodStart || '').trim();
   const periodEnd = String(raw.periodEnd || '').trim();
@@ -728,12 +729,9 @@ function validateAndNormalizeConfig(raw) {
     throw new Error('Study period dates must be valid YYYY-MM-DD calendar dates with start <= end.');
   }
 
-  if (!Array.isArray(raw.courses) || raw.courses.length === 0) {
-    throw new Error('Add at least one course before preparing your workspace.');
-  }
-
+  const rawCourses = Array.isArray(raw.courses) ? raw.courses : [];
   const seenIds = new Set();
-  const courses = raw.courses.map((c) => {
+  const courses = rawCourses.map((c) => {
     const code = String(c.code || '').trim().slice(0, 24);
     const title = String(c.title || '').trim().slice(0, 120);
     if (!code || !title) throw new Error('Every course needs a code and a title.');
@@ -774,6 +772,8 @@ function validateAndNormalizeConfig(raw) {
   });
 
   const schedulePreset = VALID_PRESETS.has(raw.schedulePreset) ? raw.schedulePreset : 'blocus';
+  const entryMode = raw.entryMode === 'semester' ? 'semester' : 'exam';
+  const theme = VALID_WIZARD_THEMES.has(raw.theme) ? raw.theme : 'light';
   const commuteRaw = Number(raw.commuteMin ?? 0);
   const commuteMin = Number.isFinite(commuteRaw) ? Math.max(0, Math.min(240, Math.round(commuteRaw))) : 0;
 
@@ -788,11 +788,16 @@ function validateAndNormalizeConfig(raw) {
     workspaceDir: path.resolve(workspaceDir),
     appName,
     termBadge,
-    sessionTitle: `${termBadge} Exam Session`,
-    sessionSubtitle: `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`,
+    sessionTitle: entryMode === 'semester' ? `${termBadge} Semester` : `${termBadge} Exam Session`,
+    sessionSubtitle:
+      courses.length > 0
+        ? `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`
+        : 'Your calm, local-first study desk — ready for your courses.',
     periodStart,
     periodEnd,
     schedulePreset,
+    entryMode,
+    theme,
     defaultCommuteMin: commuteMin,
     ...(personalSchedule ? { personalSchedule } : {}),
     courses,
@@ -1073,6 +1078,8 @@ ipcMain.handle('atelier:get-status', (event) => {
   return {
     platform: process.platform,
     workspacePath: saved.workspacePath || null,
+    defaultWorkspaceDir: path.join(os.homedir(), 'Documents', 'Kibo'),
+    theme: VALID_WIZARD_THEMES.has(saved.theme) ? saved.theme : 'light',
     skillOptions,
   };
 });
@@ -1412,6 +1419,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
     'utf8'
   );
 
+  fs.mkdirSync(path.join(cfg.workspaceDir, 'sources'), { recursive: true });
   for (let i = 0; i < cfg.courses.length; i++) {
     const course = cfg.courses[i];
     const courseDir = path.join(cfg.workspaceDir, 'src', 'data', course.id);
@@ -1487,13 +1495,13 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
             num: 0,
             title: 'Course Overview & Key Concepts',
             sources: ['Starter chapter — add your lecture slides and TDs'],
-            summary: `Starter chapter for ${course.code} — ${course.title}. Use the Import / AI tab to add chapters from your agent.`,
+            summary: `Starter chapter for ${course.code} — ${course.title}. Use the Import / Agents tab to add chapters from your agent or edit manually.`,
             estimatedMinutes: 20,
             sections: [
               {
                 id: 'overview',
                 title: 'Getting Started',
-                markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::tip\nOpen the **Import / AI** tab to copy a ready-made prompt, attach it with your PDFs in your agent app, and drop the returned \`.json\` file right here.\n:::`,
+                markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::tip\nOpen the **Import / Agents** tab to copy a ready-made prompt, attach it with your PDFs in your agent app, and drop the returned \`.json\` file right here — or add your schedule directly.\n:::`,
                 keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
               },
             ],
@@ -1549,7 +1557,13 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
   }
 
   const saved = readSavedConfig();
-  writeSavedConfig({ ...saved, workspacePath: cfg.workspaceDir, updatedAt: Date.now() });
+  writeSavedConfig({
+    ...saved,
+    workspacePath: cfg.workspaceDir,
+    theme: cfg.theme,
+    entryMode: cfg.entryMode,
+    updatedAt: Date.now(),
+  });
 
   return {
     ok: true,
