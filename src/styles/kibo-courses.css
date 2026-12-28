@@ -1,0 +1,60 @@
+/* Course, forms, import, dialogs and search: what neither the Kibo package nor
+   kibo-app.css provides. Tokens only. Each block is a line of the report. */
+
+.kb-tap { display: inline-flex; align-items: center; min-height: var(--cq-control-min); }
+
+/* ---- Lists: a number or glyph, a title, a note ---- */
+.kb-entry { display: grid; justify-items: start; gap: var(--cq-space-1); min-width: 0; overflow-wrap: anywhere; }
+.kb-entry > .kb-outlook { justify-self: stretch; }
+
+/* ---- Folded details ---- */
+.kb-disclosure { border-radius: var(--cq-radius-soft); background: var(--cq-surface); border: var(--cq-border-thin) solid var(--cq-hair); min-width: 0; }
+.kb-disclosure > summary { min-height: var(--cq-control-min); padding: var(--cq-space-3) var(--cq-space-4); font-weight: 700; cursor: pointer; }
+.kb-disclosure > :not(summary) { padding: 0 var(--cq-space-4) var(--cq-space-4); overflow-wrap: anywhere; }
+
+/* ---- Readiness: level now over the level expected at the exam ---- */
+.kb-coverage { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--cq-space-4); align-items: start; }
+.kb-outlook { position: relative; display: block; height: 8px; border-radius: var(--cq-radius-pill); background: var(--cq-quiet); overflow: hidden; }
+.kb-outlook > i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: color-mix(in srgb, var(--cq-action) 35%, var(--cq-quiet)); }
+.kb-outlook > i + i { background: var(--cq-action); }
+
+/* ---- Forms ---- */
+.kb-form { display: grid; gap: var(--cq-space-5); width: 100%; max-width: 560px; }
+.kb-form .kb-card > [hidden] { display: none; }
+.kb-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: var(--cq-space-3); }
+.kb-input:disabled { background: var(--cq-disabled); color: var(--cq-on-disabled); }
+.kb-count { width: 7ch; min-width: 7ch; text-align: center; }
+.kb-check { display: flex; align-items: center; gap: var(--cq-space-3); min-height: var(--cq-control-min); cursor: pointer; }
+.kb-check > input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cq-action); }
+.kb-error { display: flex; align-items: center; gap: var(--cq-space-2); margin: 0; color: var(--cq-danger); font-size: var(--cq-size-caption); font-weight: 700; }
+.kb-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.kb-fieldset.kibo-callout { padding: var(--cq-space-4) var(--cq-space-5); border-left: 4px solid var(--cq-warning); }
+.kb-fieldset > legend { float: left; width: 100%; margin-bottom: var(--cq-space-2); padding: 0; font-weight: 700; }
+.kb-fieldset > legend + * { clear: both; }
+
+/* ---- Import ---- */
+.kb-drop { display: grid; justify-items: center; gap: var(--cq-space-1); padding: var(--cq-space-6) var(--cq-space-4); border: var(--cq-border-strong) dashed var(--cq-control); border-radius: var(--cq-radius-soft); text-align: center; cursor: pointer; }
+.kb-drop[data-dragging] { border-color: var(--cq-action); background: var(--cq-action-soft); }
+.kb-paste { font-family: var(--cq-font-mono); font-size: var(--cq-size-caption); resize: vertical; }
+.kb-errors, .kb-catalog { margin: 0; padding-left: var(--cq-space-5); overflow-wrap: anywhere; }
+.kb-errors { font-family: var(--cq-font-mono); }
+.kibo-course-list.kb-calendars > li { display: flex; flex-wrap: wrap; justify-content: space-between; }
+
+/* ---- Confirm dialog and undo message ---- */
+.kb-confirm { max-height: calc(100dvh - 32px); overflow-y: auto; overflow-wrap: anywhere; }
+.kb-confirm > * + * { margin-top: var(--cq-space-4); }
+.kb-confirm-actions { justify-content: flex-end; }
+.kb-toast-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---- Search ---- */
+.kb-palette { position: fixed; inset: 8dvh 0 auto; z-index: 61; width: min(640px, calc(100vw - 24px)); max-height: 80dvh; margin-inline: auto; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.kb-palette-head { flex-wrap: nowrap; padding: var(--cq-space-3); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
+.kb-results { overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: 2px; padding: var(--cq-space-2); }
+.kb-result { display: flex; align-items: center; gap: var(--cq-space-3); width: 100%; min-width: 0; min-height: var(--cq-control-min); padding: var(--cq-space-2) var(--cq-space-3); border: 0; border-radius: var(--cq-radius-soft); background: transparent; color: var(--cq-text); font: inherit; text-align: left; cursor: pointer; }
+.kb-result[data-active] { background: var(--cq-selected); color: var(--cq-on-selected); }
+.kb-result[data-active] .kb-caption { color: inherit; }
+.kb-result-text { flex: 1; min-width: 0; display: grid; }
+.kb-result-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-result-text > span { font-size: var(--cq-size-caption); }
+.kb-palette-foot { padding: var(--cq-space-2) var(--cq-space-4); border-top: var(--cq-border-thin) solid var(--cq-hair); }
+@media (max-width: 820px) { .kb-palette-foot { display: none; } }

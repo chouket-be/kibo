@@ -28,20 +28,20 @@ export function ConfirmDialog({ title, confirmLabel, cancelLabel, onConfirm, onC
   return createPortal(
     <dialog
       ref={ref}
-      className="confirm-dialog"
+      className="kb-dialog kb-confirm"
       aria-labelledby="confirm-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         onCancel();
       }}
     >
-      <h2 id="confirm-dialog-title">{title}</h2>
+      <h2 className="kb-heading" id="confirm-dialog-title">{title}</h2>
       {children}
-      <div className="confirm-dialog-actions">
-        <button type="button" className="btn btn-secondary" onClick={onCancel}>
+      <div className="kb-row kb-confirm-actions">
+        <button type="button" className="kb-btn kb-btn-second" onClick={onCancel}>
           {cancelLabel ?? t.common.cancel}
         </button>
-        <button type="button" className="btn btn-primary" onClick={onConfirm}>
+        <button type="button" className="kb-btn" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, Download, FileText, Layers, ScrollText } from 'lucide-react';
+import { Chip, Glyph, PageHeader, type ChipTone, type GlyphName, type StatusName } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
@@ -11,6 +11,15 @@ import { formatCountdown, known } from '../utils/examTime';
 import { levelLabel } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
 import { downloadSynthesisPack } from '../utils/synthesisExport';
+
+/** Chip of a mastery level, by the class `levelLabel` gives it. */
+const LEVEL_CHIP: Record<string, [ChipTone, StatusName]> = {
+  '': ['muted', 'todo'],
+  ok: ['ok', 'mastered'],
+  accent: ['info', 'progress'],
+  warn: ['warn', 'revisit'],
+  bad: ['err', 'error'],
+};
 
 interface CourseViewProps {
   course: CourseMeta;
@@ -44,212 +53,166 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
   const tools = [
     ...course.chapters.flatMap((chapter) => simulatorsFor(chapter).map((s) => ({
-      key: `${chapter.id}-${s.id}`, title: s.title, note: s.description,
+      key: `${chapter.id}-${s.id}`, title: s.title, note: s.description, glyph: 'simulator' as GlyphName,
       kind: t.course.kindSimulator, ch: chapter.id, tab: 'sims' as const,
     }))),
     ...Object.entries(courseProfSims(course.id)).flatMap(([ch, list]) =>
-      list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: fmt(t.course.externalSimNote, { code: course.code }), kind: t.course.kindProfessor, ch, tab: 'sims' as const }))
+      list.map(([id, title]) => ({ key: `${ch}-${id}`, title, note: fmt(t.course.externalSimNote, { code: course.code }), glyph: 'simulator' as GlyphName, kind: t.course.kindProfessor, ch, tab: 'sims' as const }))
     ),
-    ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, kind: t.course.kindNotebook, ch: l.chapterId, tab: 'labs' as const })),
+    ...LABS.filter((l) => l.courseId === course.id).map((l) => ({ key: l.id, title: l.title, note: l.goal, glyph: 'lab' as GlyphName, kind: t.course.kindNotebook, ch: l.chapterId, tab: 'labs' as const })),
   ]
     .sort((a, b) => num(a.ch) - num(b.ch));
 
+  const pad = (n: number) => String(n).padStart(2, '0');
+
   return (
-    <div data-course={course.id}>
-      <header className="course-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-          <span className="course-code-pill">{course.code}</span>
-          <span className="muted" style={{ fontSize: '0.88rem' }}>
-            {known(course.professor)}
-          </span>
-          <span className="status-tag accent" style={{ marginLeft: 'auto' }}>
-            {formatCountdown(course.exam.dateIso, new Date(), countdownLabels)}
-          </span>
-        </div>
+    <>
+      <PageHeader
+        title={course.title}
+        lead={[course.code !== course.title && course.code, formatCountdown(course.exam.dateIso, new Date(), countdownLabels), examLine].filter(Boolean).join(' · ')}
+        actions={isCustom && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
+      />
 
-        <div className="desk-title-row">
-          <h1 className="page-title">{course.title}</h1>
-          {isCustom && <a className="desk-link" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
-        </div>
-
-        <p className="course-meta-line">
-          {examLine}
-        </p>
-
-        <details className="desk-details">
-          <summary>
-            <span>{t.course.examDetails}</span>
-            <ChevronDown size={15} className="muted" />
-          </summary>
-          <div className="desk-details-body">
-            {examFacts.map((x) => <span key={x}>{x}</span>)}
+      <section className="kb-card">
+        {course.chapters.length > 0 && (
+          <div className="kb-row kb-split kb-caption">
+            <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
+            <span className="kb-num">{stats.authoredCount}/{stats.plannedCount}</span>
           </div>
-        </details>
-
-        {/* Segmented readiness bar */}
-        <div style={{ marginTop: 18 }}>
-          {course.chapters.length > 0 && (
-            <div className="course-metric-line" style={{ marginBottom: 6 }}>
-              <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
-              <span className="muted mono">{stats.authoredCount}/{stats.plannedCount}</span>
-            </div>
-          )}
-          <div className="segmented-bar" aria-label={t.course.segmentsAria}>
-            {course.plannedChapters.map((pc) => {
-              const ch = course.chapters.find((c) => c.id === pc.id);
-              const chPct = ch ? getChapterStats(ch).pct : 0;
-              const own = ch ? undefined : ownLevel(pc.id);
-              if (own) {
-                const { label, cls } = levelLabel(own, t.mastery);
-                return <span key={pc.id} title={`${String(pc.num).padStart(2, '0')}. ${pc.title} (${label})`} className={`seg lv-${cls || 'none'}`} />;
-              }
-              return (
-                <span
-                  key={pc.id}
-                  title={`${String(pc.num).padStart(2, '0')}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
-                  className={`seg ${chPct >= 85 ? 'lv-solid' : ch ? 'lv-fragile' : ''}`}
-                />
-              );
-            })}
-          </div>
+        )}
+        <div className="kb-segments" role="img" aria-label={t.course.segmentsAria}>
+          {course.plannedChapters.map((pc) => {
+            const ch = course.chapters.find((c) => c.id === pc.id);
+            const chPct = ch ? getChapterStats(ch).pct : 0;
+            const own = ch ? undefined : ownLevel(pc.id);
+            if (own) {
+              const { label, cls } = levelLabel(own, t.mastery);
+              return <i key={pc.id} title={`${pad(pc.num)}. ${pc.title} (${label})`} data-level={cls || undefined} />;
+            }
+            return (
+              <i
+                key={pc.id}
+                title={`${pad(pc.num)}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
+                data-level={chPct >= 85 ? 'ok' : ch ? 'warn' : undefined}
+              />
+            );
+          })}
         </div>
 
         {!course.chapters.length && (
-          <a href="#/import" className="desk-link">{t.course.prepareWithAgent}</a>
+          <div>
+            <a href="#/import" className="kb-btn">{t.course.prepareWithAgent}</a>
+          </div>
         )}
-        {course.chapters.length > 0 && <div className="quick-actions">
-          <a
-            href={routeToHash({ name: 'course-exam', courseId: course.id })}
-            className="btn"
-          >
-            <FileText size={15} />
-            {t.course.mockExam}
-          </a>
-          <a
-            href={routeToHash({ name: 'course-flashcards', courseId: course.id })}
-            className="btn btn-plain"
-          >
-            <Layers size={15} />
-            {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
-          </a>
-          <button
-            type="button"
-            className="btn btn-plain"
-            onClick={() => downloadSynthesisPack(course, state)}
-            title={t.course.synthesisPackTitle}
-          >
-            <Download size={15} />
-            {t.course.synthesisPack}
-          </button>
-          <a
-            href={routeToHash({ name: 'course-glossary', courseId: course.id })}
-            className="btn btn-plain"
-          >
-            <BookOpen size={15} />
-            {t.course.courseGlossary}
-          </a>
-          {course.formulaSheetMarkdown && (
-            <button type="button" className="btn btn-plain" onClick={onOpenFormula}>
-              <ScrollText size={15} />
-              {t.common.formulaSheetKey}
+        {course.chapters.length > 0 && (
+          <div className="kb-row">
+            <a href={routeToHash({ name: 'course-exam', courseId: course.id })} className="kb-btn">
+              <Glyph name="mock-exam" />
+              {t.course.mockExam}
+            </a>
+            <a href={routeToHash({ name: 'course-flashcards', courseId: course.id })} className="kb-btn kb-btn-second">
+              <Glyph name="flashcards" />
+              {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
+            </a>
+            <a href={routeToHash({ name: 'course-glossary', courseId: course.id })} className="kb-btn kb-btn-second">
+              <Glyph name="glossary" />
+              {t.course.courseGlossary}
+            </a>
+            {course.formulaSheetMarkdown && (
+              <button type="button" className="kb-btn kb-btn-second" onClick={onOpenFormula}>
+                <Glyph name="formulas" />
+                {t.common.formulaSheetKey}
+              </button>
+            )}
+            <button
+              type="button"
+              className="kb-btn kb-btn-second"
+              onClick={() => downloadSynthesisPack(course, state)}
+              title={t.course.synthesisPackTitle}
+            >
+              <Glyph name="sheet" />
+              {t.course.synthesisPack}
             </button>
-          )}
-        </div>}
-      </header>
+          </div>
+        )}
+      </section>
 
-      {course.professorAdviceMarkdown.trim() && <details className="advice-disclosure">
-        <summary>
-          <span>{t.course.professorGuidance}</span>
-          <ChevronDown size={16} className="muted" />
-        </summary>
-        <div className="advice-body">
-          <RichContent markdown={course.professorAdviceMarkdown} />
+      <details className="kb-disclosure">
+        <summary>{t.course.examDetails}</summary>
+        <div className="kb-stack">
+          {examFacts.map((x) => <span key={x}>{x}</span>)}
         </div>
-      </details>}
+      </details>
 
-      <section>
-        <h2 className="section-heading">{t.course.syllabus}</h2>
-        <div className="syllabus">
+      {course.professorAdviceMarkdown.trim() && (
+        <details className="kb-disclosure">
+          <summary>{t.course.professorGuidance}</summary>
+          <div>
+            <RichContent markdown={course.professorAdviceMarkdown} />
+          </div>
+        </details>
+      )}
+
+      <section className="kb-stack">
+        <h2 className="kb-heading">{t.course.syllabus}</h2>
+        <ul className="kibo-course-list">
           {course.plannedChapters.map((pc) => {
             const authored = course.chapters.find((ch) => ch.id === pc.id);
             if (authored) {
               const st = getChapterStats(authored);
+              const [tone, icon] = LEVEL_CHIP[st.pct >= 85 ? 'ok' : st.pct > 0 ? 'accent' : ''];
               return (
-                <a
-                  key={pc.id}
-                  href={routeToHash({
-                    name: 'chapter',
-                    courseId: course.id,
-                    chapterId: pc.id,
-                    tab: 'study',
-                  })}
-                  className="syllabus-row authored"
-                >
-                  <div className="syllabus-num">{String(pc.num).padStart(2, '0')}</div>
-                  <div>
-                    <div className="syllabus-title">{pc.title}</div>
-                    <div className="syllabus-source">{pc.sourceLabel}</div>
+                <li key={pc.id}>
+                  <div className="kb-entry">
+                    <span className="kb-num kb-caption">{pad(pc.num)}</span>
+                    <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>
+                      {pc.title}
+                    </a>
+                    <span className="kb-caption">
+                      {[pc.sourceLabel, fmt(t.course.chapterCounts, { sec: st.sectionsTotal, q: st.quizTotal, ex: st.exercisesTotal })].filter(Boolean).join(' · ')}
+                    </span>
                   </div>
-                  <div className="syllabus-counts">
-                    {fmt(t.course.chapterCounts, { sec: st.sectionsTotal, q: st.quizTotal, ex: st.exercisesTotal })}
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <span className={`status-tag ${st.pct >= 85 ? 'ok' : 'accent'}`}>{st.pct}%</span>
-                  </div>
-                </a>
+                  <Chip tone={tone} icon={icon}>{st.pct}%</Chip>
+                </li>
               );
             }
 
             const own = ownLevel(pc.id);
-            if (own) {
-              const { label, cls } = levelLabel(own, t.mastery);
-              return (
-                <div key={pc.id} className="syllabus-row planned">
-                  <div className="syllabus-num">{String(pc.num).padStart(2, '0')}</div>
-                  <div className="syllabus-title">{pc.title}</div>
-                  <div className="syllabus-counts" />
-                  <div style={{ textAlign: 'right' }}>
-                    <span className={`status-tag ${cls}`}>{label}</span>
-                  </div>
-                </div>
-              );
-            }
-
+            const level = own ? levelLabel(own, t.mastery) : null;
+            const [tone, icon] = LEVEL_CHIP[level?.cls ?? ''];
             return (
-              <div key={pc.id} className="syllabus-row planned">
-                <div className="syllabus-num">{String(pc.num).padStart(2, '0')}</div>
-                <div>
-                  <div className="syllabus-title">{pc.title}</div>
-                  <div className="syllabus-source">{pc.sourceLabel}</div>
+              <li key={pc.id}>
+                <div className="kb-entry">
+                  <span className="kb-num kb-caption">{pad(pc.num)}</span>
+                  <strong>{pc.title}</strong>
+                  {!level && <span className="kb-caption">{[pc.sourceLabel, pc.description && `${pc.description.slice(0, 32)}…`].filter(Boolean).join(' · ')}</span>}
                 </div>
-                <div className="syllabus-counts">{pc.description.slice(0, 32)}…</div>
-                <div style={{ textAlign: 'right' }}>
-                  <span className="status-tag">{t.common.queuedTitle}</span>
-                </div>
-              </div>
+                <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
 
-      {tools.length > 0 && <section style={{ marginTop: 32 }}>
-        <h2 className="section-heading">{t.course.simsAndLabs}</h2>
-        <div className="syllabus">
-          {tools.map((x) => (
-            <a key={x.key} className="syllabus-row authored" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
-              <div className="syllabus-num">{String(num(x.ch)).padStart(2, '0')}</div>
-              <div>
-                <div className="syllabus-title">{x.title}</div>
-                <div className="syllabus-source">{x.note}</div>
-              </div>
-              <div className="syllabus-counts" />
-              <div style={{ textAlign: 'right' }}>
-                <span className="status-tag">{x.kind}</span>
-              </div>
-            </a>
-          ))}
-        </div>
-      </section>}
-    </div>
+      {tools.length > 0 && (
+        <section className="kb-stack">
+          <h2 className="kb-heading">{t.course.simsAndLabs}</h2>
+          <ul className="kibo-course-list">
+            {tools.map((x) => (
+              <li key={x.key}>
+                <div className="kb-entry">
+                  <Glyph name={x.glyph} />
+                  <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
+                    {x.title}
+                  </a>
+                  <span className="kb-caption">{x.note}</span>
+                </div>
+                <span className="kb-caption">{pad(num(x.ch))} · {x.kind}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
