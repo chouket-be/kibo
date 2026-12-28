@@ -1,84 +1,78 @@
 /* ==========================================================================
-   Atelier Design System — Tokens
-   "Swiss Technical Monograph / Modern Academic Atelier"
+   Kibo Design System — Tokens
+   Powered by @chouket-be/tokens (Chouket Identity foundations).
+   4 validated themes: Chouket Clair (light), Chouket Nuit (dark),
+   Papier Sépia (sepia), and Encre Nordique (nordic).
    ========================================================================== */
 
 :root {
-  /* Palette: Atelier Paper (Light) */
-  --bg-canvas: #F7F8FA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF1F5;
-  --bg-elevated: #FFFFFF;
-  --ink-primary: #121926;
-  --ink-secondary: #344054;
-  --ink-muted: #526074;
-  --border: #DCE2EB;
-  --border-strong: #C2CCD9;
-  --code-bg: #F1F4F8;
+  /* Palette: Chouket Clair (default light, mapped onto @chouket-be/tokens) */
+  --bg-canvas: var(--cq-canvas);
+  --bg-surface: var(--cq-surface);
+  --bg-subtle: var(--cq-well);
+  --bg-elevated: var(--cq-surface);
+  --ink-primary: var(--cq-text);
+  --ink-secondary: var(--cq-text);
+  --ink-muted: var(--cq-muted);
+  --border: var(--cq-hair);
+  --border-strong: var(--cq-line);
+  --code-bg: var(--cq-well);
 
-  /* Default Platform Accent (neutral slate-indigo when no course is active) */
-  --accent: #1D4ED8;
-  --accent-soft: #EFF6FF;
-  --accent-border: #BFDBFE;
-  --accent-ink: #1E40AF;
+  /* Brand mark colors (Piste C — K Pupitre) */
+  --mark-a: var(--cq-brand-petrol);
+  --mark-b: var(--cq-brand-copper);
+
+  /* Default Platform Accent */
+  --accent: var(--cq-action);
+  --accent-soft: var(--cq-action-soft);
+  --accent-border: var(--cq-line);
+  --accent-ink: var(--cq-hover);
 
   /* Semantic Status */
-  --ok: #15803D;
-  --ok-soft: #ECFDF3;
-  --ok-border: #ABEFC6;
-  --bad: #B91C1C;
-  --bad-soft: #FEF2F2;
-  --bad-border: #FECACA;
-  --warn: #B45309;
-  --warn-soft: #FFFBEB;
-  --warn-border: #FDE68A;
-  --purple: #6D28D9;
-  --purple-soft: #F5F3FF;
-  --purple-border: #DDD6FE;
+  --ok: var(--cq-success);
+  --ok-soft: var(--cq-success-soft);
+  --ok-border: var(--cq-success);
+  --bad: var(--cq-danger);
+  --bad-soft: var(--cq-danger-soft);
+  --bad-border: var(--cq-danger);
+  --warn: var(--cq-warning);
+  --warn-soft: var(--cq-warning-soft);
+  --warn-border: var(--cq-warning);
+  --purple: var(--cq-chart-3);
+  --purple-soft: var(--cq-selected);
+  --purple-border: var(--cq-chart-3);
 
-  /* Course Identity Tokens (used globally on Hub / Switcher) */
-  --c-2241: #1D4ED8;
-  --c-2241-soft: #EFF6FF;
-  --c-2145: #047857;
-  --c-2145-soft: #ECFDF5;
-  --c-2142: #5B21B6;
-  --c-2142-soft: #F5F3FF;
-  --course-1: #1D4ED8;
-  --course-1-soft: #EFF6FF;
-  --course-2: #047857;
-  --course-2-soft: #ECFDF5;
-  --course-3: #5B21B6;
-  --course-3-soft: #F5F3FF;
-  --course-4: #B45309;
-  --course-4-soft: #FFFBEB;
-  --course-5: #BE123C;
-  --course-5-soft: #FFF1F2;
-  --course-6: #0F766E;
-  --course-6-soft: #F0FDFA;
-  --course-2241: var(--c-2241);
-  --course-2241-soft: var(--c-2241-soft);
-  --course-2145: var(--c-2145);
-  --course-2145-soft: var(--c-2145-soft);
-  --course-2142: var(--c-2142);
-  --course-2142-soft: var(--c-2142-soft);
+  /* Course Identity Tokens (Chouket Identity chart series) */
+  --course-1: var(--cq-chart-1);
+  --course-1-soft: var(--cq-selected);
+  --course-2: var(--cq-chart-2);
+  --course-2-soft: var(--cq-action-soft);
+  --course-3: var(--cq-chart-3);
+  --course-3-soft: var(--cq-selected);
+  --course-4: var(--cq-chart-4);
+  --course-4-soft: var(--cq-success-soft);
+  --course-5: var(--cq-chart-5);
+  --course-5-soft: var(--cq-selected);
+  --course-6: var(--cq-chart-6);
+  --course-6-soft: var(--cq-danger-soft);
 
-  /* Typography */
-  --font-serif: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typography (local OFL webfonts from @chouket-be/tokens/fonts.css) */
+  --font-serif: var(--cq-font-display);
+  --font-sans: var(--cq-font-body);
+  --font-mono: var(--cq-font-code);
   --font-body: var(--font-sans);
 
   /* Layout Metrics */
   --sidebar-w: 264px;
   --measure: 68ch;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --shadow-overlay: 0 12px 36px rgba(18, 25, 38, 0.14), 0 0 0 1px var(--border);
-  --shadow-drawer: -8px 0 32px rgba(18, 25, 38, 0.12);
+  --radius-sm: var(--cq-radius-control);
+  --radius-md: var(--cq-radius-panel);
+  --radius-lg: var(--cq-radius-soft);
+  --shadow-overlay: 0 12px 36px rgba(14, 57, 62, 0.14), 0 0 0 1px var(--border-strong);
+  --shadow-drawer: -8px 0 32px rgba(14, 57, 62, 0.12);
 
   /* Transitions */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: var(--cq-easing-standard, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 /* Optional serif reading mode */
@@ -86,178 +80,120 @@
   --font-body: var(--font-serif);
 }
 
-/* Scoped Course Accents */
-[data-course="linfo2241"] {
-  --accent: #1D4ED8;
-  --accent-soft: #EFF6FF;
-  --accent-border: #BFDBFE;
-  --accent-ink: #1E40AF;
-}
-
-[data-course="linfo2145"] {
-  --accent: #047857;
-  --accent-soft: #ECFDF5;
-  --accent-border: #A7F3D0;
-  --accent-ink: #065F46;
-}
-
-[data-course="linfo2142"] {
-  --accent: #5B21B6;
-  --accent-soft: #F5F3FF;
-  --accent-border: #DDD6FE;
-  --accent-ink: #4C1D95;
-}
-
-/* Dark Theme: Midnight Desk */
+/* Theme 2: Chouket Nuit (dark) */
 :root[data-theme="dark"] {
-  --bg-canvas: #0E131B;
-  --bg-surface: #141B26;
-  --bg-subtle: #1C2534;
-  --bg-elevated: #18202E;
-  --ink-primary: #E8EEF5;
-  --ink-secondary: #C5D0DF;
-  --ink-muted: #8E9DB2;
-  --border: #263244;
-  --border-strong: #34435A;
-  --code-bg: #0B1017;
-
-  --accent: #60A5FA;
-  --accent-soft: #172554;
-  --accent-border: #1E3A8A;
-  --accent-ink: #93C5FD;
-
-  --ok: #4ADE80;
-  --ok-soft: #0C2B19;
-  --ok-border: #166534;
-  --bad: #F87171;
-  --bad-soft: #2E1315;
-  --bad-border: #7F1D1D;
-  --warn: #FBBF24;
-  --warn-soft: #2C200B;
-  --warn-border: #78350F;
-  --purple: #A78BFA;
-  --purple-soft: #241447;
-  --purple-border: #4C1D95;
-
-  --c-2241: #60A5FA;
-  --c-2241-soft: #172554;
-  --c-2145: #34D399;
-  --c-2145-soft: #064E3B;
-  --c-2142: #A78BFA;
-  --c-2142-soft: #2E1065;
-
+  --mark-a: var(--cq-brand-patina);
+  --mark-b: var(--cq-brand-copper);
   --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
   --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
 }
 
-:root[data-theme="dark"] [data-course="linfo2241"],
-:root[data-theme="dark"][data-course="linfo2241"] {
-  --accent: #60A5FA;
-  --accent-soft: #172554;
-  --accent-border: #1E3A8A;
-  --accent-ink: #93C5FD;
-}
-
-:root[data-theme="dark"] [data-course="linfo2145"],
-:root[data-theme="dark"][data-course="linfo2145"] {
-  --accent: #34D399;
-  --accent-soft: #064E3B;
-  --accent-border: #065F46;
-  --accent-ink: #6EE7B7;
-}
-
-:root[data-theme="dark"] [data-course="linfo2142"],
-:root[data-theme="dark"][data-course="linfo2142"] {
-  --accent: #A78BFA;
-  --accent-soft: #2E1065;
-  --accent-border: #5B21B6;
-  --accent-ink: #C4B5FD;
-}
-
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) {
-    --bg-canvas: #0E131B;
-    --bg-surface: #141B26;
-    --bg-subtle: #1C2534;
-    --bg-elevated: #18202E;
-    --ink-primary: #E8EEF5;
-    --ink-secondary: #C5D0DF;
-    --ink-muted: #8E9DB2;
-    --border: #263244;
-    --border-strong: #34435A;
-    --code-bg: #0B1017;
-
-    --accent: #60A5FA;
-    --accent-soft: #172554;
-    --accent-border: #1E3A8A;
-    --accent-ink: #93C5FD;
-
-    --ok: #4ADE80;
-    --ok-soft: #0C2B19;
-    --ok-border: #166534;
-    --bad: #F87171;
-    --bad-soft: #2E1315;
-    --bad-border: #7F1D1D;
-    --warn: #FBBF24;
-    --warn-soft: #2C200B;
-    --warn-border: #78350F;
-    --purple: #A78BFA;
-    --purple-soft: #241447;
-    --purple-border: #4C1D95;
-
-    --c-2241: #60A5FA;
-    --c-2241-soft: #172554;
-    --c-2145: #34D399;
-    --c-2145-soft: #064E3B;
-    --c-2142: #A78BFA;
-    --c-2142-soft: #2E1065;
-
+  :root:not([data-theme="light"]):not([data-theme="sepia"]):not([data-theme="nordic"]) {
+    --mark-a: var(--cq-brand-patina);
+    --mark-b: var(--cq-brand-copper);
     --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
     --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
   }
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) [data-course="linfo2241"] {
-    --accent: #60A5FA;
-    --accent-soft: #172554;
-    --accent-border: #1E3A8A;
-    --accent-ink: #93C5FD;
-  }
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) [data-course="linfo2145"] {
-    --accent: #34D399;
-    --accent-soft: #064E3B;
-    --accent-border: #065F46;
-    --accent-ink: #6EE7B7;
-  }
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) [data-course="linfo2142"] {
-    --accent: #A78BFA;
-    --accent-soft: #2E1065;
-    --accent-border: #5B21B6;
-    --accent-ink: #C4B5FD;
-  }
 }
 
-/* Sepia Theme: warm paper for long reading */
+/* Theme 3: Papier Sépia (warm parchment; mark follows theme) */
 :root[data-theme="sepia"] {
-  --bg-canvas: #F4ECDC;
-  --bg-surface: #FBF5E8;
-  --bg-subtle: #EBE1CC;
-  --bg-elevated: #FDF8EE;
-  --ink-primary: #2E2618;
-  --ink-secondary: #4A3F2C;
-  --ink-muted: #655840;
-  --border: #DDCFB4;
-  --border-strong: #C7B695;
-  --code-bg: #F0E6D1;
-  --ok-soft: #E9EDD3;
-  --ok-border: #B9CC9B;
-  --bad-soft: #F7E1D3;
-  --bad-border: #E4B7A3;
-  --warn-soft: #F8E8C2;
-  --warn-border: #E3C687;
-  --purple-soft: #EDE1E4;
-  --purple-border: #CFBBD0;
+  color-scheme: light;
+  --bg-canvas: #F6EFE2;
+  --bg-surface: #FBF7EF;
+  --bg-subtle: #ECE2D0;
+  --bg-elevated: #FDF9F2;
+  --ink-primary: #2F251E;
+  --ink-secondary: #483A30;
+  --ink-muted: #6A5A4E;
+  --border: rgba(111, 79, 54, 0.16);
+  --border-strong: rgba(111, 79, 54, 0.28);
+  --code-bg: #ECE2D0;
+
+  --mark-a: #3E6B6E;
+  --mark-b: #9A4D33;
+
+  --accent: #9A4D33;
+  --accent-soft: #F3E2D6;
+  --accent-border: rgba(154, 77, 51, 0.34);
+  --accent-ink: #7A3822;
+
+  --ok: #3B6B4C;
+  --ok-soft: #DFE8DC;
+  --ok-border: #A8C1A2;
+  --bad: #9C3A3A;
+  --bad-soft: #F5E0DC;
+  --bad-border: #DDA8A0;
+  --warn: #8A5A1A;
+  --warn-soft: #F4E6CA;
+  --warn-border: #D9BD84;
+  --purple: #6A527A;
+  --purple-soft: #E9E2EB;
+  --purple-border: #C8B8CF;
+
+  --course-1: #3E6B6E;
+  --course-1-soft: #E2EBE9;
+  --course-2: #9A4D33;
+  --course-2-soft: #F3E2D6;
+  --course-3: #6A527A;
+  --course-3-soft: #E9E2EB;
+  --course-4: #3B6B4C;
+  --course-4-soft: #DFE8DC;
+  --course-5: #466080;
+  --course-5-soft: #E1E7EE;
+  --course-6: #87475A;
+  --course-6-soft: #F0DFE4;
 }
-:root[data-theme="sepia"],
-:root[data-theme="sepia"] [data-course] {
-  --accent-soft: color-mix(in srgb, var(--accent) 9%, #FBF5E8);
-  --accent-border: color-mix(in srgb, var(--accent) 32%, #FBF5E8);
+
+/* Theme 4: Encre Nordique (calm dark slate; mark follows theme) */
+:root[data-theme="nordic"] {
+  color-scheme: dark;
+  --bg-canvas: #141923;
+  --bg-surface: #1C2331;
+  --bg-subtle: #0F141C;
+  --bg-elevated: #212A3A;
+  --ink-primary: #EDF0F5;
+  --ink-secondary: #CDD4E0;
+  --ink-muted: #9BA6B8;
+  --border: rgba(137, 194, 227, 0.15);
+  --border-strong: rgba(137, 194, 227, 0.28);
+  --code-bg: #0F141C;
+
+  --mark-a: #7FB3D5;
+  --mark-b: #D99573;
+
+  --accent: #7FB3D5;
+  --accent-soft: #1F2E40;
+  --accent-border: rgba(127, 179, 213, 0.36);
+  --accent-ink: #A7D0EB;
+
+  --ok: #88CFA8;
+  --ok-soft: #1B362A;
+  --ok-border: #3B6E54;
+  --bad: #EE9B9B;
+  --bad-soft: #3B2024;
+  --bad-border: #783D43;
+  --warn: #E8C580;
+  --warn-soft: #362C1A;
+  --warn-border: #6F5930;
+  --purple: #B9A7E6;
+  --purple-soft: #27223B;
+  --purple-border: #554B7A;
+
+  --course-1: #7FB3D5;
+  --course-1-soft: #1F2E40;
+  --course-2: #D99573;
+  --course-2-soft: #382722;
+  --course-3: #B9A7E6;
+  --course-3-soft: #27223B;
+  --course-4: #88CFA8;
+  --course-4-soft: #1B362A;
+  --course-5: #8CB6E8;
+  --course-5-soft: #1F2D42;
+  --course-6: #E5A0B7;
+  --course-6-soft: #39222B;
+
+  --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
+  --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
 }

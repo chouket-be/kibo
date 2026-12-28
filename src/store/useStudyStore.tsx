@@ -128,11 +128,16 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     saveState(state, storageKey);
   }, [state, storageKey]);
 
-  // Apply theme & reading preferences on <html>
+  // Apply theme & reading preferences on <html> (keep @chouket-be/tokens polarity aligned)
   useEffect(() => {
     const root = document.documentElement;
-    if (state.theme === 'system') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', state.theme);
+    if (state.theme === 'system') {
+      root.removeAttribute('data-theme');
+      root.removeAttribute('data-cq-theme');
+    } else {
+      root.setAttribute('data-theme', state.theme);
+      root.setAttribute('data-cq-theme', state.theme === 'dark' || state.theme === 'nordic' ? 'dark' : 'light');
+    }
   }, [state.theme]);
 
   useEffect(() => {
@@ -152,7 +157,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const cycleTheme = useCallback(() => {
     setState((prev) => {
-      const order: ThemeMode[] = ['light', 'sepia', 'dark', 'system'];
+      const order: ThemeMode[] = ['light', 'dark', 'sepia', 'nordic', 'system'];
       const next = order[(order.indexOf(prev.theme) + 1) % order.length];
       return { ...prev, theme: next };
     });

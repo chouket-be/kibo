@@ -52,7 +52,7 @@ export function ReadingMenu() {
           <Choice<ReadingSettings['width']> label="Line width" value={r.width} options={[['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]} onPick={(width) => setReading({ width })} />
           <Choice<ReadingSettings['spacing']> label="Spacing" value={r.spacing} options={[['compact', 'Compact'], ['normal', 'Normal'], ['airy', 'Airy']]} onPick={(spacing) => setReading({ spacing })} />
           <Choice label="Font" value={state.readingFont} options={[['sans', 'Sans'], ['serif', 'Serif']]} onPick={(f) => f !== state.readingFont && toggleReadingFont()} />
-          <Choice<ThemeMode> label="Background" value={state.theme} options={[['light', 'Light'], ['sepia', 'Sepia'], ['dark', 'Dark'], ['system', 'Auto']]} onPick={setTheme} />
+          <Choice<ThemeMode> label="Background" value={state.theme} options={[['light', 'Chouket'], ['dark', 'Night'], ['sepia', 'Sepia'], ['nordic', 'Nordic'], ['system', 'Auto']]} onPick={setTheme} />
           <Choice label="Show" value={r.stepped ? 'one' : 'all'} options={[['one', 'One section'], ['all', 'Whole chapter']]} onPick={(v) => setReading({ stepped: v === 'one' })} />
         </div>
       )}
