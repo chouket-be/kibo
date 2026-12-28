@@ -4,5 +4,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('atelierInstaller', {
   saveCatalogBundle: (jsonText, expectedText) =>
     ipcRenderer.invoke('atelier:save-catalog-bundle', jsonText, expectedText),
+  readCalendar: (url) => ipcRenderer.invoke('atelier:read-calendar', url),
   openCapture: () => ipcRenderer.invoke('atelier:open-capture'),
 });

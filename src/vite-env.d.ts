@@ -5,6 +5,7 @@ interface AtelierDesktopBridge {
     jsonText: string,
     expectedText: string | null
   ) => Promise<{ ok: boolean; reason?: 'changed' | 'no-workspace' }>;
+  readCalendar?: (url: string) => Promise<import('../functions/lib/calendar-reader.mjs').CalendarAnswer>;
   openCapture?: () => Promise<boolean>;
 }
 

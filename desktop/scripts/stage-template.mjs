@@ -40,6 +40,7 @@ mkdirSync(appDistDir, { recursive: true });
 mkdirSync(templateDir, { recursive: true });
 
 cpSync(sourceDist, appDistDir, { recursive: true });
+cpSync(join(rootDir, 'functions/lib/calendar-reader.mjs'), join(resourcesDir, 'calendar-reader.mjs'));
 
 for (const entry of TEMPLATE_ENTRIES) {
   const src = join(rootDir, entry);

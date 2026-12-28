@@ -5,13 +5,15 @@ import { useI18n } from '../i18n';
 interface ConfirmDialogProps {
   title: string;
   confirmLabel: string;
+  /** `Cancel` when absent. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   children: ReactNode;
 }
 
 /** Asks before something is lost. Cancelling has the focus, and Escape cancels. */
-export function ConfirmDialog({ title, confirmLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, confirmLabel, cancelLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -37,7 +39,7 @@ export function ConfirmDialog({ title, confirmLabel, onConfirm, onCancel, childr
       {children}
       <div className="confirm-dialog-actions">
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
-          {t.common.cancel}
+          {cancelLabel ?? t.common.cancel}
         </button>
         <button type="button" className="btn btn-primary" onClick={onConfirm}>
           {confirmLabel}

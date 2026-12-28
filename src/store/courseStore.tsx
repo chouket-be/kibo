@@ -2,8 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useI18n } from '../i18n';
 import type { TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
+import { withCalendars } from '../utils/calendarLinks';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
 import { validateImportJson } from '../utils/importValidation';
+import { personalScheduleFor } from '../utils/personalSchedule';
 import {
   applyTermImport,
   chooseCatalog,
@@ -16,6 +18,7 @@ import {
   type StoredCatalog,
   type WorkspaceStatus,
 } from './catalog';
+import { useCalendarLinks, type CalendarLinksValue } from './useCalendarLinks';
 
 const DB_NAME = 'study-atelier-catalog';
 const STORE_NAME = 'catalog';
@@ -119,6 +122,9 @@ export interface CourseCatalogValue {
   courses: CourseMeta[];
   allChapters: Chapter[];
   termConfig: TermConfig;
+  /** `termConfig` with the events of the followed calendars: to plan and show, never to save or export. */
+  planTerm: TermConfig;
+  calendars: CalendarLinksValue;
   isCustom: boolean;
   isLoaded: boolean;
   /** Problems found in the desktop workspace file, for the student to pass on to their agent. */
@@ -160,6 +166,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const pendingRef = useRef(false);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const { term: termConfig, courses, isCustom } = active;
+  const calendars = useCalendarLinks(termConfig.period, isLoaded);
+  const planTerm = useMemo(() => withCalendars(termConfig, calendars.links, lang), [termConfig, calendars.links, lang]);
 
   const show = useCallback((next: Shown) => {
     activeRef.current = next;
@@ -400,28 +408,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
             ],
           };
         }
-        const prev = termConfig.personalSchedule;
-        const resolvedCommute =
-          typeof commuteMin === 'number' && Number.isFinite(commuteMin)
-            ? Math.max(0, Math.min(240, Math.round(commuteMin)))
-            : prev?.commuteMin ?? 30;
-        const nextPersonal = {
-          commuteMin: resolvedCommute,
-          ...(prev?.commuteByCampus ? { commuteByCampus: prev.commuteByCampus } : {}),
-          ...(prev?.campusTransfers ? { campusTransfers: prev.campusTransfers } : {}),
-          ...(prev?.transitionMin !== undefined ? { transitionMin: prev.transitionMin } : {}),
-          dayStart: prev?.dayStart ?? (termConfig.schedulePreset === 'early' ? '08:00' : '08:30'),
-          dayEnd: prev?.dayEnd ?? (termConfig.schedulePreset === 'early' ? '19:30' : '22:00'),
-          blockMin: prev?.blockMin ?? 90,
-          breakMin: prev?.breakMin ?? 15,
-          ...(prev?.maxDailyStudyMin !== undefined ? { maxDailyStudyMin: prev.maxDailyStudyMin } : {}),
-          ...(prev?.restWeekdays ? { restWeekdays: prev.restWeekdays } : {}),
-          meals: prev?.meals ?? [
-            { start: '12:30', end: '13:30', title: lang === 'fr' ? 'Déjeuner' : 'Lunch' },
-            { start: '19:00', end: '20:00', title: lang === 'fr' ? 'Dîner' : 'Dinner' },
-          ],
-          busyEvents: events,
-        };
+        const nextPersonal = personalScheduleFor(termConfig, lang, events, commuteMin);
+        const resolvedCommute = nextPersonal.commuteMin;
         const skippedNote = skippedAllDay
           ? lang === 'fr'
             ? ` (${skippedAllDay} événement(s) journée entière ignoré(s))`
@@ -525,6 +513,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       courses,
       allChapters,
       termConfig,
+      planTerm,
+      calendars,
       isCustom,
       isLoaded,
       workspaceErrors: active.errors,
@@ -540,7 +530,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       exportCatalogJson,
       editCatalog,
     }),
-    [active, courses, allChapters, termConfig, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
+    [active, courses, allChapters, termConfig, planTerm, calendars, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
       importJsonText, importIcsText, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
   );
 

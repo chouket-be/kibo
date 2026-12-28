@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
+import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
 import { fmt, useI18n } from '../i18n';
@@ -175,6 +176,8 @@ export function ImportView() {
           </div>
         )}
       </section>
+
+      <CalendarLinks commuteMin={commuteMin} />
 
       <section className="panel" style={{ marginBottom: 20 }}>
         <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>{t.importView.step2Title}</h2>
