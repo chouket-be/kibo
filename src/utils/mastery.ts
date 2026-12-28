@@ -32,8 +32,19 @@ export const daysBetween = (a: string, b: string): number =>
 
 /* ---------- Error notebook ---------- */
 
+/** In-memory snapshot for editing the grade of a single exam response. */
+export interface ExamAttempt {
+  at: number;
+  before: QuizResult | undefined;
+}
+
 /** A missed question stays open until a correct answer given at least 12 hours after the last miss. */
-export function nextQuizResult(prev: QuizResult | undefined, correct: boolean, now: number): QuizResult {
+export function nextQuizResult(prev: QuizResult | undefined, correct: boolean, attempt: number | ExamAttempt): QuizResult {
+  const now = typeof attempt === 'number' ? attempt : attempt.at;
+  if (typeof attempt !== 'number' && prev) {
+    if (prev.lastAnswered > now) return prev; // A newer answer arrived through sync.
+    if (prev.lastAnswered === now) prev = attempt.before;
+  }
   const attempts = (prev?.attempts ?? 0) + 1;
   const missedAt = prev?.missedAt ?? (prev && !prev.correct ? prev.lastAnswered : undefined);
   const misses = prev?.misses ?? (missedAt === undefined ? 0 : 1);

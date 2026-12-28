@@ -399,6 +399,24 @@ test('a first miss after successes is not a recurring mistake, nor is an early c
   assert.equal(chapterMastery(studyChapter, s, beforeStart + 12 * 3600_000).recurring, 0);
 });
 
+test('regrading one exam response replaces its grade without creating recurring errors', () => {
+  const s = empty();
+  const key = `${chapterKey}:${studyChapter.quiz[0].id}`;
+  const attempt = { at: beforeStart, before: undefined };
+  for (const correct of [false, true, false]) {
+    s.quizResults[key] = nextQuizResult(s.quizResults[key], correct, attempt);
+    assert.equal(s.quizResults[key].correct, correct);
+    assert.equal(s.quizResults[key].attempts, 1);
+    assert.equal(s.quizResults[key].misses ?? 0, correct ? 0 : 1);
+    assert.equal(chapterMastery(studyChapter, s, beforeStart).recurring, 0);
+  }
+  const second = { at: beforeStart + 1, before: s.quizResults[key] };
+  const again = nextQuizResult(second.before, false, second);
+  assert.equal(again.misses, 2);
+  assert.equal(nextQuizResult(again, true, second).misses, 1);
+  assert.equal(nextQuizResult(again, true, attempt), again);
+});
+
 test('points that keep coming back mark the chapter difficult', () => {
   const s = empty();
   for (const c of studyChapter.flashcards.slice(0, 2))

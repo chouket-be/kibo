@@ -3,7 +3,8 @@ import { Clock, RotateCcw } from 'lucide-react';
 import { RichContent, RichInline } from '../components/RichContent';
 import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
-import { useStudyStore } from '../store/useStudyStore';
+import { quizKey, useStudyStore } from '../store/useStudyStore';
+import type { ExamAttempt } from '../utils/mastery';
 import { formatTimerMMSS } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
@@ -21,7 +22,7 @@ interface MockExamViewProps {
 
 export function MockExamView({ course }: MockExamViewProps) {
   const { t } = useI18n();
-  const { recordQuizAnswer } = useStudyStore();
+  const { state, recordQuizAnswer } = useStudyStore();
   const recorded = useRef(false);
   const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>('setup');
   const [selectedChapters, setSelectedChapters] = useState<string[]>(() => course.chapters.map((c) => c.id));
@@ -33,7 +34,7 @@ export function MockExamView({ course }: MockExamViewProps) {
   const [mcqAnswers, setMcqAnswers] = useState<Record<number, number[]>>({});
   const [tfAnswers, setTfAnswers] = useState<Record<number, boolean>>({});
   const [shortDrafts, setShortDrafts] = useState<Record<number, string>>({});
-  const [shortSelfGrade, setShortSelfGrade] = useState<Record<number, boolean>>({});
+  const [shortSelfGrade, setShortSelfGrade] = useState<Record<number, { correct: boolean; attempt: ExamAttempt }>>({});
   const [remainingSec, setRemainingSec] = useState(0);
 
   const pool = useMemo(() => {
@@ -83,7 +84,7 @@ export function MockExamView({ course }: MockExamViewProps) {
     if (q.type === 'tf') {
       return tfAnswers[idx] === q.answer;
     }
-    return !!shortSelfGrade[idx];
+    return !!shortSelfGrade[idx]?.correct;
   };
 
   // The answers count for the level of each chapter; the short answers count when the student grades them.
@@ -105,9 +106,14 @@ export function MockExamView({ course }: MockExamViewProps) {
     });
   }, [phase, items, mcqAnswers, tfAnswers, course.id, recordQuizAnswer]);
   const gradeShort = (idx: number, item: ExamItem, ok: boolean) => {
-    if (shortSelfGrade[idx] === ok) return;
-    setShortSelfGrade((prev) => ({ ...prev, [idx]: ok }));
-    recordQuizAnswer(course.id, item.chapterId, item.question.id, ok);
+    const grade = shortSelfGrade[idx];
+    if (grade?.correct === ok) return;
+    const attempt = grade?.attempt ?? {
+      at: Date.now(),
+      before: state.quizResults[quizKey(course.id, item.chapterId, item.question.id)],
+    };
+    setShortSelfGrade((prev) => ({ ...prev, [idx]: { correct: ok, attempt } }));
+    recordQuizAnswer(course.id, item.chapterId, item.question.id, ok, attempt);
   };
 
   if (!course.chapters.length) {
@@ -371,14 +377,16 @@ export function MockExamView({ course }: MockExamViewProps) {
                       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                         <button
                           type="button"
-                          className={`btn btn-sm ${shortSelfGrade[idx] === true ? 'btn-ok' : 'btn-secondary'}`}
+                          className={`btn btn-sm ${shortSelfGrade[idx]?.correct === true ? 'btn-ok' : 'btn-secondary'}`}
+                          aria-pressed={shortSelfGrade[idx]?.correct === true}
                           onClick={() => gradeShort(idx, item, true)}
                         >
                           {t.mockExam.countCorrect}
                         </button>
                         <button
                           type="button"
-                          className={`btn btn-sm ${shortSelfGrade[idx] === false ? 'btn-danger' : 'btn-secondary'}`}
+                          className={`btn btn-sm ${shortSelfGrade[idx]?.correct === false ? 'btn-danger' : 'btn-secondary'}`}
+                          aria-pressed={shortSelfGrade[idx]?.correct === false}
                           onClick={() => gradeShort(idx, item, false)}
                         >
                           {t.mockExam.countMissed}
