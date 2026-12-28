@@ -93,7 +93,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               <i
                 key={pc.id}
                 title={`${pad(pc.num)}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
-                data-level={chPct >= 85 ? 'ok' : ch ? 'warn' : undefined}
+                data-level={chPct >= 85 ? 'ok' : chPct > 0 ? 'warn' : undefined}
               />
             );
           })}
