@@ -1,5 +1,5 @@
 const CACHE_NAME = 'kibo-v1';
-const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './normal-distribution.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

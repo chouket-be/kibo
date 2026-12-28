@@ -30,6 +30,14 @@ Under a simple exponential forgetting model, retention decays over elapsed time 
 $$R(t) = e^{-t / S}$$
 
 where $S$ is memory stability, which increases each time you recall a concept before forgetting it.
+
+:::example Reading recall times
+Suppose the time to recall an answer in a practice session is approximately normal, with mean $\\mu = 20$ seconds and standard deviation $\\sigma = 4$ seconds.
+
+![Bell curve of recall times. The central shaded area runs from 16 to 24 seconds, centered on 20 seconds.](./normal-distribution.svg)
+
+**Recall time (seconds).** The horizontal axis measures time and the vertical axis shows probability density. About 68% of answers fall within one standard deviation of the mean: $20 - 4 = 16$ to $20 + 4 = 24$ seconds. This describes response speed, not the probability of remembering.
+:::
 `.trim(),
       keyPoints: ['Review right before forgetting to grow stability $S$.'],
     },
