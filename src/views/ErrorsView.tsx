@@ -67,7 +67,7 @@ export function ErrorsView() {
       <PageHeader title={t.errors.title} lead={t.errors.lead} />
 
       <div className="kb-row kb-split kb-measure">
-        <div className="sim-row kb-filter" role="group" aria-label={t.errors.courseAria}>
+        <div className="kibo-filters" role="group" aria-label={t.errors.courseAria}>
           {(['all', ...courses.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
             <button key={id} type="button" aria-pressed={course === id} onClick={() => setCourse(id)}>
               {id === 'all' ? t.common.all : getCourse(id).code}
@@ -96,7 +96,7 @@ export function ErrorsView() {
           ))}
           {answered > 0 && live.questions.length > 0 && (
             <div>
-              <button type="button" className="kb-btn" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
                 {fmt(t.errors.nextQuestions, { n: live.questions.length })}
               </button>
             </div>
@@ -109,16 +109,18 @@ export function ErrorsView() {
           <h2 className="kb-heading">{t.errors.exercisesTitle}</h2>
           <ul className="kibo-course-list">
             {live.exercises.map((x) => (
-              <li key={x.key} data-course={x.chapter.courseId}>
-                <div className="kb-stack kb-tight">
+              <li key={x.key} className="kibo-entry" data-course={x.chapter.courseId}>
+                <div className="kibo-entry-body">
                   <span className="kb-caption">{code(x.chapter)}</span>
-                  <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
+                  <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
                     {x.exercise.title}
                   </a>
                 </div>
-                <Chip tone={x.failed ? 'err' : 'warn'} icon={x.failed ? 'error' : 'revisit'}>
-                  {x.failed ? t.errors.failed : t.errors.withHelp}
-                </Chip>
+                <div className="kibo-entry-actions">
+                  <Chip tone={x.failed ? 'err' : 'warn'} icon={x.failed ? 'error' : 'revisit'}>
+                    {x.failed ? t.errors.failed : t.errors.withHelp}
+                  </Chip>
+                </div>
               </li>
             ))}
           </ul>

@@ -17,8 +17,8 @@ The following files under `projects/kibo/` (`@chouket-be/identity/kibo/*`) are
 cleared for public synchronization and redistribution inside `chouket-be/kibo`
 under **`Apache-2.0`**:
 
-- **Stylesheets**: `lesson.css`, `carnet.css`, `pedagogy.css`, `motion.css`, `activities.css`
-- **Iconography sprites**: `artwork/kibo-glyphs-sprite.svg`, `artwork/kibo-status-sprite.svg`, `artwork/kibo-activities-sprite.svg`
+- **Stylesheets**: `lesson.css`, `carnet.css`, `pedagogy.css`, `motion.css`, `activities.css`, `activities-standalone.css`, `landing.css`
+- **Iconography sprites**: `artwork/kibo-glyphs-sprite.svg`, `artwork/kibo-status-sprite.svg`, `artwork/kibo-activities-sprite.svg`, `sprites-inline.html`, `sprites-inline.js`
 - **Pedagogical illustrations**: `artwork/normal-distribution.svg`, `artwork/tangent-function.svg`, `artwork/queue-fifo.svg`, `artwork/network-topology.svg`, `artwork/cloud-architecture.svg`, `artwork/binary-search.svg`
 
 ## 3. Kibo Brand Marks & Name (Reserved Chouket Trademark)

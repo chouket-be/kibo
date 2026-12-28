@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { ConfirmDialog } from './ConfirmDialog';
-import { StatusIcon } from './Kibo';
+import { Glyph, StatusIcon } from './Kibo';
 
 /** Calendars followed by link: add, refresh, remove. A link is never shown again once added. */
 export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
@@ -41,21 +41,22 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   };
 
   return (
-    <section className="kb-card">
+    <section className="kibo-card">
       <h2 className="kb-heading">{c.title}</h2>
-      <p className="kb-lead">{c.lead}</p>
+      <p className="kibo-page-lead">{c.lead}</p>
       <form className="kb-stack" onSubmit={(e) => void add(e)}>
-        <label className="kb-field">
-          <span>{c.link}</span>
-          <input type="text" className="kb-input" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <label className="kibo-field">
+          <span className="kibo-label">{c.link}</span>
+          <input type="text" className="kibo-input" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
-        <label className="kb-field">
-          <span>{c.name}</span>
-          <input type="text" className="kb-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="kibo-field">
+          <span className="kibo-label">{c.name}</span>
+          <input type="text" className="kibo-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div>
-          <button type="submit" className="kb-btn" disabled={adding || !url.trim()}>
-            {adding ? c.reading : c.add}
+          <button type="submit" className="kibo-btn kibo-btn-primary" disabled={adding || !url.trim()}>
+            <Glyph name="plus" />
+            <span>{adding ? c.reading : c.add}</span>
           </button>
         </div>
       </form>
@@ -78,18 +79,20 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
                   <strong>{link.name}</strong>
                   <span className="kb-caption">{busy ? c.reading : fmt(c.state, { count: link.events.length, date })}</span>
                   {link.failure && !busy && (
-                    <span className="kb-error">
+                    <span className="kibo-chip kibo-chip-err kibo-chip-wrap">
                       <StatusIcon name="revisit" />
                       {fmt(c.stale, { reason: c.failures[link.failure] })}
                     </span>
                   )}
                 </div>
                 <div className="kb-row">
-                  <button type="button" className="kb-btn kb-btn-second" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
-                    {c.refresh}
+                  <button type="button" className="kibo-btn" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
+                    <Glyph name="refresh" />
+                    <span>{c.refresh}</span>
                   </button>
-                  <button type="button" className="kb-btn kb-btn-second" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
-                    {c.remove}
+                  <button type="button" className="kibo-btn kibo-btn-danger" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
+                    <Glyph name="delete" />
+                    <span>{c.remove}</span>
                   </button>
                 </div>
               </li>

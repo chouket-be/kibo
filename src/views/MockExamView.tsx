@@ -129,13 +129,13 @@ export function MockExamView({ course }: MockExamViewProps) {
     return (
       <>
         <PageHeader title={t.mockExam.title} />
-        <div className="kb-card kb-measure">
+        <div className="kibo-card kb-measure">
           <fieldset className="kb-fieldset">
             <legend className="kb-heading">{t.mockExam.includedChapters}</legend>
             {course.chapters.map((ch) => {
               const checked = selectedChapters.includes(ch.id);
               return (
-                <label key={ch.id} className="kb-check">
+                <label key={ch.id} className="kibo-checkbox">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -182,7 +182,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                 value={minutes}
                 onChange={(e) => setMinutes(Number(e.target.value))}
               />
-              <label className="kb-check">
+              <label className="kibo-checkbox">
                 <input type="checkbox" checked={useTimer} onChange={(e) => setUseTimer(e.target.checked)} />
                 <span>{t.mockExam.enableTimer}</span>
               </label>
@@ -190,7 +190,7 @@ export function MockExamView({ course }: MockExamViewProps) {
           </div>
 
           <div className="kb-row">
-            <button type="button" className="kb-btn" disabled={pool.length === 0} onClick={startExam}>
+            <button type="button" className="kibo-btn kibo-btn-primary" disabled={pool.length === 0} onClick={startExam}>
               {t.mockExam.startExam}
             </button>
             <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-link kb-tap">
@@ -221,21 +221,17 @@ export function MockExamView({ course }: MockExamViewProps) {
         actions={
           <>
             {phase === 'active' && useTimer && (
-              remainingSec < 60 ? (
-                <Chip tone="err" icon="error"><span className="kibo-timer kb-urgent">{timeLeft}</span></Chip>
-              ) : (
-                <span className="kb-row kibo-timer">
-                  <Glyph name="timer" />
-                  {timeLeft}
-                </span>
-              )
+              <span className="kb-row kibo-timer" data-state={remainingSec < 60 ? 'urgent' : undefined}>
+                <Glyph name="timer" />
+                {timeLeft}
+              </span>
             )}
             {phase === 'active' ? (
-              <button type="button" className="kb-btn" onClick={() => setPhase('graded')}>
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setPhase('graded')}>
                 {t.mockExam.submitExam}
               </button>
             ) : (
-              <button type="button" className="kb-btn kb-btn-second" onClick={() => setPhase('setup')}>
+              <button type="button" className="kibo-btn" onClick={() => setPhase('setup')}>
                 {t.mockExam.newExam}
               </button>
             )}
@@ -244,7 +240,7 @@ export function MockExamView({ course }: MockExamViewProps) {
       />
 
       {phase === 'graded' && (
-        <div className="kb-card kb-measure">
+        <div className="kibo-card kb-measure">
           <h2 className="kb-heading">{t.mockExam.breakdown}</h2>
           {Array.from(new Set(items.map((i) => i.chapterId))).map((chId) => {
             const subset = items.map((it, idx) => ({ it, idx })).filter((x) => x.it.chapterId === chId);
@@ -300,7 +296,8 @@ export function MockExamView({ course }: MockExamViewProps) {
                         key={optIdx}
                         type="button"
                         disabled={isGraded}
-                        className="kb-option"
+                        className="kibo-option"
+                        data-state={isGraded ? (expected.includes(optIdx) ? 'correct' : isSelected ? 'incorrect' : undefined) : undefined}
                         aria-pressed={isSelected}
                         onClick={() => {
                           setMcqAnswers((prev) => {
@@ -330,7 +327,8 @@ export function MockExamView({ course }: MockExamViewProps) {
                         key={String(val)}
                         type="button"
                         disabled={isGraded}
-                        className="kb-option"
+                        className="kibo-option"
+                        data-state={isGraded ? (val === q.answer ? 'correct' : active ? 'incorrect' : undefined) : undefined}
                         aria-pressed={active}
                         onClick={() => setTfAnswers((prev) => ({ ...prev, [idx]: val }))}
                       >
@@ -346,7 +344,7 @@ export function MockExamView({ course }: MockExamViewProps) {
               {q.type === 'short' && (
                 <>
                   <textarea
-                    className="kb-input kb-textarea"
+                    className="kibo-input kb-textarea"
                     disabled={isGraded}
                     placeholder={t.mockExam.shortPlaceholder}
                     value={shortDrafts[idx] ?? ''}
@@ -356,7 +354,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                     <div className="kibo-correction kb-stack">
                       <strong className="kb-caption">{t.mockExam.modelAnswer}</strong>
                       <RichContent markdown={q.answer} />
-                      <div className="sim-row kb-filter">
+                      <div className="kibo-filters">
                         {[true, false].map((value) => (
                           <button
                             key={String(value)}

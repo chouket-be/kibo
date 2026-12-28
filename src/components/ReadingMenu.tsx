@@ -38,18 +38,18 @@ export function ReadingMenu() {
 
   return (
     <div ref={ref} className="kb-reading">
-      <button type="button" className="kb-btn kb-btn-quiet" aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="kibo-btn kibo-btn-quiet" aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
         Aa
       </button>
       {open && (
-        <div className="kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
+        <div className="kibo-menu kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
           <Choice<Lang> label={t.common.language} value={lang} options={[['en', 'EN'], ['fr', 'FR']]} onPick={setLang} />
           <div className="kb-row kb-split">
             <span className="kb-caption">{t.readingMenu.textSize}</span>
             <div className="kb-row">
-              <button type="button" className="kb-btn kb-btn-second" aria-label={t.readingMenu.smallerText} disabled={r.size <= 85} onClick={() => setReading({ size: r.size - 5 })}>A−</button>
+              <button type="button" className="kibo-btn" aria-label={t.readingMenu.smallerText} disabled={r.size <= 85} onClick={() => setReading({ size: r.size - 5 })}>A−</button>
               <span className="kb-num">{r.size}%</span>
-              <button type="button" className="kb-btn kb-btn-second" aria-label={t.readingMenu.largerText} disabled={r.size >= 140} onClick={() => setReading({ size: r.size + 5 })}>A+</button>
+              <button type="button" className="kibo-btn" aria-label={t.readingMenu.largerText} disabled={r.size >= 140} onClick={() => setReading({ size: r.size + 5 })}>A+</button>
             </div>
           </div>
           <Choice<ReadingSettings['width']> label={t.readingMenu.lineWidth} value={r.width} options={[['narrow', t.readingMenu.narrow], ['normal', t.readingMenu.normal], ['wide', t.readingMenu.wide]]} onPick={(width) => setReading({ width })} />

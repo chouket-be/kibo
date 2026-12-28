@@ -7,6 +7,8 @@
   --cq-kibo-reveal: cq-kibo-unfold var(--cq-motion-standard) var(--cq-easing-enter) both;
   --cq-kibo-progress: width var(--cq-motion-slow) var(--cq-easing-standard);
   --cq-kibo-bilan: cq-kibo-settle var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-kibo-dialog: cq-kibo-settle var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-kibo-toast: cq-kibo-rise var(--cq-motion-standard) var(--cq-easing-enter) both;
 }
 
 @keyframes cq-kibo-rise {
@@ -32,5 +34,7 @@
     --cq-kibo-reveal: none;
     --cq-kibo-progress: none;
     --cq-kibo-bilan: none;
+    --cq-kibo-dialog: none;
+    --cq-kibo-toast: none;
   }
 }

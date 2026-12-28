@@ -213,18 +213,18 @@ function ChapterDocuments({ chapter, pdf, onPdf }: {
   }, [pdf]);
 
   return (
-    <details className="kb-disclosure">
+    <details className="kibo-disclosure">
       <summary>{t.chapter.originalDocuments}</summary>
       <div className="kb-stack">
         {chapter.sources.map((source, i) => {
           const link = sourceLink(source);
-          return link ? <a key={i} className="kb-link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i} className="kb-lead">{source}</p>;
+          return link ? <a key={i} className="kb-link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i} className="kibo-page-lead">{source}</p>;
         })}
-        <p className="kb-lead kb-caption">{t.chapter.localPdf}</p>
+        <p className="kibo-page-lead kb-caption">{t.chapter.localPdf}</p>
         {pdf ? (
           <div className="kb-row">
             <a className="kb-link" href={url} target="_blank" rel="noopener noreferrer">{pdf.name}</a>
-            <button type="button" className="kb-btn kb-btn-second" onClick={() => onPdf(null)}>{t.chapter.removePdf}</button>
+            <button type="button" className="kibo-btn kibo-btn-danger" onClick={() => onPdf(null)}><Glyph name="delete" /><span>{t.chapter.removePdf}</span></button>
           </div>
         ) : (
           <div>
@@ -232,7 +232,7 @@ function ChapterDocuments({ chapter, pdf, onPdf }: {
               const file = e.target.files?.[0];
               if (file?.type === 'application/pdf') onPdf(file);
             }} />
-            <button type="button" className="kb-btn kb-btn-second" onClick={() => picker.current?.click()}>{t.chapter.attachPdf}</button>
+            <button type="button" className="kibo-btn" onClick={() => picker.current?.click()}><Glyph name="upload" /><span>{t.chapter.attachPdf}</span></button>
           </div>
         )}
       </div>
@@ -360,7 +360,7 @@ function StudyTab({
   const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
   return (
-    <div className="kb-study">
+    <div className="kibo-study">
       <div ref={top} className="kb-study-main">
         {chapter.sections.length > 0 && (
           <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
@@ -375,7 +375,7 @@ function StudyTab({
           const read = isRead(sec.id);
           return (
             <section key={sec.id} id={`sec-${sec.id}`} className="kb-section">
-              <p className="kb-lead kb-caption">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
+              <p className="kibo-page-lead kb-caption">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
               <div className="kb-row kb-split">
                 <h2 className="kb-heading">{sec.title}</h2>
                 {read && <Chip tone="ok" icon="read">{t.chapter.read}</Chip>}
@@ -402,7 +402,7 @@ function StudyTab({
                 if (!ex) return null;
                 const key = exerciseKey(course.id, chapter.id, id);
                 return (
-                  <details key={id} className="kb-disclosure kb-practice">
+                  <details key={id} className="kibo-disclosure kb-practice">
                     <summary>{t.chapter.tabExercises} · {ex.title}</summary>
                     <ExerciseCard ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
                       onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
@@ -414,8 +414,9 @@ function StudyTab({
               <div className="kb-row kb-split kb-section-foot">
                 {stepped ? (
                   <>
-                    <button type="button" className="kb-btn kb-btn-second" disabled={current === 0} onClick={() => goTo(current - 1)}>
-                      {t.common.previous}
+                    <button type="button" className="kibo-btn" disabled={current === 0} onClick={() => goTo(current - 1)}>
+                      <Glyph name="prev" />
+                      <span>{t.common.previous}</span>
                     </button>
                     {read && (
                       <button type="button" className="kb-link kb-touch" onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}>
@@ -424,20 +425,21 @@ function StudyTab({
                     )}
                     <button
                       type="button"
-                      className="kb-btn"
+                      className="kibo-btn kibo-btn-primary"
                       disabled={read && current === last}
                       onClick={() => {
                         if (!read) toggleSectionRead(course.id, chapter.id, sec.id);
                         goTo(current + 1);
                       }}
                     >
-                      {current === last ? (read ? t.chapter.chapterRead : t.chapter.finishChapter) : read ? t.chapter.nextSection : t.chapter.readNextSection}
+                      <span>{current === last ? (read ? t.chapter.chapterRead : t.chapter.finishChapter) : read ? t.chapter.nextSection : t.chapter.readNextSection}</span>
+                      <Glyph name="next" />
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
-                    className={read ? 'kb-btn kb-btn-second' : 'kb-btn'}
+                    className={read ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'}
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
                     {read ? t.chapter.markUnread : t.chapter.markRead}
@@ -449,35 +451,39 @@ function StudyTab({
         })}
 
         {(!stepped || chapter.sections.length === 0 || current === last) && (
-          <div className="kb-row kb-split kb-pager">
+          <div className="kibo-pager">
             {prevChapter ? (
-              <a href={chapterHref(prevChapter.id)} className="kb-link kb-touch">
-                {t.common.previous} : {String(prevChapter.num).padStart(2, '0')}. {prevChapter.title}
+              <a href={chapterHref(prevChapter.id)}>
+                <Glyph name="prev" />
+                <span>{t.common.previous} : {String(prevChapter.num).padStart(2, '0')}. {prevChapter.title}</span>
               </a>
             ) : (
               <span />
             )}
             {nextChapter ? (
-              <a href={chapterHref(nextChapter.id)} className="kb-btn kb-btn-second">
-                {t.common.next} : {String(nextChapter.num).padStart(2, '0')}. {nextChapter.title}
+              <a href={chapterHref(nextChapter.id)}>
+                <span>{t.common.next} : {String(nextChapter.num).padStart(2, '0')}. {nextChapter.title}</span>
+                <Glyph name="next" />
               </a>
             ) : (
-              <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-btn kb-btn-second">
-                {t.chapter.backToSyllabus}
+              <a href={routeToHash({ name: 'course', courseId: course.id })}>
+                <Glyph name="back" />
+                <span>{t.chapter.backToSyllabus}</span>
               </a>
             )}
           </div>
         )}
       </div>
 
-      <aside className="kb-toc" aria-label={t.chapter.onThisPage}>
-        <h2 className="kb-nav-label">{t.chapter.inChapter}</h2>
+      <aside className="kibo-toc kb-toc" aria-label={t.chapter.onThisPage}>
+        <h2 className="kibo-nav-label">{t.chapter.inChapter}</h2>
         {chapter.sections.map((sec, i) => (
           <a
             key={sec.id}
             href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: sec.id })}
-            className="kibo-nav-item"
+            className="kibo-toc-item"
             aria-current={i === current ? 'location' : undefined}
+            data-read={isRead(sec.id) ? 'true' : undefined}
             onClick={(e) => {
               e.preventDefault();
               goTo(i);
@@ -487,7 +493,7 @@ function StudyTab({
             {isRead(sec.id) && <span className="kibo-nav-note"><Chip tone="ok" icon="read">{t.chapter.read}</Chip></span>}
           </a>
         ))}
-        <details className="kb-disclosure">
+        <details className="kibo-disclosure">
           <summary>{t.chapter.revisionSheet}</summary>
           <div className="kibo-sheet">
             <p className="kb-plain">{chapter.summary}</p>
@@ -500,14 +506,14 @@ function StudyTab({
           </div>
         </details>
         {documents}
-        <h2 className="kb-nav-label">{t.course.syllabus}</h2>
+        <h2 className="kibo-nav-label">{t.course.syllabus}</h2>
         {course.chapters.map((ch) => (
-          <a key={ch.id} className="kibo-nav-item" href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
+          <a key={ch.id} className="kibo-toc-item" href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
             <span className="kb-num">{String(ch.num).padStart(2, '0')}</span>
             <span className="kb-nav-text">{ch.title}</span>
           </a>
         ))}
-        <details className="kb-disclosure">
+        <details className="kibo-disclosure">
           <summary>{t.chapter.nextPractice}</summary>
           <div className="kb-stack">
             {chapter.flashcards.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
@@ -652,11 +658,11 @@ export function QuizCard({
   };
 
   /** How a proposed answer reads once the question is checked. */
-  const verdict = (right: boolean, chosen: boolean) => (!submitted ? undefined : right ? 'right' : chosen ? 'miss' : undefined);
-  const verdictChip = (state?: 'right' | 'miss') =>
-    state === 'right' ? (
+  const verdict = (right: boolean, chosen: boolean) => (!submitted ? undefined : right ? 'correct' : chosen ? 'incorrect' : undefined);
+  const verdictChip = (state?: 'correct' | 'incorrect') =>
+    state === 'correct' ? (
       <Chip tone="ok" icon="corrected">{t.chapter.answerRight}</Chip>
-    ) : state === 'miss' ? (
+    ) : state === 'incorrect' ? (
       <Chip tone="err" icon="error">{t.chapter.answerWrong}</Chip>
     ) : null;
 
@@ -674,7 +680,7 @@ export function QuizCard({
         )}
       </div>
 
-      <RichContent markdown={question.q} />
+      <RichContent className="kibo-syllabus-compact" markdown={question.q} />
 
       {question.type === 'mcq' && (
         <>
@@ -688,7 +694,7 @@ export function QuizCard({
                 <button
                   key={idx}
                   type="button"
-                  className="kb-option"
+                  className="kibo-option"
                   data-state={result}
                   aria-pressed={isSelected}
                   disabled={submitted}
@@ -709,13 +715,13 @@ export function QuizCard({
           </div>
           <div>
             {!submitted ? (
-              <button type="button" className="kb-btn" disabled={!selected.length} onClick={checkMcq}>
+              <button type="button" className="kibo-btn kibo-btn-primary" disabled={!selected.length} onClick={checkMcq}>
                 {t.chapter.checkAnswer}
               </button>
             ) : (
               <button
                 type="button"
-                className="kb-btn kb-btn-second"
+                className="kibo-btn"
                 onClick={() => {
                   setSubmitted(false);
                   setSelected([]);
@@ -735,7 +741,7 @@ export function QuizCard({
             const label = val ? t.common.trueLabel : t.common.falseLabel;
             const result = verdict(val === question.answer, tfChoice === val);
             return (
-              <button key={String(val)} type="button" className="kb-option" data-state={result} disabled={submitted} onClick={() => checkTf(val)}>
+              <button key={String(val)} type="button" className="kibo-option" data-state={result} disabled={submitted} onClick={() => checkTf(val)}>
                 {label}
                 {verdictChip(result)}
               </button>
@@ -760,14 +766,14 @@ export function QuizCard({
       {question.type === 'short' && (
         <div className="kb-stack">
           <textarea
-            className="kb-input kb-textarea"
+            className="kibo-input kb-textarea"
             placeholder={t.chapter.shortPlaceholder}
             value={shortDraft}
             onChange={(e) => setShortDraft(e.target.value)}
           />
           {!submitted ? (
             <div>
-              <button type="button" className="kb-btn kb-btn-second" onClick={() => setSubmitted(true)}>
+              <button type="button" className="kibo-btn" onClick={() => setSubmitted(true)}>
                 {t.chapter.revealModel}
               </button>
             </div>
@@ -775,14 +781,14 @@ export function QuizCard({
             <>
               <div className="kibo-callout kibo-ex kibo-correction">
                 <div className="kibo-callout-label">{t.chapter.modelAnswer}</div>
-                <RichContent markdown={question.answer} />
+                <RichContent className="kibo-syllabus-compact" markdown={question.answer} />
               </div>
               {localOk === null && (
                 <div className="kb-row">
-                  <button type="button" className="kb-btn" onClick={() => selfGrade(true)}>
+                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => selfGrade(true)}>
                     {t.chapter.iGotIt}
                   </button>
-                  <button type="button" className="kb-btn kb-btn-second" onClick={() => selfGrade(false)}>
+                  <button type="button" className="kibo-btn" onClick={() => selfGrade(false)}>
                     {t.chapter.reviewAgain}
                   </button>
                 </div>
@@ -862,7 +868,7 @@ function ExerciseCard({
   };
 
   return (
-    <article className="kb-card">
+    <article className="kibo-card">
       <div className="kb-row kb-split">
         <div className="kb-stack kb-tight">
           <h3 className="kb-heading">{ex.title}</h3>
@@ -875,12 +881,12 @@ function ExerciseCard({
 
       <div className="kb-row">
         {hintsShown < ex.hints.length && (
-          <button type="button" className="kb-btn kb-btn-second" onClick={() => setHintsShown((h) => h + 1)}>
+          <button type="button" className="kibo-btn" onClick={() => setHintsShown((h) => h + 1)}>
             <ActivityGlyph name="hint" />
             {fmt(t.chapter.revealHint, { cur: hintsShown + 1, total: ex.hints.length })}
           </button>
         )}
-        <button type="button" className="kb-btn kb-btn-second" aria-expanded={showSolution} onClick={() => setShowSolution((s) => !s)}>
+        <button type="button" className="kibo-btn" aria-expanded={showSolution} onClick={() => setShowSolution((s) => !s)}>
           {showSolution ? t.chapter.hideSolution : t.chapter.showSolution}
         </button>
       </div>
@@ -931,7 +937,7 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
     <div className="kb-stack">
       <input
         type="search"
-        className="kb-input kb-narrow"
+        className="kibo-input kb-narrow"
         placeholder={t.chapter.glossaryPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -955,7 +961,7 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
                     {item.badge && <> <span className="kibo-chip kibo-chip-muted">{item.badge}</span></>}
                   </td>
                   <td>
-                    <RichContent markdown={item.def} />
+                    <RichContent className="kibo-syllabus-compact" markdown={item.def} />
                   </td>
                 </tr>
               ))}

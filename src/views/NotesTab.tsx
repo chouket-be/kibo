@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import { Chapter } from '../types/course';
@@ -56,14 +57,15 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
 
   return (
     <div className="kb-stack kb-narrow">
-      <div className="kb-field">
+      <div className="kibo-field">
         <div className="kb-row kb-split">
-          <label htmlFor="chapter-note">{t.notes.myNotesLabel}</label>
-          <button type="button" className="kb-btn kb-btn-second" disabled={!text.trim() && !groups.length} onClick={() => void copy()}>
-            {copied ? t.notes.copied : t.notes.copySheet}
+          <label className="kibo-label" htmlFor="chapter-note">{t.notes.myNotesLabel}</label>
+          <button type="button" className="kibo-btn" disabled={!text.trim() && !groups.length} onClick={() => void copy()}>
+            <Glyph name="copy" />
+            <span>{copied ? t.notes.copied : t.notes.copySheet}</span>
           </button>
         </div>
-        <textarea id="chapter-note" className="kb-input kb-textarea" placeholder={t.notes.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea id="chapter-note" className="kibo-input kb-textarea" placeholder={t.notes.placeholder} value={text} onChange={(e) => setText(e.target.value)} />
         <span className="kb-caption">{text === saved ? t.common.saved : t.common.saving}</span>
       </div>
 
@@ -75,7 +77,7 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
             <a className="kb-link" href={routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: 'study', section: sec.id })}>{sec.title}</a>
           </h3>
           {items.map(([key, h]) => (
-            <div key={key} className="kb-card">
+            <div key={key} className="kibo-card">
               <blockquote className="kb-quote"><mark className="kibo-highlight">{h.quote}</mark></blockquote>
               {h.note && <p className="kibo-annotation kb-note">{h.note}</p>}
               <div>

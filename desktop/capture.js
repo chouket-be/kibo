@@ -224,7 +224,7 @@ scanBtn.addEventListener('click', async () => {
     renderScanMeta();
     for (const item of res.links) {
       const label = document.createElement('label');
-      label.className = 'wz-check';
+      label.className = 'kibo-checkbox';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = true;

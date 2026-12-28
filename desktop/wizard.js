@@ -190,15 +190,15 @@ const I18N = {
       },
     ],
     readyNoAgentHtml: `
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>Open Kibo</h3></div>
         <p>Click <strong>Launch Kibo</strong> below. Everything runs locally on your computer with zero account required.</p>
       </div>
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>Import your timetable or add courses</h3></div>
         <p>Drop your university <code>.ics</code> calendar file in the Schedule view, or add courses and notes directly.</p>
       </div>
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>Connect an agent later (optional)</h3></div>
         <p>Whenever you want help turning PDFs into flashcards and quizzes, open the <strong>Import / Agents</strong> tab inside Kibo.</p>
       </div>
@@ -407,15 +407,15 @@ const I18N = {
       },
     ],
     readyNoAgentHtml: `
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>Ouvrir Kibo</h3></div>
         <p>Cliquez sur <strong>Lancer Kibo</strong> ci-dessous. Tout tourne localement sur votre ordinateur, sans compte requis.</p>
       </div>
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>Importer votre horaire ou ajouter des cours</h3></div>
         <p>Déposez le fichier <code>.ics</code> de votre université dans le Planning, ou ajoutez vos cours et notes directement.</p>
       </div>
-      <div class="kb-card">
+      <div class="kibo-card">
         <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>Connecter un agent plus tard (optionnel)</h3></div>
         <p>Quand vous voudrez transformer des PDF en flashcards et quiz, ouvrez l’onglet <strong>Importer / Agents</strong> dans Kibo.</p>
       </div>
@@ -554,9 +554,7 @@ function goToStep(step) {
   });
   document.querySelectorAll('[data-step-indicator]').forEach((pill) => {
     const n = Number(pill.getAttribute('data-step-indicator'));
-    pill.classList.toggle('kibo-chip-info', n === step);
-    pill.classList.toggle('kibo-chip-ok', n < step);
-    pill.classList.toggle('kibo-chip-muted', n > step);
+    pill.setAttribute('data-state', n === step ? 'current' : n < step ? 'done' : 'upcoming');
     if (n === step) pill.setAttribute('aria-current', 'step');
     else pill.removeAttribute('aria-current');
     const icon = n < step ? 'mastered' : n === step ? 'progress' : 'todo';
@@ -621,12 +619,12 @@ function applyCourseMode(mode) {
 
 function makeInput(labelKey, name, value, type, placeholderKey = '') {
   const label = document.createElement('label');
-  label.className = 'kb-field';
+  label.className = 'kibo-field';
   const span = document.createElement('span');
   span.setAttribute('data-i18n', labelKey);
   span.textContent = t()[labelKey];
   const input = document.createElement('input');
-  input.className = 'kb-input';
+  input.className = 'kibo-input';
   input.type = type;
   input.name = name;
   input.value = value;
@@ -644,12 +642,12 @@ function makeInput(labelKey, name, value, type, placeholderKey = '') {
 
 function makeSelect(labelKey, name, options, selected) {
   const label = document.createElement('label');
-  label.className = 'kb-field';
+  label.className = 'kibo-field';
   const span = document.createElement('span');
   span.setAttribute('data-i18n', labelKey);
   span.textContent = t()[labelKey];
   const select = document.createElement('select');
-  select.className = 'kb-input';
+  select.className = 'kibo-input';
   select.name = name;
   for (const [optVal, optKey] of options) {
     const opt = document.createElement('option');
@@ -676,7 +674,7 @@ function updateCourseRowLabels() {
 
 function createCourseRow(defaults = {}) {
   const wrapper = document.createElement('div');
-  wrapper.className = 'course-item kb-card';
+  wrapper.className = 'course-item kibo-card';
 
   const head = document.createElement('div');
   head.className = 'kb-row kb-split';
@@ -685,7 +683,7 @@ function createCourseRow(defaults = {}) {
   titleSpan.textContent = t().courseRowLabel;
   const removeBtn = document.createElement('button');
   removeBtn.type = 'button';
-  removeBtn.className = 'kb-btn kb-btn-danger';
+  removeBtn.className = 'kibo-btn kibo-btn-danger';
   removeBtn.setAttribute('data-i18n', 'removeBtn');
   removeBtn.textContent = t().removeBtn;
   removeBtn.addEventListener('click', () => wrapper.remove());
@@ -700,7 +698,7 @@ function createCourseRow(defaults = {}) {
   );
 
   const tbaWrap = document.createElement('label');
-  tbaWrap.className = 'wz-check';
+  tbaWrap.className = 'kibo-checkbox';
   const tbaCb = document.createElement('input');
   tbaCb.type = 'checkbox';
   tbaCb.name = 'examTba';
@@ -711,7 +709,7 @@ function createCourseRow(defaults = {}) {
   tbaWrap.append(tbaCb, tbaText);
 
   const details = document.createElement('details');
-  details.className = 'wz-more';
+  details.className = 'kibo-disclosure';
   const summary = document.createElement('summary');
   summary.setAttribute('data-i18n', 'optionalDetails');
   summary.textContent = t().optionalDetails;
@@ -759,10 +757,10 @@ function renderProviders() {
   for (const p of providers) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'wz-choice';
+    btn.className = 'kibo-choice';
     btn.setAttribute('aria-pressed', String(state.providerId === p.id));
     btn.innerHTML = `
-      <span class="wz-choice-title">${p.name}</span>
+      <strong>${p.name}</strong>
       <span class="wz-choice-desc">${p.desc}</span>
       <span class="kb-caption">${p.tag}</span>
     `;
@@ -783,7 +781,7 @@ function renderProviders() {
 
   const installBoxHtml = active.skillTarget
     ? `
-      <label class="wz-check">
+      <label class="kibo-checkbox">
         <input id="auto-install-skill" type="checkbox" ${state.autoInstallSkill ? 'checked' : ''} />
         <span>${t().autoInstallPrefix}<strong>${active.name}</strong>${detectedLabel}</span>
       </label>
@@ -835,25 +833,25 @@ function renderReadyGuide() {
   const prompt = buildStarterPrompt();
 
   readyGuide.innerHTML = `
-    <div class="kb-card">
+    <div class="kibo-card">
       <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">1</span><h3>${t().readyAgent1Title}</h3></div>
       <p>${t().readyAgent1Body}</p>
     </div>
-    <div class="kb-card">
+    <div class="kibo-card">
       <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">2</span><h3>${fmt(t().readyAgent2Title, { name: provider.name })}</h3></div>
       <p>${provider.id === 'web' ? t().readyAgent2Web : fmt(t().readyAgent2Cli, { name: provider.name })}</p>
       <pre class="kibo-code wz-prompt" id="starter-prompt-box"></pre>
       <div class="kb-row">
-        <button type="button" class="kb-btn kb-btn-second" id="copy-starter-prompt">${t().copyPromptBtn}</button>
+        <button type="button" class="kibo-btn" id="copy-starter-prompt">${t().copyPromptBtn}</button>
         <span id="copy-feedback" class="kibo-chip kibo-chip-ok" role="status" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-mastered" /></svg>${t().copiedFeedback}</span>
       </div>
-      <details class="wz-more">
+      <details class="kibo-disclosure">
         <summary>${t().readyAgentMore}</summary>
         <p><strong>${t().readyAgentWeeklyLabel}</strong> ${t().readyAgentWeeklyIntro} <code>${t().weeklyPrompt}</code></p>
         <p><strong>${t().readyAgentSynthLabel}</strong> ${t().readyAgentSynth}</p>
       </details>
     </div>
-    <div class="kb-card">
+    <div class="kibo-card">
       <div class="kb-row"><span class="kibo-chip kibo-chip-info kb-num">3</span><h3>${t().readyAgent3Title}</h3></div>
       <p>${t().readyAgent3Body}</p>
     </div>

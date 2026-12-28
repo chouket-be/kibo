@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="./wizard.css" />
   </head>
   <body>
-    <main class="wizard kb-page">
+    <main class="wizard kibo-page">
       <header class="kb-row kb-split">
         <div class="wz-brand">
           <img class="wz-mark wz-mark-light" src="./resources/kibo/kibo/k-pupitre.svg" alt="" width="108" height="112" />
@@ -33,46 +33,46 @@
       </header>
 
       <div class="kb-stack">
-        <h1 class="kb-title" data-i18n="title">Capture Course Materials</h1>
-        <p class="kb-lead" data-i18n="subtitle">Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your agent.</p>
+        <h1 class="kibo-page-title" data-i18n="title">Capture Course Materials</h1>
+        <p class="kibo-page-lead" data-i18n="subtitle">Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your agent.</p>
       </div>
 
-      <section class="kb-card">
+      <section class="kibo-card">
         <h2 class="kb-heading" data-i18n="step1Title">1. Sign in to your course platform</h2>
         <p class="kb-caption" data-i18n-html="step1Hint">Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.</p>
         <div class="wz-field-row">
-          <label class="kb-field wz-grow">
-            <span data-i18n="urlLabel">Moodle / LMS course URL</span>
-            <input class="kb-input" id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
+          <label class="kibo-field wz-grow">
+            <span class="kibo-label" data-i18n="urlLabel">Moodle / LMS course URL</span>
+            <input class="kibo-input" id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
           </label>
-          <button id="open-login-btn" type="button" class="kb-btn" data-i18n="openLoginBtn">Open Login Window</button>
+          <button id="open-login-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="openLoginBtn">Open Login Window</button>
         </div>
       </section>
 
-      <section class="kb-card">
+      <section class="kibo-card">
         <div class="kb-row kb-split">
           <h2 class="kb-heading" data-i18n="step2Title">2. Detect &amp; pick files to download</h2>
-          <button id="scan-btn" type="button" class="kb-btn kb-btn-second" data-i18n="scanBtn" disabled>Scan Current Page</button>
+          <button id="scan-btn" type="button" class="kibo-btn" data-i18n="scanBtn" disabled>Scan Current Page</button>
         </div>
         <div id="scan-meta" class="kb-caption" role="status" data-i18n-html="scanIdle">Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.</div>
         <div id="links-wrap" class="kb-stack" hidden>
           <div class="wz-field-row">
-            <label class="kb-field wz-grow">
-              <span data-i18n="saveCourseLabel">Save into course folder</span>
-              <select class="kb-input" id="course-select"></select>
+            <label class="kibo-field wz-grow">
+              <span class="kibo-label" data-i18n="saveCourseLabel">Save into course folder</span>
+              <select class="kibo-input" id="course-select"></select>
             </label>
-            <button id="toggle-all-btn" type="button" class="kb-btn kb-btn-second" data-i18n="toggleAllBtn">Toggle all</button>
+            <button id="toggle-all-btn" type="button" class="kibo-btn" data-i18n="toggleAllBtn">Toggle all</button>
           </div>
           <div id="links-list" class="wz-files"></div>
           <div class="kb-row">
-            <button id="download-btn" type="button" class="kb-btn" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
+            <button id="download-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
           </div>
         </div>
       </section>
 
       <div id="error-box" class="kibo-error wz-alert" role="alert" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-error" /></svg><span></span></div>
 
-      <section id="done-card" class="kb-card" hidden>
+      <section id="done-card" class="kibo-card" hidden>
         <h2 class="kb-heading" data-i18n="doneTitle">Preprocessing complete</h2>
         <div class="kibo-confirm wz-alert"><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-mastered" /></svg><span id="done-summary"></span></div>
         <div class="kb-stack">
@@ -84,13 +84,13 @@
           </ol>
         </div>
         <div class="kb-row">
-          <button id="open-pre-btn" type="button" class="kb-btn kb-btn-second" data-i18n="openPreBtn">Open Preprocessed Folder</button>
-          <button id="close-btn" type="button" class="kb-btn" data-i18n="closeBtn">Done</button>
+          <button id="open-pre-btn" type="button" class="kibo-btn" data-i18n="openPreBtn">Open Preprocessed Folder</button>
+          <button id="close-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="closeBtn">Done</button>
         </div>
       </section>
     </main>
 
-    <script src="./resources/kibo/icons.js"></script>
+    <script src="./resources/kibo/kibo/sprites-inline.js"></script>
     <script src="./capture.js"></script>
   </body>
 </html>

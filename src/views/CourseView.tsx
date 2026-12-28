@@ -74,27 +74,28 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         actions={isCustom && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
       />
 
-      <section className="kb-card">
+      <section className="kibo-card">
         {course.chapters.length > 0 && (
           <div className="kb-row kb-split kb-caption">
             <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
             <span className="kb-num">{stats.authoredCount}/{stats.plannedCount}</span>
           </div>
         )}
-        <div className="kb-segments" role="img" aria-label={t.course.segmentsAria}>
+        <div className="kibo-segments" role="img" aria-label={t.course.segmentsAria}>
           {course.plannedChapters.map((pc) => {
             const ch = course.chapters.find((c) => c.id === pc.id);
             const chPct = ch ? getChapterStats(ch).pct : 0;
             const own = ch ? undefined : ownLevel(pc.id);
             if (own) {
               const { label, cls } = levelLabel(own, t.mastery);
-              return <i key={pc.id} title={`${pad(pc.num)}. ${pc.title} (${label})`} data-level={cls || undefined} />;
+              const state = cls === 'ok' || cls === 'accent' ? 'mastered' : cls === 'warn' ? 'fragile' : cls === 'bad' ? 'weak' : undefined;
+              return <i key={pc.id} title={`${pad(pc.num)}. ${pc.title} (${label})`} data-state={state} />;
             }
             return (
               <i
                 key={pc.id}
                 title={`${pad(pc.num)}. ${pc.title}${ch ? ` (${chPct}%)` : ` (${t.common.queued})`}`}
-                data-level={chPct >= 85 ? 'ok' : chPct > 0 ? 'warn' : undefined}
+                data-state={chPct >= 85 ? 'mastered' : chPct > 0 ? 'fragile' : undefined}
               />
             );
           })}
@@ -102,32 +103,32 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         {!course.chapters.length && (
           <div>
-            <a href="#/import" className="kb-btn">{t.course.prepareWithAgent}</a>
+            <a href="#/import" className="kibo-btn kibo-btn-primary">{t.course.prepareWithAgent}</a>
           </div>
         )}
         {course.chapters.length > 0 && (
           <div className="kb-row">
-            <a href={routeToHash({ name: 'course-exam', courseId: course.id })} className="kb-btn">
+            <a href={routeToHash({ name: 'course-exam', courseId: course.id })} className="kibo-btn kibo-btn-primary">
               <Glyph name="mock-exam" />
               {t.course.mockExam}
             </a>
-            <a href={routeToHash({ name: 'course-flashcards', courseId: course.id })} className="kb-btn kb-btn-second">
+            <a href={routeToHash({ name: 'course-flashcards', courseId: course.id })} className="kibo-btn">
               <Glyph name="flashcards" />
               {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
             </a>
-            <a href={routeToHash({ name: 'course-glossary', courseId: course.id })} className="kb-btn kb-btn-second">
+            <a href={routeToHash({ name: 'course-glossary', courseId: course.id })} className="kibo-btn">
               <Glyph name="glossary" />
               {t.course.courseGlossary}
             </a>
             {course.formulaSheetMarkdown && (
-              <button type="button" className="kb-btn kb-btn-second" onClick={onOpenFormula}>
+              <button type="button" className="kibo-btn" onClick={onOpenFormula}>
                 <Glyph name="formulas" />
                 {t.common.formulaSheetKey}
               </button>
             )}
             <button
               type="button"
-              className="kb-btn kb-btn-second"
+              className="kibo-btn"
               onClick={() => downloadSynthesisPack(course, state)}
               title={t.course.synthesisPackTitle}
             >
@@ -138,7 +139,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         )}
       </section>
 
-      <details className="kb-disclosure">
+      <details className="kibo-disclosure">
         <summary>{t.course.examDetails}</summary>
         <div className="kb-stack">
           {examFacts.map((x) => <span key={x}>{x}</span>)}
@@ -146,7 +147,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       </details>
 
       {course.professorAdviceMarkdown.trim() && (
-        <details className="kb-disclosure">
+        <details className="kibo-disclosure">
           <summary>{t.course.professorGuidance}</summary>
           <div>
             <RichContent markdown={course.professorAdviceMarkdown} />
@@ -163,17 +164,19 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               const st = getChapterStats(authored);
               const [tone, icon] = LEVEL_CHIP[st.pct >= 85 ? 'ok' : st.pct > 0 ? 'accent' : ''];
               return (
-                <li key={pc.id}>
-                  <div className="kb-entry">
-                    <span className="kb-num kb-caption">{pad(pc.num)}</span>
-                    <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>
+                <li key={pc.id} className="kibo-entry">
+                  <span className="kibo-entry-num">{pad(pc.num)}</span>
+                  <div className="kibo-entry-body">
+                    <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>
                       {pc.title}
                     </a>
                     <span className="kb-caption">
                       {[pc.sourceLabel, fmt(t.course.chapterCounts, { sec: st.sectionsTotal, q: st.quizTotal, ex: st.exercisesTotal })].filter(Boolean).join(' · ')}
                     </span>
                   </div>
-                  <Chip tone={tone} icon={icon}>{st.pct}%</Chip>
+                  <div className="kibo-entry-actions">
+                    <Chip tone={tone} icon={icon}>{st.pct}%</Chip>
+                  </div>
                 </li>
               );
             }
@@ -182,13 +185,15 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             const level = own ? levelLabel(own, t.mastery) : null;
             const [tone, icon] = LEVEL_CHIP[level?.cls ?? ''];
             return (
-              <li key={pc.id}>
-                <div className="kb-entry">
-                  <span className="kb-num kb-caption">{pad(pc.num)}</span>
+              <li key={pc.id} className="kibo-entry">
+                <span className="kibo-entry-num">{pad(pc.num)}</span>
+                <div className="kibo-entry-body">
                   <strong>{pc.title}</strong>
                   {!level && <span className="kb-caption">{[pc.sourceLabel, pc.description && `${pc.description.slice(0, 32)}…`].filter(Boolean).join(' · ')}</span>}
                 </div>
-                <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
+                <div className="kibo-entry-actions">
+                  <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
+                </div>
               </li>
             );
           })}
@@ -200,10 +205,10 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
           <h2 className="kb-heading">{t.course.simsAndLabs}</h2>
           <ul className="kibo-course-list">
             {tools.map((x) => (
-              <li key={x.key}>
-                <div className="kb-entry">
-                  <Glyph name={x.glyph} />
-                  <a className="kb-course-name" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
+              <li key={x.key} className="kibo-entry">
+                <Glyph name={x.glyph} />
+                <div className="kibo-entry-body">
+                  <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
                     {x.title}
                   </a>
                   <span className="kb-caption">{x.note}</span>

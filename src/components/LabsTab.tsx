@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Lab } from '../data/labs';
 import { useI18n } from '../i18n';
-import { Chip } from './Kibo';
+import { Chip, Glyph } from './Kibo';
 import { RichContent, RichInline } from './RichContent';
 
 interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string }[]; fold?: string; k?: 'setup' | 'data' | 'fold' | 'todo' | 'solution' | 'plot' }
@@ -29,14 +29,14 @@ function NotebookCell({ cell }: { cell: Cell }) {
   const outputs = cell.o?.map((o, i) => {
     if (o.img) {
       const isSafeImg = !/^[a-z]+:/i.test(o.img) && !o.img.includes('..') && !o.img.startsWith('/');
-      return isSafeImg ? <img key={i} className="kb-nb-img" src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /> : null;
+      return isSafeImg ? <div key={i} className="kibo-notebook-media"><img src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /></div> : null;
     }
-    return <pre key={i} className="kibo-code kb-nb-out">{o.text}</pre>;
+    return <pre key={i} className="kibo-notebook-out">{o.text}</pre>;
   });
-  if (cell.k === 'plot') return <div className="kb-stack">{outputs}<details className="kb-disclosure"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
-  if (cell.fold) return <details className="kb-disclosure"><summary>{cell.fold}</summary>{code}{outputs}</details>;
+  if (cell.k === 'plot') return <div className="kibo-notebook-cell">{outputs}<details className="kibo-disclosure"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
+  if (cell.fold) return <details className="kibo-disclosure"><summary>{cell.fold}</summary>{code}{outputs}</details>;
   return (
-    <div className="kb-stack">
+    <div className="kibo-notebook-cell">
       {cell.k === 'todo' && <div><Chip tone="warn" icon="todo">{t.labs.toComplete}</Chip></div>}
       {code}
       {outputs}
@@ -90,8 +90,9 @@ function LabView({ lab }: { lab: Lab }) {
       </div>
       <div className="kb-row">
         {hasSafeId && (
-          <button type="button" className="kb-btn" disabled={download === 'pending'} onClick={downloadNotebook}>
-            {t.labs.downloadNotebook}
+          <button type="button" className="kibo-btn kibo-btn-primary" disabled={download === 'pending'} onClick={downloadNotebook}>
+            <Glyph name="download" />
+            <span>{t.labs.downloadNotebook}</span>
           </button>
         )}
         {download === 'failed' && <span className="kibo-error" role="alert">{t.labs.downloadError}</span>}
@@ -110,7 +111,7 @@ function LabView({ lab }: { lab: Lab }) {
         <strong>{t.labs.whatToRemember}</strong>
         <ul>{lab.takeaways.map((k) => <li key={k}><RichInline text={k} /></li>)}</ul>
       </div>
-      {raw === undefined && <p className="kb-lead">{t.labs.loading}</p>}
+      {raw === undefined && <p className="kibo-page-lead">{t.labs.loading}</p>}
       {(raw === null || (raw !== undefined && !cells)) && <div className="kibo-error">{t.labs.loadError}</div>}
       {cells?.map((c, i) => <NotebookCell key={i} cell={c} />)}
     </div>

@@ -33,10 +33,12 @@ export function HubCourses() {
           {isPast ? null : outside ? (
             <span className="kb-caption">{t.hub.outsidePeriod}</span>
           ) : (
-            <div className="kb-segments" aria-hidden="true">
+            <div className="kibo-segments" aria-hidden="true">
               {course.plannedChapters.map((pc) => {
                 const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
-                return <i key={pc.id} data-level={m ? levelLabel(m, t.mastery).cls || undefined : undefined} />;
+                const cls = m ? levelLabel(m, t.mastery).cls : '';
+                const state = cls === 'ok' || cls === 'accent' ? 'mastered' : cls === 'warn' ? 'fragile' : cls === 'bad' ? 'weak' : undefined;
+                return <i key={pc.id} data-state={state} />;
               })}
             </div>
           )}
@@ -53,7 +55,7 @@ export function HubCourses() {
       <h2 className="kb-heading">{t.hub.courses}</h2>
       {active.length > 0 && <ul className="kibo-course-list">{active.map((c) => row(c, false))}</ul>}
       {past.length > 0 && (
-        <details className="kb-disclosure">
+        <details className="kibo-disclosure">
           <summary>{t.common.pastExams}</summary>
           <ul className="kibo-course-list">{past.map((c) => row(c, true))}</ul>
         </details>

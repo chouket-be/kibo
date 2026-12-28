@@ -167,18 +167,18 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   return (
     <div role="dialog" aria-modal="true" aria-label={t.commandPalette.dialogAria}>
       <div className="kb-scrim" onClick={onClose} />
-      <div className="kb-dialog kb-palette" onKeyDown={onKeyDown}>
+      <div className="kibo-dialog kibo-palette kb-palette" onKeyDown={onKeyDown}>
         <div className="kb-row kb-palette-head">
           <input
             ref={inputRef}
-            className="kb-input"
+            className="kibo-input"
             aria-label={t.common.search}
             placeholder={t.commandPalette.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="button" className="kb-btn kb-btn-quiet" onClick={onClose}>
-            {t.common.close}
+          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onClose} aria-label={t.common.close}>
+            <Glyph name="close" />
           </button>
         </div>
 
@@ -190,8 +190,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
               <button
                 key={item.id}
                 type="button"
-                className="kb-result"
-                data-active={idx === activeIdx || undefined}
+                className="kibo-result"
+                data-active={idx === activeIdx ? 'true' : undefined}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => go(item)}
               >
