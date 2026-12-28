@@ -56,6 +56,7 @@ export const en = {
     system: 'Auto',
   },
   app: {
+    menu: 'Menu',
     workspaceConflict: 'Two versions of your courses',
     workspaceConflictBody: 'Your agent changed the workspace file, and Kibo holds changes that are not in it. Which version do you keep?',
     workspaceUseFile: 'Use my agent’s version',
@@ -88,6 +89,8 @@ export const en = {
     mobileQuickNav: 'Mobile quick navigation',
   },
   sidebar: {
+    settings: 'Settings',
+    theme: 'Theme',
     replaceProgressTitle: 'Replace your progress?',
     replaceProgressBody: 'The answers, cards, notes and schedule of this device will be replaced by those of the file.',
     replaceProgress: 'Replace',

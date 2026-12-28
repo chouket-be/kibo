@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 180" role="img">
+  <title>File d’attente FIFO</title>
+  <desc>Canal de file d’attente à cinq emplacements ordonnés : les éléments entrent par la queue à droite et sortent par la tête à gauche selon la règle premier entré, premier sorti.</desc>
+  <rect width="560" height="180" rx="14" fill="#FFFCF6"/>
+  <path fill="none" stroke="#175A63" stroke-width="2" stroke-linecap="round" d="M116 56H444M116 124H444"/>
+  <rect x="128" y="66" width="54" height="48" rx="8" fill="#F8E3D3" stroke="#9B4829" stroke-width="2"/>
+  <rect x="190" y="66" width="54" height="48" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="252" y="66" width="54" height="48" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="314" y="66" width="54" height="48" rx="8" fill="#D9ECEB" stroke="#175A63" stroke-width="1.75"/>
+  <rect x="376" y="66" width="54" height="48" rx="8" fill="#F6EDDA" stroke="#76827C" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <g fill="none" stroke="#B25841" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M108 90H44M53 82L44 90L53 98"/>
+    <path d="M516 90H452M461 82L452 90L461 98"/>
+  </g>
+  <g fill="none" stroke="#175A63" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M155 152V132M149 138L155 132L161 138"/>
+    <path d="M341 152V132M335 138L341 132L347 138"/>
+  </g>
+  <circle cx="496" cy="90" r="14" fill="#F8E3D3" stroke="#9B4829" stroke-width="1.5"/>
+  <circle cx="28" cy="90" r="12" fill="#DFECDF" stroke="#26644C" stroke-width="1.5"/>
+</svg>

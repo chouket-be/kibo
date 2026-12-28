@@ -3,6 +3,27 @@
   "files": {
     "public/kibo-mark.svg": "artwork/k-pupitre.svg",
     "public/normal-distribution.svg": "artwork/normal-distribution.svg",
-    "src/styles/lesson.css": "lesson.css"
+    "public/kibo/NOTICE.md": "NOTICE.md",
+    "public/kibo/binary-search.svg": "artwork/binary-search.svg",
+    "public/kibo/cloud-architecture.svg": "artwork/cloud-architecture.svg",
+    "public/kibo/k-pupitre-dark.svg": "artwork/k-pupitre-dark.svg",
+    "public/kibo/k-pupitre-ink.svg": "artwork/k-pupitre-ink.svg",
+    "public/kibo/k-pupitre-mono.svg": "artwork/k-pupitre-mono.svg",
+    "public/kibo/k-pupitre-small.svg": "artwork/k-pupitre-small.svg",
+    "public/kibo/k-pupitre-white.svg": "artwork/k-pupitre-white.svg",
+    "public/kibo/k-pupitre.svg": "artwork/k-pupitre.svg",
+    "public/kibo/kibo-activities-sprite.svg": "artwork/kibo-activities-sprite.svg",
+    "public/kibo/kibo-bookmark.svg": "artwork/kibo-bookmark.svg",
+    "public/kibo/kibo-glyphs-sprite.svg": "artwork/kibo-glyphs-sprite.svg",
+    "public/kibo/kibo-status-sprite.svg": "artwork/kibo-status-sprite.svg",
+    "public/kibo/network-topology.svg": "artwork/network-topology.svg",
+    "public/kibo/normal-distribution.svg": "artwork/normal-distribution.svg",
+    "public/kibo/queue-fifo.svg": "artwork/queue-fifo.svg",
+    "public/kibo/tangent-function.svg": "artwork/tangent-function.svg",
+    "src/styles/kibo/activities.css": "activities.css",
+    "src/styles/kibo/carnet.css": "carnet.css",
+    "src/styles/kibo/lesson.css": "lesson.css",
+    "src/styles/kibo/motion.css": "motion.css",
+    "src/styles/kibo/pedagogy.css": "pedagogy.css"
   }
 }

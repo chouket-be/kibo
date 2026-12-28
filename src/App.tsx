@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calendar, ChevronRight, Home, Layers, Maximize2, Menu, Minimize2, ScrollText, Search, Upload } from 'lucide-react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
+import { Glyph, HeaderSlot } from './components/Kibo';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar } from './components/Sidebar';
@@ -31,6 +31,7 @@ export function App() {
   // The catalog can change under an open course; its route is only parsed again after this render.
   const route: Route =
     'courseId' in requestedRoute && !validIds.has(requestedRoute.courseId) ? { name: 'hub' } : requestedRoute;
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
@@ -86,86 +87,39 @@ export function App() {
     if (!activeCourse?.formulaSheetMarkdown) setFormulaOpen(false);
   }, [activeCourse]);
 
-  const renderBreadcrumb = () => {
-    if (route.name === 'hub') return <span className="current">{t.app.studyHub}</span>;
-    if (route.name === 'review') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{t.app.dailyReview}</span>
-        </>
-      );
+  /** Path to this screen. The home needs none, and the last entry has no link. */
+  const crumbs = (): { label: string; href?: string }[] => {
+    const home = { label: t.common.hub, href: '#/' };
+    switch (route.name) {
+      case 'hub':
+        return [];
+      case 'review':
+        return [home, { label: t.app.dailyReview }];
+      case 'errors':
+        return [home, { label: t.app.errorNotebook }];
+      case 'import':
+        return [home, { label: t.app.importPrompts }];
+      case 'schedule':
+        return [home, { label: t.app.blocusSchedule }];
+      case 'session':
+        return [home, { label: t.sessionForm.title }];
+      case 'course-new':
+        return [home, { label: t.courseForm.addTitle }];
     }
-    if (route.name === 'errors') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{t.app.errorNotebook}</span>
-        </>
-      );
+    if (!activeCourse) return [home];
+    if (route.name === 'course') return [home, { label: activeCourse.code }];
+    const course = { label: activeCourse.code, href: routeToHash({ name: 'course', courseId: activeCourse.id }) };
+    if (route.name === 'chapter') {
+      const ch = getChapter(route.courseId, route.chapterId);
+      return [home, course, { label: ch ? `${ch.num}. ${ch.title}` : route.chapterId }];
     }
-    if (route.name === 'import') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{t.app.importPrompts}</span>
-        </>
-      );
-    }
-    if (route.name === 'schedule') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{t.app.blocusSchedule}</span>
-        </>
-      );
-    }
-    if (route.name === 'session' || route.name === 'course-new') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{route.name === 'session' ? t.sessionForm.title : t.courseForm.addTitle}</span>
-        </>
-      );
-    }
-    if (!activeCourse) return null;
-    if (route.name === 'course') {
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <span className="current">{activeCourse.code}</span>
-        </>
-      );
-    }
-    if (route.name === 'course-edit' || route.name === 'course-exam' || route.name === 'course-flashcards' || route.name === 'course-glossary') {
-      const label =
-        route.name === 'course-edit' ? t.courseForm.edit : route.name === 'course-exam' ? t.app.mockExam : route.name === 'course-flashcards' ? t.app.flashcards : t.app.glossary;
-      return (
-        <>
-          <a href="#/">{t.common.hub}</a>
-          <ChevronRight size={13} />
-          <a href={routeToHash({ name: 'course', courseId: activeCourse.id })}>{activeCourse.code}</a>
-          <ChevronRight size={13} />
-          <span className="current">{label}</span>
-        </>
-      );
-    }
-    const ch = getChapter(route.courseId, route.chapterId);
-    return (
-      <>
-        <a href="#/">{t.common.hub}</a>
-        <ChevronRight size={13} />
-        <a href={routeToHash({ name: 'course', courseId: activeCourse.id })}>{activeCourse.code}</a>
-        <ChevronRight size={13} />
-        <span className="current">{ch ? `${String(ch.num).padStart(2, '0')}. ${ch.title}` : route.chapterId}</span>
-      </>
-    );
+    const labels = {
+      'course-edit': t.courseForm.edit,
+      'course-exam': t.app.mockExam,
+      'course-flashcards': t.app.flashcards,
+      'course-glossary': t.app.glossary,
+    };
+    return [home, course, { label: labels[route.name] }];
   };
 
   const renderMain = () => {
@@ -206,11 +160,9 @@ export function App() {
         const chapter = getChapter(route.courseId, route.chapterId);
         if (!chapter) {
           return (
-            <div className="empty-state">
-              <p style={{ color: 'var(--ink-primary)', fontWeight: 500, margin: '0 0 12px' }}>
-                {fmt(t.app.chapterQueued, { id: route.chapterId })}
-              </p>
-              <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary btn-sm">
+            <div className="kibo-empty">
+              <p>{fmt(t.app.chapterQueued, { id: route.chapterId })}</p>
+              <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-link">
                 {fmt(t.app.returnToSyllabus, { code: course.code })}
               </a>
             </div>
@@ -234,7 +186,7 @@ export function App() {
   if (!isLoaded) return null;
 
   return (
-    <div className="app-shell" data-focus={state.focusMode ? 'true' : 'false'} data-course={activeCourseId ?? undefined}>
+    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-course={activeCourseId ?? undefined}>
       <Sidebar
         route={route}
         activeCourseId={activeCourseId}
@@ -243,96 +195,83 @@ export function App() {
         onOpenSearch={() => setPaletteOpen(true)}
       />
 
-      <div className="main-area">
-        <header className="topbar-slim">
-          <div className="topbar-left">
-            <button
-              type="button"
-              className="icon-btn mobile-menu-btn"
-              onClick={() => setMobileOpen(true)}
-              aria-label={t.app.openNavMenu}
-            >
-              <Menu size={18} />
-            </button>
-            <nav className="breadcrumb" aria-label={t.app.breadcrumb}>
-              {renderBreadcrumb()}
+      <div className="kibo-workspace">
+        <header className="kibo-header">
+          <div className={`kibo-header-top ${route.name === 'hub' ? 'kb-phone-row' : ''}`}>
+            <nav className="kb-crumbs" aria-label={t.app.breadcrumb}>
+              {crumbs().map((c, i) =>
+                c.href ? (
+                  <span key={i}>
+                    <a href={c.href}>{c.label}</a> /
+                  </span>
+                ) : (
+                  <span key={i} aria-current="page">
+                    {c.label}
+                  </span>
+                )
+              )}
             </nav>
-          </div>
-
-          <div className="topbar-right">
-            {route.name === 'chapter' && <ReadingMenu />}
-            {activeCourse?.formulaSheetMarkdown && (
+            <div className="kibo-header-actions">
+              <button type="button" className="kb-btn kb-btn-quiet kb-phone-only" onClick={() => setMobileOpen(true)} aria-label={t.app.openNavMenu}>
+                {t.app.menu}
+              </button>
+              {route.name === 'chapter' && <ReadingMenu />}
+              {activeCourse?.formulaSheetMarkdown && (
+                <button type="button" className="kb-btn kb-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
+                  <Glyph name="formulas" />
+                </button>
+              )}
               <button
                 type="button"
-                className="icon-btn"
-                onClick={() => setFormulaOpen(true)}
-                title={t.app.formulaSheetTitle}
-                aria-label={t.app.openFormulaSheet}
+                className="kb-btn kb-btn-quiet"
+                onClick={toggleFocusMode}
+                data-role="focus"
+                aria-pressed={state.focusMode}
+                title={state.focusMode ? t.app.exitFocusMode : t.app.enterFocusMode}
+                aria-label={t.app.toggleFocusMode}
               >
-                <ScrollText size={15} />
-                <span className="mono" style={{ fontSize: '0.72rem' }}>
-                  F
-                </span>
+                <Glyph name="focus" />
               </button>
-            )}
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setPaletteOpen(true)}
-              title={t.app.searchTitle}
-              aria-label={t.app.openSearchPalette}
-            >
-              <Search size={15} />
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ${state.focusMode ? 'active' : ''}`}
-              onClick={toggleFocusMode}
-              data-role="focus" title={state.focusMode ? t.app.exitFocusMode : t.app.enterFocusMode}
-              aria-label={t.app.toggleFocusMode}
-            >
-              {state.focusMode ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-            </button>
+            </div>
           </div>
+          <div className="kb-header-body" ref={setHeaderSlot} />
         </header>
 
-        <main className="content-wrap">
+        <main className="kb-page">
+          <HeaderSlot.Provider value={headerSlot}>
           {workspaceStatus !== 'ok' && (
-            <div className="callout callout-warn" role="alert" style={{ marginBottom: 20 }}>
-              <div className="callout-label">
-                {workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}
-              </div>
-              <div className="callout-body">
-                <p>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  {workspaceStatus === 'conflict' && (
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void settleWorkspace('file')}>
-                      {t.app.workspaceUseFile}
-                    </button>
-                  )}
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void settleWorkspace('mine')}>
-                    {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
+            <div className="kibo-error" role="alert">
+              <strong>{workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}</strong>
+              <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
+              <div className="kb-row">
+                {workspaceStatus === 'conflict' && (
+                  <button type="button" className="kb-btn" onClick={() => void settleWorkspace('file')}>
+                    {t.app.workspaceUseFile}
                   </button>
-                </div>
+                )}
+                <button type="button" className="kb-btn kb-btn-second" onClick={() => void settleWorkspace('mine')}>
+                  {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
+                </button>
               </div>
             </div>
           )}
           {workspaceErrors.length > 0 && (
-            <div className="callout callout-warn" role="alert" style={{ marginBottom: 20 }}>
-              <div className="callout-label">{t.app.workspaceInvalid}</div>
-              <div className="callout-body">
-                <p>{t.app.workspaceInvalidBody}</p>
-                <ul>
-                  {workspaceErrors.slice(0, 5).map((e, i) => (
-                    <li key={i}>{e}</li>
-                  ))}
-                </ul>
-                {workspaceErrors.length > 5 && <p>{fmt(t.app.workspaceMoreErrors, { n: workspaceErrors.length - 5 })}</p>}
+            <div className="kibo-error" role="alert">
+              <strong>{t.app.workspaceInvalid}</strong>
+              <span>{t.app.workspaceInvalidBody}</span>
+              <ul>
+                {workspaceErrors.slice(0, 5).map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+              {workspaceErrors.length > 5 && <span>{fmt(t.app.workspaceMoreErrors, { n: workspaceErrors.length - 5 })}</span>}
+              <div>
                 <CopyErrorsButton errors={workspaceErrors} />
               </div>
             </div>
           )}
           {!(workspaceErrors.length > 0 && !courses.length && route.name === 'hub') && renderMain()}
+          </HeaderSlot.Provider>
         </main>
       </div>
 
@@ -345,31 +284,23 @@ export function App() {
         )}
       </div>
 
-      {/* Mobile bottom tab bar (visible <= 720px) */}
-      <nav className="mobile-bottom-nav" aria-label={t.app.mobileQuickNav}>
-        <a href="#/" className={`mbn-item ${route.name === 'hub' ? 'active' : ''}`}>
-          <Home size={18} />
-          <span>{t.common.hub}</span>
+      <nav className="kb-tabbar" aria-label={t.app.mobileQuickNav}>
+        <a href="#/" aria-current={route.name === 'hub' ? 'page' : undefined}>
+          <Glyph name="resume" />
+          <span>{t.common.today}</span>
         </a>
-        <a href="#/schedule" className={`mbn-item ${route.name === 'schedule' ? 'active' : ''}`}>
-          <Calendar size={18} />
+        <a href="#/schedule" aria-current={route.name === 'schedule' ? 'page' : undefined}>
+          <Glyph name="planning" />
           <span>{t.common.schedule}</span>
         </a>
-        <a href="#/review" className={`mbn-item ${route.name === 'review' ? 'active' : ''}`}>
-          <span className="mbn-icon-wrap">
-            <Layers size={18} />
-            {dueTotal > 0 && <span className="mbn-badge">{dueTotal > 99 ? '99+' : dueTotal}</span>}
-          </span>
-          <span>{t.common.cards}</span>
+        <a href="#/review" aria-current={route.name === 'review' ? 'page' : undefined}>
+          <Glyph name="review" />
+          <span>{dueTotal > 0 ? fmt(t.sidebar.dueCount, { n: dueTotal > 99 ? '99+' : dueTotal }) : t.common.cards}</span>
         </a>
-        <a href="#/import" className={`mbn-item ${route.name === 'import' ? 'active' : ''}`}>
-          <Upload size={18} />
+        <a href="#/import" aria-current={route.name === 'import' ? 'page' : undefined}>
+          <Glyph name="assistant" />
           <span>{t.common.import}</span>
         </a>
-        <button type="button" className="mbn-item mbn-btn" onClick={() => setPaletteOpen(true)}>
-          <Search size={18} />
-          <span>{t.common.lookup}</span>
-        </button>
       </nav>
     </div>
   );

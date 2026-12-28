@@ -58,6 +58,7 @@ export const fr: TranslationDict = {
     system: 'Auto',
   },
   app: {
+    menu: 'Menu',
     workspaceConflict: 'Deux versions de vos cours',
     workspaceConflictBody: 'Votre agent a modifié le fichier de l’espace, et Kibo contient des changements qui n’y sont pas. Quelle version gardez-vous\u00a0?',
     workspaceUseFile: 'Prendre celle de mon agent',
@@ -90,6 +91,8 @@ export const fr: TranslationDict = {
     mobileQuickNav: 'Navigation rapide mobile',
   },
   sidebar: {
+    settings: 'Réglages',
+    theme: 'Thème',
     replaceProgressTitle: 'Remplacer votre progression\u00a0?',
     replaceProgressBody: 'Les réponses, cartes, notes et planning de cet appareil seront remplacés par ceux du fichier.',
     replaceProgress: 'Remplacer',

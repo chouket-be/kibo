@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, Layers, Search, ScrollText } from 'lucide-react';
+import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { EmptyHub } from './EmptyHub';
 import { useCourseCatalog } from '../store/courseStore';
@@ -93,144 +93,121 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
   if (!courses.length) return <EmptyHub />;
 
+  const scheduleHref = todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule';
+
   return (
-    <div className="desk-hub">
-      <header className="hub-header">
-        <div className="hub-date-line">{todayFormatted}</div>
-        <div className="desk-title-row">
-          <h1 className="page-title">{termConfig.sessionTitle}</h1>
-          {isCustom && <a className="desk-link" href="#/session">{t.hub.editSession}</a>}
-        </div>
-        {!isCustom && (
-          <p className="page-lead">
-            {t.hub.sampleNotice} <a href="#/import">{t.hub.sampleImport}</a>
-          </p>
-        )}
-      </header>
+    <>
+      <PageHeader
+        title={termConfig.sessionTitle}
+        lead={todayFormatted}
+        actions={isCustom && <a className="kb-link" href="#/session">{t.hub.editSession}</a>}
+      />
 
-      {/* Mobile Companion quick actions (visible <= 720px) */}
-      <section className="mobile-companion" aria-label={t.hub.mobileDashboardAria}>
-        <div className="mobile-quick-grid">
-          <a href="#/review" className="mq-tile">
-            <Layers size={18} />
-            <span className="mq-title">{t.hub.reviewCards}</span>
-            <span className="mq-sub mono">{dueKeys.length}</span>
-          </a>
-          <button type="button" className="mq-tile" onClick={onOpenSearch}>
-            <Search size={18} />
-            <span className="mq-title">{t.hub.fastLookup}</span>
-          </button>
-          {hasFormulaSheet && (
-            <button type="button" className="mq-tile" onClick={onOpenFormula}>
-              <ScrollText size={18} />
-              <span className="mq-title">{t.hub.formulaSheet}</span>
-            </button>
-          )}
-          <a href={todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule'} className="mq-tile">
-            <Calendar size={18} />
-            <span className="mq-title">{t.hub.openSchedule}</span>
-          </a>
+      {!isCustom && (
+        <div className="kibo-sync-strip">
+          <span>{t.hub.sampleNotice}</span>
+          <a className="kb-link" href="#/import">{t.hub.sampleImport}</a>
         </div>
-      </section>
+      )}
 
-      {/* Zone 1: Single calm Desk .visit block */}
-      <section className="hub-today-visit" aria-label={t.hub.todayScheduleAria}>
-        <div style={{ minWidth: 0 }}>
+      <section className="kibo-home-primary" aria-label={t.hub.todayScheduleAria}>
+        <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
           {focusBlock ? (
             <>
-              <div className="hub-visit-time">{focusBlock.start}</div>
-              <div className="hub-visit-title">{focusBlock.title}</div>
-              {focusBlock.adaptiveReason && <div className="hub-visit-sub">{focusBlock.adaptiveReason}</div>}
-              <div className="hub-visit-sub">
-                {focusBlock.courseId ? `${getCourse(focusBlock.courseId).code} · ` : ''}
-                {focusBlock.start}–{focusBlock.end}
+              <div className="kb-caption">
+                <span className="kb-num">{focusBlock.start}–{focusBlock.end}</span>
+                {focusBlock.courseId ? ` · ${getCourse(focusBlock.courseId).code}` : ''}
                 {notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
               </div>
+              <h2 className="kb-title">{focusBlock.title}</h2>
+              {focusBlock.adaptiveReason && <p className="kb-lead">{focusBlock.adaptiveReason}</p>}
             </>
           ) : (
             <>
-              <div className="hub-visit-title">{continueTarget.label}</div>
-              <div className="hub-visit-sub">
+              <div className="kb-caption">
                 {continueTarget.courseCode}
                 {todayPlan ? ` · ${formatShortDate(todayPlan.date, t.locale)}` : ''}
               </div>
+              <h2 className="kb-title">{continueTarget.label}</h2>
             </>
           )}
         </div>
 
-        <div className="hub-visit-actions">
+        <div className="kb-row">
           {target && (
-            <a href={target.href} className="btn">
+            <a href={target.href} className="kb-btn">
               {target.authored ? t.hub.openChapter : t.schedule.openCourseSyllabus}
             </a>
           )}
           {(!target || (validLastVisited && target.href !== continueTarget.href)) && firstChapter && (
-            <a href={continueTarget.href} className={target ? 'btn btn-plain' : 'btn'}>
+            <a href={continueTarget.href} className={target ? 'kb-btn kb-btn-second' : 'kb-btn'}>
               {validLastVisited ? `${t.hub.continueStudying} : ${continueTarget.label}` : t.hub.openChapter}
             </a>
           )}
-          <a href={todayPlan ? routeToHash({ name: 'schedule', date: todayPlan.date }) : '#/schedule'} className="btn btn-plain">
+          <a href={scheduleHref} className="kb-btn kb-btn-second">
             {t.hub.openSchedule}
           </a>
         </div>
 
         {transferBlockToday && (
-          <div className="hub-visit-transfer">
+          <div className="kb-row kb-split kb-caption">
             <span>{transferBlockToday.title}</span>
-            <span className="mono">{transferBlockToday.start}–{transferBlockToday.end}</span>
+            <span className="kb-num">{transferBlockToday.start}–{transferBlockToday.end}</span>
           </div>
         )}
-
-        {dueKeys.length > 0 && (
-          <a href="#/review" className="hub-visit-due">
-            <span>{fmt(t.hub.dueCount, { n: dueKeys.length })}</span>
-            <span>{t.hub.reviewDueCards} →</span>
-          </a>
-        )}
       </section>
 
-      {/* Zone 2: Clean Desk .ledger course list (icon + title + bar + countdown) */}
-      <section>
-        <h2 className="section-heading">{t.hub.courses}</h2>
-        <div className="course-list">
+      {(dueKeys.length > 0 || hasFormulaSheet) && (
+        <div className="kibo-sync-strip">
+          {dueKeys.length > 0 && (
+            <a className="kb-link kb-row" href="#/review">
+              <Glyph name="flashcards" />
+              {t.hub.reviewCards} · {fmt(t.hub.dueCount, { n: dueKeys.length })}
+            </a>
+          )}
+          {hasFormulaSheet && (
+            <button type="button" className="kb-link kb-row" onClick={onOpenFormula}>
+              <Glyph name="formulas" />
+              {t.hub.formulaSheet}
+            </button>
+          )}
+          <button type="button" className="kb-link kb-phone-only" onClick={onOpenSearch}>
+            {t.hub.fastLookup}
+          </button>
+        </div>
+      )}
+
+      <section className="kb-stack">
+        <h2 className="kb-heading">{t.hub.courses}</h2>
+        <ul className="kibo-course-list">
           {courses.map((course) => {
-            const outlook = studyPlan.courses.find((c) => c.courseId === course.id)!;
             const outside = !isTbaExamDate(course.exam.dateIso) && course.exam.dateIso.slice(0, 10) > periodEnd;
-            const tintTone =
-              outlook.projected >= 75 ? 'tone-ok' : outlook.projected < 50 ? 'tone-warn' : 'tone-sel';
             return (
-              <a
-                key={course.id}
-                href={routeToHash({ name: 'course', courseId: course.id })}
-                data-course={course.id}
-                className="course-row"
-              >
-                <span className={`desk-tint ${tintTone}`} aria-hidden="true">
-                  <BookOpen size={20} strokeWidth={1.75} />
-                </span>
-                <div className="course-row-main">
-                  <h3 className="course-row-title">{course.shortTitle || course.title}</h3>
-                  {outside ? <span className="course-row-out">{t.hub.outsidePeriod}</span> : <div className="segmented-bar" aria-hidden="true">
-                    {course.plannedChapters.map((pc) => {
-                      const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
-                      return (
-                        <span
-                          key={pc.id}
-                          className={`seg lv-${m ? levelLabel(m, t.mastery).cls || 'none' : 'none'}`}
-                        />
-                      );
-                    })}
-                  </div>}
+              <li key={course.id} data-course={course.id}>
+                <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
+                  <a className="kb-course-name" href={routeToHash({ name: 'course', courseId: course.id })}>
+                    {course.shortTitle || course.title}
+                  </a>
+                  {outside ? (
+                    <span className="kb-caption">{t.hub.outsidePeriod}</span>
+                  ) : (
+                    <div className="kb-segments" aria-hidden="true">
+                      {course.plannedChapters.map((pc) => {
+                        const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
+                        return <i key={pc.id} data-level={m ? levelLabel(m, t.mastery).cls || undefined : undefined} />;
+                      })}
+                    </div>
+                  )}
                 </div>
-                <div className="mono course-row-countdown">
-                  {formatCountdown(course.exam.dateIso, now, countdownLabels)}
-                </div>
-              </a>
+                <span className="kb-num kb-caption">{formatCountdown(course.exam.dateIso, now, countdownLabels)}</span>
+              </li>
             );
           })}
+        </ul>
+        <div>
+          <a href="#/add-course" className="kb-link">+ {t.hub.addCourse}</a>
         </div>
-        <a href="#/add-course" className="desk-link">+ {t.hub.addCourse}</a>
       </section>
-    </div>
+    </>
   );
 }

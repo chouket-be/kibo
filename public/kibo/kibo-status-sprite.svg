@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <title>Micro-icônes d’état Kibo</title>
+  <desc>11 micro-icônes vectorielles Kibo sur grille 16 par 16, trait 1.75 arrondi en currentColor, pour les labels d’état et encadrés pédagogiques.</desc>
+  <defs>
+    <symbol id="kibo-st-mastered" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 1.75A6.25 6.25 0 1 0 8 14.25A6.25 6.25 0 1 0 8 1.75Z"/>
+        <path d="M5.2 8.2L7.2 10.2L11 6.2"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-corrected" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7.5L6.2 10.7L13 3.8"/>
+        <path d="M3 13.5H13"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-read" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1.5 8Q4.75 3.75 8 3.75Q11.25 3.75 14.5 8Q11.25 12.25 8 12.25Q4.75 12.25 1.5 8Z"/>
+        <path d="M8 6.4A1.6 1.6 0 1 0 8 9.6A1.6 1.6 0 1 0 8 6.4Z"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-progress" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 1.75A6.25 6.25 0 1 1 2.2 10.4"/>
+        <path d="M8 4.75V8L10.4 9.4"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-revisit" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.2 6A5.75 5.75 0 1 0 13.4 10"/>
+        <path d="M13.2 2.75V6H9.95"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-error" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 1.75A6.25 6.25 0 1 0 8 14.25A6.25 6.25 0 1 0 8 1.75Z"/>
+        <path d="M5.75 5.75L10.25 10.25M10.25 5.75L5.75 10.25"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-todo" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke-dasharray="2.5 2.5" d="M8 1.75A6.25 6.25 0 1 0 8 14.25A6.25 6.25 0 1 0 8 1.75Z"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-definition" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.5 2.75H12.5V13.25H3.5Z"/>
+        <path d="M6 6H10M6 8.75H10M6 11.25H8.5"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-exam" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2.25L14 13H2Z"/>
+        <path d="M8 6.5V9.25M8 11.1V11.2"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-intuition" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2A4 4 0 0 0 5.5 9.1V11H10.5V9.1A4 4 0 0 0 8 2Z"/>
+        <path d="M6.25 13.25H9.75"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-st-local" viewBox="0 0 16 16">
+      <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 1.75A6.25 6.25 0 1 0 8 14.25A6.25 6.25 0 1 0 8 1.75Z"/>
+        <path d="M8 6A2 2 0 1 0 8 10A2 2 0 1 0 8 6Z"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>

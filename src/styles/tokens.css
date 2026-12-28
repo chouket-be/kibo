@@ -4,7 +4,8 @@
    Pure Desk grammar: Chouket Clair (light), Chouket Nuit (dark), Auto (system).
    ========================================================================== */
 
-:root {
+:root,
+[data-cq-theme] {
   /* Palette: Chouket Clair (default light, mapped onto @chouket-be/tokens) */
   --bg-canvas: var(--cq-canvas);
   --bg-surface: var(--cq-surface);
@@ -86,7 +87,8 @@
 }
 
 /* Theme 2: Chouket Nuit (dark) */
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-cq-theme="dark"] {
   --mark-a: var(--cq-brand-patina);
   --mark-b: var(--cq-brand-copper);
   --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
