@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "test": "tsx scripts/test-planner.ts && tsx scripts/test-sync.ts",
     "validate": "npm run typecheck && tsx scripts/validate.ts && npm test",
-    "deploy": "npm run validate && vite build && npx wrangler pages deploy dist"
+    "deploy": "npm run validate && vite build && npx wrangler pages deploy dist",
+    "desktop:prepare": "node desktop/scripts/stage-template.mjs",
+    "desktop:dev": "npm run build && npm run desktop:prepare && npm --prefix desktop run start",
+    "desktop:build": "npm run build && npm run desktop:prepare && npm --prefix desktop run dist"
   },
   "dependencies": {
     "katex": "^0.19.4",

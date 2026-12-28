@@ -1,0 +1,642 @@
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.ico': 'image/x-icon',
+};
+
+const SKILL_TARGETS = {
+  agents: {
+    id: 'agents',
+    label: 'Antigravity / .agents tools',
+    relPath: '.agents/skills/study-atelier',
+  },
+  claude: {
+    id: 'claude',
+    label: 'Claude Code',
+    relPath: '.claude/skills/study-atelier',
+  },
+  codex: {
+    id: 'codex',
+    label: 'Codex CLI',
+    relPath: '.codex/skills/study-atelier',
+  },
+};
+
+const COURSE_COLORS = [
+  ['var(--course-2241)', 'var(--course-2241-soft)'],
+  ['var(--course-2145)', 'var(--course-2145-soft)'],
+  ['var(--course-2142)', 'var(--course-2142-soft)'],
+];
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
+const SLUG_RE = /^[a-z0-9-]+$/;
+
+let mainWindow = null;
+let staticServer = null;
+let serverPort = null;
+let servedRoot = null;
+
+function configPath() {
+  return path.join(app.getPath('userData'), 'config.json');
+}
+
+function readSavedConfig() {
+  try {
+    const raw = fs.readFileSync(configPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedConfig(data) {
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify(data, null, 2), 'utf8');
+}
+
+function getResourcePath(name) {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, name);
+  }
+  return path.join(__dirname, 'resources', name);
+}
+
+function resolveAppDistDir() {
+  const saved = readSavedConfig();
+  if (saved.workspacePath && typeof saved.workspacePath === 'string') {
+    const customDist = path.join(saved.workspacePath, 'dist');
+    if (fs.existsSync(path.join(customDist, 'index.html'))) {
+      return customDist;
+    }
+  }
+  return getResourcePath('app-dist');
+}
+
+function startStaticServer(rootDir) {
+  return new Promise((resolve, reject) => {
+    if (staticServer && servedRoot === rootDir && serverPort) {
+      resolve(`http://127.0.0.1:${serverPort}/`);
+      return;
+    }
+
+    const closeOld = () =>
+      new Promise((done) => {
+        if (!staticServer) return done();
+        staticServer.close(() => done());
+        staticServer = null;
+        serverPort = null;
+      });
+
+    closeOld().then(() => {
+      const safeRoot = path.resolve(rootDir);
+      const server = http.createServer((req, res) => {
+        const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+        let pathname;
+        try {
+          pathname = decodeURIComponent(reqUrl.pathname);
+        } catch {
+          res.writeHead(400);
+          res.end('Bad Request');
+          return;
+        }
+        if (pathname === '/') pathname = '/index.html';
+
+        const target = path.resolve(safeRoot, `.${pathname}`);
+        if (target !== safeRoot && !target.startsWith(safeRoot + path.sep)) {
+          res.writeHead(403);
+          res.end('Forbidden');
+          return;
+        }
+
+        let filePath = target;
+        if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+          filePath = path.join(safeRoot, 'index.html');
+        }
+
+        fs.readFile(filePath, (err, content) => {
+          if (err) {
+            res.writeHead(404);
+            res.end('Not Found');
+            return;
+          }
+          const ext = path.extname(filePath).toLowerCase();
+          res.writeHead(200, {
+            'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+            'X-Content-Type-Options': 'nosniff',
+            'Cache-Control': 'no-cache',
+          });
+          res.end(content);
+        });
+      });
+
+      server.on('error', reject);
+      server.listen(0, '127.0.0.1', () => {
+        const addr = server.address();
+        staticServer = server;
+        servedRoot = safeRoot;
+        serverPort = addr.port;
+        resolve(`http://127.0.0.1:${serverPort}/`);
+      });
+    });
+  });
+}
+
+function slugifyCourseId(input) {
+  const slug = String(input || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  if (!slug || !SLUG_RE.test(slug)) {
+    throw new Error(`Invalid course code/id: "${input}"`);
+  }
+  return slug;
+}
+
+function toIdentifier(slug) {
+  const camel = slug.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
+  const safe = /^[a-zA-Z_]/.test(camel) ? camel : `course_${camel}`;
+  return `${safe}Meta`;
+}
+
+function formatReadableDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d, 12, 0, 0));
+}
+
+function computeDurationLabel(start, end) {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  const diff = eh * 60 + em - (sh * 60 + sm);
+  if (!Number.isFinite(diff) || diff <= 0) return '2h';
+  if (diff < 60) return `${diff}m`;
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
+}
+
+function buildTermConfigTs(cfg) {
+  const storageSlug = slugifyCourseId(`${cfg.appName}-${cfg.termBadge}`);
+  return `import type { CourseId } from './types/course';
+
+export interface TermPeriodConfig {
+  /** Inclusive start date (\`YYYY-MM-DD\`). */
+  start: string;
+  /** Inclusive end date (\`YYYY-MM-DD\`). */
+  end: string;
+  /** Navigation label for the schedule view. */
+  label: string;
+}
+
+export interface TermConfig {
+  appName: string;
+  termBadge: string;
+  sessionTitle: string;
+  sessionSubtitle: string;
+  storageKey: string;
+  period: TermPeriodConfig;
+  chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
+}
+
+export const TERM_CONFIG: TermConfig = {
+  appName: ${JSON.stringify(cfg.appName)},
+  termBadge: ${JSON.stringify(cfg.termBadge)},
+  sessionTitle: ${JSON.stringify(cfg.sessionTitle)},
+  sessionSubtitle: ${JSON.stringify(cfg.sessionSubtitle)},
+  storageKey: ${JSON.stringify(`study-atelier:${storageSlug}:v1`)},
+  period: {
+    start: ${JSON.stringify(cfg.periodStart)},
+    end: ${JSON.stringify(cfg.periodEnd)},
+    label: 'Study schedule',
+  },
+  chapterWeights: {},
+};
+`;
+}
+
+function buildCourseMetaTs(course, index) {
+  const [colorVar, softColorVar] = COURSE_COLORS[index % COURSE_COLORS.length];
+  const exportName = toIdentifier(course.id);
+  const durationLabel = computeDurationLabel(course.timeStart, course.timeEnd);
+  const dateLabel = formatReadableDate(course.examDate);
+  const dateIso = `${course.examDate}T${course.timeStart}:00+01:00`;
+  const timeLabel = `${course.timeStart} – ${course.timeEnd}`;
+
+  return `import { CourseMeta } from '../../types/course';
+import { ch00 } from './chapters/ch00';
+
+export const ${exportName}: CourseMeta = {
+  id: ${JSON.stringify(course.id)},
+  code: ${JSON.stringify(course.code)},
+  title: ${JSON.stringify(course.title)},
+  shortTitle: ${JSON.stringify(course.code)},
+  professor: ${JSON.stringify(course.professor)},
+  colorVar: ${JSON.stringify(colorVar)},
+  softColorVar: ${JSON.stringify(softColorVar)},
+  exam: {
+    dateIso: ${JSON.stringify(dateIso)},
+    dateLabel: ${JSON.stringify(dateLabel)},
+    timeLabel: ${JSON.stringify(timeLabel)},
+    durationLabel: ${JSON.stringify(durationLabel)},
+    format: ${JSON.stringify(course.format)},
+    room: ${JSON.stringify(course.room)},
+    conditions: ${JSON.stringify(course.conditions)},
+    weightSummary: 'Edit in src/data/' + ${JSON.stringify(course.id)} + '/meta.ts',
+  },
+  professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
+  plannedChapters: [
+    {
+      id: 'ch00',
+      num: 0,
+      title: 'Course Overview & Key Concepts',
+      sourceLabel: 'Syllabus / Lecture 0',
+      description: 'Starter chapter generated by the Study Atelier installer. Replace with your lectures.',
+    },
+  ],
+  chapters: [ch00],
+};
+`;
+}
+
+function buildStarterChapterTs(course) {
+  return `import { Chapter } from '../../../types/course';
+
+export const ch00: Chapter = {
+  id: 'ch00',
+  courseId: ${JSON.stringify(course.id)},
+  num: 0,
+  title: 'Course Overview & Key Concepts',
+  sources: ['Starter chapter — add your lecture slides and TDs'],
+  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your AI assistant with skills/study-atelier/SKILL.md to populate chapters from your lectures.`)},
+  estimatedMinutes: 20,
+  sections: [
+    {
+      id: 'overview',
+      title: 'Getting Started',
+      markdown: ${JSON.stringify(`Welcome to **${course.code} (${course.title})**.
+
+:::callout tip
+Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your AI assistant to populate this course using \`skills/study-atelier/SKILL.md\` and \`SCHEMA.md\`.
+:::`)},
+      keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
+    },
+  ],
+  glossary: [
+    {
+      id: 'g-exam',
+      term: 'Exam format',
+      def: ${JSON.stringify(`${course.format} exam on ${formatReadableDate(course.examDate)} (${course.timeStart} – ${course.timeEnd}) in ${course.room}.`)},
+    },
+  ],
+  flashcards: [
+    {
+      id: 'fc-01',
+      q: ${JSON.stringify(`When is the ${course.code} exam?`)},
+      a: ${JSON.stringify(`${formatReadableDate(course.examDate)}, ${course.timeStart} – ${course.timeEnd} (${course.room}, ${course.format}).`)},
+      tag: 'Logistics',
+    },
+  ],
+  quiz: [
+    {
+      id: 'q-01',
+      type: 'tf',
+      q: 'Renaming chapter or question IDs mid-term keeps existing progress intact.',
+      answer: false,
+      explain: 'Progress keys embed the course, chapter, and item IDs, so keep existing IDs stable.',
+    },
+  ],
+  exercises: [],
+};
+`;
+}
+
+function buildDataIndexTs(courses) {
+  const imports = courses
+    .map((c) => `import { ${toIdentifier(c.id)} } from './${c.id}/meta';`)
+    .join('\n');
+  const list = courses.map((c) => toIdentifier(c.id)).join(', ');
+  return `import { Chapter, CourseId, CourseMeta } from '../types/course';
+${imports}
+
+/** Ordered chronologically by exam date. */
+export const COURSES: CourseMeta[] = [${list}];
+
+export function getCourse(id: CourseId): CourseMeta {
+  return COURSES.find((c) => c.id === id) ?? COURSES[0];
+}
+
+export function getChapter(courseId: CourseId, chapterId: string): Chapter | undefined {
+  return getCourse(courseId).chapters.find((ch) => ch.id === chapterId);
+}
+
+export const ALL_CHAPTERS: Chapter[] = COURSES.flatMap((c) => c.chapters);
+`;
+}
+
+function validateAndNormalizeConfig(raw) {
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid configuration payload.');
+
+  const workspaceDir = String(raw.workspaceDir || '').trim();
+  if (!workspaceDir || !path.isAbsolute(workspaceDir)) {
+    throw new Error('Please choose a valid workspace folder.');
+  }
+
+  const appName = String(raw.appName || 'Atelier').trim().slice(0, 40) || 'Atelier';
+  const termBadge = String(raw.termBadge || 'Term').trim().slice(0, 20) || 'Term';
+  const periodStart = String(raw.periodStart || '').trim();
+  const periodEnd = String(raw.periodEnd || '').trim();
+  if (!DATE_RE.test(periodStart) || !DATE_RE.test(periodEnd) || periodStart > periodEnd) {
+    throw new Error('Study period dates must be valid YYYY-MM-DD with start <= end.');
+  }
+
+  if (!Array.isArray(raw.courses) || raw.courses.length === 0) {
+    throw new Error('Add at least one course before preparing your workspace.');
+  }
+
+  const seenIds = new Set();
+  const courses = raw.courses.map((c) => {
+    const code = String(c.code || '').trim().slice(0, 24);
+    const title = String(c.title || '').trim().slice(0, 120);
+    if (!code || !title) throw new Error('Every course needs a code and a title.');
+    const id = slugifyCourseId(code);
+    if (seenIds.has(id)) throw new Error(`Duplicate course code "${code}".`);
+    seenIds.add(id);
+
+    const examDate = String(c.examDate || '').trim();
+    const timeStart = String(c.timeStart || '09:00').trim();
+    const timeEnd = String(c.timeEnd || '12:00').trim();
+    if (!DATE_RE.test(examDate)) throw new Error(`Invalid exam date for ${code} (expected YYYY-MM-DD).`);
+    if (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd)) {
+      throw new Error(`Invalid exam time for ${code} (expected HH:MM).`);
+    }
+
+    return {
+      id,
+      code,
+      title,
+      professor: String(c.professor || 'TBA').trim().slice(0, 80) || 'TBA',
+      examDate,
+      timeStart,
+      timeEnd,
+      room: String(c.room || 'TBA').trim().slice(0, 60) || 'TBA',
+      format: c.format === 'Oral' ? 'Oral' : 'Written',
+      conditions: String(c.conditions || 'Check syllabus').trim().slice(0, 80) || 'Check syllabus',
+    };
+  });
+
+  courses.sort((a, b) => `${a.examDate}T${a.timeStart}`.localeCompare(`${b.examDate}T${b.timeStart}`));
+
+  const skillTargets = Array.isArray(raw.skillTargets)
+    ? raw.skillTargets.filter((id) => typeof id === 'string' && id in SKILL_TARGETS)
+    : [];
+
+  return {
+    workspaceDir: path.resolve(workspaceDir),
+    appName,
+    termBadge,
+    sessionTitle: `${termBadge} Exam Session`,
+    sessionSubtitle: `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`,
+    periodStart,
+    periodEnd,
+    courses,
+    skillTargets,
+  };
+}
+
+function loadWizard() {
+  if (!mainWindow) return;
+  mainWindow.loadFile(path.join(__dirname, 'wizard.html'));
+}
+
+async function loadApp() {
+  if (!mainWindow) return;
+  const distDir = resolveAppDistDir();
+  const url = await startStaticServer(distDir);
+  await mainWindow.loadURL(url);
+}
+
+function buildMenu() {
+  const template = [
+    {
+      label: 'Study Atelier',
+      submenu: [
+        {
+          label: 'Run Setup Wizard / New Term',
+          click: () => loadWizard(),
+        },
+        {
+          label: 'Open Workspace Folder',
+          click: () => {
+            const saved = readSavedConfig();
+            if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
+              shell.openPath(saved.workspacePath);
+            } else {
+              loadWizard();
+            }
+          },
+        },
+        { type: 'separator' },
+        { label: 'Reload', role: 'reload' },
+        { label: 'Toggle Developer Tools', role: 'toggleDevTools' },
+        { type: 'separator' },
+        { label: 'Quit', role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Study Atelier',
+    backgroundColor: '#131620',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const isLocalFile = url.startsWith('file://');
+    const isLocalServer = serverPort && url.startsWith(`http://127.0.0.1:${serverPort}`);
+    if (!isLocalFile && !isLocalServer) {
+      event.preventDefault();
+      if (/^https?:/i.test(url)) shell.openExternal(url);
+    }
+  });
+
+  const saved = readSavedConfig();
+  if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
+    loadApp().catch(() => loadWizard());
+  } else {
+    loadWizard();
+  }
+}
+
+ipcMain.handle('atelier:get-status', () => {
+  const saved = readSavedConfig();
+  const home = os.homedir();
+  const skillOptions = Object.values(SKILL_TARGETS).map((target) => ({
+    ...target,
+    fullPath: path.join(home, target.relPath),
+    exists: fs.existsSync(path.join(home, target.relPath.split('/')[0])),
+  }));
+  return {
+    platform: process.platform,
+    workspacePath: saved.workspacePath || null,
+    skillOptions,
+  };
+});
+
+ipcMain.handle('atelier:pick-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose folder for your Study Atelier workspace',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (result.canceled || !result.filePaths.length) return null;
+  return result.filePaths[0];
+});
+
+ipcMain.handle('atelier:open-folder', async (_event, dir) => {
+  if (typeof dir === 'string' && path.isAbsolute(dir) && fs.existsSync(dir)) {
+    await shell.openPath(dir);
+    return true;
+  }
+  return false;
+});
+
+ipcMain.handle('atelier:launch-app', async () => {
+  await loadApp();
+  return true;
+});
+
+ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
+  const cfg = validateAndNormalizeConfig(rawConfig);
+  const templateDir = getResourcePath('template');
+  if (!fs.existsSync(templateDir)) {
+    throw new Error('Bundled template resources are missing. Rebuild the desktop app.');
+  }
+
+  fs.mkdirSync(cfg.workspaceDir, { recursive: true });
+  fs.cpSync(templateDir, cfg.workspaceDir, { recursive: true });
+
+  // Remove starter sample course and create configured courses
+  const sampleDir = path.join(cfg.workspaceDir, 'src', 'data', 'sample-101');
+  if (fs.existsSync(sampleDir)) {
+    fs.rmSync(sampleDir, { recursive: true, force: true });
+  }
+
+  fs.writeFileSync(
+    path.join(cfg.workspaceDir, 'src', 'term.config.ts'),
+    buildTermConfigTs(cfg),
+    'utf8'
+  );
+
+  for (let i = 0; i < cfg.courses.length; i++) {
+    const course = cfg.courses[i];
+    const courseDir = path.join(cfg.workspaceDir, 'src', 'data', course.id);
+    const chaptersDir = path.join(courseDir, 'chapters');
+    fs.mkdirSync(chaptersDir, { recursive: true });
+    fs.writeFileSync(path.join(courseDir, 'meta.ts'), buildCourseMetaTs(course, i), 'utf8');
+    fs.writeFileSync(path.join(chaptersDir, 'ch00.ts'), buildStarterChapterTs(course), 'utf8');
+
+    // Create empty source folder for student PDFs/TDs
+    fs.mkdirSync(path.join(cfg.workspaceDir, 'sources', course.id), { recursive: true });
+  }
+
+  fs.writeFileSync(
+    path.join(cfg.workspaceDir, 'src', 'data', 'index.ts'),
+    buildDataIndexTs(cfg.courses),
+    'utf8'
+  );
+
+  // Install portable AI skill to selected directories
+  const installedSkills = [];
+  const skillSrc = path.join(templateDir, 'skills', 'study-atelier', 'SKILL.md');
+  if (fs.existsSync(skillSrc)) {
+    const home = os.homedir();
+    for (const targetId of cfg.skillTargets) {
+      const target = SKILL_TARGETS[targetId];
+      if (!target) continue;
+      const destDir = path.join(home, target.relPath);
+      fs.mkdirSync(destDir, { recursive: true });
+      fs.copyFileSync(skillSrc, path.join(destDir, 'SKILL.md'));
+      installedSkills.push(destDir);
+    }
+  }
+
+  writeSavedConfig({ workspacePath: cfg.workspaceDir, updatedAt: Date.now() });
+
+  return {
+    ok: true,
+    workspaceDir: cfg.workspaceDir,
+    coursesCreated: cfg.courses.map((c) => c.code),
+    installedSkills,
+  };
+});
+
+app.whenReady().then(() => {
+  buildMenu();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (staticServer) {
+    staticServer.close();
+    staticServer = null;
+  }
+  if (process.platform !== 'darwin') app.quit();
+});

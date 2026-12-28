@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Atelier — Setup Wizard</title>
+    <link rel="stylesheet" href="./wizard.css" />
+  </head>
+  <body>
+    <main class="wizard">
+      <header class="hero">
+        <div class="mark">A</div>
+        <div>
+          <h1>Study Atelier</h1>
+          <p class="subtitle">Set up your personalized multi-course exam workspace in 2 minutes.</p>
+        </div>
+      </header>
+
+      <form id="wizard-form">
+        <section class="card">
+          <h2>1. Workspace &amp; Term</h2>
+          <div class="row">
+            <label class="field grow">
+              <span>Workspace folder</span>
+              <input id="workspaceDir" type="text" placeholder="Choose where to create your study workspace…" readonly required />
+            </label>
+            <button id="pick-folder-btn" type="button" class="btn secondary align-end">Choose folder</button>
+          </div>
+          <div class="grid-2">
+            <label class="field">
+              <span>App name</span>
+              <input id="appName" type="text" value="Atelier" required />
+            </label>
+            <label class="field">
+              <span>Term badge</span>
+              <input id="termBadge" type="text" value="Spring 2027" required />
+            </label>
+            <label class="field">
+              <span>Study period start</span>
+              <input id="periodStart" type="date" required />
+            </label>
+            <label class="field">
+              <span>Study period end</span>
+              <input id="periodEnd" type="date" required />
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>2. Courses &amp; Exams</h2>
+            <button id="add-course-btn" type="button" class="btn secondary small">+ Add course</button>
+          </div>
+          <div id="courses-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>3. Install AI Skill (optional)</h2>
+          <p class="hint">
+            Copy <code>study-atelier/SKILL.md</code> into your AI assistant so it can turn your lecture PDFs (or Moodle pages) into flashcards, quizzes, exercises, and weekly updates.
+          </p>
+          <div id="skills-list" class="skills-list"></div>
+        </section>
+
+        <div id="error-box" class="error-box" hidden></div>
+
+        <footer class="actions">
+          <button id="launch-existing-btn" type="button" class="btn secondary" hidden>Open existing app</button>
+          <button id="submit-btn" type="submit" class="btn primary">Prepare My Study Atelier</button>
+        </footer>
+      </form>
+
+      <section id="result-card" class="card result-card" hidden>
+        <h2>Workspace ready</h2>
+        <p id="result-summary"></p>
+        <div class="next-steps">
+          <strong>Next steps</strong>
+          <ol>
+            <li>Drop your lecture PDFs, TDs, and notes into <code>sources/&lt;course&gt;/</code> (or ask your AI assistant to capture them from Moodle after you sign in).</li>
+            <li>Ask your AI assistant to author your chapters using <code>skills/study-atelier/SKILL.md</code> and <code>SCHEMA.md</code>.</li>
+            <li>Run <code>npm install &amp;&amp; npm run build</code> inside your workspace folder so the desktop app serves your customized courses.</li>
+          </ol>
+        </div>
+        <div class="actions">
+          <button id="open-folder-btn" type="button" class="btn secondary">Open Workspace Folder</button>
+          <button id="launch-app-btn" type="button" class="btn primary">Launch Study Atelier</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="./wizard.js"></script>
+  </body>
+</html>

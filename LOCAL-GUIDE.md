@@ -10,6 +10,29 @@ You do **not** need to deploy a website, rent a server, or create a Cloudflare a
 
 ---
 
+## 0. Easiest option — Desktop Installer (macOS / Windows / Linux)
+
+If you prefer a double-click app with a guided setup wizard (no terminal needed at first launch):
+
+1. Open the repository's **GitHub Releases** page and download the installer for your OS:
+   - **macOS**: `.dmg` *(drag **Study Atelier** to Applications; on first launch if unsigned, right-click → **Open**)*
+   - **Windows**: `.exe` *(if SmartScreen warns about an unsigned app, click **More info → Run anyway**)*
+   - **Linux**: `.AppImage` *(make executable with `chmod +x Study*.AppImage`, then run it)*
+2. Follow the built-in **Setup Wizard** to choose your workspace folder, set your study period and exams, and optionally install the AI skill for Antigravity / Claude Code / Codex.
+3. Click **Prepare My Study Atelier**, then **Launch Study Atelier**.
+
+To build the installer locally from source:
+
+```bash
+npm install
+npm --prefix desktop install
+npm run desktop:build
+```
+
+*(Installers are written to `desktop/release/`.)*
+
+---
+
 ## 1. One-time setup (about 5 minutes)
 
 ### Step A — Install Node.js (LTS)

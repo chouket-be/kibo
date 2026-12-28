@@ -2,7 +2,25 @@
 
 A reusable, config-driven **multi-course exam study platform** built with React 19, TypeScript, Vite, and KaTeX — packaged with a portable AI skill (`skills/study-atelier/SKILL.md`) so anyone can generate, update weekly, and deploy their own personalized study desk with any AI coding assistant.
 
-> **New to web development or don't want to deploy online?** Follow the step-by-step **[Local Usage Guide (LOCAL-GUIDE.md)](./LOCAL-GUIDE.md)** — everything works locally on your computer in 5 minutes, with no hosting account or credit card required.
+> **New to web development or don't want to deploy online?** Use the **Desktop Installer** (`.dmg` / `.exe` / `.AppImage` with a built-in setup wizard) or follow the **[Local Usage Guide (LOCAL-GUIDE.md)](./LOCAL-GUIDE.md)** — everything works locally with no hosting account or credit card required.
+
+## Desktop Installer (macOS / Windows / Linux)
+
+A cross-platform Electron desktop app + interactive setup wizard lives in [`desktop/`](./desktop/):
+
+- Creates your customized workspace folder (`src/term.config.ts`, `src/data/<course>/`, `sources/<course>/`).
+- Optionally installs `skills/study-atelier/SKILL.md` into Antigravity (`.agents/skills`), Claude Code (`.claude/skills`), and/or Codex (`.codex/skills`).
+- Serves the app strictly on `127.0.0.1` inside a sandboxed window (`contextIsolation: true`, `nodeIntegration: false`).
+
+Build locally:
+
+```bash
+npm install
+npm --prefix desktop install
+npm run desktop:build
+```
+
+Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to generate `.AppImage`, `.dmg`, and `.exe` installers via [`.github/workflows/release-desktop.yml`](./.github/workflows/release-desktop.yml). *(Unsigned binaries trigger standard OS warnings: macOS right-click → Open, Windows SmartScreen → More info → Run anyway.)*
 
 ## What You Get
 

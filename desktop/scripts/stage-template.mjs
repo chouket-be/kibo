@@ -1,0 +1,60 @@
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const rootDir = resolve(scriptDir, '../..');
+const resourcesDir = resolve(scriptDir, '../resources');
+const appDistDir = join(resourcesDir, 'app-dist');
+const templateDir = join(resourcesDir, 'template');
+
+const TEMPLATE_ENTRIES = [
+  'src',
+  'functions',
+  'public',
+  'scripts',
+  'skills',
+  'index.html',
+  'package.json',
+  'package-lock.json',
+  'tsconfig.json',
+  'tsconfig.functions.json',
+  'vite.config.ts',
+  'wrangler.toml.example',
+  'SCHEMA.md',
+  'README.md',
+  'LOCAL-GUIDE.md',
+  '.gitignore',
+];
+
+const sourceDist = join(rootDir, 'dist');
+if (!existsSync(sourceDist)) {
+  console.error('Error: root dist/ not found. Run `npm run build` first.');
+  process.exit(1);
+}
+
+rmSync(resourcesDir, { recursive: true, force: true });
+mkdirSync(appDistDir, { recursive: true });
+mkdirSync(templateDir, { recursive: true });
+
+cpSync(sourceDist, appDistDir, { recursive: true });
+
+for (const entry of TEMPLATE_ENTRIES) {
+  const src = join(rootDir, entry);
+  if (!existsSync(src)) continue;
+  cpSync(src, join(templateDir, entry), {
+    recursive: true,
+    filter: (p) => {
+      const normalized = p.replaceAll('\\', '/');
+      return (
+        !normalized.includes('/node_modules') &&
+        !normalized.includes('/.git') &&
+        !normalized.includes('/.wrangler') &&
+        !normalized.includes('/desktop/release') &&
+        !normalized.includes('/desktop/resources')
+      );
+    },
+  });
+}
+
+console.log(`Staged app-dist and template into ${resourcesDir}`);
