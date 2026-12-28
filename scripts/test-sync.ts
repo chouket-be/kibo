@@ -44,6 +44,15 @@ run('work done on two devices is kept', () => {
   const m = both(quiz(start, 5000, 'laptop', true), act(quiz(start, 4000, 'phone', false), 4500, { readSections: { s1: true } }));
   assert.deepEqual(Object.keys(m.quizResults).sort(), ['laptop', 'phone', 'q0']); assert.equal(m.readSections.s1, true); assert.equal(m.updatedAt, 5000);
 });
+run('undoing a progress import holds against a device that already received it', () => {
+  const mine = act(quiz(quiz(empty, 1000, 'q', true), 2000, 'only-mine', true), 2500, { readSections: { s: true } });
+  const file = withDefaults({ ...quiz(quiz(empty, 500, 'q', false), 600, 'from-file', true) });
+  const imported = stampChanges(mine, { ...file, updatedAt: 9000 }, 9000);
+  const undone = stampChanges(imported, { ...mine, updatedAt: 9500 }, 9500);
+  const m = both(undone, imported);
+  assert.deepEqual(m.quizResults, mine.quizResults);
+  assert.deepEqual(m.readSections, { s: true });
+});
 run('same question on both devices: the latest answer wins', () => {
   const m = both(quiz(empty, 5000, 'q', true), quiz(quiz(empty, 6000, 'q', false), 7000, 'other', true)); assert.equal(m.quizResults.q.correct, false);
 });

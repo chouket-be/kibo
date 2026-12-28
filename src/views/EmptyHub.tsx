@@ -13,8 +13,8 @@ export function EmptyHub() {
   const importTimetable = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const res = importIcsText(await file.text());
-      setNotice(res.ok ? { ok: true, text: res.message } : { ok: false, text: res.errors.join(' ') });
+      const res = await importIcsText(await file.text());
+      setNotice(res.ok ? { ok: true, text: res.message } : { ok: false, text: 'errors' in res ? res.errors.join(' ') : t.importView.readError });
     } catch {
       setNotice({ ok: false, text: t.importView.readError });
     }

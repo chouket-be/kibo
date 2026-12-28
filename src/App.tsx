@@ -21,7 +21,7 @@ import { ScheduleView } from './views/ScheduleView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, allChapters, getCourse, getChapter, isLoaded, workspaceErrors } = useCourseCatalog();
+  const { courses, allChapters, getCourse, getChapter, isLoaded, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -274,6 +274,26 @@ export function App() {
         </header>
 
         <main className="content-wrap">
+          {workspaceStatus !== 'ok' && (
+            <div className="callout callout-warn" role="alert" style={{ marginBottom: 20 }}>
+              <div className="callout-label">
+                {workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}
+              </div>
+              <div className="callout-body">
+                <p>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  {workspaceStatus === 'conflict' && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void settleWorkspace('file')}>
+                      {t.app.workspaceUseFile}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void settleWorkspace('mine')}>
+                    {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {workspaceErrors.length > 0 && (
             <div className="callout callout-warn" role="alert" style={{ marginBottom: 20 }}>
               <div className="callout-label">{t.app.workspaceInvalid}</div>
