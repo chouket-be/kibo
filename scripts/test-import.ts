@@ -7,6 +7,8 @@ import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
 import { sourceLink } from '../src/utils/sourceLink';
 import { questionsBySection } from '../src/utils/sectionQuestions';
 import type { Chapter } from '../src/types/course';
+import { chooseCatalog } from '../src/store/catalog';
+import { buildPlan } from '../src/utils/planner';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -259,6 +261,43 @@ test('parseIcsToBusyEvents expands weekly RRULE with UNTIL, skips EXDATE, and co
   assert.ok(res.events.some((e) => e.day === '2027-01-04'));
   assert.ok(!res.events.some((e) => e.day === '2027-01-11'));
   assert.ok(!res.events.some((e) => e.day === '2027-01-18'));
+});
+
+const workspace = (courses: unknown[], storageKey = 'kibo:mine:v1') =>
+  JSON.stringify({ kind: 'term-bundle', term: { sessionTitle: 'My session', storageKey, period: { start: '2027-02-01', end: '2027-02-20', label: 'Plan' } }, courses });
+
+test('a workspace without courses opens as the student\'s own empty desk, not the sample', () => {
+  const got = chooseCatalog(null, workspace([]));
+  assert.deepEqual([got.term.sessionTitle, got.term.period.start, got.courses.length, got.isCustom], ['My session', '2027-02-01', 0, true]);
+  assert.deepEqual(got.errors, []);
+  assert.equal(buildPlan(got.courses, DEFAULT_STATE, Date.parse('2027-02-02T10:00:00'), got.term).days.length, 20);
+});
+
+test('an empty desk saved in the browser stays empty', () => {
+  const first = chooseCatalog(null, workspace([]));
+  const again = chooseCatalog({ term: first.term, courses: [], updatedAt: 1 }, null);
+  assert.deepEqual([again.courses.length, again.isCustom], [0, true]);
+});
+
+test('importing a file without courses is still refused', () => {
+  assert.equal(validateImportJson(workspace([])).ok, false);
+});
+
+test('an unreadable workspace file reports its errors and never shows the sample', () => {
+  for (const text of ['{ "kind": "term-bundle", "courses": [', workspace([{ id: 'Bad Id' }]), JSON.stringify(sampleChapter)]) {
+    const got = chooseCatalog(null, text);
+    assert.ok(got.errors.length > 0);
+    assert.deepEqual([got.courses.length, got.isCustom], [0, true]);
+  }
+  const saved = { term: chooseCatalog(null, workspace([])).term, courses: COURSES, updatedAt: 1 };
+  const kept = chooseCatalog(saved, 'not json');
+  assert.ok(kept.errors.length > 0);
+  assert.equal(kept.courses, COURSES);
+});
+
+test('without a workspace file or saved courses, the sample is shown and marked as such', () => {
+  const got = chooseCatalog(null, null);
+  assert.deepEqual([got.courses, got.isCustom], [COURSES, false]);
 });
 
 console.log(`${n} import tests passed`);

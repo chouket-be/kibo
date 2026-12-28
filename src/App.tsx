@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Calendar, ChevronRight, Home, Layers, Maximize2, Menu, Minimize2, ScrollText, Search, Upload } from 'lucide-react';
+import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
@@ -20,10 +21,13 @@ import { ScheduleView } from './views/ScheduleView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, allChapters, getCourse, getChapter } = useCourseCatalog();
+  const { courses, allChapters, getCourse, getChapter, isLoaded, workspaceErrors } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
+  const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
+  // The catalog can change under an open course; its route is only parsed again after this render.
+  const route: Route =
+    'courseId' in requestedRoute && !validIds.has(requestedRoute.courseId) ? { name: 'hub' } : requestedRoute;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
@@ -203,6 +207,9 @@ export function App() {
     }
   };
 
+  // Never flash the sample course before the student's own workspace is read.
+  if (!isLoaded) return null;
+
   return (
     <div className="app-shell" data-focus={state.focusMode ? 'true' : 'false'} data-course={activeCourseId ?? undefined}>
       <Sidebar
@@ -266,7 +273,24 @@ export function App() {
           </div>
         </header>
 
-        <main className="content-wrap">{renderMain()}</main>
+        <main className="content-wrap">
+          {workspaceErrors.length > 0 && (
+            <div className="callout callout-warn" role="alert" style={{ marginBottom: 20 }}>
+              <div className="callout-label">{t.app.workspaceInvalid}</div>
+              <div className="callout-body">
+                <p>{t.app.workspaceInvalidBody}</p>
+                <ul>
+                  {workspaceErrors.slice(0, 5).map((e, i) => (
+                    <li key={i}>{e}</li>
+                  ))}
+                </ul>
+                {workspaceErrors.length > 5 && <p>{fmt(t.app.workspaceMoreErrors, { n: workspaceErrors.length - 5 })}</p>}
+                <CopyErrorsButton errors={workspaceErrors} />
+              </div>
+            </div>
+          )}
+          {!(workspaceErrors.length > 0 && !courses.length && route.name === 'hub') && renderMain()}
+        </main>
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

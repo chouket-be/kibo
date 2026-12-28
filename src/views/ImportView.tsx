@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
+import { CopyErrorsButton } from '../components/CopyErrorsButton';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
@@ -259,19 +260,7 @@ export function ImportView() {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() =>
-                  void copyText(
-                    'err',
-                    `${t.importView.errPromptPrefix}${(status.errors ?? []).join('\n')}`
-                  )
-                }
-              >
-                {copiedKey === 'err' ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copiedKey === 'err' ? t.importView.copiedErrors : t.importView.copyErrors}</span>
-              </button>
+              <CopyErrorsButton errors={status.errors ?? []} />
             </div>
           </div>
         )}

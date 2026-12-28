@@ -5,17 +5,12 @@ import { TERM_CONFIG as BUILTIN_TERM, TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
 import { validateImportJson } from '../utils/importValidation';
+import { chooseCatalog, withTermDefaults, type StoredCatalog } from './catalog';
 
 const DB_NAME = 'study-atelier-catalog';
 const STORE_NAME = 'catalog';
 const RECORD_KEY = 'active';
 const LS_FALLBACK_KEY = 'study-atelier-catalog:v1';
-
-interface StoredCatalog {
-  term: TermConfig;
-  courses: CourseMeta[];
-  updatedAt: number;
-}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -91,6 +86,8 @@ export interface CourseCatalogValue {
   termConfig: TermConfig;
   isCustom: boolean;
   isLoaded: boolean;
+  /** Problems found in the desktop workspace file, for the student to pass on to their agent. */
+  workspaceErrors: string[];
   getCourse: (id: CourseId) => CourseMeta;
   getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
   importJsonText: (raw: string) => { ok: true; message: string } | { ok: false; errors: string[] };
@@ -107,57 +104,45 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const [courses, setCourses] = useState<CourseMeta[]>(BUILTIN_COURSES);
   const [isCustom, setIsCustom] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [workspaceErrors, setWorkspaceErrors] = useState<string[]>([]);
+  const workspaceUnreadable = workspaceErrors.length > 0;
 
   const applyTermBundle = useCallback((termPartial: Partial<TermConfig> | undefined, nextCourses: CourseMeta[], persist: boolean) => {
-    const mergedTerm: TermConfig = {
-      ...BUILTIN_TERM,
-      ...(termPartial ?? {}),
-      period: termPartial?.period ?? BUILTIN_TERM.period,
-    };
+    const mergedTerm = withTermDefaults(termPartial);
     setTermConfig(mergedTerm);
     setCourses(nextCourses);
     setIsCustom(true);
     if (persist) {
       void writeCatalog({ term: mergedTerm, courses: nextCourses, updatedAt: Date.now() });
+      // An unreadable workspace file may hold the agent's work: leave it for the agent to repair.
+      if (workspaceUnreadable) return;
       const bundleJson = JSON.stringify({ kind: 'term-bundle', term: mergedTerm, courses: nextCourses }, null, 2);
       void window.atelierInstaller?.saveCatalogBundle?.(bundleJson).catch(() => {
         // Ignore when running outside Electron or if workspace path is not set.
       });
     }
-  }, []);
+  }, [workspaceUnreadable]);
 
-  // Load saved catalog from IndexedDB, and prefer a desktop ./workspace-bundle.json from a different term.
+  // Load the browser copy and, on desktop, the workspace file written by the wizard or the agent.
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         const saved = await readCatalog();
-        const hasSaved = Boolean(saved && saved.courses?.length);
-        const savedStorageKey = hasSaved ? (saved!.term?.storageKey ?? BUILTIN_TERM.storageKey) : undefined;
-
-        let loadedFromBundle = false;
+        let bundleText: string | null = null;
         try {
           const res = await fetch('./workspace-bundle.json', { cache: 'no-store' });
-          if (res.ok) {
-            const text = await res.text();
-            const checked = validateImportJson(text);
-            if (active && checked.ok && checked.bundle.kind === 'term-bundle') {
-              const bundleStorageKey = checked.bundle.term?.storageKey ?? BUILTIN_TERM.storageKey;
-              if (!hasSaved || savedStorageKey !== bundleStorageKey) {
-                applyTermBundle(checked.bundle.term, checked.bundle.courses, false);
-                loadedFromBundle = true;
-              }
-            }
-          }
+          // Static hosts answer unknown paths with index.html.
+          if (res.ok && res.headers.get('content-type')?.includes('json')) bundleText = await res.text();
         } catch {
-          // Not running with a desktop workspace bundle; use saved catalog or built-in defaults.
+          // No workspace file outside the desktop app.
         }
-
-        if (!loadedFromBundle && hasSaved && active && saved) {
-          setTermConfig({ ...BUILTIN_TERM, ...saved.term, period: saved.term.period ?? BUILTIN_TERM.period });
-          setCourses(saved.courses);
-          setIsCustom(true);
-        }
+        if (!active) return;
+        const next = chooseCatalog(saved, bundleText);
+        setTermConfig(next.term);
+        setCourses(next.courses);
+        setIsCustom(next.isCustom);
+        setWorkspaceErrors(next.errors);
       } finally {
         if (active) setIsLoaded(true);
       }
@@ -165,7 +150,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [applyTermBundle]);
+  }, []);
 
   const importJsonText = useCallback(
     (raw: string): { ok: true; message: string } | { ok: false; errors: string[] } => {
@@ -353,6 +338,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       termConfig,
       isCustom,
       isLoaded,
+      workspaceErrors,
       getCourse,
       getChapter,
       importJsonText,
@@ -360,7 +346,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       resetToBuiltIn,
       exportCatalogJson,
     }),
-    [courses, allChapters, termConfig, isCustom, isLoaded, getCourse, getChapter, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson]
+    [courses, allChapters, termConfig, isCustom, isLoaded, workspaceErrors, getCourse, getChapter, importJsonText, importIcsText, resetToBuiltIn, exportCatalogJson]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

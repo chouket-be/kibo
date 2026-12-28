@@ -508,7 +508,12 @@ export function extractJsonPayload(rawText: string): string {
   return trimmed;
 }
 
-export function validateImportJson(rawText: string): ValidationResult {
+export interface ImportOptions {
+  /** A workspace file may have no course yet; a file the student imports may not. */
+  allowEmptyCourses?: boolean;
+}
+
+export function validateImportJson(rawText: string, options: ImportOptions = {}): ValidationResult {
   const extracted = extractJsonPayload(rawText);
   let parsed: unknown;
   try {
@@ -558,7 +563,7 @@ export function validateImportJson(rawText: string): ValidationResult {
 
   if (parsed.kind === 'term-bundle' || Array.isArray(parsed.courses)) {
     const term = validateTermPartial(parsed.term, errors);
-    if (!Array.isArray(parsed.courses) || parsed.courses.length === 0) {
+    if (!Array.isArray(parsed.courses) || (parsed.courses.length === 0 && !options.allowEmptyCourses)) {
       errors.push('term-bundle requires a non-empty "courses" array.');
     } else {
       assertUnique(parsed.courses, 'courses', errors);

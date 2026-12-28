@@ -685,7 +685,7 @@ export const ${exportName}: CourseMeta = {
     format: ${JSON.stringify(course.format)},
     room: ${JSON.stringify(course.room)},
     conditions: ${JSON.stringify(course.conditions)},
-    weightSummary: 'Edit in src/data/' + ${JSON.stringify(course.id)} + '/meta.ts',
+    weightSummary: 'TBA',
   },
   professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
   plannedChapters: [
@@ -731,7 +731,6 @@ export const ch00: Chapter = {
 :::tip
 Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your agent to populate this course using \`skills/kibo/SKILL.md\` and \`SCHEMA.md\`.
 :::`)},
-      keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
     },
   ],
   glossary: [
@@ -749,15 +748,7 @@ Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, 
       tag: 'Logistics',
     },
   ],
-  quiz: [
-    {
-      id: 'q-01',
-      type: 'tf',
-      q: 'Renaming chapter or question IDs mid-term keeps existing progress intact.',
-      answer: false,
-      explain: 'Progress keys embed the course, chapter, and item IDs, so keep existing IDs stable.',
-    },
-  ],
+  quiz: [],
   exercises: [],
 };
 `;
@@ -862,7 +853,10 @@ function validateAndNormalizeConfig(raw) {
     workspaceDir: path.resolve(workspaceDir),
     appName,
     termBadge,
-    sessionTitle: entryMode === 'semester' ? `${termBadge} Semester` : `${termBadge} Exam Session`,
+    sessionTitle:
+      raw.lang === 'fr'
+        ? `${entryMode === 'semester' ? 'Semestre' : 'Examens'} · ${termBadge}`
+        : `${termBadge} ${entryMode === 'semester' ? 'Semester' : 'Exam Session'}`,
     sessionSubtitle:
       courses.length > 0
         ? `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`
@@ -950,7 +944,7 @@ async function loadApp() {
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
   const win = ensureMainWindow('app');
-  await win.loadURL(url);
+  await win.loadURL(`${url}?lang=${getDesktopLang()}`);
 }
 
 function openCaptureWindow() {
@@ -1550,7 +1544,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
           format: course.format,
           room: course.room,
           conditions: course.conditions,
-          weightSummary: `Edit in src/data/${course.id}/meta.ts`,
+          weightSummary: 'TBA',
         },
         professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
           plannedChapters: [
@@ -1576,7 +1570,6 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
                 id: 'overview',
                 title: 'Getting Started',
                 markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::tip\nOpen the **Import / Agents** tab to copy a ready-made prompt, attach it with your PDFs in your agent app, and drop the returned \`.json\` file right here — or add your schedule directly.\n:::`,
-                keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
               },
             ],
             glossary: [
@@ -1598,15 +1591,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
                 tag: 'Logistics',
               },
             ],
-            quiz: [
-              {
-                id: 'q-01',
-                type: 'tf',
-                q: 'Renaming chapter or question IDs mid-term keeps existing progress intact.',
-                answer: false,
-                explain: 'Progress keys embed the course, chapter, and item IDs, so keep existing IDs stable.',
-              },
-            ],
+            quiz: [],
             exercises: [],
           },
         ],

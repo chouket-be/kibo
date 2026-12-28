@@ -94,11 +94,11 @@ Suppose the time to recall an answer in a practice session is approximately norm
       explain: 'Substituting $t = S$ gives $e^{-1} \\approx 0.368$.',
     },
     {
-      id: 'q-02',
+      id: 'q-stability',
       type: 'tf',
-      q: 'Renaming a chapter ID mid-term preserves existing localStorage progress.',
+      q: 'In this model, a larger stability $S$ means you forget faster.',
       answer: false,
-      explain: 'Progress keys embed `${courseId}:${chapterId}:${itemId}`, so IDs must stay stable.',
+      explain: 'A larger $S$ makes $t/S$ smaller, so $e^{-t/S}$ falls more slowly.',
     },
     {
       id: 'q-recall',

@@ -1,5 +1,6 @@
 import { BookOpen, Calendar, Layers, Search, ScrollText } from 'lucide-react';
 import { fmt, useI18n } from '../i18n';
+import { EmptyHub } from './EmptyHub';
 import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
@@ -20,7 +21,7 @@ interface HubViewProps {
 
 export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const { t } = useI18n();
-  const { courses, allChapters, termConfig, getCourse } = useCourseCatalog();
+  const { courses, allChapters, termConfig, getCourse, isCustom } = useCourseCatalog();
   const countdownLabels = {
     tba: t.common.tba,
     daysLeft: t.common.daysLeft,
@@ -89,11 +90,18 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
           href: '#/schedule',
         };
 
+  if (!courses.length) return <EmptyHub />;
+
   return (
     <div className="desk-hub">
       <header className="hub-header">
         <div className="hub-date-line">{todayFormatted}</div>
         <h1 className="page-title">{termConfig.sessionTitle}</h1>
+        {!isCustom && (
+          <p className="page-lead">
+            {t.hub.sampleNotice} <a href="#/import">{t.hub.sampleImport}</a>
+          </p>
+        )}
       </header>
 
       {/* Mobile Companion quick actions (visible <= 720px) */}
