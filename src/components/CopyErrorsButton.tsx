@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
 import { useI18n } from '../i18n';
 
 /** Copies validation errors as a ready prompt for the student's agent. */
@@ -17,9 +16,8 @@ export function CopyErrorsButton({ errors }: { errors: string[] }) {
   };
   return (
     <>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copy()}>
-        {state === 'copied' ? <Check size={14} /> : <Copy size={14} />}
-        <span>{state === 'copied' ? t.importView.copiedErrors : t.importView.copyErrors}</span>
+      <button type="button" className="kb-btn kb-btn-second" onClick={() => void copy()}>
+        {state === 'copied' ? t.importView.copiedErrors : t.importView.copyErrors}
       </button>
       {state === 'blocked' && <p role="alert">{t.importView.clipboardError}</p>}
     </>

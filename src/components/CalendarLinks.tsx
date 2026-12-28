@@ -1,16 +1,8 @@
-import { useState, type CSSProperties, type FormEvent } from 'react';
-import { CalendarPlus, RotateCcw, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { ConfirmDialog } from './ConfirmDialog';
-
-const FIELD: CSSProperties = {
-  padding: '6px 8px',
-  borderRadius: 6,
-  border: '1px solid var(--border-strong)',
-  background: 'var(--bg-canvas)',
-  color: 'var(--ink-primary)',
-};
+import { StatusIcon } from './Kibo';
 
 /** Calendars followed by link: add, refresh, remove. A link is never shown again once added. */
 export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
@@ -49,47 +41,57 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   };
 
   return (
-    <section className="panel" style={{ marginBottom: 20 }}>
-      <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>{c.title}</h2>
-      <p className="muted" style={{ fontSize: '0.9rem' }}>{c.lead}</p>
-      <form onSubmit={(e) => void add(e)} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <label style={{ display: 'grid', gap: 4, flex: '3 1 240px', fontSize: '0.86rem' }}>
-          <span className="muted">{c.link}</span>
-          <input type="text" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} style={FIELD} />
+    <section className="kb-card">
+      <h2 className="kb-heading">{c.title}</h2>
+      <p className="kb-lead">{c.lead}</p>
+      <form className="kb-stack" onSubmit={(e) => void add(e)}>
+        <label className="kb-field">
+          <span>{c.link}</span>
+          <input type="text" className="kb-input" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
-        <label style={{ display: 'grid', gap: 4, flex: '1 1 140px', fontSize: '0.86rem' }}>
-          <span className="muted">{c.name}</span>
-          <input type="text" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} style={FIELD} />
+        <label className="kb-field">
+          <span>{c.name}</span>
+          <input type="text" className="kb-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={adding || !url.trim()}>
-          <CalendarPlus size={14} aria-hidden="true" /> {adding ? c.reading : c.add}
-        </button>
+        <div>
+          <button type="submit" className="kb-btn" disabled={adding || !url.trim()}>
+            {adding ? c.reading : c.add}
+          </button>
+        </div>
       </form>
       {error && (
-        <div className="callout callout-warn" role="alert" style={{ marginTop: 14 }}>
-          <div className="callout-body">{error}</div>
+        <div className="kibo-error" role="alert">
+          <span className="kb-row">
+            <StatusIcon name="error" />
+            {error}
+          </span>
         </div>
       )}
       {calendars.links.length > 0 && (
-        <ul aria-live="polite" style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
+        <ul className="kibo-course-list kb-calendars" aria-live="polite">
           {calendars.links.map((link) => {
             const busy = calendars.busy.has(link.id);
             const date = link.updatedAt ? new Date(link.updatedAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' }) : '–';
             return (
-              <li key={link.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
-                <div style={{ flex: '1 1 220px', minWidth: 0, overflowWrap: 'anywhere' }}>
+              <li key={link.id}>
+                <div className="kb-entry">
                   <strong>{link.name}</strong>
-                  <div className="muted" style={{ fontSize: '0.84rem' }}>
-                    {busy ? c.reading : fmt(c.state, { count: link.events.length, date })}
-                  </div>
-                  {link.failure && !busy && <div style={{ fontSize: '0.84rem' }}>{fmt(c.stale, { reason: c.failures[link.failure] })}</div>}
+                  <span className="kb-caption">{busy ? c.reading : fmt(c.state, { count: link.events.length, date })}</span>
+                  {link.failure && !busy && (
+                    <span className="kb-error">
+                      <StatusIcon name="revisit" />
+                      {fmt(c.stale, { reason: c.failures[link.failure] })}
+                    </span>
+                  )}
                 </div>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
-                  <RotateCcw size={14} aria-hidden="true" /> {c.refresh}
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
-                  <Trash2 size={14} aria-hidden="true" /> {c.remove}
-                </button>
+                <div className="kb-row">
+                  <button type="button" className="kb-btn kb-btn-second" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
+                    {c.refresh}
+                  </button>
+                  <button type="button" className="kb-btn kb-btn-second" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
+                    {c.remove}
+                  </button>
+                </div>
               </li>
             );
           })}
