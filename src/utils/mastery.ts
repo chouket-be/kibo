@@ -186,10 +186,18 @@ export const chapterWeight = (
   weights?: TermConfig['chapterWeights']
 ): number => explicitWeight ?? weights?.[courseId]?.[chapterId] ?? TERM_CONFIG.chapterWeights?.[courseId]?.[chapterId] ?? 1;
 
-export function levelLabel(m: Pick<Mastery, 'level' | 'started'>): { label: string; cls: string } {
-  if (!m.started) return { label: 'Not started', cls: '' };
-  if (m.level < 40) return { label: 'Weak', cls: 'bad' };
-  if (m.level < 65) return { label: 'Fragile', cls: 'warn' };
-  if (m.level < TARGET) return { label: 'Good', cls: 'accent' };
-  return { label: 'Solid', cls: 'ok' };
+export interface MasteryLabels {
+  notStarted: string;
+  weak: string;
+  fragile: string;
+  good: string;
+  solid: string;
+}
+
+export function levelLabel(m: Pick<Mastery, 'level' | 'started'>, labels?: MasteryLabels): { label: string; cls: string } {
+  if (!m.started) return { label: labels?.notStarted ?? 'Not started', cls: '' };
+  if (m.level < 40) return { label: labels?.weak ?? 'Weak', cls: 'bad' };
+  if (m.level < 65) return { label: labels?.fragile ?? 'Fragile', cls: 'warn' };
+  if (m.level < TARGET) return { label: labels?.good ?? 'Good', cls: 'accent' };
+  return { label: labels?.solid ?? 'Solid', cls: 'ok' };
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Shuffle } from 'lucide-react';
+import { fmt, useI18n } from '../i18n';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
 import { RichContent } from './RichContent';
 
@@ -19,7 +20,8 @@ interface FlashcardDeckProps {
   defaultFilter?: DeckFilter;
 }
 
-export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this deck yet.', defaultFilter = 'all' }: FlashcardDeckProps) {
+export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: FlashcardDeckProps) {
+  const { t } = useI18n();
   const { state, rateCard } = useStudyStore();
   const [filter, setFilter] = useState<DeckFilter>(defaultFilter);
   const [flipped, setFlipped] = useState(false);
@@ -49,7 +51,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
 
   const current = filtered.length ? filtered[index % filtered.length] : undefined;
   const sm2State = current ? state.sm2Cards[current.key] : undefined;
-  const intervals = useMemo(() => previewIntervals(sm2State), [sm2State]);
+  const intervals = useMemo(() => previewIntervals(sm2State, t.common.sm2Units), [sm2State, t.common.sm2Units]);
 
   const handleRate = useCallback(
     (rating: Sm2Rating) => {
@@ -95,13 +97,13 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
   const unseenCount = useMemo(() => cards.filter((c) => !state.sm2Cards[c.key]).length, [cards, state.sm2Cards]);
 
   if (!cards.length) {
-    return <div className="empty-state">{emptyMessage}</div>;
+    return <div className="empty-state">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
   }
 
   return (
     <div className="fc-wrap">
       <div className="fc-toolbar">
-        <div className="filter-pills" role="tablist" aria-label="Card filter">
+        <div className="filter-pills" role="tablist" aria-label={t.flashcardDeck.filterAria}>
           <button
             type="button"
             className={`filter-pill ${filter === 'due' ? 'active' : ''}`}
@@ -111,7 +113,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
               setFlipped(false);
             }}
           >
-            Due ({dueCount})
+            {fmt(t.flashcardDeck.due, { n: dueCount })}
           </button>
           <button
             type="button"
@@ -122,7 +124,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
               setFlipped(false);
             }}
           >
-            All ({cards.length})
+            {fmt(t.flashcardDeck.all, { n: cards.length })}
           </button>
           <button
             type="button"
@@ -133,13 +135,13 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
               setFlipped(false);
             }}
           >
-            Unseen ({unseenCount})
+            {fmt(t.flashcardDeck.unseen, { n: unseenCount })}
           </button>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="muted mono" style={{ fontSize: '0.76rem' }}>
-            {sessionDone} rated today
+            {fmt(t.flashcardDeck.ratedToday, { n: sessionDone })}
           </span>
           <button
             type="button"
@@ -151,7 +153,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
             }}
           >
             <Shuffle size={13} />
-            Shuffle
+            {t.flashcardDeck.shuffle}
           </button>
         </div>
       </div>
@@ -159,7 +161,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
       {!current ? (
         <div className="empty-state">
           <p style={{ margin: '0 0 14px', color: 'var(--ink-primary)', fontWeight: 500 }}>
-            All {filter === 'due' ? 'due' : 'unseen'} cards cleared.
+            {filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}
           </p>
           <button
             type="button"
@@ -170,7 +172,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
             }}
           >
             <RotateCcw size={13} />
-            Browse all cards
+            {t.flashcardDeck.browseAll}
           </button>
         </div>
       ) : (
@@ -179,7 +181,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
             className="fc-stage"
             role="button"
             tabIndex={0}
-            aria-label={flipped ? 'Flashcard answer' : 'Flashcard question. Press Space to reveal answer.'}
+            aria-label={flipped ? t.flashcardDeck.answerAria : t.flashcardDeck.questionAria}
             onClick={() => setFlipped((f) => !f)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -189,7 +191,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
             }}
           >
             <div className="fc-side-label">
-              {flipped ? 'Answer' : 'Prompt'}
+              {flipped ? t.flashcardDeck.answerLabel : t.flashcardDeck.promptLabel}
               {current.contextLabel ? ` · ${current.contextLabel}` : ''}
               {current.tag ? ` · ${current.tag}` : ''}
             </div>
@@ -201,16 +203,16 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
               <RichContent markdown={flipped ? current.a : current.q} />
             </div>
 
-            {!flipped && <div className="fc-prompt-hint">Click or press Space to reveal answer</div>}
+            {!flipped && <div className="fc-prompt-hint">{t.flashcardDeck.revealHint}</div>}
           </div>
 
           {flipped ? (
-            <div className="sm2-bar" role="group" aria-label="Rate recall">
+            <div className="sm2-bar" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
               {([
-                [1, 'Again'],
-                [2, 'Hard'],
-                [3, 'Good'],
-                [4, 'Easy'],
+                [1, t.flashcardDeck.again],
+                [2, t.flashcardDeck.hard],
+                [3, t.flashcardDeck.good],
+                [4, t.flashcardDeck.easy],
               ] as [Sm2Rating, string][]).map(([rating, label]) => (
                 <button
                   key={rating}
@@ -229,7 +231,7 @@ export function FlashcardDeck({ cards, emptyMessage = 'No flashcards in this dec
           ) : (
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 16 }}>
               <button type="button" className="btn" onClick={() => setFlipped(true)}>
-                Reveal answer
+                {t.flashcardDeck.revealAnswer}
               </button>
             </div>
           )}

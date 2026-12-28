@@ -52,21 +52,29 @@ export function computeNextSm2(prev: Sm2State | undefined, rating: Sm2Rating, no
   };
 }
 
-export function formatIntervalLabel(prev: Sm2State | undefined, rating: Sm2Rating): string {
-  if (rating === 1) return '10m';
-  const next = computeNextSm2(prev, rating, 0);
-  if (next.interval < 1) return `${Math.round(next.interval * 24)}h`;
-  if (next.interval === 1) return '1d';
-  if (next.interval < 30) return `${next.interval}d`;
-  const months = (next.interval / 30).toFixed(1).replace(/\.0$/, '');
-  return `${months}mo`;
+export interface Sm2IntervalUnits {
+  minutes: string;
+  hours: string;
+  day: string;
+  days: string;
+  months: string;
 }
 
-export function previewIntervals(prev: Sm2State | undefined): Record<Sm2Rating, string> {
+export function formatIntervalLabel(prev: Sm2State | undefined, rating: Sm2Rating, units?: Sm2IntervalUnits): string {
+  if (rating === 1) return (units?.minutes ?? '{n}m').replace('{n}', '10');
+  const next = computeNextSm2(prev, rating, 0);
+  if (next.interval < 1) return (units?.hours ?? '{n}h').replace('{n}', String(Math.round(next.interval * 24)));
+  if (next.interval === 1) return units?.day ?? '1d';
+  if (next.interval < 30) return (units?.days ?? '{n}d').replace('{n}', String(next.interval));
+  const months = (next.interval / 30).toFixed(1).replace(/\.0$/, '');
+  return (units?.months ?? '{n}mo').replace('{n}', months);
+}
+
+export function previewIntervals(prev: Sm2State | undefined, units?: Sm2IntervalUnits): Record<Sm2Rating, string> {
   return {
-    1: formatIntervalLabel(prev, 1),
-    2: formatIntervalLabel(prev, 2),
-    3: formatIntervalLabel(prev, 3),
-    4: formatIntervalLabel(prev, 4),
+    1: formatIntervalLabel(prev, 1, units),
+    2: formatIntervalLabel(prev, 2, units),
+    3: formatIntervalLabel(prev, 3, units),
+    4: formatIntervalLabel(prev, 4, units),
   };
 }

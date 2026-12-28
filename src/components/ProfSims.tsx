@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 const SAFE_ID_RE = /^[\w-]+$/;
 
 /** Optional external HTML simulators served from public/cnp3 and shown in a sandboxed iframe. */
 export function ProfSims({ sims }: { sims: [string, string][] }) {
+  const { t } = useI18n();
   const safeSims = sims.filter(([k]) => SAFE_ID_RE.test(k));
   const [id, setId] = useState(safeSims[0]?.[0] ?? '');
   const [height, setHeight] = useState(900);
@@ -29,15 +31,15 @@ export function ProfSims({ sims }: { sims: [string, string][] }) {
     <div className="sim-panel">
       <div className="sim-head">
         <div>
-          <h3 className="serif">External simulators</h3>
-          <p className="muted">Embedded interactive simulators served from <code>public/cnp3/</code>.</p>
+          <h3 className="serif">{t.profSims.title}</h3>
+          <p className="muted">{t.profSims.subtitlePrefix} <code>public/cnp3/</code>.</p>
         </div>
         <a className="btn btn-secondary btn-sm" href={`cnp3/${activeId}.html`} target="_blank" rel="noopener noreferrer">
-          <ExternalLink size={14} /> Full page
+          <ExternalLink size={14} /> {t.profSims.fullPage}
         </a>
       </div>
       {safeSims.length > 1 && (
-        <div className="sim-row" role="group" aria-label="Simulators">
+        <div className="sim-row" role="group" aria-label={t.profSims.groupAria}>
           {safeSims.map(([k, title]) => (
             <button key={k} type="button" className={`preset-btn ${k === activeId ? 'active' : ''}`} onClick={() => setId(k)}>
               {title}

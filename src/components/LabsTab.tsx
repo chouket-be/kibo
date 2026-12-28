@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, ExternalLink } from 'lucide-react';
 import { Lab } from '../data/labs';
+import { useI18n } from '../i18n';
 import { RichContent, RichInline } from './RichContent';
 
 interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string }[]; fold?: string; k?: 'setup' | 'data' | 'fold' | 'todo' | 'solution' | 'plot' }
@@ -22,20 +23,21 @@ function useText(url: string | null): string | null | undefined {
 }
 
 function NotebookCell({ cell }: { cell: Cell }) {
+  const { t } = useI18n();
   if (cell.t === 'md') return <RichContent markdown={cell.s} />;
   const code = <pre className="nb-code"><code>{cell.s}</code></pre>;
   const outputs = cell.o?.map((o, i) => {
     if (o.img) {
       const isSafeImg = !/^[a-z]+:/i.test(o.img) && !o.img.includes('..') && !o.img.startsWith('/');
-      return isSafeImg ? <img key={i} className="nb-img" src={`labs/${o.img}`} alt="Output of the cell: plot" loading="lazy" /> : null;
+      return isSafeImg ? <img key={i} className="nb-img" src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /> : null;
     }
     return <pre key={i} className="nb-out">{o.text}</pre>;
   });
-  if (cell.k === 'plot') return <div className="nb-cell">{outputs}<details className="nb-plot"><summary>Code of the plot</summary>{code}</details></div>;
+  if (cell.k === 'plot') return <div className="nb-cell">{outputs}<details className="nb-plot"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
   if (cell.fold) return <details className={`nb-fold ${cell.k ?? ''}`}><summary>{cell.fold}</summary>{code}{outputs}</details>;
   return (
     <div className="nb-cell">
-      {cell.k === 'todo' && <p className="nb-todo">To complete</p>}
+      {cell.k === 'todo' && <p className="nb-todo">{t.labs.toComplete}</p>}
       {code}
       {outputs}
     </div>
@@ -43,6 +45,7 @@ function NotebookCell({ cell }: { cell: Cell }) {
 }
 
 function LabView({ lab }: { lab: Lab }) {
+  const { t } = useI18n();
   const hasSafeId = SAFE_ID_RE.test(lab.id);
   const raw = useText(hasSafeId ? `labs/${lab.id}.json` : null);
   const cells = useMemo<Cell[] | null>(() => {
@@ -63,7 +66,7 @@ function LabView({ lab }: { lab: Lab }) {
         <p>{lab.goal}</p>
         <div className="sim-row">
           {hasSafeId && (
-            <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> Download the notebook</a>
+            <a className="btn btn-sm" href={`labs/${lab.id}.ipynb`} download><Download size={14} /> {t.labs.downloadNotebook}</a>
           )}
           {hasColab && (
             <a
@@ -72,23 +75,24 @@ function LabView({ lab }: { lab: Lab }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <ExternalLink size={14} /> Professor's original
+              <ExternalLink size={14} /> {t.labs.profOriginal}
             </a>
           )}
         </div>
         <div className="keypoints-box">
-          <strong>What to remember</strong>
+          <strong>{t.labs.whatToRemember}</strong>
           <ul>{lab.takeaways.map((k) => <li key={k}><RichInline text={k} /></li>)}</ul>
         </div>
       </div>
-      {raw === undefined && <p className="muted">Loading the notebook…</p>}
-      {(raw === null || (raw !== undefined && !cells)) && <div className="empty-state">The notebook could not be loaded. Open the professor's original.</div>}
+      {raw === undefined && <p className="muted">{t.labs.loading}</p>}
+      {(raw === null || (raw !== undefined && !cells)) && <div className="empty-state">{t.labs.loadError}</div>}
       {cells?.map((c, i) => <NotebookCell key={i} cell={c} />)}
     </div>
   );
 }
 
 export function LabsTab({ labs }: { labs: Lab[] }) {
+  const { t } = useI18n();
   const safeLabs = labs.filter((l) => SAFE_ID_RE.test(l.id));
   const [id, setId] = useState(safeLabs[0]?.id ?? '');
   if (!safeLabs.length) return null;
@@ -96,7 +100,7 @@ export function LabsTab({ labs }: { labs: Lab[] }) {
   return (
     <div className="lab">
       {safeLabs.length > 1 && (
-        <div className="sim-row" role="group" aria-label="Notebooks of this chapter">
+        <div className="sim-row" role="group" aria-label={t.labs.groupAria}>
           {safeLabs.map((l) => <button key={l.id} type="button" className={`preset-btn ${l.id === lab.id ? 'active' : ''}`} onClick={() => setId(l.id)}>{l.title}</button>)}
         </div>
       )}

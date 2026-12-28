@@ -1,5 +1,6 @@
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Highlighter, MessageSquarePlus, Trash2 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { Highlight, useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
 
@@ -67,6 +68,7 @@ type Popup = { x: number; y: number } & (
 );
 
 export function HighlightArea({ courseId, chapterId, sectionId, children }: { courseId: CourseId; chapterId: string; sectionId: string; children: ReactNode }) {
+  const { t } = useI18n();
   const { state, saveHighlight } = useStudyStore();
   const root = useRef<HTMLDivElement>(null);
   const [popup, setPopup] = useState<Popup | null>(null);
@@ -154,11 +156,11 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
         <div className="hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => add(false)}>
             <Highlighter size={14} />
-            Highlight
+            {t.highlights.highlight}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => add(true)}>
             <MessageSquarePlus size={14} />
-            Add a note
+            {t.highlights.addNote}
           </button>
         </div>
       )}
@@ -183,17 +185,18 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
 }
 
 function NoteEditor({ x, y, note, onSave, onDelete }: { x: number; y: number; note: string; onSave: (note: string) => void; onDelete: () => void }) {
+  const { t } = useI18n();
   const [text, setText] = useState(note);
   return (
     <div className="hl-popup hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
-      <textarea className="quiz-textarea" autoFocus aria-label="Note on this passage" placeholder="Your note on this passage…" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea className="quiz-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <button type="button" className="btn btn-sm" onClick={() => onSave(text.trim())}>
-          Save
+          {t.common.save}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}>
           <Trash2 size={13} />
-          Remove highlight
+          {t.highlights.removeHighlight}
         </button>
       </div>
     </div>

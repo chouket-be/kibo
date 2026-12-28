@@ -8,6 +8,7 @@ import { LabsTab } from '../components/LabsTab';
 import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
+import { fmt, useI18n } from '../i18n';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
 import { routeToHash } from '../utils/router';
@@ -23,6 +24,7 @@ interface ChapterViewProps {
 }
 
 export function ChapterView({ course, chapter, tab, section, onOpenFormula }: ChapterViewProps) {
+  const { t } = useI18n();
   const {
     state,
     recordQuizAnswer,
@@ -51,19 +53,19 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
   const labs = labsFor(course.id, chapter.id);
 
   const tabs: { id: ChapterTab; label: string; count?: number; show: boolean }[] = [
-    { id: 'study', label: 'Study', count: chapter.sections.length, show: true },
-    { id: 'flashcards', label: 'Flashcards', count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
-    { id: 'quiz', label: 'Quiz', count: chapter.quiz.length, show: chapter.quiz.length > 0 },
-    { id: 'exercises', label: 'Exercises', count: chapter.exercises.length, show: chapter.exercises.length > 0 },
+    { id: 'study', label: t.chapter.tabStudy, count: chapter.sections.length, show: true },
+    { id: 'flashcards', label: t.chapter.tabFlashcards, count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
+    { id: 'quiz', label: t.chapter.tabQuiz, count: chapter.quiz.length, show: chapter.quiz.length > 0 },
+    { id: 'exercises', label: t.chapter.tabExercises, count: chapter.exercises.length, show: chapter.exercises.length > 0 },
     {
       id: 'sims',
-      label: 'Simulators',
+      label: t.chapter.tabSims,
       count: sims.length + profSims.length,
       show: sims.length + profSims.length > 0,
     },
-    { id: 'labs', label: 'Labs', count: labs.length, show: labs.length > 0 },
-    { id: 'glossary', label: 'Glossary', count: chapter.glossary.length, show: chapter.glossary.length > 0 },
-    { id: 'notes', label: 'My notes', count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
+    { id: 'labs', label: t.chapter.tabLabs, count: labs.length, show: labs.length > 0 },
+    { id: 'glossary', label: t.chapter.tabGlossary, count: chapter.glossary.length, show: chapter.glossary.length > 0 },
+    { id: 'notes', label: t.chapter.tabNotes, count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
   ];
 
   const deckCards = useMemo(
@@ -82,14 +84,14 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
       <header className="chapter-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
           <span className="course-code-pill">
-            {course.code} · Ch {String(chapter.num).padStart(2, '0')}
+            {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
           </span>
           {chapter.estimatedMinutes && (
             <span className="muted mono" style={{ fontSize: '0.78rem' }}>
-              ~{chapter.estimatedMinutes} min read
+              {fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}
             </span>
           )}
-          <span className={`status-tag ${stats.pct >= 85 ? 'ok' : 'accent'}`}>{stats.pct}% mastered</span>
+          <span className={`status-tag ${stats.pct >= 85 ? 'ok' : 'accent'}`}>{fmt(t.chapter.masteredPct, { pct: stats.pct })}</span>
           {course.formulaSheetMarkdown && (
             <button
               type="button"
@@ -98,18 +100,18 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
               onClick={onOpenFormula}
             >
               <ScrollText size={13} />
-              Formula sheet (F)
+              {t.common.formulaSheetKey}
             </button>
           )}
         </div>
         <h1 className="page-title">{chapter.title}</h1>
         <p className="page-lead">{chapter.summary}</p>
         <div className="muted mono" style={{ fontSize: '0.74rem', marginTop: 10 }}>
-          Sources: {chapter.sources.join(' · ')}
+          {t.common.sources}: {chapter.sources.join(' · ')}
         </div>
       </header>
 
-      <nav className="chapter-tabs" aria-label="Chapter sections">
+      <nav className="chapter-tabs" aria-label={t.chapter.chapterSectionsAria}>
         {tabs
           .filter((t) => t.show)
           .map((t) => (
@@ -170,7 +172,7 @@ export function ChapterView({ course, chapter, tab, section, onOpenFormula }: Ch
               ))}
               {profSims.length > 0 && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById('prof-sims')?.scrollIntoView({ behavior: 'smooth' })}>
-                  Professor's simulators ({profSims.length})
+                  {fmt(t.chapter.profSimsBtn, { n: profSims.length })}
                 </button>
               )}
             </div>
@@ -201,6 +203,7 @@ function StudyTab({
   prevChapter: Chapter | null;
   nextChapter: Chapter | null;
 }) {
+  const { t } = useI18n();
   const { state, toggleSectionRead } = useStudyStore();
   const stepped = state.reading.stepped;
   const last = chapter.sections.length - 1;
@@ -257,9 +260,9 @@ function StudyTab({
     <div className="study-grid">
       <div ref={top} className="study-main">
         {stepped && chapter.sections.length > 0 && (
-          <nav className="step-bar" aria-label="Sections">
+          <nav className="step-bar" aria-label={t.chapter.sectionsAria}>
             <span className="mono muted">
-              Section {safeCurrent + 1} / {last + 1}
+              {fmt(t.chapter.sectionOf, { cur: safeCurrent + 1, total: last + 1 })}
             </span>
             <span className="step-dots">
               {chapter.sections.map((s, i) => (
@@ -267,7 +270,7 @@ function StudyTab({
                   key={s.id}
                   type="button"
                   className={`step-dot ${isRead(s.id) ? 'read' : ''} ${i === current ? 'current' : ''}`}
-                  aria-label={`Section ${i + 1}: ${s.title}`}
+                  aria-label={fmt(t.chapter.sectionLabel, { num: i + 1, title: s.title })}
                   aria-current={i === current}
                   title={s.title}
                   onClick={() => goTo(i)}
@@ -286,7 +289,7 @@ function StudyTab({
                 {read && (
                   <span className="status-tag ok">
                     <Check size={12} style={{ marginRight: 4 }} />
-                    Read
+                    {t.chapter.read}
                   </span>
                 )}
               </div>
@@ -296,7 +299,7 @@ function StudyTab({
 
                 {sec.keyPoints && sec.keyPoints.length > 0 && (
                   <details className="keypoints-box" open>
-                    <summary>Key takeaways</summary>
+                    <summary>{t.chapter.keyTakeaways}</summary>
                     <ul>
                       {sec.keyPoints.map((kp, i) => (
                         <li key={i}><RichInline text={kp} /></li>
@@ -313,11 +316,11 @@ function StudyTab({
                   <>
                     <button type="button" className="btn btn-secondary btn-sm" disabled={current === 0} onClick={() => goTo(current - 1)}>
                       <ChevronLeft size={14} />
-                      Previous
+                      {t.common.previous}
                     </button>
                     {read && (
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}>
-                        Mark as unread
+                        {t.chapter.markUnread}
                       </button>
                     )}
                     <button
@@ -329,7 +332,7 @@ function StudyTab({
                         goTo(current + 1);
                       }}
                     >
-                      {current === last ? (read ? 'Chapter read' : 'Finish the chapter') : read ? 'Next section' : 'Read, next section'}
+                      {current === last ? (read ? t.chapter.chapterRead : t.chapter.finishChapter) : read ? t.chapter.nextSection : t.chapter.readNextSection}
                       {current < last && <ChevronRight size={14} />}
                     </button>
                   </>
@@ -340,7 +343,7 @@ function StudyTab({
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
                     <Check size={14} />
-                    {read ? 'Mark as unread' : 'Mark as read'}
+                    {read ? t.chapter.markUnread : t.chapter.markRead}
                   </button>
                 )}
               </div>
@@ -365,15 +368,15 @@ function StudyTab({
               </a>
             ) : (
               <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary btn-sm">
-                Back to syllabus
+                {t.chapter.backToSyllabus}
               </a>
             )}
           </div>
         )}
       </div>
 
-      <aside className="study-toc" aria-label="On this page">
-        <div className="study-toc-title">{stepped ? 'Sections' : 'On this page'}</div>
+      <aside className="study-toc" aria-label={t.chapter.onThisPage}>
+        <div className="study-toc-title">{stepped ? t.chapter.sectionsTitle : t.chapter.onThisPage}</div>
         {chapter.sections.map((sec, i) => (
           <a
             key={sec.id}
@@ -395,6 +398,7 @@ function StudyTab({
 
 /** One question of the quiz about the section; the answer counts like in the quiz. */
 function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; chapter: Chapter; sectionId: string }) {
+  const { t } = useI18n();
   const { state, recordQuizAnswer } = useStudyStore();
   // Chosen when the section opens, so that it does not change after the answer
   const [question] = useState(() => {
@@ -404,7 +408,7 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
   if (!question) return null;
   return (
     <div className="quick-question">
-      <div className="panel-label">Quick check</div>
+      <div className="panel-label">{t.chapter.quickCheck}</div>
       <QuizCard
         question={question}
         index={chapter.quiz.indexOf(question) + 1}
@@ -427,6 +431,7 @@ function QuizTab({
   quizResults: Record<string, { correct: boolean; attempts: number }>;
   onAnswer: (qId: string, correct: boolean) => void;
 }) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<'all' | 'missed' | 'unanswered'>('all');
 
   const items = chapter.quiz.filter((q) => {
@@ -443,30 +448,30 @@ function QuizTab({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div className="filter-pills">
           <button type="button" className={`filter-pill ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
-            All ({chapter.quiz.length})
+            {fmt(t.chapter.filterAll, { n: chapter.quiz.length })}
           </button>
           <button
             type="button"
             className={`filter-pill ${filter === 'missed' ? 'active' : ''}`}
             onClick={() => setFilter('missed')}
           >
-            Missed
+            {t.chapter.filterMissed}
           </button>
           <button
             type="button"
             className={`filter-pill ${filter === 'unanswered' ? 'active' : ''}`}
             onClick={() => setFilter('unanswered')}
           >
-            Unanswered
+            {t.chapter.filterUnanswered}
           </button>
         </div>
         <span className="mono muted" style={{ fontSize: '0.82rem' }}>
-          {correctCount} / {chapter.quiz.length} correct
+          {fmt(t.chapter.correctOf, { ok: correctCount, total: chapter.quiz.length })}
         </span>
       </div>
 
       {items.length === 0 ? (
-        <div className="empty-state">No questions match this filter.</div>
+        <div className="empty-state">{t.chapter.noQuizMatch}</div>
       ) : (
         items.map((q) => (
           <QuizCard
@@ -493,6 +498,7 @@ export function QuizCard({
   previous?: { correct: boolean; attempts: number };
   onGrade: (correct: boolean) => void;
 }) {
+  const { t } = useI18n();
   const [selected, setSelected] = useState<number[]>([]);
   const [tfChoice, setTfChoice] = useState<boolean | null>(null);
   const [shortDraft, setShortDraft] = useState('');
@@ -531,12 +537,12 @@ export function QuizCard({
     <article className={`quiz-card ${cardStatus}`}>
       <div className="quiz-head">
         <span className="mono">
-          Question {index} ·{' '}
-          {question.type === 'mcq' ? (isMulti ? 'Multi-select' : 'Multiple choice') : question.type === 'tf' ? 'True / False' : 'Short answer'}
+          {fmt(t.chapter.questionNum, { n: index })} ·{' '}
+          {question.type === 'mcq' ? (isMulti ? t.chapter.typeMulti : t.chapter.typeMcq) : question.type === 'tf' ? t.chapter.typeTf : t.chapter.typeShort}
         </span>
         {previous && (
           <span className={`status-tag ${previous.correct ? 'ok' : 'bad'}`}>
-            {previous.correct ? 'Passed' : 'Needs review'}
+            {previous.correct ? t.chapter.passed : t.chapter.needsReview}
           </span>
         )}
       </div>
@@ -581,7 +587,7 @@ export function QuizCard({
           </div>
           {!submitted ? (
             <button type="button" className="btn btn-sm" disabled={!selected.length} onClick={checkMcq}>
-              Check answer
+              {t.chapter.checkAnswer}
             </button>
           ) : (
             <button
@@ -593,7 +599,7 @@ export function QuizCard({
                 setLocalOk(null);
               }}
             >
-              Try again
+              {t.chapter.tryAgain}
             </button>
           )}
         </>
@@ -602,12 +608,12 @@ export function QuizCard({
       {question.type === 'tf' && (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           {[true, false].map((val) => {
-            const label = val ? 'True' : 'False';
+            const label = val ? t.common.trueLabel : t.common.falseLabel;
             let cls = 'btn btn-secondary btn-sm';
             if (submitted && val === question.answer) cls = 'btn btn-ok btn-sm';
             else if (submitted && tfChoice === val && val !== question.answer) cls = 'btn btn-danger btn-sm';
             return (
-              <button key={label} type="button" className={cls} disabled={submitted} onClick={() => checkTf(val)}>
+              <button key={String(val)} type="button" className={cls} disabled={submitted} onClick={() => checkTf(val)}>
                 {label}
               </button>
             );
@@ -622,7 +628,7 @@ export function QuizCard({
                 setLocalOk(null);
               }}
             >
-              Reset
+              {t.common.reset}
             </button>
           )}
         </div>
@@ -632,29 +638,29 @@ export function QuizCard({
         <div>
           <textarea
             className="quiz-textarea"
-            placeholder="Draft your answer before revealing the model response…"
+            placeholder={t.chapter.shortPlaceholder}
             value={shortDraft}
             onChange={(e) => setShortDraft(e.target.value)}
           />
           {!submitted ? (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSubmitted(true)}>
-              Reveal model answer
+              {t.chapter.revealModel}
             </button>
           ) : (
             <div>
               <div className="disclosure-block solution" style={{ marginBottom: 10 }}>
                 <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
-                  Model answer
+                  {t.chapter.modelAnswer}
                 </div>
                 <RichContent markdown={question.answer} />
               </div>
               {localOk === null && (
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button type="button" className="btn btn-ok btn-sm" onClick={() => selfGrade(true)}>
-                    I got it
+                    {t.chapter.iGotIt}
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => selfGrade(false)}>
-                    Review again
+                    {t.chapter.reviewAgain}
                   </button>
                 </div>
               )}
@@ -719,10 +725,17 @@ function ExerciseCard({
   grade?: ExerciseGrade;
   onGrade: (grade: ExerciseGrade | null) => void;
 }) {
+  const { t } = useI18n();
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
 
   const diffClass = ex.difficulty === 'hard' ? 'bad' : ex.difficulty === 'medium' ? 'warn' : 'ok';
+  const diffLabel = ex.difficulty === 'hard' ? t.chapter.diffHard : ex.difficulty === 'medium' ? t.chapter.diffMedium : t.chapter.diffEasy;
+  const gradeLabels: Record<ExerciseGrade, string> = {
+    alone: t.chapter.gradeAlone,
+    help: t.chapter.gradeHelp,
+    failed: t.chapter.gradeFailed,
+  };
 
   return (
     <article className={`exercise-card ${solved ? 'solved' : ''}`}>
@@ -730,8 +743,8 @@ function ExerciseCard({
         <div>
           <h3 className="exercise-title">{ex.title}</h3>
           <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span className={`status-tag ${diffClass}`} style={{ textTransform: 'capitalize' }}>
-              {ex.difficulty}
+            <span className={`status-tag ${diffClass}`}>
+              {diffLabel}
             </span>
             <span className="muted mono" style={{ fontSize: '0.74rem' }}>
               {ex.source}
@@ -741,7 +754,7 @@ function ExerciseCard({
         {solved && !grade && (
           <span className="status-tag ok">
             <Check size={11} style={{ marginRight: 3 }} />
-            Solved
+            {t.chapter.solved}
           </span>
         )}
       </div>
@@ -752,12 +765,12 @@ function ExerciseCard({
         {hintsShown < ex.hints.length && (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setHintsShown((h) => h + 1)}>
             <Lightbulb size={14} />
-            Reveal hint {hintsShown + 1}/{ex.hints.length}
+            {fmt(t.chapter.revealHint, { cur: hintsShown + 1, total: ex.hints.length })}
           </button>
         )}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowSolution((s) => !s)}>
           <ChevronDown size={14} />
-          {showSolution ? 'Hide solution' : 'Show worked solution'}
+          {showSolution ? t.chapter.hideSolution : t.chapter.showSolution}
         </button>
       </div>
 
@@ -766,7 +779,7 @@ function ExerciseCard({
           {ex.hints.slice(0, hintsShown).map((hint, i) => (
             <div key={i} style={{ marginTop: i > 0 ? 8 : 0, fontSize: '0.9rem' }}>
               <strong className="mono" style={{ fontSize: '0.76rem' }}>
-                Hint {i + 1}:
+                {fmt(t.chapter.hintNum, { n: i + 1 })}
               </strong>{' '}
               <RichInline text={hint} />
             </div>
@@ -777,14 +790,14 @@ function ExerciseCard({
       {showSolution && (
         <div className="disclosure-block solution">
           <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 8 }}>
-            Worked solution
+            {t.chapter.workedSolution}
           </div>
           <RichContent markdown={ex.solution} />
         </div>
       )}
 
-      <div className="ex-grade" role="group" aria-label="How did it go?">
-        <span className="muted">How did it go?</span>
+      <div className="ex-grade" role="group" aria-label={t.chapter.howDidItGo}>
+        <span className="muted">{t.chapter.howDidItGo}</span>
         {GRADES.map((g) => (
           <button
             key={g.id}
@@ -793,7 +806,7 @@ function ExerciseCard({
             aria-pressed={grade === g.id}
             onClick={() => onGrade(grade === g.id ? null : g.id)}
           >
-            {g.label}
+            {gradeLabels[g.id]}
           </button>
         ))}
       </div>
@@ -803,6 +816,7 @@ function ExerciseCard({
 
 /* ---------- Glossary Tab ---------- */
 export function GlossaryTab({ items }: { items: { id: string; term: string; def: string; badge?: string }[] }) {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -816,18 +830,18 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
       <input
         type="search"
         className="glossary-search"
-        placeholder="Filter terminology…"
+        placeholder={t.chapter.glossaryPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       {filtered.length === 0 ? (
-        <div className="empty-state">No glossary entries match “{query}”.</div>
+        <div className="empty-state">{fmt(t.chapter.noGlossaryMatch, { query })}</div>
       ) : (
         <table className="glossary-table">
           <thead>
             <tr>
-              <th style={{ width: '28%' }}>Term</th>
-              <th>Definition</th>
+              <th style={{ width: '28%' }}>{t.chapter.glossaryTerm}</th>
+              <th>{t.chapter.glossaryDef}</th>
             </tr>
           </thead>
           <tbody>

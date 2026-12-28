@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, RotateCcw } from 'lucide-react';
 import { RichContent, RichInline } from '../components/RichContent';
+import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
 import { useStudyStore } from '../store/useStudyStore';
 import { formatTimerMMSS } from '../utils/examTime';
@@ -18,6 +19,7 @@ interface MockExamViewProps {
 }
 
 export function MockExamView({ course }: MockExamViewProps) {
+  const { t } = useI18n();
   const { recordQuizAnswer } = useStudyStore();
   const recorded = useRef(false);
   const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>('setup');
@@ -110,9 +112,9 @@ export function MockExamView({ course }: MockExamViewProps) {
   if (!course.chapters.length) {
     return (
       <div data-course={course.id}>
-        <h1 className="page-title">{course.code} Mock Exam</h1>
+        <h1 className="page-title">{fmt(t.mockExam.emptyTitle, { code: course.code })}</h1>
         <div className="empty-state" style={{ marginTop: 20 }}>
-          No chapters are authored for {course.code} yet. Mock exams unlock as soon as chapters are added.
+          {fmt(t.mockExam.emptyBody, { code: course.code })}
         </div>
       </div>
     );
@@ -124,13 +126,13 @@ export function MockExamView({ course }: MockExamViewProps) {
         <div className="course-code-pill" style={{ display: 'inline-block', marginBottom: 10 }}>
           {course.code}
         </div>
-        <h1 className="page-title">Mock Exam</h1>
+        <h1 className="page-title">{t.mockExam.title}</h1>
         <p className="page-lead">
-          Configure a timed, spoiler-free exam draw from the authored {course.code} chapters. Results break down accuracy by chapter.
+          {fmt(t.mockExam.lead, { code: course.code })}
         </p>
 
         <div className="panel" style={{ marginTop: 24 }}>
-          <div className="panel-label">Included chapters</div>
+          <div className="panel-label">{t.mockExam.includedChapters}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
             {course.chapters.map((ch) => {
               const checked = selectedChapters.includes(ch.id);
@@ -158,7 +160,7 @@ export function MockExamView({ course }: MockExamViewProps) {
           <div className="sim-controls-grid" style={{ margin: '0 0 20px' }}>
             <div className="sim-control">
               <label htmlFor="ex-count">
-                <span>Questions (max {pool.length})</span>
+                <span>{fmt(t.mockExam.questionsMax, { n: pool.length })}</span>
                 <span className="mono">{Math.min(count, pool.length)}</span>
               </label>
               <input
@@ -173,8 +175,8 @@ export function MockExamView({ course }: MockExamViewProps) {
 
             <div className="sim-control">
               <label htmlFor="ex-time">
-                <span>Timer (minutes)</span>
-                <span className="mono">{useTimer ? `${minutes} min` : 'Untimed'}</span>
+                <span>{t.mockExam.timerMinutes}</span>
+                <span className="mono">{useTimer ? fmt(t.mockExam.minUnit, { n: minutes }) : t.mockExam.untimed}</span>
               </label>
               <input
                 id="ex-time"
@@ -188,17 +190,17 @@ export function MockExamView({ course }: MockExamViewProps) {
               />
               <label style={{ marginTop: 8, justifyContent: 'flex-start', gap: 8, fontWeight: 400, cursor: 'pointer' }}>
                 <input type="checkbox" checked={useTimer} onChange={(e) => setUseTimer(e.target.checked)} />
-                <span>Enable countdown timer</span>
+                <span>{t.mockExam.enableTimer}</span>
               </label>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
             <button type="button" className="btn" disabled={pool.length === 0} onClick={startExam}>
-              Start mock exam
+              {t.mockExam.startExam}
             </button>
             <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary">
-              Back to course
+              {t.mockExam.backToCourse}
             </a>
           </div>
         </div>
@@ -215,10 +217,10 @@ export function MockExamView({ course }: MockExamViewProps) {
         <div>
           <span className="course-code-pill">{course.code}</span>
           <h1 className="page-title" style={{ marginTop: 8, marginBottom: 2 }}>
-            {phase === 'active' ? 'Mock Exam in Progress' : 'Mock Exam Results'}
+            {phase === 'active' ? t.mockExam.inProgress : t.mockExam.results}
           </h1>
           <div className="muted mono" style={{ fontSize: '0.82rem' }}>
-            {phase === 'active' ? `${items.length} questions · no feedback until submitted` : `Score: ${totalScore} / ${items.length} (${scorePct}%)`}
+            {phase === 'active' ? fmt(t.mockExam.activeMeta, { n: items.length }) : fmt(t.mockExam.scoreMeta, { ok: totalScore, total: items.length, pct: scorePct })}
           </div>
         </div>
 
@@ -231,12 +233,12 @@ export function MockExamView({ course }: MockExamViewProps) {
           )}
           {phase === 'active' ? (
             <button type="button" className="btn" onClick={() => setPhase('graded')}>
-              Submit exam
+              {t.mockExam.submitExam}
             </button>
           ) : (
             <button type="button" className="btn btn-secondary" onClick={() => setPhase('setup')}>
               <RotateCcw size={14} />
-              New exam
+              {t.mockExam.newExam}
             </button>
           )}
         </div>
@@ -244,7 +246,7 @@ export function MockExamView({ course }: MockExamViewProps) {
 
       {phase === 'graded' && (
         <div className="panel" style={{ marginBottom: 20 }}>
-          <div className="panel-label">Breakdown by chapter</div>
+          <div className="panel-label">{t.mockExam.breakdown}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {Array.from(new Set(items.map((i) => i.chapterId))).map((chId) => {
               const subset = items.map((it, idx) => ({ it, idx })).filter((x) => x.it.chapterId === chId);
@@ -266,7 +268,7 @@ export function MockExamView({ course }: MockExamViewProps) {
             })}
           </div>
           <p className="muted" style={{ fontSize: '0.8rem', margin: '10px 0 0' }}>
-            For short-answer questions, toggle self-grade below to update your final score.
+            {t.mockExam.shortNote}
           </p>
         </div>
       )}
@@ -282,10 +284,10 @@ export function MockExamView({ course }: MockExamViewProps) {
             <article key={`${item.chapterId}-${q.id}-${idx}`} className={`quiz-card ${isGraded ? (ok ? 'is-correct' : 'is-wrong') : ''}`}>
               <div className="quiz-head">
                 <span className="mono">
-                  #{idx + 1} · Ch {String(item.chapterNum).padStart(2, '0')}
+                  #{idx + 1} · {t.common.chapterShort} {String(item.chapterNum).padStart(2, '0')}
                 </span>
                 <span className="status-tag">
-                  {q.type === 'mcq' ? (isMulti ? 'Multi-select' : 'MCQ') : q.type === 'tf' ? 'True / False' : 'Short'}
+                  {q.type === 'mcq' ? (isMulti ? t.mockExam.badgeMulti : t.mockExam.badgeMcq) : q.type === 'tf' ? t.mockExam.badgeTf : t.mockExam.badgeShort}
                 </span>
               </div>
 
@@ -343,7 +345,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                         className={cls}
                         onClick={() => setTfAnswers((prev) => ({ ...prev, [idx]: val }))}
                       >
-                        {val ? 'True' : 'False'}
+                        {val ? t.common.trueLabel : t.common.falseLabel}
                       </button>
                     );
                   })}
@@ -355,14 +357,14 @@ export function MockExamView({ course }: MockExamViewProps) {
                   <textarea
                     className="quiz-textarea"
                     disabled={isGraded}
-                    placeholder="Write your response…"
+                    placeholder={t.mockExam.shortPlaceholder}
                     value={shortDrafts[idx] ?? ''}
                     onChange={(e) => setShortDrafts((prev) => ({ ...prev, [idx]: e.target.value }))}
                   />
                   {isGraded && (
                     <div className="disclosure-block solution">
                       <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
-                        Model answer
+                        {t.mockExam.modelAnswer}
                       </div>
                       <RichContent markdown={q.answer} />
                       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -371,14 +373,14 @@ export function MockExamView({ course }: MockExamViewProps) {
                           className={`btn btn-sm ${shortSelfGrade[idx] === true ? 'btn-ok' : 'btn-secondary'}`}
                           onClick={() => gradeShort(idx, item, true)}
                         >
-                          Count correct
+                          {t.mockExam.countCorrect}
                         </button>
                         <button
                           type="button"
                           className={`btn btn-sm ${shortSelfGrade[idx] === false ? 'btn-danger' : 'btn-secondary'}`}
                           onClick={() => gradeShort(idx, item, false)}
                         >
-                          Count missed
+                          {t.mockExam.countMissed}
                         </button>
                       </div>
                     </div>

@@ -16,12 +16,12 @@
           </svg>
           <div class="brand-text">
             <strong>Kibo</strong>
-            <span>Guided setup</span>
+            <span data-i18n="brandSub">Guided setup</span>
           </div>
         </div>
 
         <div class="topbar-right">
-          <div class="theme-pills" role="group" aria-label="Theme">
+          <div class="theme-pills" role="group" aria-label="Theme" data-i18n-aria-label="themeGroupAria">
             <button type="button" class="theme-dot-btn" data-set-theme="light" aria-pressed="true" title="Chouket Clair">
               <span class="swatch" style="background: linear-gradient(135deg, #FCF5E7 50%, #175A63 50%);"></span>
               Clair
@@ -39,84 +39,88 @@
               Nordic
             </button>
           </div>
-          <button id="launch-existing-btn" type="button" class="btn small" hidden>Open existing app</button>
+          <div class="theme-pills" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
+            <button type="button" class="theme-dot-btn" data-set-lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="theme-dot-btn" data-set-lang="fr" aria-pressed="false">FR</button>
+          </div>
+          <button id="launch-existing-btn" type="button" class="btn small" data-i18n="openExisting" hidden>Open existing app</button>
         </div>
       </header>
 
-      <nav class="stepper" aria-label="Setup steps">
+      <nav class="stepper" aria-label="Setup steps" data-i18n-aria-label="stepperAria">
         <div class="step-pill active" data-step-indicator="1">
           <span class="num">1</span>
-          <span>Your moment</span>
+          <span data-i18n="step1Nav">Your moment</span>
         </div>
         <div class="step-pill" data-step-indicator="2">
           <span class="num">2</span>
-          <span>Courses</span>
+          <span data-i18n="step2Nav">Courses</span>
         </div>
         <div class="step-pill" data-step-indicator="3">
           <span class="num">3</span>
-          <span>Agent setup</span>
+          <span data-i18n="step3Nav">Agent setup</span>
         </div>
         <div class="step-pill" data-step-indicator="4">
           <span class="num">4</span>
-          <span>Ready</span>
+          <span data-i18n="step4Nav">Ready</span>
         </div>
       </nav>
 
       <!-- STEP 1: Entry moment + folder -->
       <section class="step-panel" data-step="1">
-        <h1>When are you starting?</h1>
-        <p class="lead">Pick what fits today. You can adjust dates and rhythm anytime.</p>
+        <h1 data-i18n="step1Title">When are you starting?</h1>
+        <p class="lead" data-i18n="step1Lead">Pick what fits today. You can adjust dates and rhythm anytime.</p>
 
-        <div class="choice-grid-2" role="group" aria-label="Starting moment">
+        <div class="choice-grid-2" role="group" aria-label="Starting moment" data-i18n-aria-label="entryModeAria">
           <button type="button" class="choice-card" data-entry-mode="exam" aria-pressed="true">
-            <span class="choice-title">Exam period / Blocus</span>
-            <span class="choice-desc">Short, focused revision window with full-time study days (10:00–22:00).</span>
-            <span class="choice-tag">3 weeks default</span>
+            <span class="choice-title" data-i18n="entryExamTitle">Exam period / Blocus</span>
+            <span class="choice-desc" data-i18n="entryExamDesc">Short, focused revision window with full-time study days (10:00–22:00).</span>
+            <span class="choice-tag" data-i18n="entryExamTag">3 weeks default</span>
           </button>
           <button type="button" class="choice-card" data-entry-mode="semester" aria-pressed="false">
-            <span class="choice-title">During the semester</span>
-            <span class="choice-desc">Calm pace on weekday evenings and weekends. Exam dates can stay TBA.</span>
-            <span class="choice-tag">Full term default</span>
+            <span class="choice-title" data-i18n="entrySemTitle">During the semester</span>
+            <span class="choice-desc" data-i18n="entrySemDesc">Calm pace on weekday evenings and weekends. Exam dates can stay TBA.</span>
+            <span class="choice-tag" data-i18n="entrySemTag">Full term default</span>
           </button>
         </div>
 
         <div class="field-row">
           <label class="field grow">
-            <span>Where should Kibo save your study folder?</span>
-            <input id="workspaceDir" type="text" placeholder="Choose a folder…" readonly />
+            <span data-i18n="workspaceLabel">Where should Kibo save your study folder?</span>
+            <input id="workspaceDir" type="text" placeholder="Choose a folder…" data-i18n-placeholder="workspacePlaceholder" readonly />
           </label>
-          <button id="pick-folder-btn" type="button" class="btn">Choose folder</button>
+          <button id="pick-folder-btn" type="button" class="btn" data-i18n="pickFolder">Choose folder</button>
         </div>
 
         <details class="more-box" id="step1-more">
-          <summary>More options (dates, rhythm, name, commute)</summary>
+          <summary data-i18n="moreOptions">More options (dates, rhythm, name, commute)</summary>
           <div class="grid-2">
             <label class="field">
-              <span>App name</span>
+              <span data-i18n="appNameLabel">App name</span>
               <input id="appName" type="text" value="Kibo" />
             </label>
             <label class="field">
-              <span>Term badge</span>
+              <span data-i18n="termBadgeLabel">Term badge</span>
               <input id="termBadge" type="text" value="Spring 2027" />
             </label>
             <label class="field">
-              <span>Start date</span>
+              <span data-i18n="startDateLabel">Start date</span>
               <input id="periodStart" type="date" />
             </label>
             <label class="field">
-              <span>End date</span>
+              <span data-i18n="endDateLabel">End date</span>
               <input id="periodEnd" type="date" />
             </label>
             <label class="field">
-              <span>Daily study rhythm</span>
+              <span data-i18n="rhythmLabel">Daily study rhythm</span>
               <select id="schedulePreset">
-                <option value="blocus">Full-time blocus (10:00 – 22:00)</option>
-                <option value="early">Early bird full-time (08:00 – 19:30)</option>
-                <option value="semester">During semester (evenings + weekends)</option>
+                <option value="blocus" data-i18n="presetBlocus">Full-time blocus (10:00 – 22:00)</option>
+                <option value="early" data-i18n="presetEarly">Early bird full-time (08:00 – 19:30)</option>
+                <option value="semester" data-i18n="presetSemester">During semester (evenings + weekends)</option>
               </select>
             </label>
             <label class="field">
-              <span>One-way commute (min)</span>
+              <span data-i18n="commuteLabel">One-way commute (min)</span>
               <input id="commuteMin" type="number" min="0" max="240" step="5" value="0" />
             </label>
           </div>
@@ -126,41 +130,39 @@
 
         <footer class="step-nav">
           <span></span>
-          <button id="next-to-2" type="button" class="btn primary">Continue →</button>
+          <button id="next-to-2" type="button" class="btn primary" data-i18n="continueBtn">Continue →</button>
         </footer>
       </section>
 
       <!-- STEP 2: Course setup mode -->
       <section class="step-panel" data-step="2" hidden>
-        <h2>How do you want to add your courses?</h2>
-        <p class="lead">Every option works — you never have to type courses by hand if you prefer not to.</p>
+        <h2 data-i18n="step2Title">How do you want to add your courses?</h2>
+        <p class="lead" data-i18n="step2Lead">Every option works — you never have to type courses by hand if you prefer not to.</p>
 
-        <div class="choice-grid-3" role="group" aria-label="Course setup mode">
+        <div class="choice-grid-3" role="group" aria-label="Course setup mode" data-i18n-aria-label="courseModeAria">
           <button type="button" class="choice-card" data-course-mode="agent" aria-pressed="true">
-            <span class="choice-title">Let my agent set up everything</span>
-            <span class="choice-desc">Skip manual forms. Your agent reads your syllabus or PDFs and creates all courses and chapters.</span>
-            <span class="choice-tag">0 manual fields</span>
+            <span class="choice-title" data-i18n="courseAgentTitle">Let my agent set up everything</span>
+            <span class="choice-desc" data-i18n="courseAgentDesc">Skip manual forms. Your agent reads your syllabus or PDFs and creates all courses and chapters.</span>
+            <span class="choice-tag" data-i18n="courseAgentTag">0 manual fields</span>
           </button>
           <button type="button" class="choice-card" data-course-mode="manual" aria-pressed="false">
-            <span class="choice-title">Add my courses now</span>
-            <span class="choice-desc">Enter just a code and title (plus exam date or TBA). Add details later if you want.</span>
-            <span class="choice-tag">Quick form</span>
+            <span class="choice-title" data-i18n="courseManualTitle">Add my courses now</span>
+            <span class="choice-desc" data-i18n="courseManualDesc">Enter just a code and title (plus exam date or TBA). Add details later if you want.</span>
+            <span class="choice-tag" data-i18n="courseManualTag">Quick form</span>
           </button>
           <button type="button" class="choice-card" data-course-mode="none" aria-pressed="false">
-            <span class="choice-title">Start without an agent</span>
-            <span class="choice-desc">Create an empty desk and use Kibo directly — planner, .ics import, notes, and flashcards.</span>
-            <span class="choice-tag">No agent needed</span>
+            <span class="choice-title" data-i18n="courseNoneTitle">Start without an agent</span>
+            <span class="choice-desc" data-i18n="courseNoneDesc">Create an empty desk and use Kibo directly — planner, .ics import, notes, and flashcards.</span>
+            <span class="choice-tag" data-i18n="courseNoneTag">No agent needed</span>
           </button>
         </div>
 
-        <div id="course-mode-note" class="calm-note">
-          Your workspace will start clean with a <code>sources/</code> folder ready for your PDFs. On the final screen, you will get a ready-to-copy prompt for your agent.
-        </div>
+        <div id="course-mode-note" class="calm-note"></div>
 
         <div id="manual-courses-wrap" hidden>
           <div class="sub-actions">
-            <strong>Your courses</strong>
-            <button id="add-course-btn" type="button" class="btn small">+ Add course</button>
+            <strong data-i18n="yourCourses">Your courses</strong>
+            <button id="add-course-btn" type="button" class="btn small" data-i18n="addCourseBtn">+ Add course</button>
           </div>
           <div id="courses-list"></div>
         </div>
@@ -168,41 +170,41 @@
         <div id="error-step2" class="error-box" hidden></div>
 
         <footer class="step-nav">
-          <button id="back-to-1" type="button" class="btn">← Back</button>
-          <button id="next-to-3" type="button" class="btn primary">Continue →</button>
+          <button id="back-to-1" type="button" class="btn" data-i18n="backBtn">← Back</button>
+          <button id="next-to-3" type="button" class="btn primary" data-i18n="continueBtn">Continue →</button>
         </footer>
       </section>
 
       <!-- STEP 3: Agent provider selection & installation tutorial -->
       <section class="step-panel" data-step="3" hidden>
-        <h2>Choose your agent (or skip)</h2>
-        <p class="lead">Select the tool you use to see exact step-by-step setup instructions. Kibo also works 100% without any agent.</p>
+        <h2 data-i18n="step3Title">Choose your agent (or skip)</h2>
+        <p class="lead" data-i18n="step3Lead">Select the tool you use to see exact step-by-step setup instructions. Kibo also works 100% without any agent.</p>
 
-        <div class="provider-grid" id="provider-grid" role="group" aria-label="Agent provider"></div>
+        <div class="provider-grid" id="provider-grid" role="group" aria-label="Agent provider" data-i18n-aria-label="providerGridAria"></div>
 
         <div id="provider-guide" class="provider-guide"></div>
 
         <div id="error-step3" class="error-box" hidden></div>
 
         <footer class="step-nav">
-          <button id="back-to-2" type="button" class="btn">← Back</button>
-          <button id="submit-btn" type="button" class="btn primary">Prepare My Kibo Workspace</button>
+          <button id="back-to-2" type="button" class="btn" data-i18n="backBtn">← Back</button>
+          <button id="submit-btn" type="button" class="btn primary" data-i18n="prepareBtn">Prepare My Kibo Workspace</button>
         </footer>
       </section>
 
       <!-- STEP 4: Ready & next steps tutorial -->
       <section class="step-panel" data-step="4" hidden>
-        <span class="ok-badge">✓ Workspace ready</span>
-        <h2>You’re all set</h2>
+        <span class="ok-badge" data-i18n="readyBadge">✓ Workspace ready</span>
+        <h2 data-i18n="step4Title">You’re all set</h2>
         <p id="result-summary" class="lead"></p>
 
         <div id="ready-guide" class="guide-steps"></div>
 
         <footer class="step-nav">
-          <button id="open-folder-btn" type="button" class="btn">Open Workspace Folder</button>
+          <button id="open-folder-btn" type="button" class="btn" data-i18n="openFolderBtn">Open Workspace Folder</button>
           <div class="btn-row">
-            <button id="open-capture-btn" type="button" class="btn">Capture from Moodle / LMS</button>
-            <button id="launch-app-btn" type="button" class="btn primary">Launch Kibo →</button>
+            <button id="open-capture-btn" type="button" class="btn" data-i18n="openCaptureBtn">Capture from Moodle / LMS</button>
+            <button id="launch-app-btn" type="button" class="btn primary" data-i18n="launchAppBtn">Launch Kibo →</button>
           </div>
         </footer>
       </section>

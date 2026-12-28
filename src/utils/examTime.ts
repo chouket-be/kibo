@@ -5,13 +5,21 @@ export function daysUntil(dateIso: string, now = new Date()): number {
   return Math.round((startTarget - startNow) / (1000 * 60 * 60 * 24));
 }
 
-export function formatCountdown(dateIso: string, now = new Date()): string {
+export interface CountdownLabels {
+  tba: string;
+  daysLeft: string;
+  tomorrow: string;
+  today: string;
+  done: string;
+}
+
+export function formatCountdown(dateIso: string, now = new Date(), labels?: CountdownLabels): string {
   const d = daysUntil(dateIso, now);
-  if (Number.isNaN(d)) return 'TBA';
-  if (d > 1) return `${d}d left`;
-  if (d === 1) return 'Tomorrow';
-  if (d === 0) return 'Today';
-  return 'Done';
+  if (Number.isNaN(d)) return labels?.tba ?? 'TBA';
+  if (d > 1) return (labels?.daysLeft ?? '{n}d left').replace('{n}', String(d));
+  if (d === 1) return labels?.tomorrow ?? 'Tomorrow';
+  if (d === 0) return labels?.today ?? 'Today';
+  return labels?.done ?? 'Done';
 }
 
 export function formatTimerMMSS(seconds: number): string {
