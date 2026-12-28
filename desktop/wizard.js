@@ -71,7 +71,32 @@ function createCourseRow(defaults = {}) {
     makeInput('Conditions', 'conditions', defaults.conditions || 'Closed book', 'text', false)
   );
 
-  wrapper.append(head, grid1, grid2, grid3);
+  const tbaWrap = document.createElement('label');
+  tbaWrap.className = 'skill-option';
+  tbaWrap.style.marginTop = '8px';
+  const tbaCb = document.createElement('input');
+  tbaCb.type = 'checkbox';
+  tbaCb.name = 'examTba';
+  tbaCb.checked = Boolean(defaults.examTba);
+  const tbaText = document.createElement('span');
+  tbaText.textContent = 'Exam date not announced yet (TBA)';
+  tbaText.className = 'skill-meta';
+  tbaWrap.append(tbaCb, tbaText);
+
+  const syncTba = () => {
+    const disabled = tbaCb.checked;
+    for (const fieldName of ['examDate', 'timeStart', 'timeEnd']) {
+      const inp = grid2.querySelector(`[name="${fieldName}"]`);
+      if (inp) {
+        inp.disabled = disabled;
+        inp.required = !disabled;
+      }
+    }
+  };
+  tbaCb.addEventListener('change', syncTba);
+  syncTba();
+
+  wrapper.append(head, grid1, grid2, grid3, tbaWrap);
   coursesList.appendChild(wrapper);
 }
 
@@ -164,13 +189,14 @@ form.addEventListener('submit', async (event) => {
 
   const courses = [...coursesList.querySelectorAll('.course-item')].map((item) => {
     const val = (name) => item.querySelector(`[name="${name}"]`).value.trim();
+    const isTba = item.querySelector('[name="examTba"]').checked;
     return {
       code: val('code'),
       title: val('title'),
       professor: val('professor'),
-      examDate: val('examDate'),
-      timeStart: val('timeStart'),
-      timeEnd: val('timeEnd'),
+      examDate: isTba ? 'TBA' : val('examDate'),
+      timeStart: isTba ? '09:00' : val('timeStart'),
+      timeEnd: isTba ? '12:00' : val('timeEnd'),
       room: val('room'),
       format: val('format'),
       conditions: val('conditions'),
@@ -187,6 +213,7 @@ form.addEventListener('submit', async (event) => {
     termBadge: document.getElementById('termBadge').value.trim(),
     periodStart: document.getElementById('periodStart').value.trim(),
     periodEnd: document.getElementById('periodEnd').value.trim(),
+    schedulePreset: document.getElementById('schedulePreset').value,
     courses,
     skillTargets,
   };

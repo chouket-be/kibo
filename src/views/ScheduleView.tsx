@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Utensils,
 } from 'lucide-react';
-import { COURSES, getCourse } from '../data';
+import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
 import { ChapterTab, CourseId } from '../types/course';
@@ -20,12 +20,10 @@ import { Mastery } from '../utils/mastery';
 import { StudyPlan } from '../utils/planner';
 import { routeToHash } from '../utils/router';
 import {
-  BLOCUS_END,
-  BLOCUS_START,
+  buildExamDayMap,
   formatLongDate,
   formatShortDate,
   formatWeekdayShort,
-  COURSE_EXAM_DATE,
   getTodayDateStr,
   isBlockCurrentNow,
   lessonKey,
@@ -62,6 +60,9 @@ function getConsequence(score: number): { label: string; cls: string } {
 }
 
 export function ScheduleView({ initialDate }: ScheduleViewProps) {
+  const { termConfig, getCourse } = useCourseCatalog();
+  const periodStart = termConfig.period.start;
+  const periodEnd = termConfig.period.end;
   const { saveDayFeedback, setDayMode, setSessionsDone, pinSession, replanDay } = useStudyStore();
   const [viewTab, setViewTab] = useState<'daily' | 'readiness' | 'trends'>('daily');
   const [editing, setEditing] = useState<string | null>(null);
@@ -72,9 +73,9 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
   const defaultDate = useMemo(() => {
     if (initialDate && plan.some((d) => d.date === initialDate)) return initialDate;
-    if (todayStr >= BLOCUS_START && todayStr <= BLOCUS_END) return todayStr;
-    return BLOCUS_START;
-  }, [initialDate, plan, todayStr]);
+    if (todayStr >= periodStart && todayStr <= periodEnd) return todayStr;
+    return periodStart;
+  }, [initialDate, plan, todayStr, periodStart, periodEnd]);
 
   const [selectedDate, setSelectedDate] = useState(defaultDate);
 
@@ -108,11 +109,18 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     <div>
       <header className="schedule-header">
         <div>
-          <div className="hub-date-line">10:00 – 22:00 · 3 meal breaks · 2 relax breaks · adapts to your results</div>
-          <h1 className="page-title">Blocus Schedule</h1>
+          <div className="hub-date-line">
+            {termConfig.schedulePreset === 'semester'
+              ? 'Evenings on weekdays · daytime on weekends'
+              : termConfig.schedulePreset === 'early'
+                ? '08:00 – 19:30 · 3 meal/break pauses'
+                : '10:00 – 22:00 · 3 meal breaks · 2 relax breaks'}{' '}
+            · adapts to your results
+          </div>
+          <h1 className="page-title">{termConfig.period.label}</h1>
           <p className="page-lead">
             The plan uses your quiz answers, flashcards, exercises and check-ins. Weak chapters come back sooner, solid ones give you time. Today’s plan stays fixed while you work.
-            {todayStr < BLOCUS_START && ` It starts on ${formatLongDate(BLOCUS_START)}.`}
+            {todayStr < periodStart && ` It starts on ${formatLongDate(periodStart)}.`}
           </p>
         </div>
 
@@ -201,7 +209,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               })}
             </div>
 
-            {todayStr >= BLOCUS_START && todayStr <= BLOCUS_END && day.date !== todayStr && (
+            {todayStr >= periodStart && todayStr <= periodEnd && day.date !== todayStr && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => selectDate(todayStr)}>
                 Today
               </button>
@@ -409,12 +417,14 @@ function SessionEditor({
   onPin: (date: string, slot: number, key: string | null) => void;
   onClose: () => void;
 }) {
+  const { courses, termConfig, getCourse } = useCourseCatalog();
+  const { courseExamDate } = buildExamDayMap(courses, termConfig.period.end);
   const key = lessonKey(block.courseId!, block.chapterId!);
   // The other sessions of the next seven days that can be exchanged with this one
   const others = plan
     .filter((d) => d.dayIndex >= day.dayIndex && d.dayIndex <= day.dayIndex + 7)
     .flatMap((d) => d.blocks.filter((b) => b.slot !== undefined && !b.done && !b.missed && b.id !== block.id).map((b) => ({ d, b, k: lessonKey(b.courseId!, b.chapterId!) })))
-    .filter(({ d, b, k }) => k !== key && d.date < COURSE_EXAM_DATE[block.courseId!] && day.date < COURSE_EXAM_DATE[b.courseId!]);
+    .filter(({ d, b, k }) => k !== key && d.date < courseExamDate[block.courseId!] && day.date < courseExamDate[b.courseId!]);
   const apply = (f: () => void) => { f(); onClose(); };
 
   return (
@@ -422,7 +432,7 @@ function SessionEditor({
       <label>
         <span>Another chapter</span>
         <select value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
-          {COURSES.filter((c) => day.date < COURSE_EXAM_DATE[c.id]).map((c) => (
+          {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
               {c.chapters.map((ch) => (
                 <option key={ch.id} value={lessonKey(c.id, ch.id)}>
@@ -493,6 +503,7 @@ function DayCheckinPanel({
     return Array.from(map.values());
   }, [day.blocks]);
 
+  const { getCourse } = useCourseCatalog();
   const [dayFeeling, setDayFeeling] = useState<number>(day.feedback?.dayFeeling ?? 70);
   // Not moved yet: the level measured by the quizzes, flashcards and exercises
   const [scores, setScores] = useState<Record<string, number>>({});

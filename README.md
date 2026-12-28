@@ -2,7 +2,9 @@
 
 A reusable, config-driven **multi-course exam study platform** built with React 19, TypeScript, Vite, and KaTeX — packaged with a portable AI skill (`skills/study-atelier/SKILL.md`) so anyone can generate, update weekly, and deploy their own personalized study desk with any AI coding assistant.
 
-> **New to web development or don't want to deploy online?** Use the **Desktop Installer** (`.dmg` / `.exe` / `.AppImage` with a built-in setup wizard) or follow the **[Local Usage Guide (LOCAL-GUIDE.md)](./LOCAL-GUIDE.md)** — everything works locally with no hosting account or credit card required.
+> **New to web development or don't want to deploy online?** Use the **Desktop Installer** (`.dmg` / `.exe` / `.AppImage` with a built-in setup wizard), drop AI-generated JSON straight into the **`#/import` tab** (zero Node.js needed), or follow the **[Local Usage Guide (LOCAL-GUIDE.md)](./LOCAL-GUIDE.md)**.
+
+A standalone free landing page to share Study Atelier with anyone is ready in [`landing/index.html`](./landing/index.html).
 
 ## Desktop Installer (macOS / Windows / Linux)
 

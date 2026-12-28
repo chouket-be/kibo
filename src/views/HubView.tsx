@@ -1,14 +1,11 @@
 import { Calendar, Clock, Layers, Play, ScrollText, Search } from 'lucide-react';
-import { ALL_CHAPTERS, COURSES, getCourse } from '../data';
+import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
-import { TERM_CONFIG } from '../term.config';
 import { levelLabel } from '../utils/mastery';
 import { formatCountdown } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 import {
-  BLOCUS_END,
-  BLOCUS_START,
   formatShortDate,
   getTodayDateStr,
   isBlockCurrentNow,
@@ -21,18 +18,21 @@ interface HubViewProps {
 }
 
 export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
+  const { courses, allChapters, termConfig, getCourse } = useCourseCatalog();
   const { state, getCourseStats, getDueCardKeys } = useStudyStore();
-  const dueKeys = getDueCardKeys(ALL_CHAPTERS);
+  const dueKeys = getDueCardKeys(allChapters);
+  const periodStart = termConfig.period.start;
+  const periodEnd = termConfig.period.end;
 
   const studyPlan = usePlan();
   const plan = studyPlan.days;
   const todayStr = getTodayDateStr();
   const todayPlan =
     plan.find((d) => d.date === todayStr) ??
-    (todayStr < BLOCUS_START ? plan[0] : todayStr > BLOCUS_END ? plan[plan.length - 1] : plan[0]);
+    (todayStr < periodStart ? plan[0] : todayStr > periodEnd ? plan[plan.length - 1] : plan[0]);
   const currentBlock = todayPlan.blocks.find((b) => isBlockCurrentNow(todayPlan.date, b.start, b.end));
   const studyBlocksToday = todayPlan.blocks.filter((b) => b.kind === 'study');
-  const notStarted = todayStr < BLOCUS_START;
+  const notStarted = todayStr < periodStart;
   // The session of now, or the next one to do
   const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
 
@@ -43,11 +43,11 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     year: 'numeric',
   }).format(new Date());
 
-  const firstChapter = ALL_CHAPTERS[0];
+  const firstChapter = allChapters[0];
   const continueTarget = state.lastVisited
     ? {
         label: state.lastVisited.label,
-        courseCode: COURSES.find((c) => c.id === state.lastVisited!.courseId)?.code ?? '',
+        courseCode: courses.find((c) => c.id === state.lastVisited!.courseId)?.code ?? '',
         href: routeToHash({
           name: 'chapter',
           courseId: state.lastVisited.courseId,
@@ -58,12 +58,12 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     : firstChapter
       ? {
           label: `${String(firstChapter.num).padStart(2, '0')}. ${firstChapter.title}`,
-          courseCode: COURSES.find((c) => c.id === firstChapter.courseId)?.code ?? '',
+          courseCode: courses.find((c) => c.id === firstChapter.courseId)?.code ?? '',
           href: routeToHash({ name: 'chapter', courseId: firstChapter.courseId, chapterId: firstChapter.id, tab: 'study' }),
         }
       : {
           label: 'Open schedule',
-          courseCode: TERM_CONFIG.termBadge,
+          courseCode: termConfig.termBadge,
           href: '#/schedule',
         };
 
@@ -71,9 +71,9 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
     <div>
       <header className="hub-header">
         <div className="hub-date-line">{todayFormatted}</div>
-        <h1 className="page-title">{TERM_CONFIG.sessionTitle}</h1>
+        <h1 className="page-title">{termConfig.sessionTitle}</h1>
         <p className="page-lead">
-          {TERM_CONFIG.sessionSubtitle} Press{' '}
+          {termConfig.sessionSubtitle} Press{' '}
           <kbd className="mono" style={{ fontSize: '0.82em', padding: '1px 5px', border: '1px solid var(--border-strong)', borderRadius: 3 }}>
             ⌘K
           </kbd>{' '}
@@ -86,13 +86,13 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         <div className="mc-top">
           <div>
             <div className="mono muted" style={{ fontSize: '0.72rem' }}>
-              Next exam · {COURSES[0].code}
+              Next exam · {courses[0].code}
             </div>
             <div className="serif" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
-              {COURSES[0].shortTitle}
+              {courses[0].shortTitle}
             </div>
           </div>
-          <span className="status-tag accent">{formatCountdown(COURSES[0].exam.dateIso)}</span>
+          <span className="status-tag accent">{formatCountdown(courses[0].exam.dateIso)}</span>
         </div>
 
         <div className="mc-now">
@@ -139,7 +139,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
 
       {/* Chronological Exam Timeline Strip */}
       <section aria-label="Exam schedule" className="timeline-strip">
-        {COURSES.map((course) => (
+        {courses.map((course) => (
           <a
             key={course.id}
             href={routeToHash({ name: 'course', courseId: course.id })}
@@ -193,8 +193,8 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
             <div className="queue-stats">
               <span className="queue-num">{dueKeys.length}</span>
               <span className="muted" style={{ fontSize: '0.88rem' }}>
-                cards due across {COURSES.filter((c) => c.chapters.length > 0).length} active course
-                {COURSES.filter((c) => c.chapters.length > 0).length === 1 ? '' : 's'}
+                cards due across {courses.filter((c) => c.chapters.length > 0).length} active course
+                {courses.filter((c) => c.chapters.length > 0).length === 1 ? '' : 's'}
               </span>
             </div>
           </div>
@@ -258,7 +258,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
       <section>
         <h2 className="section-heading">Courses</h2>
         <div className="course-list">
-          {COURSES.map((course) => {
+          {courses.map((course) => {
             const st = getCourseStats(course);
             const outlook = studyPlan.courses.find((c) => c.courseId === course.id)!;
             return (

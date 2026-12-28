@@ -5,6 +5,7 @@ export type Route =
   | { name: 'hub' }
   | { name: 'review' }
   | { name: 'errors' }
+  | { name: 'import' }
   | { name: 'schedule'; date?: string }
   | { name: 'course'; courseId: CourseId }
   | { name: 'course-exam'; courseId: CourseId }
@@ -15,19 +16,21 @@ export type Route =
 const VALID_COURSES = new Set<string>(COURSES.map((c) => c.id));
 const VALID_TABS = new Set<string>(['study', 'flashcards', 'quiz', 'exercises', 'sims', 'labs', 'glossary', 'notes']);
 
-export function parseHash(hash: string): Route {
+export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
   const clean = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '');
   if (!clean) return { name: 'hub' };
 
   const parts = clean.split('/');
   if (parts[0] === 'review') return { name: 'review' };
   if (parts[0] === 'errors') return { name: 'errors' };
+  if (parts[0] === 'import') return { name: 'import' };
   if (parts[0] === 'schedule') {
     const date = parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? parts[1] : undefined;
     return { name: 'schedule', date };
   }
 
-  if (parts[0] === 'course' && parts[1] && VALID_COURSES.has(parts[1])) {
+  const allowed = validCourseIds ?? VALID_COURSES;
+  if (parts[0] === 'course' && parts[1] && allowed.has(parts[1])) {
     const courseId = parts[1] as CourseId;
     if (!parts[2]) return { name: 'course', courseId };
     if (parts[2] === 'exam') return { name: 'course-exam', courseId };
@@ -49,6 +52,8 @@ export function routeToHash(route: Route): string {
       return '#/review';
     case 'errors':
       return '#/errors';
+    case 'import':
+      return '#/import';
     case 'schedule':
       return route.date ? `#/schedule/${route.date}` : '#/schedule';
     case 'course':

@@ -1,5 +1,5 @@
 import { COURSES } from '../data';
-import { TERM_CONFIG } from '../term.config';
+import { SchedulePreset, TERM_CONFIG } from '../term.config';
 import { CourseId, CourseMeta } from '../types/course';
 import { DayMode, ScheduleBlock } from '../types/schedule';
 
@@ -21,6 +21,13 @@ function parseClockToMin(hhmm: string): number {
   return h * 60 + m;
 }
 
+function formatMinToClock(totalMin: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMin)));
+  const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+  const m = String(clamped % 60).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
 function parseExamTimes(course: CourseMeta): { timeStart: string; timeEnd: string } {
   if (course.exam.examDay) {
     return { timeStart: course.exam.examDay.timeStart, timeEnd: course.exam.examDay.timeEnd };
@@ -33,21 +40,32 @@ function parseExamTimes(course: CourseMeta): { timeStart: string; timeEnd: strin
     const start = matches[0].padStart(5, '0');
     const startMin = parseClockToMin(start);
     const durMin = course.exam.format === 'Oral' ? 20 : 120;
-    const endH = String(Math.floor((startMin + durMin) / 60) % 24).padStart(2, '0');
-    const endM = String((startMin + durMin) % 60).padStart(2, '0');
-    return { timeStart: start, timeEnd: `${endH}:${endM}` };
+    return { timeStart: start, timeEnd: formatMinToClock(startMin + durMin) };
   }
   return { timeStart: '09:00', timeEnd: '12:00' };
 }
 
-function buildExamDayMap(courses: CourseMeta[]): {
-  examDates: Record<string, ExamDayConfig>;
+export function isTbaExamDate(dateIso: string | undefined): boolean {
+  if (!dateIso) return true;
+  const trimmed = dateIso.trim();
+  return !trimmed || trimmed.toUpperCase() === 'TBA' || !/^\d{4}-\d{2}-\d{2}/.test(trimmed);
+}
+
+export function buildExamDayMap(
+  courses: CourseMeta[],
+  fallbackEndDate = TERM_CONFIG.period.end
+): {
+  examDates: Record<string, ExamDayConfig[]>;
   courseExamDate: Record<CourseId, string>;
 } {
-  const examDates: Record<string, ExamDayConfig> = {};
+  const examDates: Record<string, ExamDayConfig[]> = {};
   const courseExamDate: Record<CourseId, string> = {};
 
   for (const course of courses) {
+    if (isTbaExamDate(course.exam.dateIso)) {
+      courseExamDate[course.id] = fallbackEndDate;
+      continue;
+    }
     const dateKey = course.exam.dateIso.slice(0, 10);
     const { timeStart, timeEnd } = parseExamTimes(course);
     const format =
@@ -57,7 +75,7 @@ function buildExamDayMap(courses: CourseMeta[]): {
         : `${course.exam.format} (${course.exam.durationLabel})`);
 
     courseExamDate[course.id] = dateKey;
-    examDates[dateKey] = {
+    const cfg: ExamDayConfig = {
       courseId: course.id,
       courseCode: course.code,
       isOral: course.exam.format === 'Oral',
@@ -66,6 +84,12 @@ function buildExamDayMap(courses: CourseMeta[]): {
       room: course.exam.room,
       format,
     };
+    if (!examDates[dateKey]) examDates[dateKey] = [];
+    examDates[dateKey].push(cfg);
+  }
+
+  for (const list of Object.values(examDates)) {
+    list.sort((a, b) => a.timeStart.localeCompare(b.timeStart));
   }
 
   return { examDates, courseExamDate };
@@ -73,7 +97,7 @@ function buildExamDayMap(courses: CourseMeta[]): {
 
 const DERIVED_EXAMS = buildExamDayMap(COURSES);
 
-export const EXAM_DATES: Record<string, ExamDayConfig> = DERIVED_EXAMS.examDates;
+export const EXAM_DATES: Record<string, ExamDayConfig[]> = DERIVED_EXAMS.examDates;
 export const COURSE_EXAM_DATE: Record<CourseId, string> = DERIVED_EXAMS.courseExamDate;
 
 export interface StudySlotTemplate {
@@ -138,6 +162,11 @@ export function addDays(dateStr: string, days: number): string {
   return toDateStr(d);
 }
 
+function isWeekendDate(dateStr: string): boolean {
+  const day = parseDateStr(dateStr).getDay();
+  return day === 0 || day === 6;
+}
+
 export const NORMAL_STUDY_SLOTS: StudySlotTemplate[] = [
   { start: '10:30', end: '12:30', durationMin: 120, label: 'Peak focus' },
   { start: '13:30', end: '15:15', durationMin: 105, label: 'Deep work' },
@@ -152,11 +181,114 @@ export const LIGHT_STUDY_SLOTS: StudySlotTemplate[] = [
   { start: '15:45', end: '17:15', durationMin: 90, label: 'Light consolidation' },
 ];
 
+const EARLY_NORMAL_SLOTS: StudySlotTemplate[] = [
+  { start: '08:30', end: '10:30', durationMin: 120, label: 'Peak focus' },
+  { start: '11:00', end: '12:45', durationMin: 105, label: 'Deep work' },
+  { start: '13:45', end: '15:30', durationMin: 105, label: 'Practice & exercises' },
+  { start: '16:00', end: '17:15', durationMin: 75, label: 'Consolidation' },
+  { start: '17:45', end: '19:10', durationMin: 85, label: 'Evening recall', isEvening: true },
+];
+
+const EARLY_LIGHT_SLOTS: StudySlotTemplate[] = [
+  { start: '08:30', end: '10:30', durationMin: 120, label: 'Morning focus' },
+  { start: '11:00', end: '12:45', durationMin: 105, label: 'Midday session' },
+  { start: '13:45', end: '15:15', durationMin: 90, label: 'Light consolidation' },
+];
+
+const SEMESTER_WEEKDAY_SLOTS: StudySlotTemplate[] = [
+  { start: '18:00', end: '19:30', durationMin: 90, label: 'Evening study' },
+  { start: '20:00', end: '21:15', durationMin: 75, label: 'Evening recall', isEvening: true },
+];
+
+const SEMESTER_WEEKDAY_LIGHT_SLOTS: StudySlotTemplate[] = [
+  { start: '18:30', end: '20:00', durationMin: 90, label: 'Light evening review', isEvening: true },
+];
+
+const SEMESTER_WEEKEND_SLOTS: StudySlotTemplate[] = [
+  { start: '10:00', end: '12:00', durationMin: 120, label: 'Morning focus' },
+  { start: '13:30', end: '15:15', durationMin: 105, label: 'Afternoon session' },
+  { start: '15:45', end: '17:15', durationMin: 90, label: 'Consolidation' },
+];
+
+const SEMESTER_WEEKEND_LIGHT_SLOTS: StudySlotTemplate[] = [
+  { start: '10:00', end: '12:00', durationMin: 120, label: 'Morning focus' },
+  { start: '13:30', end: '15:00', durationMin: 90, label: 'Light afternoon review' },
+];
+
+export function getStudySlotsForDate(
+  date: string,
+  mode: DayMode,
+  preset: SchedulePreset = TERM_CONFIG.schedulePreset ?? 'blocus'
+): StudySlotTemplate[] {
+  if (mode === 'rest') return [];
+  if (preset === 'early') return mode === 'light' ? EARLY_LIGHT_SLOTS : EARLY_NORMAL_SLOTS;
+  if (preset === 'semester') {
+    if (isWeekendDate(date)) return mode === 'light' ? SEMESTER_WEEKEND_LIGHT_SLOTS : SEMESTER_WEEKEND_SLOTS;
+    return mode === 'light' ? SEMESTER_WEEKDAY_LIGHT_SLOTS : SEMESTER_WEEKDAY_SLOTS;
+  }
+  return mode === 'light' ? LIGHT_STUDY_SLOTS : NORMAL_STUDY_SLOTS;
+}
+
 export function makeFixedBlocks(
   date: string,
   mode: DayMode,
-  studyBlocks: (ScheduleBlock | undefined)[]
+  studyBlocks: (ScheduleBlock | undefined)[],
+  preset: SchedulePreset = TERM_CONFIG.schedulePreset ?? 'blocus'
 ): ScheduleBlock[] {
+  if (preset === 'semester') {
+    if (mode === 'rest') {
+      return [
+        { id: `${date}-r1`, start: '18:00', end: '21:15', durationMin: 195, kind: 'relax', title: 'Rest evening', subtitle: 'No studying scheduled tonight' },
+        { id: `${date}-ci`, start: '21:15', end: '21:30', durationMin: 15, kind: 'checkin', title: 'Optional check-in', subtitle: 'Log how rested you feel' },
+      ];
+    }
+    if (isWeekendDate(date)) {
+      const blocks: (ScheduleBlock | undefined)[] = [
+        studyBlocks[0],
+        { id: `${date}-m1`, start: '12:00', end: '13:30', durationMin: 90, kind: 'meal', title: 'Lunch break', subtitle: 'Step away from your desk' },
+        studyBlocks[1],
+        mode === 'normal' ? { id: `${date}-r1`, start: '15:15', end: '15:45', durationMin: 30, kind: 'relax', title: 'Afternoon recharge', subtitle: 'Walk, stretch, or coffee' } : undefined,
+        mode === 'normal' ? studyBlocks[2] : undefined,
+        { id: `${date}-ci`, start: mode === 'normal' ? '17:15' : '15:00', end: mode === 'normal' ? '17:35' : '15:20', durationMin: 20, kind: 'checkin', title: 'Weekend check-in', subtitle: 'Rate your week & lessons' },
+      ];
+      return blocks.filter((b): b is ScheduleBlock => !!b);
+    }
+    const blocks: (ScheduleBlock | undefined)[] = [
+      studyBlocks[0],
+      mode === 'normal' ? { id: `${date}-m1`, start: '19:30', end: '20:00', durationMin: 30, kind: 'meal', title: 'Dinner break', subtitle: 'Quick break away from screens' } : undefined,
+      mode === 'normal' ? studyBlocks[1] : undefined,
+      { id: `${date}-ci`, start: mode === 'normal' ? '21:15' : '20:00', end: mode === 'normal' ? '21:30' : '20:15', durationMin: 15, kind: 'checkin', title: 'Evening check-in', subtitle: 'Rate your session' },
+    ];
+    return blocks.filter((b): b is ScheduleBlock => !!b);
+  }
+
+  if (preset === 'early') {
+    if (mode === 'rest') {
+      return [
+        { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Slow morning — no studying today' },
+        { id: `${date}-r1`, start: '08:30', end: '12:45', durationMin: 255, kind: 'relax', title: 'Free rest & recovery', subtitle: 'Recharge offline' },
+        { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from desk' },
+        { id: `${date}-r2`, start: '13:45', end: '19:10', durationMin: 325, kind: 'relax', title: 'Afternoon off', subtitle: 'Rest, sport, or time with friends' },
+        { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: 'Optional check-in', subtitle: 'Log how rested you feel' },
+      ];
+    }
+    const blocks: (ScheduleBlock | undefined)[] = [
+      { id: `${date}-m1`, start: '08:00', end: '08:30', durationMin: 30, kind: 'meal', title: 'Breakfast & plan review', subtitle: 'Early bird start' },
+      studyBlocks[0],
+      { id: `${date}-r1`, start: '10:30', end: '11:00', durationMin: 30, kind: 'relax', title: 'Morning recharge', subtitle: 'Stretch or short walk' },
+      studyBlocks[1],
+      { id: `${date}-m2`, start: '12:45', end: '13:45', durationMin: 60, kind: 'meal', title: 'Lunch break', subtitle: 'Full meal away from desk' },
+      studyBlocks[2],
+      mode === 'normal' ? { id: `${date}-r2`, start: '15:30', end: '16:00', durationMin: 30, kind: 'relax', title: 'Afternoon reset', subtitle: 'Clear your head' } : undefined,
+      mode === 'normal' ? studyBlocks[3] : undefined,
+      mode === 'normal' ? { id: `${date}-m3`, start: '17:15', end: '17:45', durationMin: 30, kind: 'meal', title: 'Snack / early dinner break', subtitle: 'Unplug briefly' } : undefined,
+      mode === 'normal' ? studyBlocks[4] : undefined,
+      { id: `${date}-ci`, start: '19:10', end: '19:30', durationMin: 20, kind: 'checkin', title: 'End-of-day check-in', subtitle: 'Rate day feeling & each lesson studied' },
+    ];
+    return blocks.filter((b): b is ScheduleBlock => !!b);
+  }
+
+  // Default 'blocus' preset (10:00–22:00)
   if (mode === 'rest') {
     return [
       { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Slow morning — no studying today' },
@@ -202,25 +334,65 @@ export function makeFixedBlocks(
 
 export function buildExamDayBlocks(
   date: string,
-  cfg: ExamDayConfig,
+  examsInput: ExamDayConfig | ExamDayConfig[],
   warmUp: Pick<ScheduleBlock, 'chapterId' | 'chapterNum' | 'title'>[]
 ): ScheduleBlock[] {
+  const exams = (Array.isArray(examsInput) ? examsInput : [examsInput]).slice().sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+  const examBlocks: ScheduleBlock[] = exams.map((cfg, idx) => {
+    const startMin = parseClockToMin(cfg.timeStart);
+    const endMin = parseClockToMin(cfg.timeEnd);
+    return {
+      id: `${date}-ex-${idx}`,
+      start: cfg.timeStart,
+      end: cfg.timeEnd,
+      durationMin: Math.max(15, endMin - startMin),
+      kind: 'exam',
+      courseId: cfg.courseId,
+      title: cfg.isOral ? `${cfg.courseCode} Oral Exam` : `${cfg.courseCode} Exam`,
+      subtitle: `${cfg.format} · ${cfg.room}`,
+    };
+  });
+
+  // Multiple exams on the same day: keep timeline crisp with all exam blocks + breaks between them
+  if (exams.length > 1) {
+    const blocks: ScheduleBlock[] = [];
+    for (let i = 0; i < examBlocks.length; i++) {
+      blocks.push(examBlocks[i]);
+      const curEnd = parseClockToMin(exams[i].timeEnd);
+      const next = exams[i + 1];
+      if (next) {
+        const nextStart = parseClockToMin(next.timeStart);
+        if (nextStart > curEnd) {
+          blocks.push({
+            id: `${date}-gap-${i}`,
+            start: exams[i].timeEnd,
+            end: next.timeStart,
+            durationMin: nextStart - curEnd,
+            kind: 'relax',
+            title: 'Reset between exams',
+            subtitle: `Next: ${next.courseCode} in ${next.room}`,
+          });
+        }
+      }
+    }
+    const lastEnd = exams[exams.length - 1].timeEnd;
+    blocks.push({
+      id: `${date}-ci`,
+      start: lastEnd,
+      end: formatMinToClock(Math.max(parseClockToMin(lastEnd) + 20, 20 * 60)),
+      durationMin: 20,
+      kind: 'checkin',
+      title: 'Post-exam decompression & check-in',
+      subtitle: `${exams.length} exams completed today`,
+    });
+    return blocks;
+  }
+
+  const cfg = exams[0];
+  const examBlock = examBlocks[0];
   const startMin = parseClockToMin(cfg.timeStart);
   const endMin = parseClockToMin(cfg.timeEnd);
-  const examDuration = Math.max(15, endMin - startMin);
-  const examTitle = cfg.isOral ? `${cfg.courseCode} Oral Exam` : `${cfg.courseCode} Exam`;
-  const examBlock: ScheduleBlock = {
-    id: `${date}-ex`,
-    start: cfg.timeStart,
-    end: cfg.timeEnd,
-    durationMin: examDuration,
-    kind: 'exam',
-    courseId: cfg.courseId,
-    title: examTitle,
-    subtitle: `${cfg.format} · ${cfg.room}`,
-  };
 
-  // Morning exam: exam first, then recovery and meals
   if (startMin < 12 * 60) {
     return [
       examBlock,
@@ -233,7 +405,6 @@ export function buildExamDayBlocks(
     ];
   }
 
-  // Late afternoon exam: breakfast + two light warm-ups (if available) + transit + exam + decompression
   const isLateAfternoon = startMin >= 15 * 60 + 30;
   const blocks: ScheduleBlock[] = [
     { id: `${date}-m1`, start: '10:00', end: '10:30', durationMin: 30, kind: 'meal', title: 'Breakfast', subtitle: 'Calm start — check exam essentials' },

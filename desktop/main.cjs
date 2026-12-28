@@ -40,10 +40,15 @@ const SKILL_TARGETS = {
 };
 
 const COURSE_COLORS = [
-  ['var(--course-2241)', 'var(--course-2241-soft)'],
-  ['var(--course-2145)', 'var(--course-2145-soft)'],
-  ['var(--course-2142)', 'var(--course-2142-soft)'],
+  ['var(--course-1)', 'var(--course-1-soft)'],
+  ['var(--course-2)', 'var(--course-2-soft)'],
+  ['var(--course-3)', 'var(--course-3-soft)'],
+  ['var(--course-4)', 'var(--course-4-soft)'],
+  ['var(--course-5)', 'var(--course-5-soft)'],
+  ['var(--course-6)', 'var(--course-6-soft)'],
 ];
+
+const VALID_PRESETS = new Set(['blocus', 'early', 'semester']);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -120,6 +125,31 @@ function startStaticServer(rootDir) {
         }
         if (pathname === '/') pathname = '/index.html';
 
+        // Serve the wizard-generated workspace bundle live so zero-build previews show student config immediately
+        if (pathname === '/workspace-bundle.json') {
+          const saved = readSavedConfig();
+          const bundlePath = saved.workspacePath ? path.join(saved.workspacePath, 'workspace-bundle.json') : null;
+          if (bundlePath && fs.existsSync(bundlePath)) {
+            fs.readFile(bundlePath, (err, content) => {
+              if (err) {
+                res.writeHead(404);
+                res.end('Not Found');
+                return;
+              }
+              res.writeHead(200, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'X-Content-Type-Options': 'nosniff',
+                'Cache-Control': 'no-store',
+              });
+              res.end(content);
+            });
+            return;
+          }
+          res.writeHead(404);
+          res.end('Not Found');
+          return;
+        }
+
         const target = path.resolve(safeRoot, `.${pathname}`);
         if (target !== safeRoot && !target.startsWith(safeRoot + path.sep)) {
           res.writeHead(403);
@@ -179,6 +209,7 @@ function toIdentifier(slug) {
 }
 
 function formatReadableDate(dateStr) {
+  if (!dateStr || dateStr === 'TBA') return 'TBA';
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Intl.DateTimeFormat('en-GB', {
     weekday: 'short',
@@ -212,6 +243,8 @@ export interface TermPeriodConfig {
   label: string;
 }
 
+export type SchedulePreset = 'blocus' | 'early' | 'semester';
+
 export interface TermConfig {
   appName: string;
   termBadge: string;
@@ -219,6 +252,7 @@ export interface TermConfig {
   sessionSubtitle: string;
   storageKey: string;
   period: TermPeriodConfig;
+  schedulePreset?: SchedulePreset;
   chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
 }
 
@@ -233,6 +267,7 @@ export const TERM_CONFIG: TermConfig = {
     end: ${JSON.stringify(cfg.periodEnd)},
     label: 'Study schedule',
   },
+  schedulePreset: ${JSON.stringify(cfg.schedulePreset)},
   chapterWeights: {},
 };
 `;
@@ -241,10 +276,11 @@ export const TERM_CONFIG: TermConfig = {
 function buildCourseMetaTs(course, index) {
   const [colorVar, softColorVar] = COURSE_COLORS[index % COURSE_COLORS.length];
   const exportName = toIdentifier(course.id);
-  const durationLabel = computeDurationLabel(course.timeStart, course.timeEnd);
-  const dateLabel = formatReadableDate(course.examDate);
-  const dateIso = `${course.examDate}T${course.timeStart}:00+01:00`;
-  const timeLabel = `${course.timeStart} – ${course.timeEnd}`;
+  const isTba = course.examDate === 'TBA';
+  const durationLabel = isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd);
+  const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
+  const dateIso = isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00+01:00`;
+  const timeLabel = isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`;
 
   return `import { CourseMeta } from '../../types/course';
 import { ch00 } from './chapters/ch00';
@@ -386,11 +422,12 @@ function validateAndNormalizeConfig(raw) {
     if (seenIds.has(id)) throw new Error(`Duplicate course code "${code}".`);
     seenIds.add(id);
 
-    const examDate = String(c.examDate || '').trim();
-    const timeStart = String(c.timeStart || '09:00').trim();
-    const timeEnd = String(c.timeEnd || '12:00').trim();
-    if (!DATE_RE.test(examDate)) throw new Error(`Invalid exam date for ${code} (expected YYYY-MM-DD).`);
-    if (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd)) {
+    const examDateRaw = String(c.examDate || 'TBA').trim();
+    const isTba = !examDateRaw || examDateRaw.toUpperCase() === 'TBA';
+    const timeStart = isTba ? '09:00' : String(c.timeStart || '09:00').trim();
+    const timeEnd = isTba ? '12:00' : String(c.timeEnd || '12:00').trim();
+    if (!isTba && !DATE_RE.test(examDateRaw)) throw new Error(`Invalid exam date for ${code} (expected YYYY-MM-DD or TBA).`);
+    if (!isTba && (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd))) {
       throw new Error(`Invalid exam time for ${code} (expected HH:MM).`);
     }
 
@@ -399,7 +436,7 @@ function validateAndNormalizeConfig(raw) {
       code,
       title,
       professor: String(c.professor || 'TBA').trim().slice(0, 80) || 'TBA',
-      examDate,
+      examDate: isTba ? 'TBA' : examDateRaw,
       timeStart,
       timeEnd,
       room: String(c.room || 'TBA').trim().slice(0, 60) || 'TBA',
@@ -408,7 +445,14 @@ function validateAndNormalizeConfig(raw) {
     };
   });
 
-  courses.sort((a, b) => `${a.examDate}T${a.timeStart}`.localeCompare(`${b.examDate}T${b.timeStart}`));
+  courses.sort((a, b) => {
+    if (a.examDate === 'TBA' && b.examDate === 'TBA') return a.code.localeCompare(b.code);
+    if (a.examDate === 'TBA') return 1;
+    if (b.examDate === 'TBA') return -1;
+    return `${a.examDate}T${a.timeStart}`.localeCompare(`${b.examDate}T${b.timeStart}`);
+  });
+
+  const schedulePreset = VALID_PRESETS.has(raw.schedulePreset) ? raw.schedulePreset : 'blocus';
 
   const skillTargets = Array.isArray(raw.skillTargets)
     ? raw.skillTargets.filter((id) => typeof id === 'string' && id in SKILL_TARGETS)
@@ -422,6 +466,7 @@ function validateAndNormalizeConfig(raw) {
     sessionSubtitle: `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`,
     periodStart,
     periodEnd,
+    schedulePreset,
     courses,
     skillTargets,
   };
@@ -598,6 +643,108 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
     buildDataIndexTs(cfg.courses),
     'utf8'
   );
+
+  // Also emit a runtime JSON bundle so launching the desktop app immediately displays the configured courses without npm build.
+  const storageSlug = slugifyCourseId(`${cfg.appName}-${cfg.termBadge}`);
+  const bundle = {
+    kind: 'term-bundle',
+    term: {
+      appName: cfg.appName,
+      termBadge: cfg.termBadge,
+      sessionTitle: cfg.sessionTitle,
+      sessionSubtitle: cfg.sessionSubtitle,
+      storageKey: `study-atelier:${storageSlug}:v1`,
+      schedulePreset: cfg.schedulePreset,
+      period: {
+        start: cfg.periodStart,
+        end: cfg.periodEnd,
+        label: 'Study schedule',
+      },
+    },
+    courses: cfg.courses.map((course, idx) => {
+      const [colorVar, softColorVar] = COURSE_COLORS[idx % COURSE_COLORS.length];
+      const isTba = course.examDate === 'TBA';
+      const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
+      return {
+        id: course.id,
+        code: course.code,
+        title: course.title,
+        shortTitle: course.code,
+        professor: course.professor,
+        colorVar,
+        softColorVar,
+        exam: {
+          dateIso: isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00+01:00`,
+          dateLabel,
+          timeLabel: isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`,
+          durationLabel: isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd),
+          format: course.format,
+          room: course.room,
+          conditions: course.conditions,
+          weightSummary: `Edit in src/data/${course.id}/meta.ts`,
+        },
+        professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
+        plannedChapters: [
+          {
+            id: 'ch00',
+            num: 0,
+            title: 'Course Overview & Key Concepts',
+            sourceLabel: 'Syllabus / Lecture 0',
+            description: 'Starter chapter generated by the Study Atelier installer.',
+          },
+        ],
+        chapters: [
+          {
+            id: 'ch00',
+            courseId: course.id,
+            num: 0,
+            title: 'Course Overview & Key Concepts',
+            sources: ['Starter chapter — add your lecture slides and TDs'],
+            summary: `Starter chapter for ${course.code} — ${course.title}. Use the Import / AI tab to add chapters from ChatGPT, Claude, or Gemini.`,
+            estimatedMinutes: 20,
+            sections: [
+              {
+                id: 'overview',
+                title: 'Getting Started',
+                markdown: `Welcome to **${course.code} (${course.title})**.\n\n:::callout tip\nOpen the **Import / AI** tab to copy a ready-made prompt, paste it with your PDFs into ChatGPT, Claude, or Gemini, and drop the returned \`.json\` file right here.\n:::`,
+                keyPoints: ['Keep existing IDs stable when adding weekly chapters mid-term.'],
+              },
+            ],
+            glossary: [
+              {
+                id: 'g-exam',
+                term: 'Exam format',
+                def: isTba
+                  ? `${course.format} exam (date TBA) in ${course.room}.`
+                  : `${course.format} exam on ${dateLabel} (${course.timeStart} – ${course.timeEnd}) in ${course.room}.`,
+              },
+            ],
+            flashcards: [
+              {
+                id: 'fc-01',
+                q: `When is the ${course.code} exam?`,
+                a: isTba
+                  ? `TBA (${course.room}, ${course.format}).`
+                  : `${dateLabel}, ${course.timeStart} – ${course.timeEnd} (${course.room}, ${course.format}).`,
+                tag: 'Logistics',
+              },
+            ],
+            quiz: [
+              {
+                id: 'q-01',
+                type: 'tf',
+                q: 'Renaming chapter or question IDs mid-term keeps existing progress intact.',
+                answer: false,
+                explain: 'Progress keys embed the course, chapter, and item IDs, so keep existing IDs stable.',
+              },
+            ],
+            exercises: [],
+          },
+        ],
+      };
+    }),
+  };
+  fs.writeFileSync(path.join(cfg.workspaceDir, 'workspace-bundle.json'), JSON.stringify(bundle, null, 2), 'utf8');
 
   // Install portable AI skill to selected directories
   const installedSkills = [];

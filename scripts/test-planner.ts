@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { COURSES } from '../src/data';
 import { TERM_CONFIG } from '../src/term.config';
+import type { CourseMeta } from '../src/types/course';
 import { buildPlan, PlannerState } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
 
@@ -60,6 +61,73 @@ test('rest day removes study blocks', () => {
   s.dayModes[TERM_CONFIG.period.start] = 'rest';
   const plan = buildPlan(COURSES, s, beforeStart);
   assert.equal(plan.days[0].blocks.filter((b) => b.kind === 'study').length, 0);
+});
+
+test('semester preset uses evening weekday slots and weekend daytime slots', () => {
+  const base = COURSES[0];
+  const threeCourses: CourseMeta[] = ['c1', 'c2', 'c3'].map((id, idx) => ({
+    ...base,
+    id,
+    code: id.toUpperCase(),
+    exam: { ...base.exam, dateIso: `2027-01-1${idx + 1}T09:00:00+01:00` },
+    chapters: [{ ...base.chapters[0], courseId: id }],
+  }));
+  const plan = buildPlan(threeCourses, empty(), +new Date('2027-01-03T20:00:00'), {
+    period: { start: '2027-01-04', end: '2027-01-10', label: 'Semester' }, // Mon Jan 4 -> Sun Jan 10
+    schedulePreset: 'semester',
+  });
+  const monday = plan.days.find((d) => d.date === '2027-01-04')!;
+  const saturday = plan.days.find((d) => d.date === '2027-01-09')!;
+  const monStudy = monday.blocks.filter((b) => b.kind === 'study');
+  const satStudy = saturday.blocks.filter((b) => b.kind === 'study');
+  assert.equal(monStudy.length, 2);
+  assert.equal(monStudy[0].start, '18:00');
+  assert.equal(satStudy.length, 3);
+  assert.equal(satStudy[0].start, '10:00');
+});
+
+test('renders two exams on the same day without overwriting either', () => {
+  const base = COURSES[0];
+  const a: CourseMeta = {
+    ...base,
+    id: 'exam-a',
+    code: 'EXAMA',
+    exam: { ...base.exam, dateIso: '2027-01-10T09:00:00+01:00', timeLabel: '09:00 – 11:00' },
+    chapters: [{ ...base.chapters[0], courseId: 'exam-a' }],
+  };
+  const b: CourseMeta = {
+    ...base,
+    id: 'exam-b',
+    code: 'EXAMB',
+    exam: { ...base.exam, dateIso: '2027-01-10T14:00:00+01:00', timeLabel: '14:00 – 16:00' },
+    chapters: [{ ...base.chapters[0], courseId: 'exam-b' }],
+  };
+  const plan = buildPlan([a, b], empty(), beforeStart, {
+    period: { start: '2027-01-01', end: '2027-01-12', label: 'Test' },
+    schedulePreset: 'blocus',
+  });
+  const day = plan.days.find((d) => d.date === '2027-01-10')!;
+  const examBlocks = day.blocks.filter((x) => x.kind === 'exam');
+  assert.equal(examBlocks.length, 2);
+  assert.equal(examBlocks[0].courseId, 'exam-a');
+  assert.equal(examBlocks[1].courseId, 'exam-b');
+});
+
+test('handles TBA exam dates without failing or marking an exam day', () => {
+  const base = COURSES[0];
+  const tbaCourse: CourseMeta = {
+    ...base,
+    id: 'tba-course',
+    code: 'TBA101',
+    exam: { ...base.exam, dateIso: 'TBA', dateLabel: 'TBA', timeLabel: 'TBA' },
+    chapters: [{ ...base.chapters[0], courseId: 'tba-course' }],
+  };
+  const plan = buildPlan([tbaCourse], empty(), beforeStart, {
+    period: { start: '2027-01-01', end: '2027-01-07', label: 'Test' },
+    schedulePreset: 'blocus',
+  });
+  assert.equal(plan.days.some((d) => d.isExamDay), false);
+  assert.ok(plan.days.some((d) => d.blocks.some((b) => b.kind === 'study' && b.courseId === 'tba-course')));
 });
 
 console.log(`${n} planner tests passed`);

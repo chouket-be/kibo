@@ -1,9 +1,16 @@
+import { TERM_CONFIG, TermConfig } from '../term.config';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DailySchedule, DayMode, DayPlan, Pins, PlannedSession, ScheduleBlock, StudyPurpose } from '../types/schedule';
 import { chapterMastery, chapterMinutes, chapterWeight, dateOf, daysBetween, Evidence, Mastery, retention, SESSION_POINTS, TARGET } from './mastery';
 import {
-  BLOCUS_END, BLOCUS_START, buildExamDayBlocks, COURSE_EXAM_DATE, enumerateDates, EXAM_DATES, formatShortDate, lessonKey,
-  LIGHT_STUDY_SLOTS, makeFixedBlocks, NORMAL_STUDY_SLOTS, StudySlotTemplate,
+  buildExamDayBlocks,
+  buildExamDayMap,
+  enumerateDates,
+  formatShortDate,
+  getStudySlotsForDate,
+  lessonKey,
+  makeFixedBlocks,
+  StudySlotTemplate,
 } from './scheduleEngine';
 
 export interface PlannerState extends Evidence {
@@ -68,22 +75,30 @@ const SUBTITLES: Record<StudyPurpose, string> = {
   'exam-warmup': 'Short recap, nothing new',
 };
 
-const slotsOf = (date: string, modes: Record<string, DayMode>): StudySlotTemplate[] => {
-  const mode = modes[date] ?? 'normal';
-  if (EXAM_DATES[date] || mode === 'rest') return [];
-  return mode === 'light' ? LIGHT_STUDY_SLOTS : NORMAL_STUDY_SLOTS;
-};
-
 const levelOn = (s: Sim, date: string) => (s.last ? s.peak * retention(daysBetween(s.last, date), s.studyDays) : s.level);
 
-export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: number): StudyPlan {
+export function buildPlan(
+  courses: CourseMeta[],
+  state: PlannerState,
+  nowMs: number,
+  config: Pick<TermConfig, 'period' | 'schedulePreset'> = TERM_CONFIG
+): StudyPlan {
+  const period = config.period;
+  const preset = config.schedulePreset ?? 'blocus';
   const today = dateOf(nowMs);
   const now = new Date(nowMs);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const dates = enumerateDates(BLOCUS_START, BLOCUS_END);
+  const dates = enumerateDates(period.start, period.end);
   const courseById = new Map(courses.map((c) => [c.id, c]));
-  const examDateOf = (id: CourseId) => courseById.get(id)?.exam.dateIso.slice(0, 10) ?? COURSE_EXAM_DATE[id];
+  const { examDates, courseExamDate } = buildExamDayMap(courses, period.end);
+  const examDateOf = (id: CourseId) => courseExamDate[id] ?? period.end;
   const order = courses.map((c) => c.id).sort((a, b) => examDateOf(a).localeCompare(examDateOf(b)));
+
+  const slotsOf = (date: string, modes: Record<string, DayMode>): StudySlotTemplate[] => {
+    const mode = modes[date] ?? 'normal';
+    if (examDates[date]?.length || mode === 'rest') return [];
+    return getStudySlotsForDate(date, mode, preset);
+  };
 
   const sims = new Map<string, Sim>();
   for (const c of courses)
@@ -142,7 +157,6 @@ export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: num
     );
     const total = must.reduce((a, b) => a + b, 0);
     if (total > time) {
-      // Not enough time: the next exam gets at least 60% of what it needs
       const own = Math.min(must[0], Math.max(0.6 * time, (time * must[0]) / total));
       const others = total - must[0];
       active.forEach((id, i) => out.set(id, (i === 0 ? own : others ? ((time - own) * must[i]) / others : 0) / time));
@@ -150,7 +164,6 @@ export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: num
       const spare = time - total;
       active.forEach((id, i) => out.set(id, (must[i] + spare * (active.length === 1 ? 1 : i === 0 ? 0.3 : 0.7 / (active.length - 1))) / time));
     }
-    // The last days belong to the next exam
     const left = daysBetween(date, examDateOf(first));
     const floor = left <= 1 ? 1 : left <= 3 ? 0.8 : 0;
     const share = out.get(first)!;
@@ -165,9 +178,8 @@ export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: num
       let best: Sim | null = null, bestScore = -1, newSeen = false;
       for (const s of sims.values()) {
         if (s.courseId !== id) continue;
-        // A few answers (a mock exam) are not a first study session
         const isNew = s.planned === 0 && s.real.level < 10 && !s.real.difficult;
-        if (isNew && newSeen) continue; // new chapters follow the order of the course
+        if (isNew && newSeen) continue;
         if (isNew) newSeen = true;
         if (used.has(s.key) || (recallOnly && isNew)) continue;
         let score: number;
@@ -236,17 +248,25 @@ export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: num
 
   const days = dates.map((date, dayIndex): DailySchedule => {
     const feedback = state.dayFeedbacks[date];
-    const mode: DayMode = EXAM_DATES[date] ? 'normal' : state.dayModes[date] ?? 'normal';
+    const exams = examDates[date];
+    const hasExam = !!exams?.length;
+    const mode: DayMode = hasExam ? 'normal' : state.dayModes[date] ?? 'normal';
     const [f2, f1] = [feelings[feelings.length - 2], feelings[feelings.length - 1]];
-    const recoveryMode = mode === 'normal' && !EXAM_DATES[date] && f1 !== undefined && (f1 < 45 || (f1 < 60 && f2 !== undefined && f2 < 60));
+    const recoveryMode = mode === 'normal' && !hasExam && f1 !== undefined && (f1 < 45 || (f1 < 60 && f2 !== undefined && f2 < 60));
     if (feedback) feelings.push(feedback.dayFeeling);
     const base = { date, dayIndex, totalDays: dates.length, mode, recoveryMode, feedback };
 
-    const exam = EXAM_DATES[date];
-    if (exam) {
-      const pool = [...sims.values()].filter((s) => s.courseId === exam.courseId).sort((a, b) => levelOn(a, date) - levelOn(b, date));
+    if (hasExam) {
+      const firstExam = exams[0];
+      const pool = [...sims.values()].filter((s) => s.courseId === firstExam.courseId).sort((a, b) => levelOn(a, date) - levelOn(b, date));
       const warmUp = pool.slice(0, 2).map((s) => ({ chapterId: s.chapter.id, chapterNum: s.chapter.num, title: s.chapter.title }));
-      return { ...base, isExamDay: true, examCourseId: exam.courseId, blocks: buildExamDayBlocks(date, exam, warmUp), adaptiveNote: 'Exam day: a short recap, then rest before the exam.' };
+      return {
+        ...base,
+        isExamDay: true,
+        examCourseId: firstExam.courseId,
+        blocks: buildExamDayBlocks(date, exams, warmUp),
+        adaptiveNote: exams.length > 1 ? `${exams.length} exams today: pace yourself and rest between them.` : 'Exam day: a short recap, then rest before the exam.',
+      };
     }
 
     const slots = slotsOf(date, state.dayModes);
@@ -292,7 +312,7 @@ export function buildPlan(courses: CourseMeta[], state: PlannerState, nowMs: num
       : date < today && missed ? `${missed} missed session${missed > 1 ? 's' : ''}: already planned again on the next days.`
       : recoveryMode ? 'Your last check-in was low: the evening is only light recall.'
       : undefined;
-    return { ...base, isExamDay: false, blocks: makeFixedBlocks(date, mode, blocks), adaptiveNote };
+    return { ...base, isExamDay: false, blocks: makeFixedBlocks(date, mode, blocks, preset), adaptiveNote };
   });
 
   /* ---- Outlook ---- */

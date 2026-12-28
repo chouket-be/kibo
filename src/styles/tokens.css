@@ -43,6 +43,24 @@
   --c-2145-soft: #ECFDF5;
   --c-2142: #5B21B6;
   --c-2142-soft: #F5F3FF;
+  --course-1: #1D4ED8;
+  --course-1-soft: #EFF6FF;
+  --course-2: #047857;
+  --course-2-soft: #ECFDF5;
+  --course-3: #5B21B6;
+  --course-3-soft: #F5F3FF;
+  --course-4: #B45309;
+  --course-4-soft: #FFFBEB;
+  --course-5: #BE123C;
+  --course-5-soft: #FFF1F2;
+  --course-6: #0F766E;
+  --course-6-soft: #F0FDFA;
+  --course-2241: var(--c-2241);
+  --course-2241-soft: var(--c-2241-soft);
+  --course-2145: var(--c-2145);
+  --course-2145-soft: var(--c-2145-soft);
+  --course-2142: var(--c-2142);
+  --course-2142-soft: var(--c-2142-soft);
 
   /* Typography */
   --font-serif: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;

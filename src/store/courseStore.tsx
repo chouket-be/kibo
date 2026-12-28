@@ -1,0 +1,241 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { COURSES as BUILTIN_COURSES } from '../data';
+import { TERM_CONFIG as BUILTIN_TERM, TermConfig } from '../term.config';
+import type { Chapter, CourseId, CourseMeta } from '../types/course';
+import { validateImportJson } from '../utils/importValidation';
+
+const DB_NAME = 'study-atelier-catalog';
+const STORE_NAME = 'catalog';
+const RECORD_KEY = 'active';
+const LS_FALLBACK_KEY = 'study-atelier-catalog:v1';
+
+interface StoredCatalog {
+  term: TermConfig;
+  courses: CourseMeta[];
+  updatedAt: number;
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+        req.result.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function readCatalog(): Promise<StoredCatalog | null> {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
+      req.onsuccess = () => resolve((req.result as StoredCatalog | undefined) ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try {
+      const raw = localStorage.getItem(LS_FALLBACK_KEY);
+      return raw ? (JSON.parse(raw) as StoredCatalog) : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function writeCatalog(data: StoredCatalog | null): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = data ? store.put(data, RECORD_KEY) : store.delete(RECORD_KEY);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try {
+      if (data) localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
+      else localStorage.removeItem(LS_FALLBACK_KEY);
+    } catch {
+      // ignore quota errors
+    }
+  }
+}
+
+export interface CourseCatalogValue {
+  courses: CourseMeta[];
+  allChapters: Chapter[];
+  termConfig: TermConfig;
+  isCustom: boolean;
+  getCourse: (id: CourseId) => CourseMeta;
+  getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
+  importJsonText: (raw: string) => { ok: true; message: string } | { ok: false; errors: string[] };
+  resetToBuiltIn: () => void;
+  exportCatalogJson: () => string;
+}
+
+const CourseContext = createContext<CourseCatalogValue | null>(null);
+
+export function CourseProvider({ children }: { children: React.ReactNode }) {
+  const [termConfig, setTermConfig] = useState<TermConfig>(BUILTIN_TERM);
+  const [courses, setCourses] = useState<CourseMeta[]>(BUILTIN_COURSES);
+  const [isCustom, setIsCustom] = useState(false);
+
+  const applyTermBundle = useCallback((termPartial: Partial<TermConfig> | undefined, nextCourses: CourseMeta[], persist: boolean) => {
+    const mergedTerm: TermConfig = {
+      ...BUILTIN_TERM,
+      ...(termPartial ?? {}),
+      period: termPartial?.period ?? BUILTIN_TERM.period,
+    };
+    setTermConfig(mergedTerm);
+    setCourses(nextCourses);
+    setIsCustom(true);
+    if (persist) {
+      void writeCatalog({ term: mergedTerm, courses: nextCourses, updatedAt: Date.now() });
+    }
+  }, []);
+
+  // Load saved catalog from IndexedDB, or auto-load desktop wizard's ./workspace-bundle.json
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const saved = await readCatalog();
+      if (saved && saved.courses?.length && active) {
+        setTermConfig({ ...BUILTIN_TERM, ...saved.term, period: saved.term.period ?? BUILTIN_TERM.period });
+        setCourses(saved.courses);
+        setIsCustom(true);
+        return;
+      }
+      try {
+        const res = await fetch('./workspace-bundle.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const text = await res.text();
+        const checked = validateImportJson(text);
+        if (active && checked.ok && checked.bundle.kind === 'term-bundle') {
+          applyTermBundle(checked.bundle.term, checked.bundle.courses, false);
+        }
+      } catch {
+        // Not running with a desktop workspace bundle; use built-in defaults.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [applyTermBundle]);
+
+  const importJsonText = useCallback(
+    (raw: string): { ok: true; message: string } | { ok: false; errors: string[] } => {
+      const checked = validateImportJson(raw);
+      if (!checked.ok) return checked;
+
+      if (checked.bundle.kind === 'term-bundle') {
+        applyTermBundle(checked.bundle.term, checked.bundle.courses, true);
+        return {
+          ok: true,
+          message: `Imported ${checked.bundle.courses.length} course(s). Progress keys stay intact when IDs match.`,
+        };
+      }
+
+      const { courseId, chapter } = checked.bundle;
+      const targetIdx = courses.findIndex((c) => c.id === courseId);
+      if (targetIdx < 0) {
+        return {
+          ok: false,
+          errors: [`Course "${courseId}" does not exist yet. Import a term-bundle containing it first.`],
+        };
+      }
+
+      const nextCourses = courses.map((c, idx) => {
+        if (idx !== targetIdx) return c;
+        const hasPlanned = c.plannedChapters.some((p) => p.id === chapter.id);
+        const plannedChapters = hasPlanned
+          ? c.plannedChapters
+          : [
+              ...c.plannedChapters,
+              {
+                id: chapter.id,
+                num: chapter.num,
+                title: chapter.title,
+                sourceLabel: chapter.sources[0] ?? 'Imported',
+                description: chapter.summary,
+              },
+            ].sort((a, b) => a.num - b.num);
+        const existingIdx = c.chapters.findIndex((ch) => ch.id === chapter.id);
+        const chapters =
+          existingIdx >= 0
+            ? c.chapters.map((ch, i) => (i === existingIdx ? chapter : ch))
+            : [...c.chapters, chapter].sort((a, b) => a.num - b.num);
+        return { ...c, plannedChapters, chapters };
+      });
+
+      applyTermBundle(termConfig, nextCourses, true);
+      return {
+        ok: true,
+        message: `Updated chapter "${chapter.title}" in ${courses[targetIdx].code}.`,
+      };
+    },
+    [applyTermBundle, courses, termConfig]
+  );
+
+  const resetToBuiltIn = useCallback(() => {
+    setTermConfig(BUILTIN_TERM);
+    setCourses(BUILTIN_COURSES);
+    setIsCustom(false);
+    void writeCatalog(null);
+  }, []);
+
+  const exportCatalogJson = useCallback(
+    () =>
+      JSON.stringify(
+        {
+          kind: 'term-bundle',
+          term: termConfig,
+          courses,
+        },
+        null,
+        2
+      ),
+    [courses, termConfig]
+  );
+
+  const allChapters = useMemo(() => courses.flatMap((c) => c.chapters), [courses]);
+
+  const getCourse = useCallback(
+    (id: CourseId): CourseMeta => courses.find((c) => c.id === id) ?? courses[0],
+    [courses]
+  );
+
+  const getChapter = useCallback(
+    (courseId: CourseId, chapterId: string): Chapter | undefined =>
+      getCourse(courseId)?.chapters.find((ch) => ch.id === chapterId),
+    [getCourse]
+  );
+
+  const value = useMemo<CourseCatalogValue>(
+    () => ({
+      courses,
+      allChapters,
+      termConfig,
+      isCustom,
+      getCourse,
+      getChapter,
+      importJsonText,
+      resetToBuiltIn,
+      exportCatalogJson,
+    }),
+    [courses, allChapters, termConfig, isCustom, getCourse, getChapter, importJsonText, resetToBuiltIn, exportCatalogJson]
+  );
+
+  return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;
+}
+
+export function useCourseCatalog(): CourseCatalogValue {
+  const ctx = useContext(CourseContext);
+  if (!ctx) throw new Error('useCourseCatalog must be used inside CourseProvider');
+  return ctx;
+}

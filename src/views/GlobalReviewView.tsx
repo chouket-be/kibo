@@ -1,19 +1,20 @@
 import { useMemo } from 'react';
 import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
-import { ALL_CHAPTERS, COURSES } from '../data';
+import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { GlossaryTab } from './ChapterView';
 import { collectErrors } from './ErrorsView';
 
 export function GlobalReviewView() {
+  const { courses, allChapters } = useCourseCatalog();
   const { state } = useStudyStore();
-  const errors = collectErrors(state, Date.now());
+  const errors = collectErrors(state, Date.now(), undefined, allChapters);
   const toRedo = errors.questions.length + errors.exercises.length;
   const cards = useMemo<DeckCard[]>(() => {
     const out: DeckCard[] = [];
-    for (const ch of ALL_CHAPTERS) {
-      const code = COURSES.find((c) => c.id === ch.courseId)?.code ?? ch.courseId.toUpperCase();
+    for (const ch of allChapters) {
+      const code = courses.find((c) => c.id === ch.courseId)?.code ?? ch.courseId.toUpperCase();
       for (const f of ch.flashcards) {
         out.push({
           key: cardKey(ch.courseId, ch.id, f.id),
@@ -25,7 +26,7 @@ export function GlobalReviewView() {
       }
     }
     return out;
-  }, []);
+  }, [allChapters, courses]);
 
   return (
     <div>

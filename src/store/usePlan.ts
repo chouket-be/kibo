@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { COURSES } from '../data';
 import { buildPlan, StudyPlan } from '../utils/planner';
+import { useCourseCatalog } from './courseStore';
 import { useStudyStore } from './useStudyStore';
 
-/** The study plan, computed again when the results change and every five minutes. */
+/** The study plan, computed again when the results or catalog change and every five minutes. */
 export function usePlan(): StudyPlan {
+  const { courses, termConfig } = useCourseCatalog();
   const { state, syncStatus, freezeDay } = useStudyStore();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -14,8 +15,14 @@ export function usePlan(): StudyPlan {
 
   const { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins } = state;
   const plan = useMemo(
-    () => buildPlan(COURSES, { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins }, Math.max(now, Date.now())),
-    [readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, now]
+    () =>
+      buildPlan(
+        courses,
+        { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins },
+        Math.max(now, Date.now()),
+        termConfig
+      ),
+    [courses, termConfig, readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, now]
   );
 
   // Wait for the first synchronisation: the plan must use the newest results.

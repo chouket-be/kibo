@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ALL_CHAPTERS, COURSES, getCourse } from '../data';
+import { ALL_CHAPTERS } from '../data';
+import { useCourseCatalog } from '../store/courseStore';
 import { exerciseKey, quizKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
 import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
@@ -15,9 +16,14 @@ interface Errors {
   waiting: number;
 }
 
-export function collectErrors(state: StudyPersistedState, now: number, course?: CourseId | 'all'): Errors {
+export function collectErrors(
+  state: StudyPersistedState,
+  now: number,
+  course?: CourseId | 'all',
+  chapters: Chapter[] = ALL_CHAPTERS
+): Errors {
   const out: Errors = { questions: [], exercises: [], waiting: 0 };
-  for (const chapter of ALL_CHAPTERS) {
+  for (const chapter of chapters) {
     if (course && course !== 'all' && chapter.courseId !== course) continue;
     for (const question of chapter.quiz) {
       const key = quizKey(chapter.courseId, chapter.id, question.id), r = state.quizResults[key];
@@ -35,10 +41,11 @@ export function collectErrors(state: StudyPersistedState, now: number, course?: 
 }
 
 export function ErrorsView() {
+  const { courses, allChapters, getCourse } = useCourseCatalog();
   const { state, recordQuizAnswer } = useStudyStore();
   const [course, setCourse] = useState<CourseId | 'all'>('all');
   const [round, setRound] = useState(0);
-  const live = collectErrors(state, Date.now(), course);
+  const live = collectErrors(state, Date.now(), course, allChapters);
   // The list of a round does not move while the student answers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const list = useMemo(() => live.questions.slice(0, PAGE), [course, round]);
@@ -56,7 +63,7 @@ export function ErrorsView() {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 18 }}>
         <div className="filter-pills" role="group" aria-label="Course">
-          {(['all', ...COURSES.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
+          {(['all', ...courses.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
             <button key={id} type="button" className={`filter-pill ${course === id ? 'active' : ''}`} onClick={() => setCourse(id)}>
               {id === 'all' ? 'All' : getCourse(id).code}
             </button>

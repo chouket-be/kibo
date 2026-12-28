@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Calendar, ChevronRight, Home, Layers, Maximize2, Menu, Minimize2, ScrollText, Search } from 'lucide-react';
+import { Calendar, ChevronRight, Home, Layers, Maximize2, Menu, Minimize2, ScrollText, Search, Upload } from 'lucide-react';
 import { CommandPalette } from './components/CommandPalette';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar } from './components/Sidebar';
-import { ALL_CHAPTERS, COURSES, getChapter, getCourse } from './data';
+import { useCourseCatalog } from './store/courseStore';
 import { useStudyStore } from './store/useStudyStore';
 import { CourseId } from './types/course';
 import { parseHash, Route, routeToHash } from './utils/router';
@@ -13,25 +13,30 @@ import { CourseView } from './views/CourseView';
 import { CourseFlashcardsView, CourseGlossaryView, GlobalReviewView } from './views/GlobalReviewView';
 import { ErrorsView } from './views/ErrorsView';
 import { HubView } from './views/HubView';
+import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 
 export function App() {
+  const { courses, allChapters, getCourse, getChapter } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+  const validIds = new Set(courses.map((c) => c.id));
+  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
-  const dueTotal = getDueCardKeys(ALL_CHAPTERS).length;
+  const dueTotal = getDueCardKeys(allChapters).length;
 
   useEffect(() => {
+    const ids = new Set(courses.map((c) => c.id));
+    setRoute(parseHash(window.location.hash, ids));
     const onHash = () => {
-      setRoute(parseHash(window.location.hash));
+      setRoute(parseHash(window.location.hash, ids));
       window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  }, [courses]);
 
   const activeCourseId: CourseId | null =
     route.name === 'course' ||
@@ -43,7 +48,7 @@ export function App() {
       : null;
 
   const activeCourse = activeCourseId ? getCourse(activeCourseId) : null;
-  const formulaCourse = activeCourse?.formulaSheetMarkdown ? activeCourse : COURSES.find((c) => c.formulaSheetMarkdown) ?? COURSES[0];
+  const formulaCourse = activeCourse?.formulaSheetMarkdown ? activeCourse : courses.find((c) => c.formulaSheetMarkdown) ?? courses[0];
 
   // Global keyboard shortcuts: Cmd/Ctrl+K for search, F for formula drawer when available
   useEffect(() => {
@@ -86,6 +91,15 @@ export function App() {
           <a href="#/">Hub</a>
           <ChevronRight size={13} />
           <span className="current">Error notebook</span>
+        </>
+      );
+    }
+    if (route.name === 'import') {
+      return (
+        <>
+          <a href="#/">Hub</a>
+          <ChevronRight size={13} />
+          <span className="current">Import / AI prompts</span>
         </>
       );
     }
@@ -146,6 +160,8 @@ export function App() {
         return <GlobalReviewView />;
       case 'errors':
         return <ErrorsView />;
+      case 'import':
+        return <ImportView />;
       case 'schedule':
         return <ScheduleView initialDate={route.date} />;
       case 'course':
@@ -269,6 +285,10 @@ export function App() {
             {dueTotal > 0 && <span className="mbn-badge">{dueTotal > 99 ? '99+' : dueTotal}</span>}
           </span>
           <span>Cards</span>
+        </a>
+        <a href="#/import" className={`mbn-item ${route.name === 'import' ? 'active' : ''}`}>
+          <Upload size={18} />
+          <span>Import</span>
         </a>
         <button type="button" className="mbn-item mbn-btn" onClick={() => setPaletteOpen(true)}>
           <Search size={18} />

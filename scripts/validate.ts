@@ -186,12 +186,13 @@ function main() {
   }
 
   const examDates: Record<string, string> = Object.fromEntries(
-    COURSES.map((c) => [c.id, c.exam.dateIso.slice(0, 10)])
+    COURSES.filter((c) => /^\d{4}-\d{2}-\d{2}/.test(c.exam.dateIso)).map((c) => [c.id, c.exam.dateIso.slice(0, 10)])
   );
   const scheduledKeys = new Set<string>();
+  const preset = TERM_CONFIG.schedulePreset ?? 'blocus';
 
   for (const day of basePlan) {
-    if (!day.isExamDay && day.mode === 'normal') {
+    if (!day.isExamDay && day.mode === 'normal' && preset === 'blocus') {
       const meals = day.blocks.filter((b) => b.kind === 'meal').length;
       const relaxes = day.blocks.filter((b) => b.kind === 'relax').length;
       const firstStart = day.blocks[0]?.start;
@@ -204,10 +205,11 @@ function main() {
     }
     for (const b of day.blocks) {
       if (b.kind === 'study' && b.courseId && b.chapterId) {
-        if (day.date > examDates[b.courseId]) {
-          errors.push(`[schedule:${day.date}] Scheduled ${b.courseId}/${b.chapterId} after exam date ${examDates[b.courseId]}`);
+        const examDate = examDates[b.courseId];
+        if (examDate && day.date > examDate) {
+          errors.push(`[schedule:${day.date}] Scheduled ${b.courseId}/${b.chapterId} after exam date ${examDate}`);
         }
-        if (day.date === examDates[b.courseId] && b.purpose !== 'exam-warmup') {
+        if (examDate && day.date === examDate && b.purpose !== 'exam-warmup') {
           errors.push(`[schedule:${day.date}] Non-warmup block on exam day for ${b.courseId}`);
         }
         scheduledKeys.add(lessonKey(b.courseId, b.chapterId));

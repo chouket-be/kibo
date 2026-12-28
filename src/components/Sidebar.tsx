@@ -17,14 +17,13 @@ import {
   Type,
   Upload,
 } from 'lucide-react';
-import { COURSES } from '../data';
-import { TERM_CONFIG } from '../term.config';
+import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
 import { collectErrors } from '../views/ErrorsView';
 import { formatCountdown } from '../utils/examTime';
 import { Route, routeToHash } from '../utils/router';
-import { BLOCUS_END, BLOCUS_START, getTodayDateStr } from '../utils/scheduleEngine';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 import { daysBetween } from '../utils/mastery';
 
 interface SidebarProps {
@@ -36,6 +35,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSearch }: SidebarProps) {
+  const { courses, allChapters, termConfig } = useCourseCatalog();
   const {
     state,
     syncStatus,
@@ -50,14 +50,15 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
   } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const allChapters = COURSES.flatMap((c) => c.chapters);
   const dueTotal = getDueCardKeys(allChapters).length;
-  const errors = collectErrors(state, Date.now());
-  const activeCourse = activeCourseId ? COURSES.find((c) => c.id === activeCourseId) : null;
+  const errors = collectErrors(state, Date.now(), undefined, allChapters);
+  const activeCourse = activeCourseId ? courses.find((c) => c.id === activeCourseId) : null;
   const todayStr = getTodayDateStr();
+  const periodStart = termConfig.period.start;
+  const periodEnd = termConfig.period.end;
   const blocusDayNum =
-    todayStr >= BLOCUS_START && todayStr <= BLOCUS_END
-      ? daysBetween(BLOCUS_START, todayStr) + 1
+    todayStr >= periodStart && todayStr <= periodEnd
+      ? daysBetween(periodStart, todayStr) + 1
       : null;
 
   const handleExport = () => {
@@ -88,11 +89,11 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary navigation">
         <div className="sidebar-head">
           <a href="#/" className="brand" onClick={onCloseMobile}>
-            <span className="brand-mark">{TERM_CONFIG.appName.slice(0, 1).toUpperCase()}</span>
-            <span>{TERM_CONFIG.appName}</span>
+            <span className="brand-mark">{termConfig.appName.slice(0, 1).toUpperCase()}</span>
+            <span>{termConfig.appName}</span>
           </a>
           <span className="mono muted" style={{ fontSize: '0.7rem' }}>
-            {TERM_CONFIG.termBadge}
+            {termConfig.termBadge}
           </span>
         </div>
 
@@ -136,14 +137,22 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             onClick={onCloseMobile}
           >
             <Calendar size={15} />
-            <span>{TERM_CONFIG.period.label}</span>
-            <span className="nav-meta">{blocusDayNum ? `D${blocusDayNum}/${daysBetween(BLOCUS_START, BLOCUS_END) + 1}` : 'Plan'}</span>
+            <span>{termConfig.period.label}</span>
+            <span className="nav-meta">{blocusDayNum ? `D${blocusDayNum}/${daysBetween(periodStart, periodEnd) + 1}` : 'Plan'}</span>
+          </a>
+          <a
+            href="#/import"
+            className={`nav-item ${route.name === 'import' ? 'active' : ''}`}
+            onClick={onCloseMobile}
+          >
+            <Upload size={15} />
+            <span>Import / AI</span>
           </a>
 
           <div className="sidebar-section-label" style={{ marginTop: 10 }}>
             Courses
           </div>
-          {COURSES.map((course) => {
+          {courses.map((course) => {
             const isActive = activeCourseId === course.id;
             return (
               <a

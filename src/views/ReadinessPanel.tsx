@@ -1,4 +1,4 @@
-import { getCourse } from '../data';
+import { useCourseCatalog } from '../store/courseStore';
 import { ChapterTab } from '../types/course';
 import { levelLabel, TARGET } from '../utils/mastery';
 import { ChapterOutlook, CourseOutlook, StudyPlan } from '../utils/planner';
@@ -32,6 +32,7 @@ function weakPoint(x: ChapterOutlook): string {
 }
 
 export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
+  const { getCourse } = useCourseCatalog();
   const link = (x: ChapterOutlook, tab: ChapterTab = 'study') =>
     routeToHash({ name: 'chapter', courseId: x.courseId, chapterId: x.chapter.id, tab });
   return (

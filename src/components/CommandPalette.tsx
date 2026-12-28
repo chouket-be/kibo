@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, FileText, Hash, Layers, Search } from 'lucide-react';
-import { COURSES } from '../data';
 import { labsFor } from '../data/labs';
 import { simulatorsFor } from '../simulators/registry';
+import { useCourseCatalog } from '../store/courseStore';
 import { routeToHash } from '../utils/router';
 
 interface SearchResult {
@@ -20,13 +20,14 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
+  const { courses } = useCourseCatalog();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const index = useMemo<SearchResult[]>(() => {
     const out: SearchResult[] = [];
-    for (const c of COURSES) {
+    for (const c of courses) {
       out.push({
         id: `c-${c.id}`,
         kind: 'course',
