@@ -1,0 +1,319 @@
+import { Calendar, Clock, Layers, Play, ScrollText, Search } from 'lucide-react';
+import { ALL_CHAPTERS, COURSES, getCourse } from '../data';
+import { usePlan } from '../store/usePlan';
+import { useStudyStore } from '../store/useStudyStore';
+import { TERM_CONFIG } from '../term.config';
+import { levelLabel } from '../utils/mastery';
+import { formatCountdown } from '../utils/examTime';
+import { routeToHash } from '../utils/router';
+import {
+  BLOCUS_END,
+  BLOCUS_START,
+  formatShortDate,
+  getTodayDateStr,
+  isBlockCurrentNow,
+  formatLongDate,
+} from '../utils/scheduleEngine';
+
+interface HubViewProps {
+  onOpenSearch?: () => void;
+  onOpenFormula?: () => void;
+}
+
+export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
+  const { state, getCourseStats, getDueCardKeys } = useStudyStore();
+  const dueKeys = getDueCardKeys(ALL_CHAPTERS);
+
+  const studyPlan = usePlan();
+  const plan = studyPlan.days;
+  const todayStr = getTodayDateStr();
+  const todayPlan =
+    plan.find((d) => d.date === todayStr) ??
+    (todayStr < BLOCUS_START ? plan[0] : todayStr > BLOCUS_END ? plan[plan.length - 1] : plan[0]);
+  const currentBlock = todayPlan.blocks.find((b) => isBlockCurrentNow(todayPlan.date, b.start, b.end));
+  const studyBlocksToday = todayPlan.blocks.filter((b) => b.kind === 'study');
+  const notStarted = todayStr < BLOCUS_START;
+  // The session of now, or the next one to do
+  const focusBlock = currentBlock ?? studyBlocksToday.find((b) => !b.done && !b.missed) ?? studyBlocksToday[0];
+
+  const todayFormatted = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
+
+  const firstChapter = ALL_CHAPTERS[0];
+  const continueTarget = state.lastVisited
+    ? {
+        label: state.lastVisited.label,
+        courseCode: COURSES.find((c) => c.id === state.lastVisited!.courseId)?.code ?? '',
+        href: routeToHash({
+          name: 'chapter',
+          courseId: state.lastVisited.courseId,
+          chapterId: state.lastVisited.chapterId,
+          tab: (state.lastVisited.tab as 'study') || 'study',
+        }),
+      }
+    : firstChapter
+      ? {
+          label: `${String(firstChapter.num).padStart(2, '0')}. ${firstChapter.title}`,
+          courseCode: COURSES.find((c) => c.id === firstChapter.courseId)?.code ?? '',
+          href: routeToHash({ name: 'chapter', courseId: firstChapter.courseId, chapterId: firstChapter.id, tab: 'study' }),
+        }
+      : {
+          label: 'Open schedule',
+          courseCode: TERM_CONFIG.termBadge,
+          href: '#/schedule',
+        };
+
+  return (
+    <div>
+      <header className="hub-header">
+        <div className="hub-date-line">{todayFormatted}</div>
+        <h1 className="page-title">{TERM_CONFIG.sessionTitle}</h1>
+        <p className="page-lead">
+          {TERM_CONFIG.sessionSubtitle} Press{' '}
+          <kbd className="mono" style={{ fontSize: '0.82em', padding: '1px 5px', border: '1px solid var(--border-strong)', borderRadius: 3 }}>
+            ⌘K
+          </kbd>{' '}
+          to jump anywhere.
+        </p>
+      </header>
+
+      {/* Mobile Companion Dashboard (visible <= 720px) */}
+      <section className="mobile-companion" aria-label="Mobile quick dashboard">
+        <div className="mc-top">
+          <div>
+            <div className="mono muted" style={{ fontSize: '0.72rem' }}>
+              Next exam · {COURSES[0].code}
+            </div>
+            <div className="serif" style={{ fontSize: '1.15rem', fontWeight: 600 }}>
+              {COURSES[0].shortTitle}
+            </div>
+          </div>
+          <span className="status-tag accent">{formatCountdown(COURSES[0].exam.dateIso)}</span>
+        </div>
+
+        <div className="mc-now">
+          <div className="mono muted" style={{ fontSize: '0.7rem', marginBottom: 2 }}>
+            {notStarted ? `Starts on ${formatShortDate(todayPlan.date)}` : `Today · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays}`}
+          </div>
+          {focusBlock ? (
+            <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>
+              <span className="mono muted" style={{ marginRight: 6 }}>
+                {focusBlock.start}–{focusBlock.end}
+              </span>
+              {focusBlock.title}
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.88rem', fontWeight: 500 }}>Rest &amp; recovery day</div>
+          )}
+        </div>
+
+        <div className="mobile-quick-grid">
+          <a href="#/review" className="mq-tile">
+            <Layers size={18} />
+            <span className="mq-title">Review Cards</span>
+            <span className="mq-sub mono">{dueKeys.length} due</span>
+          </a>
+          <button type="button" className="mq-tile" onClick={onOpenSearch}>
+            <Search size={18} />
+            <span className="mq-title">Fast Lookup</span>
+            <span className="mq-sub">Search notes &amp; terms</span>
+          </button>
+          <button type="button" className="mq-tile" onClick={onOpenFormula}>
+            <ScrollText size={18} />
+            <span className="mq-title">2241 Formulas</span>
+            <span className="mq-sub">Official sheet</span>
+          </button>
+          <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="mq-tile">
+            <Calendar size={18} />
+            <span className="mq-title">Day Check-in</span>
+            <span className="mq-sub">
+              {todayPlan.feedback ? `Logged ${todayPlan.feedback.dayFeeling}%` : 'Pending 21:40'}
+            </span>
+          </a>
+        </div>
+      </section>
+
+      {/* Chronological Exam Timeline Strip */}
+      <section aria-label="Exam schedule" className="timeline-strip">
+        {COURSES.map((course) => (
+          <a
+            key={course.id}
+            href={routeToHash({ name: 'course', courseId: course.id })}
+            className="timeline-node"
+            style={{ ['--node-color' as string]: course.colorVar }}
+          >
+            <div className="timeline-top">
+              <span className="timeline-code">{course.code}</span>
+              <span className="timeline-countdown">
+                <Clock size={12} style={{ verticalAlign: '-1px', marginRight: 4 }} />
+                {formatCountdown(course.exam.dateIso)}
+              </span>
+            </div>
+            <div className="timeline-title">{course.shortTitle}</div>
+            <div className="timeline-meta">
+              {course.exam.dateLabel} · {course.exam.timeLabel}
+            </div>
+            <div className="timeline-meta">
+              {course.exam.format} ({course.exam.durationLabel}) · {course.exam.room}
+            </div>
+          </a>
+        ))}
+      </section>
+
+      {/* Continue + Daily Review Row */}
+      <section className="hub-actions-row">
+        <div className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+          <div>
+            <div className="panel-label">{state.lastVisited ? 'Continue studying' : 'Start with the first exam'}</div>
+            <div className="serif" style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
+              {continueTarget.label}
+            </div>
+            <div className="muted mono" style={{ fontSize: '0.78rem', marginTop: 4 }}>
+              {continueTarget.courseCode}
+            </div>
+          </div>
+          <div className="continue-row">
+            <a href={continueTarget.href} className="btn">
+              <Play size={14} />
+              Open chapter
+            </a>
+            <span className="muted" style={{ fontSize: '0.8rem' }}>
+              Progress saved locally in this browser
+            </span>
+          </div>
+        </div>
+
+        <div className="panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div className="panel-label">Spaced-repetition queue (SM-2)</div>
+            <div className="queue-stats">
+              <span className="queue-num">{dueKeys.length}</span>
+              <span className="muted" style={{ fontSize: '0.88rem' }}>
+                cards due across {COURSES.filter((c) => c.chapters.length > 0).length} active course
+                {COURSES.filter((c) => c.chapters.length > 0).length === 1 ? '' : 's'}
+              </span>
+            </div>
+          </div>
+          <div>
+            <a href="#/review" className="btn btn-secondary">
+              <Layers size={14} />
+              Review due cards
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Today's Blocus Schedule strip */}
+      <section className="panel hub-schedule-strip" aria-label="Today's blocus schedule">
+        <div style={{ minWidth: 0 }}>
+          <div className="panel-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Calendar size={13} />
+            <span>
+              {notStarted ? `Your plan starts on ${formatLongDate(todayPlan.date)}` : `Blocus schedule · Day ${todayPlan.dayIndex + 1}/${todayPlan.totalDays} (${formatShortDate(todayPlan.date)})`}
+            </span>
+            {todayPlan.feedback ? (
+              <span className="status-tag ok">Check-in logged ({todayPlan.feedback.dayFeeling}%)</span>
+            ) : (
+              !notStarted && <span className="status-tag warn">Check-in pending</span>
+            )}
+          </div>
+          <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 4 }}>
+            {focusBlock ? (
+              <>
+                <span className="mono muted" style={{ fontSize: '0.84rem', marginRight: 8 }}>
+                  {focusBlock.start}–{focusBlock.end}
+                </span>
+                {focusBlock.courseId && (
+                  <span style={{ color: getCourse(focusBlock.courseId).colorVar, marginRight: 6 }}>
+                    {getCourse(focusBlock.courseId).code}
+                  </span>
+                )}
+                {focusBlock.title}
+              </>
+            ) : (
+              'Rest & recovery day'
+            )}
+          </div>
+          <div className="muted" style={{ fontSize: '0.82rem' }}>
+            {focusBlock?.adaptiveReason ?? `${studyBlocksToday.length} study blocks`}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flexShrink: 0 }}>
+          <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn btn-secondary">
+            Open schedule
+          </a>
+          {!notStarted && (
+            <a href={routeToHash({ name: 'schedule', date: todayPlan.date })} className="btn">
+              {todayPlan.feedback ? 'Update check-in' : 'Log today’s feedback'}
+            </a>
+          )}
+        </div>
+      </section>
+
+      {/* Courses Overview */}
+      <section>
+        <h2 className="section-heading">Courses</h2>
+        <div className="course-list">
+          {COURSES.map((course) => {
+            const st = getCourseStats(course);
+            const outlook = studyPlan.courses.find((c) => c.courseId === course.id)!;
+            return (
+              <a
+                key={course.id}
+                href={routeToHash({ name: 'course', courseId: course.id })}
+                data-course={course.id}
+                className="course-row"
+              >
+                <div>
+                  <div className="course-row-head">
+                    <span className="course-code-pill">{course.code}</span>
+                    <span className="muted" style={{ fontSize: '0.8rem' }}>
+                      {course.professor}
+                    </span>
+                  </div>
+                  <h3 className="course-row-title">{course.title}</h3>
+                  <p className="course-row-sub">
+                    {course.exam.conditions} · {course.exam.weightSummary}
+                  </p>
+                </div>
+
+                <div className="course-metrics">
+                  <div className="course-metric-line">
+                    <span>
+                      Level {outlook.level}% · expected at the exam {outlook.projected}%
+                    </span>
+                  </div>
+                  <div className="segmented-bar" aria-hidden="true">
+                    {course.plannedChapters.map((pc) => {
+                      const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
+                      return (
+                        <span
+                          key={pc.id}
+                          className={`seg lv-${m ? levelLabel(m).cls || 'none' : 'none'}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="course-metric-line">
+                    <span>{st.cardsDue} cards due</span>
+                    <span>
+                      {st.quizCorrect}/{st.quizTotal} quiz · {st.exercisesDone}/{st.exercisesTotal} ex
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mono" style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                  {formatCountdown(course.exam.dateIso)}
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}

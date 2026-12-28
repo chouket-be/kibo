@@ -1,0 +1,12 @@
+# Copy to wrangler.toml and replace the project name and KV namespace ID.
+# Create the KV namespace with: npx wrangler kv namespace create STUDY_SYNC
+name = "my-study-atelier"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+# Optional: enables cross-device sync via functions/api/sync.ts.
+# Protect the Pages project with Cloudflare Access so
+# Cf-Access-Authenticated-User-Email is injected on authenticated requests.
+# [[kv_namespaces]]
+# binding = "STUDY_SYNC"
+# id = "YOUR_KV_NAMESPACE_ID"

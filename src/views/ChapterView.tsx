@@ -1,0 +1,851 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Lightbulb, ScrollText } from 'lucide-react';
+import { FlashcardDeck } from '../components/FlashcardDeck';
+import { RichContent, RichInline } from '../components/RichContent';
+import { figuresFor } from '../figures';
+import { simulatorsFor } from '../simulators/registry';
+import { LabsTab } from '../components/LabsTab';
+import { HighlightArea } from '../components/Highlights';
+import { ProfSims } from '../components/ProfSims';
+import { labsFor, profSimsFor } from '../data/labs';
+import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
+import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
+import { routeToHash } from '../utils/router';
+import { questionsBySection } from '../utils/sectionQuestions';
+import { NotesTab } from './NotesTab';
+
+interface ChapterViewProps {
+  course: CourseMeta;
+  chapter: Chapter;
+  tab: ChapterTab;
+  section?: string;
+  onOpenFormula: () => void;
+}
+
+export function ChapterView({ course, chapter, tab, section, onOpenFormula }: ChapterViewProps) {
+  const {
+    state,
+    recordQuizAnswer,
+    gradeExercise,
+    setLastVisited,
+    getChapterStats,
+  } = useStudyStore();
+
+  useEffect(() => {
+    setLastVisited({
+      courseId: course.id,
+      chapterId: chapter.id,
+      tab,
+      label: `${String(chapter.num).padStart(2, '0')}. ${chapter.title}`,
+    });
+  }, [course.id, chapter.id, chapter.num, chapter.title, tab, setLastVisited]);
+
+  const stats = getChapterStats(chapter);
+
+  const chapterIdx = course.chapters.findIndex((c) => c.id === chapter.id);
+  const prevChapter = chapterIdx > 0 ? course.chapters[chapterIdx - 1] : null;
+  const nextChapter = chapterIdx >= 0 && chapterIdx < course.chapters.length - 1 ? course.chapters[chapterIdx + 1] : null;
+
+  const sims = simulatorsFor(chapter);
+  const profSims = profSimsFor(course.id, chapter.id);
+  const labs = labsFor(course.id, chapter.id);
+
+  const tabs: { id: ChapterTab; label: string; count?: number; show: boolean }[] = [
+    { id: 'study', label: 'Study', count: chapter.sections.length, show: true },
+    { id: 'flashcards', label: 'Flashcards', count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
+    { id: 'quiz', label: 'Quiz', count: chapter.quiz.length, show: chapter.quiz.length > 0 },
+    { id: 'exercises', label: 'Exercises', count: chapter.exercises.length, show: chapter.exercises.length > 0 },
+    {
+      id: 'sims',
+      label: 'Simulators',
+      count: sims.length + profSims.length,
+      show: sims.length + profSims.length > 0,
+    },
+    { id: 'labs', label: 'Labs', count: labs.length, show: labs.length > 0 },
+    { id: 'glossary', label: 'Glossary', count: chapter.glossary.length, show: chapter.glossary.length > 0 },
+    { id: 'notes', label: 'My notes', count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
+  ];
+
+  const deckCards = useMemo(
+    () =>
+      chapter.flashcards.map((c) => ({
+        key: cardKey(course.id, chapter.id, c.id),
+        q: c.q,
+        a: c.a,
+        tag: c.tag,
+      })),
+    [chapter.flashcards, chapter.id, course.id]
+  );
+
+  return (
+    <div data-course={course.id}>
+      <header className="chapter-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+          <span className="course-code-pill">
+            {course.code} · Ch {String(chapter.num).padStart(2, '0')}
+          </span>
+          {chapter.estimatedMinutes && (
+            <span className="muted mono" style={{ fontSize: '0.78rem' }}>
+              ~{chapter.estimatedMinutes} min read
+            </span>
+          )}
+          <span className={`status-tag ${stats.pct >= 85 ? 'ok' : 'accent'}`}>{stats.pct}% mastered</span>
+          {course.formulaSheetMarkdown && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ marginLeft: 'auto' }}
+              onClick={onOpenFormula}
+            >
+              <ScrollText size={13} />
+              Formula sheet (F)
+            </button>
+          )}
+        </div>
+        <h1 className="page-title">{chapter.title}</h1>
+        <p className="page-lead">{chapter.summary}</p>
+        <div className="muted mono" style={{ fontSize: '0.74rem', marginTop: 10 }}>
+          Sources: {chapter.sources.join(' · ')}
+        </div>
+      </header>
+
+      <nav className="chapter-tabs" aria-label="Chapter sections">
+        {tabs
+          .filter((t) => t.show)
+          .map((t) => (
+            <a
+              key={t.id}
+              href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
+              className={`chapter-tab ${tab === t.id ? 'active' : ''}`}
+            >
+              <span>{t.label}</span>
+              {t.count !== undefined && <span className="tab-count">{t.count}</span>}
+            </a>
+          ))}
+      </nav>
+
+      {tab === 'study' && (
+        <StudyTab
+          key={`${course.id}:${chapter.id}`}
+          course={course}
+          chapter={chapter}
+          section={section}
+          prevChapter={prevChapter}
+          nextChapter={nextChapter}
+        />
+      )}
+
+      {tab === 'notes' && <NotesTab key={chapter.id} chapter={chapter} />}
+
+      {tab === 'flashcards' && <FlashcardDeck cards={deckCards} defaultFilter="all" />}
+
+      {tab === 'quiz' && (
+        <QuizTab
+          course={course}
+          chapter={chapter}
+          quizResults={state.quizResults}
+          onAnswer={(qId, ok) => recordQuizAnswer(course.id, chapter.id, qId, ok)}
+        />
+      )}
+
+      {tab === 'exercises' && (
+        <ExercisesTab
+          course={course}
+          chapter={chapter}
+          state={state}
+          onGrade={(exId, grade) => gradeExercise(course.id, chapter.id, exId, grade)}
+        />
+      )}
+
+      {tab === 'sims' && (
+        <div>
+          {sims.length + profSims.length > 1 && (
+            <div className="sim-row">
+              {sims.map((s) => (
+                <button key={s.id} type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' })}>
+                  {s.title}
+                </button>
+              ))}
+              {profSims.length > 0 && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById('prof-sims')?.scrollIntoView({ behavior: 'smooth' })}>
+                  Professor's simulators ({profSims.length})
+                </button>
+              )}
+            </div>
+          )}
+          {sims.map((s) => <div key={s.id} id={s.id}>{s.render()}</div>)}
+          {profSims.length > 0 && <div id="prof-sims"><ProfSims key={chapter.id} sims={profSims} /></div>}
+        </div>
+      )}
+
+      {tab === 'labs' && labs.length > 0 && <LabsTab key={chapter.id} labs={labs} />}
+
+      {tab === 'glossary' && <GlossaryTab items={chapter.glossary} />}
+    </div>
+  );
+}
+
+/* ---------- Study Tab ---------- */
+function StudyTab({
+  course,
+  chapter,
+  section,
+  prevChapter,
+  nextChapter,
+}: {
+  course: CourseMeta;
+  chapter: Chapter;
+  section?: string;
+  prevChapter: Chapter | null;
+  nextChapter: Chapter | null;
+}) {
+  const { state, toggleSectionRead } = useStudyStore();
+  const stepped = state.reading.stepped;
+  const last = chapter.sections.length - 1;
+  const isRead = (id: string) => !!state.readSections[sectionKey(course.id, chapter.id, id)];
+  // Opens the section of the address, or the first one that is not read
+  const [current, setCurrent] = useState(() => {
+    const asked = chapter.sections.findIndex((s) => s.id === section);
+    return asked >= 0 ? asked : Math.max(0, chapter.sections.findIndex((s) => !isRead(s.id)));
+  });
+  const top = useRef<HTMLDivElement>(null);
+  const chapterHref = (id: string, tab: ChapterTab = 'study') => routeToHash({ name: 'chapter', courseId: course.id, chapterId: id, tab });
+
+  const goTo = (i: number) => {
+    if (i < 0 || i > last) return;
+    const id = chapter.sections[i].id;
+    window.history.replaceState(null, '', routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: id }));
+    setCurrent(i);
+    if (stepped) requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: 'auto', block: 'start' }));
+    else document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  // A link to a section, from the notes
+  useEffect(() => {
+    const i = chapter.sections.findIndex((s) => s.id === section);
+    if (i < 0) return;
+    setCurrent(i);
+    if (!stepped) document.getElementById(`sec-${section}`)?.scrollIntoView();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
+
+  // Left and right arrows
+  const go = useRef(goTo);
+  go.current = goTo;
+  useEffect(() => {
+    if (!stepped) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || (e.target as Element).closest?.('input, textarea, select, [role=dialog], pre, .fig-scroll')) return;
+      if (e.key === 'ArrowRight') go.current(current + 1);
+      if (e.key === 'ArrowLeft') go.current(current - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepped, current]);
+
+  const sectionFigures = useMemo(
+    () => Object.fromEntries(chapter.sections.map((s) => [s.id, figuresFor(course.id, chapter.id, s.id)])),
+    [chapter, course.id]
+  );
+
+  const shown = stepped ? [chapter.sections[current]] : chapter.sections;
+
+  return (
+    <div className="study-grid">
+      <div ref={top} className="study-main">
+        {stepped && (
+          <nav className="step-bar" aria-label="Sections">
+            <span className="mono muted">
+              Section {current + 1} / {last + 1}
+            </span>
+            <span className="step-dots">
+              {chapter.sections.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`step-dot ${isRead(s.id) ? 'read' : ''} ${i === current ? 'current' : ''}`}
+                  aria-label={`Section ${i + 1}: ${s.title}`}
+                  aria-current={i === current}
+                  title={s.title}
+                  onClick={() => goTo(i)}
+                />
+              ))}
+            </span>
+          </nav>
+        )}
+
+        {shown.map((sec) => {
+          const read = isRead(sec.id);
+          return (
+            <section key={sec.id} id={`sec-${sec.id}`} className="study-section">
+              <div className="study-section-head">
+                <h2>{sec.title}</h2>
+                {read && (
+                  <span className="status-tag ok">
+                    <Check size={12} style={{ marginRight: 4 }} />
+                    Read
+                  </span>
+                )}
+              </div>
+
+              <HighlightArea courseId={course.id} chapterId={chapter.id} sectionId={sec.id}>
+                <RichContent markdown={sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
+
+                {sec.keyPoints && sec.keyPoints.length > 0 && (
+                  <details className="keypoints-box" open>
+                    <summary>Key takeaways</summary>
+                    <ul>
+                      {sec.keyPoints.map((kp, i) => (
+                        <li key={i}><RichInline text={kp} /></li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </HighlightArea>
+
+              <QuickQuestion course={course} chapter={chapter} sectionId={sec.id} />
+
+              <div className="section-foot">
+                {stepped ? (
+                  <>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={current === 0} onClick={() => goTo(current - 1)}>
+                      <ChevronLeft size={14} />
+                      Previous
+                    </button>
+                    {read && (
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}>
+                        Mark as unread
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={read && current === last}
+                      onClick={() => {
+                        if (!read) toggleSectionRead(course.id, chapter.id, sec.id);
+                        goTo(current + 1);
+                      }}
+                    >
+                      {current === last ? (read ? 'Chapter read' : 'Finish the chapter') : read ? 'Next section' : 'Read, next section'}
+                      {current < last && <ChevronRight size={14} />}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${read ? 'btn-secondary' : 'btn-ok'}`}
+                    onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
+                  >
+                    <Check size={14} />
+                    {read ? 'Mark as unread' : 'Mark as read'}
+                  </button>
+                )}
+              </div>
+            </section>
+          );
+        })}
+
+        {(!stepped || current === last) && (
+          <div className="chapter-pager">
+            {prevChapter ? (
+              <a href={chapterHref(prevChapter.id)} className="btn btn-secondary btn-sm">
+                <ChevronLeft size={14} />
+                {String(prevChapter.num).padStart(2, '0')}. {prevChapter.title}
+              </a>
+            ) : (
+              <span />
+            )}
+            {nextChapter ? (
+              <a href={chapterHref(nextChapter.id)} className="btn btn-secondary btn-sm">
+                {String(nextChapter.num).padStart(2, '0')}. {nextChapter.title}
+                <ChevronRight size={14} />
+              </a>
+            ) : (
+              <a href={routeToHash({ name: 'course', courseId: course.id })} className="btn btn-secondary btn-sm">
+                Back to syllabus
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+
+      <aside className="study-toc" aria-label="On this page">
+        <div className="study-toc-title">{stepped ? 'Sections' : 'On this page'}</div>
+        {chapter.sections.map((sec, i) => (
+          <a
+            key={sec.id}
+            href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: sec.id })}
+            className={`${isRead(sec.id) ? 'read' : ''} ${stepped && i === current ? 'current' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              goTo(i);
+            }}
+          >
+            <span style={{ flex: 1 }}>{sec.title}</span>
+            {isRead(sec.id) && <Check size={12} />}
+          </a>
+        ))}
+      </aside>
+    </div>
+  );
+}
+
+/** One question of the quiz about the section; the answer counts like in the quiz. */
+function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; chapter: Chapter; sectionId: string }) {
+  const { state, recordQuizAnswer } = useStudyStore();
+  // Chosen when the section opens, so that it does not change after the answer
+  const [question] = useState(() => {
+    const list = questionsBySection(chapter)[sectionId] ?? [];
+    return list.find((q) => !state.quizResults[quizKey(course.id, chapter.id, q.id)]?.correct) ?? list[0];
+  });
+  if (!question) return null;
+  return (
+    <div className="quick-question">
+      <div className="panel-label">Quick check</div>
+      <QuizCard
+        question={question}
+        index={chapter.quiz.indexOf(question) + 1}
+        previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
+        onGrade={(ok) => recordQuizAnswer(course.id, chapter.id, question.id, ok)}
+      />
+    </div>
+  );
+}
+
+/* ---------- Quiz Tab ---------- */
+function QuizTab({
+  course,
+  chapter,
+  quizResults,
+  onAnswer,
+}: {
+  course: CourseMeta;
+  chapter: Chapter;
+  quizResults: Record<string, { correct: boolean; attempts: number }>;
+  onAnswer: (qId: string, correct: boolean) => void;
+}) {
+  const [filter, setFilter] = useState<'all' | 'missed' | 'unanswered'>('all');
+
+  const items = chapter.quiz.filter((q) => {
+    const res = quizResults[quizKey(course.id, chapter.id, q.id)];
+    if (filter === 'missed') return res && !res.correct;
+    if (filter === 'unanswered') return !res;
+    return true;
+  });
+
+  const correctCount = chapter.quiz.filter((q) => quizResults[quizKey(course.id, chapter.id, q.id)]?.correct).length;
+
+  return (
+    <div className="quiz-list">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div className="filter-pills">
+          <button type="button" className={`filter-pill ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
+            All ({chapter.quiz.length})
+          </button>
+          <button
+            type="button"
+            className={`filter-pill ${filter === 'missed' ? 'active' : ''}`}
+            onClick={() => setFilter('missed')}
+          >
+            Missed
+          </button>
+          <button
+            type="button"
+            className={`filter-pill ${filter === 'unanswered' ? 'active' : ''}`}
+            onClick={() => setFilter('unanswered')}
+          >
+            Unanswered
+          </button>
+        </div>
+        <span className="mono muted" style={{ fontSize: '0.82rem' }}>
+          {correctCount} / {chapter.quiz.length} correct
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="empty-state">No questions match this filter.</div>
+      ) : (
+        items.map((q) => (
+          <QuizCard
+            key={q.id}
+            question={q}
+            index={chapter.quiz.indexOf(q) + 1}
+            previous={quizResults[quizKey(course.id, chapter.id, q.id)]}
+            onGrade={(ok) => onAnswer(q.id, ok)}
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
+export function QuizCard({
+  question,
+  index,
+  previous,
+  onGrade,
+}: {
+  question: QuizQuestion;
+  index: number;
+  previous?: { correct: boolean; attempts: number };
+  onGrade: (correct: boolean) => void;
+}) {
+  const [selected, setSelected] = useState<number[]>([]);
+  const [tfChoice, setTfChoice] = useState<boolean | null>(null);
+  const [shortDraft, setShortDraft] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [localOk, setLocalOk] = useState<boolean | null>(null);
+
+  const isMulti = question.type === 'mcq' && Array.isArray(question.answer);
+
+  const checkMcq = () => {
+    if (question.type !== 'mcq' || !selected.length) return;
+    const expected = Array.isArray(question.answer) ? question.answer : [question.answer];
+    const ok = expected.length === selected.length && expected.every((v) => selected.includes(v));
+    setSubmitted(true);
+    setLocalOk(ok);
+    onGrade(ok);
+  };
+
+  const checkTf = (choice: boolean) => {
+    if (question.type !== 'tf') return;
+    setTfChoice(choice);
+    const ok = choice === question.answer;
+    setSubmitted(true);
+    setLocalOk(ok);
+    onGrade(ok);
+  };
+
+  const selfGrade = (ok: boolean) => {
+    setSubmitted(true);
+    setLocalOk(ok);
+    onGrade(ok);
+  };
+
+  const cardStatus = submitted ? (localOk ? 'is-correct' : 'is-wrong') : '';
+
+  return (
+    <article className={`quiz-card ${cardStatus}`}>
+      <div className="quiz-head">
+        <span className="mono">
+          Question {index} ·{' '}
+          {question.type === 'mcq' ? (isMulti ? 'Multi-select' : 'Multiple choice') : question.type === 'tf' ? 'True / False' : 'Short answer'}
+        </span>
+        {previous && (
+          <span className={`status-tag ${previous.correct ? 'ok' : 'bad'}`}>
+            {previous.correct ? 'Passed' : 'Needs review'}
+          </span>
+        )}
+      </div>
+
+      <RichContent markdown={question.q} />
+
+      {question.type === 'mcq' && (
+        <>
+          <div className="quiz-options">
+            {question.options.map((opt, idx) => {
+              const expected = Array.isArray(question.answer) ? question.answer : [question.answer];
+              const isSelected = selected.includes(idx);
+              let cls = 'quiz-opt';
+              if (submitted) {
+                if (expected.includes(idx)) cls += ' right';
+                else if (isSelected) cls += ' miss';
+              } else if (isSelected) {
+                cls += ' selected';
+              }
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className={cls}
+                  disabled={submitted}
+                  onClick={() => {
+                    if (isMulti) {
+                      setSelected((prev) => (prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx]));
+                    } else {
+                      setSelected([idx]);
+                    }
+                  }}
+                >
+                  <span className="mono muted" style={{ minWidth: 18 }}>
+                    {String.fromCharCode(65 + idx)}.
+                  </span>
+                  <span style={{ flex: 1 }}><RichInline text={opt} /></span>
+                </button>
+              );
+            })}
+          </div>
+          {!submitted ? (
+            <button type="button" className="btn btn-sm" disabled={!selected.length} onClick={checkMcq}>
+              Check answer
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setSubmitted(false);
+                setSelected([]);
+                setLocalOk(null);
+              }}
+            >
+              Try again
+            </button>
+          )}
+        </>
+      )}
+
+      {question.type === 'tf' && (
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          {[true, false].map((val) => {
+            const label = val ? 'True' : 'False';
+            let cls = 'btn btn-secondary btn-sm';
+            if (submitted && val === question.answer) cls = 'btn btn-ok btn-sm';
+            else if (submitted && tfChoice === val && val !== question.answer) cls = 'btn btn-danger btn-sm';
+            return (
+              <button key={label} type="button" className={cls} disabled={submitted} onClick={() => checkTf(val)}>
+                {label}
+              </button>
+            );
+          })}
+          {submitted && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setSubmitted(false);
+                setTfChoice(null);
+                setLocalOk(null);
+              }}
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
+      {question.type === 'short' && (
+        <div>
+          <textarea
+            className="quiz-textarea"
+            placeholder="Draft your answer before revealing the model response…"
+            value={shortDraft}
+            onChange={(e) => setShortDraft(e.target.value)}
+          />
+          {!submitted ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSubmitted(true)}>
+              Reveal model answer
+            </button>
+          ) : (
+            <div>
+              <div className="disclosure-block solution" style={{ marginBottom: 10 }}>
+                <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 6 }}>
+                  Model answer
+                </div>
+                <RichContent markdown={question.answer} />
+              </div>
+              {localOk === null && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" className="btn btn-ok btn-sm" onClick={() => selfGrade(true)}>
+                    I got it
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => selfGrade(false)}>
+                    Review again
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {submitted && (
+        <div className={`quiz-feedback ${localOk === true ? 'ok' : localOk === false ? 'bad' : ''}`}>
+          <RichContent markdown={question.explain} />
+        </div>
+      )}
+    </article>
+  );
+}
+
+/* ---------- Exercises Tab ---------- */
+function ExercisesTab({
+  course,
+  chapter,
+  state,
+  onGrade,
+}: {
+  course: CourseMeta;
+  chapter: Chapter;
+  state: StudyPersistedState;
+  onGrade: (exId: string, grade: ExerciseGrade | null) => void;
+}) {
+  return (
+    <div className="exercise-list">
+      {chapter.exercises.map((ex) => {
+        const key = exerciseKey(course.id, chapter.id, ex.id);
+        return (
+          <ExerciseCard
+            key={ex.id}
+            ex={ex}
+            solved={!!state.exercisesDone[key]}
+            grade={state.exerciseGrades[key]?.grade}
+            onGrade={(grade) => onGrade(ex.id, grade)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+const GRADES: { id: ExerciseGrade; label: string; cls: string }[] = [
+  { id: 'alone', label: 'Alone', cls: 'btn-ok' },
+  { id: 'help', label: 'With help', cls: '' },
+  { id: 'failed', label: 'Failed', cls: 'btn-danger' },
+];
+
+function ExerciseCard({
+  ex,
+  solved,
+  grade,
+  onGrade,
+}: {
+  ex: Chapter['exercises'][number];
+  solved: boolean;
+  grade?: ExerciseGrade;
+  onGrade: (grade: ExerciseGrade | null) => void;
+}) {
+  const [hintsShown, setHintsShown] = useState(0);
+  const [showSolution, setShowSolution] = useState(false);
+
+  const diffClass = ex.difficulty === 'hard' ? 'bad' : ex.difficulty === 'medium' ? 'warn' : 'ok';
+
+  return (
+    <article className={`exercise-card ${solved ? 'solved' : ''}`}>
+      <div className="exercise-head">
+        <div>
+          <h3 className="exercise-title">{ex.title}</h3>
+          <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span className={`status-tag ${diffClass}`} style={{ textTransform: 'capitalize' }}>
+              {ex.difficulty}
+            </span>
+            <span className="muted mono" style={{ fontSize: '0.74rem' }}>
+              {ex.source}
+            </span>
+          </div>
+        </div>
+        {solved && !grade && (
+          <span className="status-tag ok">
+            <Check size={11} style={{ marginRight: 3 }} />
+            Solved
+          </span>
+        )}
+      </div>
+
+      <RichContent markdown={ex.statement} />
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+        {hintsShown < ex.hints.length && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setHintsShown((h) => h + 1)}>
+            <Lightbulb size={14} />
+            Reveal hint {hintsShown + 1}/{ex.hints.length}
+          </button>
+        )}
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowSolution((s) => !s)}>
+          <ChevronDown size={14} />
+          {showSolution ? 'Hide solution' : 'Show worked solution'}
+        </button>
+      </div>
+
+      {hintsShown > 0 && (
+        <div className="disclosure-block">
+          {ex.hints.slice(0, hintsShown).map((hint, i) => (
+            <div key={i} style={{ marginTop: i > 0 ? 8 : 0, fontSize: '0.9rem' }}>
+              <strong className="mono" style={{ fontSize: '0.76rem' }}>
+                Hint {i + 1}:
+              </strong>{' '}
+              <RichInline text={hint} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showSolution && (
+        <div className="disclosure-block solution">
+          <div className="muted mono" style={{ fontSize: '0.72rem', marginBottom: 8 }}>
+            Worked solution
+          </div>
+          <RichContent markdown={ex.solution} />
+        </div>
+      )}
+
+      <div className="ex-grade" role="group" aria-label="How did it go?">
+        <span className="muted">How did it go?</span>
+        {GRADES.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={`btn btn-sm ${grade === g.id ? g.cls : 'btn-secondary'}`}
+            aria-pressed={grade === g.id}
+            onClick={() => onGrade(grade === g.id ? null : g.id)}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+/* ---------- Glossary Tab ---------- */
+export function GlossaryTab({ items }: { items: { id: string; term: string; def: string; badge?: string }[] }) {
+  const [query, setQuery] = useState('');
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const sorted = items.slice().sort((a, b) => a.term.localeCompare(b.term));
+    if (!q) return sorted;
+    return sorted.filter((i) => i.term.toLowerCase().includes(q) || i.def.toLowerCase().includes(q));
+  }, [items, query]);
+
+  return (
+    <div>
+      <input
+        type="search"
+        className="glossary-search"
+        placeholder="Filter terminology…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {filtered.length === 0 ? (
+        <div className="empty-state">No glossary entries match “{query}”.</div>
+      ) : (
+        <table className="glossary-table">
+          <thead>
+            <tr>
+              <th style={{ width: '28%' }}>Term</th>
+              <th>Definition</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <strong>{item.term}</strong>
+                  {item.badge && (
+                    <span className="status-tag" style={{ marginLeft: 8 }}>
+                      {item.badge}
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <RichContent markdown={item.def} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

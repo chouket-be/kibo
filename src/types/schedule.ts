@@ -1,0 +1,73 @@
+import { CourseId } from './course';
+
+export type DayMode = 'normal' | 'light' | 'rest';
+
+export type ScheduleBlockKind = 'study' | 'meal' | 'relax' | 'exam' | 'checkin';
+
+export type StudyPurpose = 'learn' | 'practice' | 'reinforce' | 'review' | 'oral-prep' | 'exam-warmup';
+
+export interface ScheduleBlock {
+  id: string;
+  start: string; // "HH:MM"
+  end: string; // "HH:MM"
+  durationMin: number;
+  kind: ScheduleBlockKind;
+  title: string;
+  subtitle?: string;
+  courseId?: CourseId;
+  chapterId?: string;
+  chapterNum?: number;
+  purpose?: StudyPurpose;
+  adaptiveReason?: string;
+  slot?: number; // index of the study slot in the day
+  done?: boolean;
+  missed?: boolean;
+  pinned?: boolean;
+}
+
+export interface PlannedSession {
+  slot: number;
+  key: string; // `${courseId}:${chapterId}`
+  purpose: StudyPurpose;
+  reason?: string;
+  done?: boolean;
+  pinned?: boolean;
+}
+
+/** Plan of one day, kept so that it does not change while the student works. */
+export interface DayPlan {
+  frozen: boolean; // false: the free slots are planned again
+  slots: PlannedSession[];
+}
+
+/** Sessions fixed by the student: date -> slot -> chapter key */
+export type Pins = Record<string, Record<number, string>>;
+
+export interface LessonFeedback {
+  key: string; // `${courseId}:${chapterId}`
+  courseId: CourseId;
+  chapterId: string;
+  chapterTitle: string;
+  score: number; // 0..100
+}
+
+export interface DayFeedback {
+  date: string; // "YYYY-MM-DD"
+  dayFeeling: number; // 0..100
+  lessons: Record<string, LessonFeedback>;
+  note: string;
+  savedAt: number;
+}
+
+export interface DailySchedule {
+  date: string; // "YYYY-MM-DD"
+  dayIndex: number; // 0-based
+  totalDays: number;
+  mode: DayMode;
+  isExamDay: boolean;
+  examCourseId?: CourseId;
+  recoveryMode: boolean;
+  adaptiveNote?: string;
+  blocks: ScheduleBlock[];
+  feedback?: DayFeedback;
+}

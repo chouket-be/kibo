@@ -1,0 +1,65 @@
+import { COURSES } from '../data';
+import { ChapterTab, CourseId } from '../types/course';
+
+export type Route =
+  | { name: 'hub' }
+  | { name: 'review' }
+  | { name: 'errors' }
+  | { name: 'schedule'; date?: string }
+  | { name: 'course'; courseId: CourseId }
+  | { name: 'course-exam'; courseId: CourseId }
+  | { name: 'course-flashcards'; courseId: CourseId }
+  | { name: 'course-glossary'; courseId: CourseId }
+  | { name: 'chapter'; courseId: CourseId; chapterId: string; tab: ChapterTab; section?: string };
+
+const VALID_COURSES = new Set<string>(COURSES.map((c) => c.id));
+const VALID_TABS = new Set<string>(['study', 'flashcards', 'quiz', 'exercises', 'sims', 'labs', 'glossary', 'notes']);
+
+export function parseHash(hash: string): Route {
+  const clean = hash.replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '');
+  if (!clean) return { name: 'hub' };
+
+  const parts = clean.split('/');
+  if (parts[0] === 'review') return { name: 'review' };
+  if (parts[0] === 'errors') return { name: 'errors' };
+  if (parts[0] === 'schedule') {
+    const date = parts[1] && /^\d{4}-\d{2}-\d{2}$/.test(parts[1]) ? parts[1] : undefined;
+    return { name: 'schedule', date };
+  }
+
+  if (parts[0] === 'course' && parts[1] && VALID_COURSES.has(parts[1])) {
+    const courseId = parts[1] as CourseId;
+    if (!parts[2]) return { name: 'course', courseId };
+    if (parts[2] === 'exam') return { name: 'course-exam', courseId };
+    if (parts[2] === 'flashcards') return { name: 'course-flashcards', courseId };
+    if (parts[2] === 'glossary') return { name: 'course-glossary', courseId };
+    const tab = (parts[3] && VALID_TABS.has(parts[3]) ? parts[3] : 'study') as ChapterTab;
+    const section = /[?&]s=([\w-]+)/.exec(hash)?.[1];
+    return { name: 'chapter', courseId, chapterId: parts[2], tab, ...(section ? { section } : {}) };
+  }
+
+  return { name: 'hub' };
+}
+
+export function routeToHash(route: Route): string {
+  switch (route.name) {
+    case 'hub':
+      return '#/';
+    case 'review':
+      return '#/review';
+    case 'errors':
+      return '#/errors';
+    case 'schedule':
+      return route.date ? `#/schedule/${route.date}` : '#/schedule';
+    case 'course':
+      return `#/course/${route.courseId}`;
+    case 'course-exam':
+      return `#/course/${route.courseId}/exam`;
+    case 'course-flashcards':
+      return `#/course/${route.courseId}/flashcards`;
+    case 'course-glossary':
+      return `#/course/${route.courseId}/glossary`;
+    case 'chapter':
+      return `#/course/${route.courseId}/${route.chapterId}/${route.tab}${route.section ? `?s=${route.section}` : ''}`;
+  }
+}
