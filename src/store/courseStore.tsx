@@ -145,6 +145,19 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      if (checked.bundle.kind === 'schedule-bundle') {
+        const nextTerm: TermConfig = {
+          ...termConfig,
+          personalSchedule: checked.bundle.personalSchedule,
+        };
+        applyTermBundle(nextTerm, courses, true);
+        const ps = checked.bundle.personalSchedule;
+        return {
+          ok: true,
+          message: `Imported personal timetable (${ps.busyEvents.length} fixed event(s), ${ps.commuteMin}m commute each way).`,
+        };
+      }
+
       const { courseId, chapter } = checked.bundle;
       const targetIdx = courses.findIndex((c) => c.id === courseId);
       if (targetIdx < 0) {

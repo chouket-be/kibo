@@ -273,7 +273,7 @@ export const TERM_CONFIG: TermConfig = {
     end: ${JSON.stringify(cfg.periodEnd)},
     label: 'Study schedule',
   },
-  schedulePreset: ${JSON.stringify(cfg.schedulePreset)},
+  schedulePreset: ${JSON.stringify(cfg.schedulePreset)},${cfg.personalSchedule ? `\n  personalSchedule: ${JSON.stringify(cfg.personalSchedule)},` : ''}
   chapterWeights: {},
 };
 `;
@@ -459,6 +459,24 @@ function validateAndNormalizeConfig(raw) {
   });
 
   const schedulePreset = VALID_PRESETS.has(raw.schedulePreset) ? raw.schedulePreset : 'blocus';
+  const commuteRaw = Number(raw.commuteMin ?? 0);
+  const commuteMin = Number.isFinite(commuteRaw) ? Math.max(0, Math.min(240, Math.round(commuteRaw))) : 0;
+
+  const personalSchedule =
+    commuteMin > 0
+      ? {
+          commuteMin,
+          dayStart: schedulePreset === 'early' ? '08:00' : '08:30',
+          dayEnd: schedulePreset === 'early' ? '19:30' : '22:00',
+          blockMin: 90,
+          breakMin: 15,
+          meals: [
+            { start: '12:30', end: '13:30', title: 'Lunch' },
+            { start: '19:00', end: '20:00', title: 'Dinner' },
+          ],
+          busyEvents: [],
+        }
+      : undefined;
 
   const skillTargets = Array.isArray(raw.skillTargets)
     ? raw.skillTargets.filter((id) => typeof id === 'string' && id in SKILL_TARGETS)
@@ -473,6 +491,7 @@ function validateAndNormalizeConfig(raw) {
     periodStart,
     periodEnd,
     schedulePreset,
+    ...(personalSchedule ? { personalSchedule } : {}),
     courses,
     skillTargets,
   };
@@ -863,6 +882,7 @@ ipcMain.handle('atelier:prepare-workspace', async (_event, rawConfig) => {
       sessionSubtitle: cfg.sessionSubtitle,
       storageKey: `study-atelier:${storageSlug}:v1`,
       schedulePreset: cfg.schedulePreset,
+      ...(cfg.personalSchedule ? { personalSchedule: cfg.personalSchedule } : {}),
       period: {
         start: cfg.periodStart,
         end: cfg.periodEnd,

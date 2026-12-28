@@ -44,7 +44,7 @@
               <input id="periodEnd" type="date" required />
             </label>
           </div>
-          <div style="margin-top: 12px;">
+          <div class="grid-2" style="margin-top: 12px;">
             <label class="field">
               <span>Daily study rhythm</span>
               <select id="schedulePreset">
@@ -52,6 +52,10 @@
                 <option value="early">Early bird full-time (08:00 – 19:30 · 5 sessions/day)</option>
                 <option value="semester">During semester (weekday evenings + weekend days)</option>
               </select>
+            </label>
+            <label class="field">
+              <span>One-way commute to campus (min)</span>
+              <input id="commuteMin" type="number" min="0" max="240" step="5" value="0" />
             </label>
           </div>
         </section>

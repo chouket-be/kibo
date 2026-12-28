@@ -130,4 +130,37 @@ test('handles TBA exam dates without failing or marking an exam day', () => {
   assert.ok(plan.days.some((d) => d.blocks.some((b) => b.kind === 'study' && b.courseId === 'tba-course')));
 });
 
+test('personalSchedule clusters close campus classes with one round-trip commute and avoids overlaps', () => {
+  const plan = buildPlan(COURSES, empty(), +new Date('2027-01-03T20:00:00'), {
+    period: { start: '2027-01-04', end: '2027-01-05', label: 'Personal' }, // Mon Jan 4
+    personalSchedule: {
+      commuteMin: 30,
+      dayStart: '08:00',
+      dayEnd: '21:30',
+      blockMin: 90,
+      breakMin: 15,
+      busyEvents: [
+        { day: 1, start: '09:00', end: '11:00', title: 'Lecture A', location: 'campus' },
+        { day: 1, start: '11:30', end: '13:00', title: 'Lecture B', location: 'campus' },
+      ],
+    },
+  });
+  const mon = plan.days[0];
+  const commutes = mon.blocks.filter((b) => b.kind === 'commute');
+  assert.equal(commutes.length, 2, 'Should emit exactly one outbound and one return commute for clustered lectures');
+  assert.equal(commutes[0].start, '08:30');
+  assert.equal(commutes[0].end, '09:00');
+  assert.equal(commutes[1].start, '13:00');
+  assert.equal(commutes[1].end, '13:30');
+  // Verify no study block overlaps any class or commute
+  const busy = mon.blocks.filter((b) => b.kind === 'class' || b.kind === 'commute');
+  const studies = mon.blocks.filter((b) => b.kind === 'study');
+  assert.ok(studies.length >= 1);
+  for (const s of studies) {
+    for (const f of busy) {
+      assert.ok(!(s.start < f.end && f.start < s.end), `Study ${s.start}-${s.end} overlaps ${f.title} ${f.start}-${f.end}`);
+    }
+  }
+});
+
 console.log(`${n} planner tests passed`);

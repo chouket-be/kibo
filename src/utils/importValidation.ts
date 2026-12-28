@@ -1,4 +1,4 @@
-import type { SchedulePreset, TermConfig } from '../term.config';
+import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
 
 export type ImportBundle =
@@ -11,6 +11,10 @@ export type ImportBundle =
       kind: 'chapter-bundle';
       courseId: string;
       chapter: Chapter;
+    }
+  | {
+      kind: 'schedule-bundle';
+      personalSchedule: PersonalScheduleConfig;
     };
 
 export type ValidationResult =
@@ -19,7 +23,143 @@ export type ValidationResult =
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_PRESETS = new Set<SchedulePreset>(['blocus', 'early', 'semester']);
+const VALID_LOCATIONS = new Set(['campus', 'home', 'other']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalScheduleConfig | undefined {
+  if (!isPlainObject(ps)) {
+    errors.push('personalSchedule must be an object.');
+    return undefined;
+  }
+  const commuteMin = typeof ps.commuteMin === 'number' && Number.isFinite(ps.commuteMin) ? ps.commuteMin : NaN;
+  if (!Number.isFinite(commuteMin) || commuteMin < 0 || commuteMin > 240) {
+    errors.push('personalSchedule.commuteMin must be a number between 0 and 240.');
+  }
+  const dayStart = typeof ps.dayStart === 'string' ? ps.dayStart.trim() : '';
+  const dayEnd = typeof ps.dayEnd === 'string' ? ps.dayEnd.trim() : '';
+  if (!TIME_RE.test(dayStart) || !TIME_RE.test(dayEnd) || dayStart >= dayEnd) {
+    errors.push('personalSchedule.dayStart and dayEnd must be HH:MM with dayStart < dayEnd.');
+  }
+
+  let blockMin: number | undefined;
+  if (ps.blockMin !== undefined) {
+    if (typeof ps.blockMin === 'number' && Number.isFinite(ps.blockMin) && ps.blockMin >= 30 && ps.blockMin <= 180) {
+      blockMin = ps.blockMin;
+    } else {
+      errors.push('personalSchedule.blockMin must be between 30 and 180.');
+    }
+  }
+
+  let breakMin: number | undefined;
+  if (ps.breakMin !== undefined) {
+    if (typeof ps.breakMin === 'number' && Number.isFinite(ps.breakMin) && ps.breakMin >= 0 && ps.breakMin <= 60) {
+      breakMin = ps.breakMin;
+    } else {
+      errors.push('personalSchedule.breakMin must be between 0 and 60.');
+    }
+  }
+
+  let maxDailyStudyMin: number | undefined;
+  if (ps.maxDailyStudyMin !== undefined) {
+    if (
+      typeof ps.maxDailyStudyMin === 'number' &&
+      Number.isFinite(ps.maxDailyStudyMin) &&
+      ps.maxDailyStudyMin >= 30 &&
+      ps.maxDailyStudyMin <= 900
+    ) {
+      maxDailyStudyMin = ps.maxDailyStudyMin;
+    } else {
+      errors.push('personalSchedule.maxDailyStudyMin must be between 30 and 900.');
+    }
+  }
+
+  let restWeekdays: number[] | undefined;
+  if (ps.restWeekdays !== undefined) {
+    if (
+      Array.isArray(ps.restWeekdays) &&
+      ps.restWeekdays.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 7)
+    ) {
+      restWeekdays = ps.restWeekdays as number[];
+    } else {
+      errors.push('personalSchedule.restWeekdays must be an array of ISO weekdays (1=Mon..7=Sun).');
+    }
+  }
+
+  let meals: { start: string; end: string; title: string }[] | undefined;
+  if (ps.meals !== undefined) {
+    if (!Array.isArray(ps.meals)) {
+      errors.push('personalSchedule.meals must be an array.');
+    } else {
+      meals = [];
+      for (const m of ps.meals) {
+        if (
+          !isPlainObject(m) ||
+          typeof m.start !== 'string' ||
+          typeof m.end !== 'string' ||
+          !TIME_RE.test(m.start) ||
+          !TIME_RE.test(m.end) ||
+          m.start >= m.end ||
+          typeof m.title !== 'string' ||
+          !m.title.trim()
+        ) {
+          errors.push('Each meal must have valid HH:MM start < end and a non-empty title.');
+        } else {
+          meals.push({ start: m.start, end: m.end, title: m.title.trim() });
+        }
+      }
+    }
+  }
+
+  const busyEvents: BusyEvent[] = [];
+  if (!Array.isArray(ps.busyEvents)) {
+    errors.push('personalSchedule.busyEvents must be an array.');
+  } else {
+    ps.busyEvents.forEach((ev, idx) => {
+      if (!isPlainObject(ev)) {
+        errors.push(`busyEvents[${idx}] must be an object.`);
+        return;
+      }
+      const validDay =
+        (typeof ev.day === 'number' && Number.isInteger(ev.day) && ev.day >= 1 && ev.day <= 7) ||
+        (typeof ev.day === 'string' && DATE_RE.test(ev.day));
+      if (!validDay) errors.push(`busyEvents[${idx}].day must be 1..7 (ISO weekday) or YYYY-MM-DD.`);
+      const start = typeof ev.start === 'string' ? ev.start.trim() : '';
+      const end = typeof ev.end === 'string' ? ev.end.trim() : '';
+      if (!TIME_RE.test(start) || !TIME_RE.test(end) || start >= end) {
+        errors.push(`busyEvents[${idx}] must have valid HH:MM start < end.`);
+      }
+      if (typeof ev.title !== 'string' || !ev.title.trim()) {
+        errors.push(`busyEvents[${idx}].title is required.`);
+      }
+      if (ev.location !== undefined && (typeof ev.location !== 'string' || !VALID_LOCATIONS.has(ev.location))) {
+        errors.push(`busyEvents[${idx}].location must be "campus", "home", or "other".`);
+      }
+      if (validDay && TIME_RE.test(start) && TIME_RE.test(end) && start < end && typeof ev.title === 'string' && ev.title.trim()) {
+        busyEvents.push({
+          day: ev.day as number | string,
+          start,
+          end,
+          title: ev.title.trim(),
+          location: (ev.location as BusyEvent['location']) ?? 'campus',
+        });
+      }
+    });
+  }
+
+  if (errors.length) return undefined;
+  return {
+    commuteMin: Math.round(commuteMin),
+    dayStart,
+    dayEnd,
+    ...(meals ? { meals } : {}),
+    ...(blockMin !== undefined ? { blockMin } : {}),
+    ...(breakMin !== undefined ? { breakMin } : {}),
+    ...(maxDailyStudyMin !== undefined ? { maxDailyStudyMin } : {}),
+    ...(restWeekdays ? { restWeekdays } : {}),
+    busyEvents,
+  };
+}
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -217,6 +357,10 @@ function validateTermPartial(term: unknown, errors: string[]): Partial<TermConfi
       errors.push('term.period must have valid YYYY-MM-DD start <= end.');
     }
   }
+  if (term.personalSchedule !== undefined) {
+    const ps = validatePersonalSchedule(term.personalSchedule, errors);
+    if (ps) out.personalSchedule = ps;
+  }
   return out;
 }
 
@@ -251,6 +395,18 @@ export function validateImportJson(rawText: string): ValidationResult {
   }
 
   const errors: string[] = [];
+
+  if (parsed.kind === 'schedule-bundle') {
+    const ps = validatePersonalSchedule(parsed.personalSchedule, errors);
+    if (errors.length || !ps) return { ok: false, errors };
+    return {
+      ok: true,
+      bundle: {
+        kind: 'schedule-bundle',
+        personalSchedule: ps,
+      },
+    };
+  }
 
   if (parsed.kind === 'chapter-bundle') {
     const courseId = typeof parsed.courseId === 'string' ? parsed.courseId.trim() : '';
@@ -291,6 +447,6 @@ export function validateImportJson(rawText: string): ValidationResult {
 
   return {
     ok: false,
-    errors: ['Expected { "kind": "term-bundle", "courses": [...] } or { "kind": "chapter-bundle", "courseId": "...", "chapter": { ... } }.'],
+    errors: ['Expected kind "term-bundle", "chapter-bundle", or "schedule-bundle".'],
   };
 }

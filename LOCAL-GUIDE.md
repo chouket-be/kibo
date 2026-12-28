@@ -110,11 +110,14 @@ At the bottom of the left sidebar:
 
 ---
 
-## 5. Updating with new lectures each week
+## 5. Updating with new lectures & generating a personalized synthesis
 
-1. Add the new lecture PDFs/TDs to your local folder (or ask your AI assistant to fetch them from Moodle after you sign in).
-2. Send your AI assistant the **update prompt** from [README.md](./README.md#weekly-incremental-update-update).
-3. Save/accept the generated chapter files and refresh your browser tab — your old progress stays untouched!
+1. Add the new lecture PDFs/TDs to your local folder (or use **Capture from Moodle / LMS** inside the Desktop app).
+2. Send your AI assistant the **Step 2: next chapter prompt** from the **Import / AI** tab.
+3. Drop or paste the AI's reply into Study Atelier — existing progress stays untouched!
+4. Before exams, click **AI Synthesis Pack (.md)** on any course page (or in **Import / AI**) to export **one single file** containing the course digest, your mastery scores, open errors, notes, and highlights, ready to attach in your AI.
+
+> **10-file limit tip:** Most web AI chats cap attachments at **10 files per prompt**. Prefer your AI's **dedicated desktop or mobile app** (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) for big courses and attach the consolidated `PREPARED-FOR-AI.md` or `<course>-synthesis-pack.md` file.
 
 ---
 

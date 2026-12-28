@@ -5,7 +5,9 @@ import {
   Coffee,
   Flame,
   Gauge,
+  GraduationCap,
   Lock,
+  Navigation,
   RefreshCw,
   Sparkles,
   TrendingUp,
@@ -110,11 +112,13 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
       <header className="schedule-header">
         <div>
           <div className="hub-date-line">
-            {termConfig.schedulePreset === 'semester'
-              ? 'Evenings on weekdays · daytime on weekends'
-              : termConfig.schedulePreset === 'early'
-                ? '08:00 – 19:30 · 3 meal/break pauses'
-                : '10:00 – 22:00 · 3 meal breaks · 2 relax breaks'}{' '}
+            {termConfig.personalSchedule
+              ? `Personal timetable · ${termConfig.personalSchedule.dayStart} – ${termConfig.personalSchedule.dayEnd} · ${termConfig.personalSchedule.commuteMin}m commute each way`
+              : termConfig.schedulePreset === 'semester'
+                ? 'Evenings on weekdays · daytime on weekends'
+                : termConfig.schedulePreset === 'early'
+                  ? '08:00 – 19:30 · 3 meal/break pauses'
+                  : '10:00 – 22:00 · 3 meal breaks · 2 relax breaks'}{' '}
             · adapts to your results
           </div>
           <h1 className="page-title">{termConfig.period.label}</h1>
@@ -299,6 +303,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                         <div className="tb-title-wrap">
                           {block.kind === 'meal' && <Utensils size={14} className="muted" />}
                           {block.kind === 'relax' && <Coffee size={14} className="muted" />}
+                          {block.kind === 'class' && <GraduationCap size={14} className="muted" />}
+                          {block.kind === 'commute' && <Navigation size={13} className="muted" />}
                           {block.kind === 'exam' && <Flame size={15} style={{ color: 'var(--tb-accent, var(--bad))' }} />}
 
                           {course && (
@@ -327,6 +333,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                           {block.pinned && <Lock size={12} className="muted" aria-label="Fixed by you" />}
                           {block.kind === 'meal' && <span className="status-tag">Meal</span>}
                           {block.kind === 'relax' && <span className="status-tag">Relax</span>}
+                          {block.kind === 'class' && <span className="status-tag">Class</span>}
+                          {block.kind === 'commute' && <span className="status-tag warn">Commute</span>}
                           {purposeInfo && block.kind === 'study' && (
                             <span className={`status-tag ${purposeInfo.tagClass}`}>{purposeInfo.label}</span>
                           )}

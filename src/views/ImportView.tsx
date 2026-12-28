@@ -1,7 +1,46 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, Globe, RotateCcw, Upload } from 'lucide-react';
 import { useCourseCatalog } from '../store/courseStore';
+import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
+import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
+
+function buildSchedulePrompt(): string {
+  return `You are helping me configure a realistic, commute-aware personal study timetable for Study Atelier.
+
+TASK:
+1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, and location ("campus", "home", or "other").
+2. BEFORE outputting any JSON, ask me these 5 short personalization questions and wait for my reply:
+   - What is your one-way commute time to/from campus (in minutes)? Do you stay on campus between close classes?
+   - What is your earliest daily study start (HH:MM) and evening cutoff (HH:MM)?
+   - Which meal windows (HH:MM–HH:MM) should be protected whenever you are not in class?
+   - Do you have recurring sport, work, commuting, or personal commitments not on the timetable?
+   - What is your max target study time per day (hours), preferred block length (e.g. 60/90/120 min), and preferred weekly rest day?
+3. Once I answer, output ONLY valid JSON matching this schema (no invented classes):
+
+{
+  "kind": "schedule-bundle",
+  "personalSchedule": {
+    "commuteMin": 30,
+    "dayStart": "08:30",
+    "dayEnd": "21:30",
+    "blockMin": 90,
+    "breakMin": 15,
+    "maxDailyStudyMin": 300,
+    "restWeekdays": [7],
+    "meals": [
+      { "start": "12:15", "end": "13:15", "title": "Lunch" },
+      { "start": "19:00", "end": "20:00", "title": "Dinner" }
+    ],
+    "busyEvents": [
+      { "day": 1, "start": "09:00", "end": "11:00", "title": "ALGO301 Lecture", "location": "campus" },
+      { "day": 3, "start": "18:00", "end": "19:30", "title": "Sport", "location": "other" }
+    ]
+  }
+}
+
+Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commuteMin 0..240, location in "campus"|"home"|"other".`;
+}
 
 function buildSkeletonPrompt(): string {
   return `You are creating the SHORT term skeleton for Study Atelier (my interactive study app).
@@ -59,12 +98,20 @@ function buildChapterPrompt(course: CourseMeta): string {
   const targetNum = queued ? queued.num : nextNum;
   const targetTitle = queued ? queued.title : `Lecture ${targetNum} Title`;
 
-  return `Add ONE complete chapter to my existing Study Atelier course WITHOUT resetting my progress.
+  return `Add ONE rigorous, exam-ready chapter to my existing Study Atelier course WITHOUT resetting my progress.
 Course: ${course.code} — ${course.title} (courseId: "${course.id}")
 Already authored chapter IDs (DO NOT overwrite unless asked): ${existingIds.length ? existingIds.join(', ') : 'none yet'}
 Target chapter: id="${targetId}", num=${targetNum}, title="${targetTitle}"
 
-Output ONLY raw JSON matching this schema (using the lecture PDF / PREPARED-FOR-AI.md I attach):
+QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
+1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
+2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
+3. QUANTITY TARGETS (scale to source density):
+   - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
+   - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
+4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
+
+Output ONLY valid JSON matching this schema:
 
 {
   "kind": "chapter-bundle",
@@ -74,34 +121,36 @@ Output ONLY raw JSON matching this schema (using the lecture PDF / PREPARED-FOR-
     "courseId": "${course.id}",
     "num": ${targetNum},
     "title": "${targetTitle}",
-    "sources": ["Lecture filename.pdf"],
+    "sources": ["Lecture filename.pdf (pp. 1–42)", "TD1.pdf"],
     "summary": "Concise 1-2 sentence summary.",
-    "estimatedMinutes": 45,
+    "estimatedMinutes": 60,
     "sections": [
       {
         "id": "${targetId}-s1",
         "title": "Section Title",
-        "markdown": "Clear study notes with **bold**, lists, $inline$ and $$display$$ LaTeX, and :::callout tip ... ::: blocks.",
-        "keyPoints": ["Key takeaway 1"]
+        "markdown": "Complete study text with **bold**, tables, code blocks, $inline$ and $$display$$ LaTeX, and :::def / :::theorem / :::warn / :::exam / :::tip callout blocks.",
+        "keyPoints": ["Key exam takeaway 1", "Key exam takeaway 2"]
       }
     ],
-    "glossary": [{ "id": "${targetId}-g1", "term": "Term", "def": "Concise definition." }],
-    "flashcards": [{ "id": "${targetId}-fc1", "q": "Question?", "a": "Answer.", "tag": "Core" }],
+    "glossary": [{ "id": "${targetId}-g1", "term": "Term", "def": "Precise definition." }],
+    "flashcards": [{ "id": "${targetId}-fc1", "q": "Question?", "a": "Crisp answer.", "tag": "Core" }],
     "quiz": [
-      { "id": "${targetId}-q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "Why A is correct." },
-      { "id": "${targetId}-q2", "type": "tf", "q": "Statement.", "answer": true, "explain": "Why." }
+      { "id": "${targetId}-q1", "type": "mcq", "q": "Question?", "options": ["A", "B", "C", "D"], "answer": 0, "explain": "Why A is correct, and why B/C/D fail." },
+      { "id": "${targetId}-q2", "type": "tf", "q": "Statement.", "answer": true, "explain": "Exact justification." },
+      { "id": "${targetId}-q3", "type": "short", "q": "Short answer question?", "answer": "Model answer", "explain": "Key points graded." }
     ],
     "exercises": [
-      { "id": "${targetId}-ex1", "title": "Exercise 1", "source": "TD / Lecture", "difficulty": "medium", "statement": "...", "hints": ["Hint 1"], "solution": "Step-by-step solution." }
+      { "id": "${targetId}-ex1", "title": "TD1 — Ex 1", "source": "TD1.pdf p. 2", "difficulty": "medium", "statement": "Full problem statement.", "hints": ["Progressive hint 1", "Hint 2"], "solution": "Complete step-by-step derivation with units." }
     ]
   }
 }
 
-Rules: keep all IDs unique, balance all $ and $$ math delimiters, and use 0-based MCQ answer indices.`;
+Formatting rules: keep all IDs unique, balance EVERY $ and $$ math delimiter outside code blocks, and use 0-based MCQ answer indices (number or number[] for multi-select). If the chapter is very dense, split it cleanly across two sequential messages rather than dropping exercises.`;
 }
 
 export function ImportView() {
   const { courses, termConfig, isCustom, importJsonText, resetToBuiltIn, exportCatalogJson } = useCourseCatalog();
+  const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -110,6 +159,7 @@ export function ImportView() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
+  const schedulePrompt = useMemo(() => buildSchedulePrompt(), []);
   const skeletonPrompt = useMemo(() => buildSkeletonPrompt(), []);
   const chapterPrompt = useMemo(
     () => (selectedCourse ? buildChapterPrompt(selectedCourse) : ''),
@@ -158,6 +208,12 @@ export function ImportView() {
         <p className="page-lead">
           Two-step workflow for ChatGPT, Claude, or Gemini — no coding, GitHub, or build step required. Markdown code fences around JSON are stripped automatically.
         </p>
+        <div className="callout callout-tip" style={{ marginTop: 12 }}>
+          <div className="callout-label">Tip: 10-file web AI limit &amp; recommended app</div>
+          <div className="callout-body">
+            Most web AI chats limit uploads to <strong>10 files per prompt</strong>. That is why Study Atelier bundles your sources into a single file (<code>PREPARED-FOR-AI.md</code> or <code>&lt;course&gt;-synthesis-pack.md</code>). For large courses, we recommend using your AI&apos;s <strong>dedicated desktop or mobile app</strong> (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) instead of a browser tab.
+          </div>
+        </div>
       </header>
 
       {canCaptureLms && (
@@ -185,6 +241,10 @@ export function ImportView() {
         </p>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('schedule', schedulePrompt)}>
+            {copiedKey === 'schedule' ? <Check size={14} /> : <Copy size={14} />}
+            <span>{copiedKey === 'schedule' ? 'Copied!' : 'Scan timetable + commute prompt'}</span>
+          </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copyText('skeleton', skeletonPrompt)}>
             {copiedKey === 'skeleton' ? <Check size={14} /> : <Copy size={14} />}
             <span>{copiedKey === 'skeleton' ? 'Copied!' : 'Step 1: Copy term skeleton prompt'}</span>
@@ -311,6 +371,32 @@ export function ImportView() {
           </div>
         )}
       </section>
+
+      {selectedCourse && (
+        <section className="panel" style={{ marginBottom: 20 }}>
+          <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>3. Personalized Course Synthesis (1-file export)</h2>
+          <p className="muted" style={{ fontSize: '0.88rem', margin: '4px 0 12px' }}>
+            Exports <strong>{selectedCourse.code}</strong> into a single Markdown file with your live mastery, open quiz mistakes, failed exercises, personal notes, highlights, course digest, and an AI synthesis prompt — attach that <strong>one file</strong> in your AI app to get an exam-ready review guide tailored to your weak spots.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => downloadSynthesisPack(selectedCourse, state)}
+            >
+              <Download size={14} /> Download synthesis pack (.md)
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}
+            >
+              {copiedKey === 'synthesis' ? <Check size={14} /> : <Copy size={14} />}
+              <span>{copiedKey === 'synthesis' ? 'Copied!' : 'Copy synthesis pack'}</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>

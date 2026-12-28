@@ -18,6 +18,7 @@ Unlike a single-course offline HTML book, `study-atelier` provides:
 
 - **Init** — New term or new study workspace → go to *Workflow 1*.
 - **Update** — Add newly published lectures/TDs/labs or revise exam dates mid-term → go to *Workflow 2*.
+- **Synthesis** — Export a single-file personalized course synthesis pack (progress, open errors, notes, highlights + course digest) via **Course → AI Synthesis Pack (.md)** or **Import / AI**. *(Note: most web AI chats cap attachments at 10 files per prompt — recommend the student's dedicated desktop/mobile AI app.)*
 - **Deploy** — Preview locally or publish/redeploy to Cloudflare Pages → go to *Workflow 3*.
 
 ---
@@ -36,12 +37,13 @@ Ask the student which source collection mode they prefer (keep questions short):
      - Download available lecture slides, TDs, exercise sheets, labs, readings, and past exams into `<workspace>/<courseId>/{lectures,tds,labs,readings,exams}/`.
      - Record anything unavailable or gated (e.g., external SharePoint/GitLab links) in `<workspace>/<courseId>/SOURCES.md` so the student can provide it later.
 
-### Step 2: Gather missing configuration (one prompt at most)
+### Step 2: Gather missing configuration & scan personal timetable (one prompt at most)
 
 Ask only what cannot be inferred from the syllabus/Moodle:
 - App name & term badge (e.g., `Atelier`, `Jun ’27`), output language.
 - Study period `start` / `end` dates (`YYYY-MM-DD`).
-- Exam details not found on Moodle (date, start/end time, room, written/oral, closed/open book).
+- Exam details not found on Moodle (date, start/end time, room, written/oral, closed/open book; use `'TBA'` if unannounced).
+- **Personal timetable (optional):** Ask for their timetable (PDF, screenshot, or text) plus 5 quick preferences: one-way commute time to campus (minutes), study day start/end (`HH:MM`), protected meal breaks, recurring sport/work commitments, max study hours/day & weekly rest day. Save into `TERM_CONFIG.personalSchedule` (or emit a `schedule-bundle` JSON for `#/import`) — consecutive campus classes automatically share one round-trip commute.
 - Deployment target: **local only** or **Cloudflare Pages (+ optional KV sync)**.
 
 ### Step 3: Set up from the template
@@ -68,9 +70,10 @@ Read `<workspace>/platform/SCHEMA.md` before writing course data.
 1. Extract text from PDFs (`pdftotext -layout`), PPTX/DOCX, and notebooks; inspect diagram/formula pages visually (`pdftoppm` + image viewing) so diagrams, tables, and pseudocode are accurate.
 2. Map every TD/exercise sheet/lab file to exactly one owning chapter (split multi-chapter sheets by problem number).
 3. Author available chapters (in parallel subagents if your AI tool supports them, one per chapter, following `SCHEMA.md`):
-   - Dense chapters: 25–40 flashcards, 30–60 quiz questions, 8–15 exercises with hints & full solutions, 20–35 glossary terms.
-   - Light/intro chapters: ~15–20 flashcards, 15–25 quiz questions, 4–6 exercises, 10–15 glossary terms.
-   - Label any answer derived beyond the slides explicitly.
+   - **Exhaustive coverage:** cover 100% of every slide, page, figure, table, formula, algorithm, and TD/lab problem (never summarize superficially).
+   - **Dense chapters:** 25–40 flashcards, 25–45 quiz questions (mix `mcq` single/multi, `tf`, `short` — explain why distractors fail), 8–15 exercises with progressive hints & full step-by-step solutions with units, 15–30 glossary terms.
+   - **Light/intro chapters:** ~12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
+   - **Scientific honesty:** never fabricate formulas or constants; cite exact slide/page numbers in `sources`; explicitly label `[Derived solution]` and `[Beyond slides]`.
    - Build interactive React simulators in `src/simulators/<courseId>/` (reusing `src/simulators/kit.tsx`) and inline SVG figures in `src/figures/<courseId>.ts` where they add genuine intuition.
 4. Register all authored chapters in each course's `meta.ts`.
 

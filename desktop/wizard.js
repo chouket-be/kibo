@@ -219,6 +219,7 @@ form.addEventListener('submit', async (event) => {
     periodStart: document.getElementById('periodStart').value.trim(),
     periodEnd: document.getElementById('periodEnd').value.trim(),
     schedulePreset: document.getElementById('schedulePreset').value,
+    commuteMin: Number(document.getElementById('commuteMin').value || 0),
     courses,
     skillTargets,
   };

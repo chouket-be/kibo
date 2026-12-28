@@ -1,5 +1,5 @@
 import { COURSES } from '../data';
-import { SchedulePreset, TERM_CONFIG } from '../term.config';
+import { BusyEvent, PersonalScheduleConfig, SchedulePreset, TERM_CONFIG } from '../term.config';
 import { CourseId, CourseMeta } from '../types/course';
 import { DayMode, ScheduleBlock } from '../types/schedule';
 
@@ -165,6 +165,206 @@ export function addDays(dateStr: string, days: number): string {
 function isWeekendDate(dateStr: string): boolean {
   const day = parseDateStr(dateStr).getDay();
   return day === 0 || day === 6;
+}
+
+/** ISO weekday: 1 = Monday .. 7 = Sunday. */
+export function getIsoWeekday(dateStr: string): number {
+  const day = parseDateStr(dateStr).getDay();
+  return day === 0 ? 7 : day;
+}
+
+function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd;
+}
+
+/**
+ * Computes study slots and fixed blocks (classes, clustered campus commutes, non-overlapping meals)
+ * for a single date from a student's `PersonalScheduleConfig`.
+ */
+export function computePersonalDay(
+  date: string,
+  mode: DayMode,
+  ps: PersonalScheduleConfig
+): { slots: StudySlotTemplate[]; fixedBlocks: ScheduleBlock[] } {
+  const isoDay = getIsoWeekday(date);
+  const matching: BusyEvent[] = ps.busyEvents
+    .filter((ev) => (typeof ev.day === 'number' ? ev.day === isoDay : ev.day === date))
+    .slice()
+    .sort((a, b) => parseClockToMin(a.start) - parseClockToMin(b.start));
+
+  const fixed: { startMin: number; endMin: number; block: ScheduleBlock }[] = [];
+
+  matching.forEach((ev, idx) => {
+    const startMin = parseClockToMin(ev.start);
+    const endMin = parseClockToMin(ev.end);
+    if (endMin <= startMin) return;
+    fixed.push({
+      startMin,
+      endMin,
+      block: {
+        id: `${date}-cls-${idx}`,
+        start: ev.start,
+        end: ev.end,
+        durationMin: endMin - startMin,
+        kind: 'class',
+        title: ev.title,
+        subtitle: ev.location === 'home' ? 'Online / at home' : ev.location === 'other' ? 'Fixed commitment' : 'On campus',
+      },
+    });
+  });
+
+  // Cluster consecutive campus events so back-to-back lectures share one round-trip commute.
+  const commute = Math.max(0, Math.round(ps.commuteMin || 0));
+  if (commute > 0) {
+    const campus = matching
+      .filter((ev) => (ev.location ?? 'campus') === 'campus')
+      .map((ev) => ({ startMin: parseClockToMin(ev.start), endMin: parseClockToMin(ev.end) }))
+      .filter((ev) => ev.endMin > ev.startMin)
+      .sort((a, b) => a.startMin - b.startMin);
+
+    const stayGapThreshold = Math.max(2 * commute + 30, 60);
+    const clusters: { startMin: number; endMin: number }[] = [];
+    for (const ev of campus) {
+      const prev = clusters[clusters.length - 1];
+      if (prev && ev.startMin - prev.endMin < stayGapThreshold) {
+        prev.endMin = Math.max(prev.endMin, ev.endMin);
+      } else {
+        clusters.push({ startMin: ev.startMin, endMin: ev.endMin });
+      }
+    }
+
+    clusters.forEach((cl, idx) => {
+      const goStart = Math.max(0, cl.startMin - commute);
+      const backEnd = Math.min(23 * 60 + 59, cl.endMin + commute);
+      if (cl.startMin > goStart) {
+        fixed.push({
+          startMin: goStart,
+          endMin: cl.startMin,
+          block: {
+            id: `${date}-cmt-go-${idx}`,
+            start: formatMinToClock(goStart),
+            end: formatMinToClock(cl.startMin),
+            durationMin: cl.startMin - goStart,
+            kind: 'commute',
+            title: 'Commute to campus',
+            subtitle: `${commute}m travel buffer`,
+          },
+        });
+      }
+      if (backEnd > cl.endMin) {
+        fixed.push({
+          startMin: cl.endMin,
+          endMin: backEnd,
+          block: {
+            id: `${date}-cmt-back-${idx}`,
+            start: formatMinToClock(cl.endMin),
+            end: formatMinToClock(backEnd),
+            durationMin: backEnd - cl.endMin,
+            kind: 'commute',
+            title: 'Commute home',
+            subtitle: `${commute}m travel buffer`,
+          },
+        });
+      }
+    });
+  }
+
+  // Add protected meal windows only if they don't overlap any class or commute.
+  (ps.meals ?? []).forEach((meal, idx) => {
+    const startMin = parseClockToMin(meal.start);
+    const endMin = parseClockToMin(meal.end);
+    if (endMin <= startMin) return;
+    if (fixed.some((f) => overlaps(startMin, endMin, f.startMin, f.endMin))) return;
+    fixed.push({
+      startMin,
+      endMin,
+      block: {
+        id: `${date}-meal-${idx}`,
+        start: meal.start,
+        end: meal.end,
+        durationMin: endMin - startMin,
+        kind: 'meal',
+        title: meal.title,
+        subtitle: 'Protected break',
+      },
+    });
+  });
+
+  fixed.sort((a, b) => a.startMin - b.startMin);
+
+  if (mode === 'rest') {
+    return { slots: [], fixedBlocks: fixed.map((f) => f.block) };
+  }
+
+  const winStart = parseClockToMin(ps.dayStart);
+  const winEnd = parseClockToMin(ps.dayEnd);
+  const blockMin = Math.max(30, ps.blockMin ?? 90);
+  const breakMin = Math.max(0, ps.breakMin ?? 15);
+  const minSlotMin = 45;
+
+  // Build free intervals inside [winStart, winEnd] excluding fixed blocks.
+  const freeWindows: { startMin: number; endMin: number }[] = [];
+  let cursor = winStart;
+  for (const f of fixed) {
+    if (f.endMin <= cursor || f.startMin >= winEnd) continue;
+    if (f.startMin > cursor) freeWindows.push({ startMin: cursor, endMin: Math.min(f.startMin, winEnd) });
+    cursor = Math.max(cursor, f.endMin);
+  }
+  if (cursor < winEnd) freeWindows.push({ startMin: cursor, endMin: winEnd });
+
+  const allSlots: StudySlotTemplate[] = [];
+  for (const win of freeWindows) {
+    let cur = win.startMin;
+    while (win.endMin - cur >= minSlotMin) {
+      const rem = win.endMin - cur;
+      const dur = rem <= blockMin + breakMin + 20 ? Math.min(rem, blockMin + 15) : blockMin;
+      const end = cur + dur;
+      allSlots.push({
+        start: formatMinToClock(cur),
+        end: formatMinToClock(end),
+        durationMin: dur,
+        label: cur >= 19 * 60 + 30 ? 'Evening recall' : 'Focused study',
+        ...(cur >= 19 * 60 + 30 ? { isEvening: true } : {}),
+      });
+      cur = end + breakMin;
+    }
+  }
+
+  const maxNormal = ps.maxDailyStudyMin && ps.maxDailyStudyMin > 0 ? ps.maxDailyStudyMin : Infinity;
+  const budget = mode === 'light' ? Math.max(60, Math.round(Math.min(maxNormal, allSlots.reduce((a, s) => a + s.durationMin, 0)) * 0.6)) : maxNormal;
+  const slots: StudySlotTemplate[] = [];
+  let used = 0;
+  for (const slot of allSlots) {
+    if (slots.length > 0 && used + slot.durationMin > budget) break;
+    slots.push(slot);
+    used += slot.durationMin;
+  }
+
+  return { slots, fixedBlocks: fixed.map((f) => f.block) };
+}
+
+export function assemblePersonalBlocks(
+  date: string,
+  fixedBlocks: ScheduleBlock[],
+  studyBlocks: (ScheduleBlock | undefined)[],
+  dayEnd: string
+): ScheduleBlock[] {
+  const endMin = parseClockToMin(dayEnd);
+  const checkinStart = formatMinToClock(Math.max(0, endMin - 15));
+  const merged: ScheduleBlock[] = [
+    ...fixedBlocks,
+    ...studyBlocks.filter((b): b is ScheduleBlock => !!b),
+    {
+      id: `${date}-ci`,
+      start: checkinStart,
+      end: dayEnd,
+      durationMin: 15,
+      kind: 'checkin',
+      title: 'End-of-day check-in',
+      subtitle: 'Rate day feeling & lessons studied',
+    },
+  ];
+  return merged.sort((a, b) => parseClockToMin(a.start) - parseClockToMin(b.start));
 }
 
 export const NORMAL_STUDY_SLOTS: StudySlotTemplate[] = [

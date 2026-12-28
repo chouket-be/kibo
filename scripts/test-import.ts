@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { COURSES } from '../src/data';
+import { DEFAULT_STATE } from '../src/store/state';
 import { extractJsonPayload, validateImportJson } from '../src/utils/importValidation';
+import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -57,6 +60,50 @@ test('rejects unbalanced math delimiters', () => {
   const res = validateImportJson(JSON.stringify(bad));
   assert.equal(res.ok, false);
   if (!res.ok) assert.ok(res.errors.some((e) => e.includes('Unbalanced $')));
+});
+
+test('validates schedule-bundle with commute and rejects invalid event range', () => {
+  const good = {
+    kind: 'schedule-bundle',
+    personalSchedule: {
+      commuteMin: 30,
+      dayStart: '08:00',
+      dayEnd: '21:30',
+      busyEvents: [{ day: 1, start: '09:00', end: '11:00', title: 'Lecture', location: 'campus' }],
+    },
+  };
+  assert.equal(validateImportJson(JSON.stringify(good)).ok, true);
+
+  const badRange = {
+    kind: 'schedule-bundle',
+    personalSchedule: {
+      commuteMin: 300,
+      dayStart: '08:00',
+      dayEnd: '21:30',
+      busyEvents: [{ day: 1, start: '11:00', end: '09:00', title: 'Backwards' }],
+    },
+  };
+  const res = validateImportJson(JSON.stringify(badRange));
+  assert.equal(res.ok, false);
+});
+
+test('buildCourseSynthesisMarkdown bundles progress, errors, notes, and highlights in one file', () => {
+  const course = COURSES[0];
+  const ch = course.chapters[0];
+  const state = {
+    ...DEFAULT_STATE,
+    quizResults: { [`${course.id}:${ch.id}:${ch.quiz[0].id}`]: { correct: false, attempts: 1, lastAnswered: 1000, missedAt: 1000 } },
+    exerciseGrades: { [`${course.id}:${ch.id}:${ch.exercises[0].id}`]: { grade: 'failed' as const, at: 1000 } },
+    chapterNotes: { [`${course.id}:${ch.id}`]: { text: 'Remember to double-check units.', at: 1000 } },
+    highlights: { [`${course.id}:${ch.id}:h1`]: { sectionId: ch.sections[0].id, start: 0, end: 10, quote: 'Active recall works', note: 'Key rule', at: 1000 } },
+  };
+  const md = buildCourseSynthesisMarkdown(course, state, 2000);
+  assert.ok(md.includes('Live Mastery & Observed Difficulties'));
+  assert.ok(md.includes(ch.quiz[0].q));
+  assert.ok(md.includes(ch.exercises[0].title));
+  assert.ok(md.includes('Remember to double-check units.'));
+  assert.ok(md.includes('Active recall works'));
+  assert.ok(md.includes('Course Content Digest'));
 });
 
 console.log(`${n} import tests passed`);

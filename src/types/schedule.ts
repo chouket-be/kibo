@@ -2,7 +2,7 @@ import { CourseId } from './course';
 
 export type DayMode = 'normal' | 'light' | 'rest';
 
-export type ScheduleBlockKind = 'study' | 'meal' | 'relax' | 'exam' | 'checkin';
+export type ScheduleBlockKind = 'study' | 'meal' | 'relax' | 'exam' | 'checkin' | 'class' | 'commute';
 
 export type StudyPurpose = 'learn' | 'practice' | 'reinforce' | 'review' | 'oral-prep' | 'exam-warmup';
 

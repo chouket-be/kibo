@@ -3,10 +3,13 @@ import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DailySchedule, DayMode, DayPlan, Pins, PlannedSession, ScheduleBlock, StudyPurpose } from '../types/schedule';
 import { chapterMastery, chapterMinutes, chapterWeight, dateOf, daysBetween, Evidence, Mastery, retention, SESSION_POINTS, TARGET } from './mastery';
 import {
+  assemblePersonalBlocks,
   buildExamDayBlocks,
   buildExamDayMap,
+  computePersonalDay,
   enumerateDates,
   formatShortDate,
+  getIsoWeekday,
   getStudySlotsForDate,
   lessonKey,
   makeFixedBlocks,
@@ -81,10 +84,11 @@ export function buildPlan(
   courses: CourseMeta[],
   state: PlannerState,
   nowMs: number,
-  config: Pick<TermConfig, 'period' | 'schedulePreset'> = TERM_CONFIG
+  config: Pick<TermConfig, 'period' | 'schedulePreset' | 'personalSchedule'> = TERM_CONFIG
 ): StudyPlan {
   const period = config.period;
   const preset = config.schedulePreset ?? 'blocus';
+  const personal = config.personalSchedule;
   const today = dateOf(nowMs);
   const now = new Date(nowMs);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -94,9 +98,17 @@ export function buildPlan(
   const examDateOf = (id: CourseId) => courseExamDate[id] ?? period.end;
   const order = courses.map((c) => c.id).sort((a, b) => examDateOf(a).localeCompare(examDateOf(b)));
 
+  const modeOf = (date: string, modes: Record<string, DayMode>): DayMode => {
+    if (examDates[date]?.length) return 'normal';
+    if (modes[date]) return modes[date];
+    if (personal?.restWeekdays?.includes(getIsoWeekday(date))) return 'rest';
+    return 'normal';
+  };
+
   const slotsOf = (date: string, modes: Record<string, DayMode>): StudySlotTemplate[] => {
-    const mode = modes[date] ?? 'normal';
+    const mode = modeOf(date, modes);
     if (examDates[date]?.length || mode === 'rest') return [];
+    if (personal) return computePersonalDay(date, mode, personal).slots;
     return getStudySlotsForDate(date, mode, preset);
   };
 
@@ -250,7 +262,7 @@ export function buildPlan(
     const feedback = state.dayFeedbacks[date];
     const exams = examDates[date];
     const hasExam = !!exams?.length;
-    const mode: DayMode = hasExam ? 'normal' : state.dayModes[date] ?? 'normal';
+    const mode: DayMode = modeOf(date, state.dayModes);
     const [f2, f1] = [feelings[feelings.length - 2], feelings[feelings.length - 1]];
     const recoveryMode = mode === 'normal' && !hasExam && f1 !== undefined && (f1 < 45 || (f1 < 60 && f2 !== undefined && f2 < 60));
     if (feedback) feelings.push(feedback.dayFeeling);
@@ -312,7 +324,14 @@ export function buildPlan(
       : date < today && missed ? `${missed} missed session${missed > 1 ? 's' : ''}: already planned again on the next days.`
       : recoveryMode ? 'Your last check-in was low: the evening is only light recall.'
       : undefined;
-    return { ...base, isExamDay: false, blocks: makeFixedBlocks(date, mode, blocks, preset), adaptiveNote };
+    return {
+      ...base,
+      isExamDay: false,
+      blocks: personal
+        ? assemblePersonalBlocks(date, computePersonalDay(date, mode, personal).fixedBlocks, blocks, personal.dayEnd)
+        : makeFixedBlocks(date, mode, blocks, preset),
+      adaptiveNote,
+    };
   });
 
   /* ---- Outlook ---- */

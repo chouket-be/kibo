@@ -2,6 +2,40 @@ import type { CourseId } from './types/course';
 
 export type SchedulePreset = 'blocus' | 'early' | 'semester';
 
+export interface BusyEvent {
+  /** ISO weekday (1 = Mon .. 7 = Sun) or exact date (`YYYY-MM-DD`). */
+  day: number | string;
+  /** Start time (`HH:MM`). */
+  start: string;
+  /** End time (`HH:MM`). */
+  end: string;
+  /** Short label (e.g. "ALGO301 Lecture", "Football practice"). */
+  title: string;
+  /** Campus events automatically get round-trip commute buffers when `commuteMin > 0`. */
+  location?: 'campus' | 'home' | 'other';
+}
+
+export interface PersonalScheduleConfig {
+  /** One-way commute time to/from campus in minutes. */
+  commuteMin: number;
+  /** Earliest study window start (`HH:MM`). */
+  dayStart: string;
+  /** Latest study window end (`HH:MM`). */
+  dayEnd: string;
+  /** Protected meal breaks skipped only if they overlap a class/commute. */
+  meals?: { start: string; end: string; title: string }[];
+  /** Preferred study block length in minutes (default 90). */
+  blockMin?: number;
+  /** Short pause between carved study blocks in minutes (default 15). */
+  breakMin?: number;
+  /** Optional cap on total study minutes per day. */
+  maxDailyStudyMin?: number;
+  /** ISO weekdays (1..7) defaulted to rest unless overridden. */
+  restWeekdays?: number[];
+  /** Fixed classes, labs, work shifts, sports, or appointments. */
+  busyEvents: BusyEvent[];
+}
+
 export interface TermPeriodConfig {
   /** Inclusive start date (`YYYY-MM-DD`). */
   start: string;
@@ -29,6 +63,8 @@ export interface TermConfig {
   period: TermPeriodConfig;
   /** Daily rhythm preset: 'blocus' (10:00–22:00), 'early' (08:00–19:30), or 'semester' (evenings + weekends). */
   schedulePreset?: SchedulePreset;
+  /** Optional scanned personal timetable with commute buffers. Overrides `schedulePreset` when present. */
+  personalSchedule?: PersonalScheduleConfig;
   /** Optional relative exam importance weights per chapter (default: 1.0). */
   chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
 }

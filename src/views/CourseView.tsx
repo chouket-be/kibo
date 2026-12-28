@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, FileText, Layers, ScrollText } from 'lucide-react';
+import { BookOpen, ChevronDown, Download, FileText, Layers, ScrollText } from 'lucide-react';
 import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
 import { SIMULATORS } from '../simulators/registry';
@@ -6,6 +6,7 @@ import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { formatCountdown } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
+import { downloadSynthesisPack } from '../utils/synthesisExport';
 
 interface CourseViewProps {
   course: CourseMeta;
@@ -13,7 +14,7 @@ interface CourseViewProps {
 }
 
 export function CourseView({ course, onOpenFormula }: CourseViewProps) {
-  const { getCourseStats, getChapterStats } = useStudyStore();
+  const { state, getCourseStats, getChapterStats } = useStudyStore();
   const stats = getCourseStats(course);
 
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
@@ -119,6 +120,15 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               Formula sheet (F)
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => downloadSynthesisPack(course, state)}
+            title="Download one single Markdown file with your progress, mistakes, notes, and course digest for your AI"
+          >
+            <Download size={15} />
+            AI Synthesis Pack (.md)
+          </button>
         </div>
       </header>
 
