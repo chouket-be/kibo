@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { TERM_CONFIG, type BusyEvent, type PersonalScheduleConfig, type TermConfig } from '../src/term.config';
 import { readWorkspace, SAMPLE, serializeCatalog, type Catalog } from '../src/store/catalog';
 import { applyProfile, DEFAULT_PROFILE, type StudentProfile } from '../src/store/profile';
-import { applySetup, draftOfTerm, loadDraft, newDraft, opensSetup, periodError, saveDraft, type SetupDraft } from '../src/store/setup';
+import { applySetup, baseOf, currentDraft, draftOfTerm, liveDraft, loadDraft, newDraft, opensSetup, periodError, saveDraft, type SetupDraft } from '../src/store/setup';
 import type { CourseMeta } from '../src/types/course';
 import { validateImportJson } from '../src/utils/importValidation';
 import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
@@ -11,7 +11,9 @@ import { campusesOf, courseNames, readTimetable, weeklyCount, withoutRooms } fro
 import { applySetupAnswer } from '../src/store/catalogEdit';
 import { buildPlan } from '../src/utils/planner';
 import { setupMessage } from '../src/utils/setupMessage';
-import { setupWeek } from '../src/utils/setupWeek';
+import { lighterProfile, setupWeek } from '../src/utils/setupWeek';
+import { needsHomeScreen } from '../src/utils/device';
+import { parseHash, routeToHash } from '../src/utils/router';
 
 const store = new Map<string, string>();
 let full = false;
@@ -279,11 +281,77 @@ test('the week shown is the one of the planner', () => {
   assert.equal(week.restDays, 1);
   assert.equal(week.busyEvenings, 1);
 });
+test('lighter really means less study, and stops when nothing is', () => {
+  const profile = { ...PROFILE, maxDailyStudyMin: 360 };
+  let { term } = applySetup(SAMPLE, { ...DRAFT, profile }, TODAY, 'fr');
+  let study = setupWeek(term, TODAY, 'fr').studyMin;
+  let next = lighterProfile(term, profile, TODAY, 'fr');
+  for (let i = 0; next; i++) {
+    assert.ok(i < 6);
+    term = applyProfile(term, next, 'fr');
+    const less = setupWeek(term, TODAY, 'fr').studyMin;
+    assert.ok(less < study && less > 0, `${less} after ${study}`);
+    study = less;
+    next = lighterProfile(term, next, TODAY, 'fr');
+  }
+  assert.ok(study <= 6 * 60);
+});
 test('a week without classes gives way to the next one', () => {
   const at = (day: string, period = DRAFT.period) => setupWeek(applySetup(SAMPLE, { ...DRAFT, period, classes: [on(day)] }, TODAY, 'fr').term, TODAY, 'fr').monday;
   assert.equal(at('2027-02-18'), '2027-02-15');
   assert.equal(at('2027-07-02'), '2027-02-01', 'none at all: the first one');
   assert.equal(at('2027-07-02', { start: '2027-01-20', end: '2027-01-23' }), '2027-01-18', 'a very short term');
+});
+
+/* ---- Coming back ---- */
+test('a draft left halfway is found again, unless the timetable changed elsewhere', () => {
+  const fresh = currentDraft(SAMPLE, null, PROFILE, TODAY, 7);
+  assert.deepEqual(fresh, newDraft(TODAY, PROFILE));
+  const half = { ...DRAFT, step: 3 as const, putOff: true };
+  assert.deepEqual(currentDraft(SAMPLE, half, null, TODAY, 7), half);
+  const made = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  assert.equal(currentDraft(made, half, PROFILE, TODAY, 7).first, false, 'imported meanwhile');
+  const applied = { ...DRAFT, step: 5 as const, base: baseOf(made) };
+  assert.deepEqual(currentDraft(made, applied, null, TODAY, 7), applied);
+  const longer: Catalog = { ...made, term: { ...made.term, period: { ...made.term.period, end: '2027-07-05' } } };
+  assert.equal(currentDraft(longer, applied, null, TODAY, 7).period.end, '2027-07-05', 'an exam after the end extended the term');
+  const other: Catalog = { ...made, term: { ...made.term, personalSchedule: { ...made.term.personalSchedule!, busyEvents: [] } } };
+  assert.deepEqual(currentDraft(other, applied, PROFILE, TODAY, 7).classes, []);
+  assert.equal(baseOf(SAMPLE), null);
+});
+test('the timetable is recognised after the page is opened again', () => {
+  const made = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  const reread = readWorkspace(serializeCatalog(made)).catalog!;
+  assert.equal(baseOf(reread), baseOf(made));
+  assert.equal(baseOf(JSON.parse(JSON.stringify({ ...made, term: { ...made.term, personalSchedule: Object.fromEntries(Object.entries(made.term.personalSchedule!).reverse()) } }))), baseOf(made));
+});
+test('an old draft neither opens the setup nor hides a profile restored since', () => {
+  const made = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  assert.equal(liveDraft(made, DRAFT, null), null, 'courses imported meanwhile');
+  assert.equal(liveDraft(SAMPLE, DRAFT, { ...PROFILE, updatedAt: 9 }), null);
+  assert.deepEqual(liveDraft(SAMPLE, DRAFT, PROFILE), DRAFT);
+  assert.equal(draftOfTerm(made.term, PROFILE, 7).step, 6, 'nothing left to ask');
+});
+test('the addresses of the setup', () => {
+  assert.deepEqual(parseHash('#/setup'), { name: 'setup' });
+  assert.deepEqual(parseHash('#/setup/3'), { name: 'setup', step: 3 });
+  assert.deepEqual(parseHash('#/setup/9'), { name: 'setup' });
+  assert.equal(routeToHash({ name: 'setup' }), '#/setup');
+  assert.equal(routeToHash({ name: 'setup', step: 5 }), '#/setup/5');
+  for (const route of [{ name: 'course-new' }, { name: 'course-new', fromSetup: true, title: 'Bases de données & réseaux + C#' }, { name: 'course-new', fromSetup: true }] as const) {
+    assert.deepEqual(parseHash(routeToHash(route)), route);
+  }
+  assert.deepEqual(parseHash('#/add-course?setup&title=%E0%A4%A'), { name: 'course-new', fromSetup: true, title: '%E0%A4%A' });
+});
+test('only Safari on a phone or tablet is asked for the home screen first', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1';
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15';
+  const android = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36';
+  assert.equal(needsHomeScreen({ userAgent: iphone, maxTouchPoints: 5 }, false), true);
+  assert.equal(needsHomeScreen({ userAgent: iphone, maxTouchPoints: 5 }, true), false);
+  assert.equal(needsHomeScreen({ userAgent: mac, maxTouchPoints: 5 }, false), true, 'an iPad says it is a Mac');
+  assert.equal(needsHomeScreen({ userAgent: mac, maxTouchPoints: 0 }, false), false);
+  assert.equal(needsHomeScreen({ userAgent: android, maxTouchPoints: 5 }, false), false);
 });
 
 console.log(`Setup: ${n} tests passed`);

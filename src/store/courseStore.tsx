@@ -141,7 +141,7 @@ export interface CourseCatalogValue {
   importJsonText: (raw: string, acceptedLosses?: string[]) => Promise<ImportResult>;
   importIcsText: (raw: string, commuteMin?: number) => Promise<ImportResult>;
   /** The answer of the assistant to the setup: only its courses are taken. */
-  importSetupAnswer: (raw: string) => Promise<ImportResult>;
+  importSetupAnswer: (raw: string, acceptedLosses?: string[]) => Promise<ImportResult>;
   /** Present after a change made in the app, until the page closes or the workspace file changes. */
   undoImport: (() => Promise<boolean>) | null;
   showSample: () => Promise<void>;
@@ -445,15 +445,15 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   );
 
   const importSetupAnswer = useCallback(
-    async (raw: string): Promise<ImportResult> => {
+    async (raw: string, acceptedLosses: string[] = []): Promise<ImportResult> => {
       const checked = validateImportJson(raw);
       if (!checked.ok) return checked;
       const { bundle } = checked;
-      if (bundle.kind === 'chapter-bundle') return importJsonText(raw);
+      if (bundle.kind === 'chapter-bundle') return importJsonText(raw, acceptedLosses);
       if (bundle.kind !== 'term-bundle') {
         return { ok: false, errors: ['Expected kind "term-bundle" with the courses and their chapters.'] };
       }
-      return change((current) => ({ next: applySetupAnswer(current, bundle.courses), message: '' }), []);
+      return change((current) => ({ next: applySetupAnswer(current, bundle.courses), message: '' }), acceptedLosses);
     },
     [change, importJsonText]
   );

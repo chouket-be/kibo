@@ -7,7 +7,7 @@ import { useCourseCatalog } from '../store/courseStore';
 export function SessionFormView() {
   const { t } = useI18n();
   const f = t.sessionForm;
-  const { termConfig, editCatalog } = useCourseCatalog();
+  const { termConfig, isCustom, editCatalog } = useCourseCatalog();
   const [session, setSession] = useState({ name: termConfig.sessionTitle, start: termConfig.period.start, end: termConfig.period.end });
   const [errors, setErrors] = useState<{ name?: boolean; dates?: boolean; save?: string[] }>({});
   const [busy, setBusy] = useState(false);
@@ -68,8 +68,9 @@ export function SessionFormView() {
             {errors.save.slice(0, 5).map((x, i) => <span key={i}>{x}</span>)}
           </div>
         )}
-        <div>
+        <div className="kb-row">
           <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>{t.common.save}</button>
+          {isCustom && !window.atelierInstaller && <a className="kb-link kb-tap" href="#/setup/1">{t.setup.review}</a>}
         </div>
       </form>
     </>

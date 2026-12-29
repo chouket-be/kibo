@@ -1,3 +1,4 @@
+import { applyProfile, lighten, type StudentProfile } from '../store/profile';
 import type { TermConfig } from '../term.config';
 import { addDays, computePersonalDay, getIsoWeekday } from './scheduleEngine';
 
@@ -61,4 +62,14 @@ export function setupWeek(term: TermConfig, today: string, lang: 'en' | 'fr'): S
     restDays: ps?.restWeekdays?.length ?? 0,
     busyEvenings: new Set(blocks.filter((b) => b.end > '19:00').map((b) => b.day)).size,
   };
+}
+
+/** The next lighter answers that really take study time off this week, and leave some. */
+export function lighterProfile(term: TermConfig, profile: StudentProfile, today: string, lang: 'en' | 'fr'): StudentProfile | null {
+  const now = setupWeek(term, today, lang).studyMin;
+  for (let next = lighten(profile); next; next = lighten(next)) {
+    const { studyMin } = setupWeek(applyProfile(term, next, lang), today, lang);
+    if (studyMin > 0 && studyMin < now) return next;
+  }
+  return null;
 }

@@ -13,17 +13,21 @@ const EMPTY: CourseDraft = { code: '', title: '', date: '', time: '', professor:
 interface CourseFormViewProps {
   /** Absent when adding a course. */
   course?: CourseMeta;
+  /** Name found in the timetable. */
+  title?: string;
+  /** Opened by the setup: the form comes back to it. */
+  fromSetup?: boolean;
   onRemoved: (title: string) => void;
 }
 
-export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
+export function CourseFormView({ course, title = '', fromSetup, onRemoved }: CourseFormViewProps) {
   const { t, lang } = useI18n();
   const f = t.courseForm;
   const { termConfig, isCustom, editCatalog } = useCourseCatalog();
   const today = getTodayDateStr();
 
   // As the form opened: an agent may change the course meanwhile, and only the student's changes are saved.
-  const [before] = useState<CourseDraft>(() => (course ? draftOf(course) : EMPTY));
+  const [before] = useState<CourseDraft>(() => (course ? draftOf(course) : { ...EMPTY, title: title.slice(0, 120) }));
   const [min] = useState(() => (course ? minChapters(course) : 1));
   const [draft, setDraft] = useState(before);
   const [unknown, setUnknown] = useState(Boolean(course) && !before.date);
@@ -48,7 +52,7 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
   const date = unknown ? '' : draft.date;
   // The sample has its own dates: a first course opens a new session, long enough for the exam.
   const late = isCustom && date > termConfig.period.end;
-  const back = course ? routeToHash({ name: 'course', courseId: course.id }) : '#/';
+  const back = course ? routeToHash({ name: 'course', courseId: course.id }) : fromSetup ? '#/setup/5' : '#/';
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

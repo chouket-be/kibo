@@ -2,7 +2,7 @@ import type { BusyEvent, TermConfig } from '../term.config';
 import { personalScheduleFor } from '../utils/personalSchedule';
 import { addDays } from '../utils/scheduleEngine';
 import { isDate, isObject, readEvents } from '../utils/timetableFields';
-import type { Catalog } from './catalog';
+import { fingerprint, type Catalog } from './catalog';
 import { ownSession } from './catalogEdit';
 import { applyProfile, classesOf, DEFAULT_PROFILE, profileOf, readProfile, type StudentProfile } from './profile';
 
@@ -23,6 +23,8 @@ export interface SetupDraft {
   /** Read over a wide window; only those of the period reach the term. */
   classes: BusyEvent[];
   helper: 'assistant' | 'self';
+  /** Timetable the answers started from; null for the sample. See `currentDraft`. */
+  base: string | null;
 }
 
 export const isStep = (v: unknown): v is SetupStep => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 6;
@@ -37,16 +39,40 @@ function usualEnd(today: string): string {
 export function newDraft(today: string, profile: StudentProfile | null): SetupDraft {
   return {
     version: 1, step: 1, first: true, putOff: false, profile: profile ?? DEFAULT_PROFILE,
-    period: { start: today, end: usualEnd(today) }, classes: [], helper: 'assistant',
+    period: { start: today, end: usualEnd(today) }, classes: [], helper: 'assistant', base: null,
   };
 }
 
-/** The setup filled in with what the student already has. */
+/** The setup filled in with what the student already has: every screen is open. */
 export function draftOfTerm(term: TermConfig, profile: StudentProfile | null, now: number): SetupDraft {
   return {
-    version: 1, step: 1, first: false, putOff: false, profile: profile ?? profileOf(term, now),
+    version: 1, step: 6, first: false, putOff: false, profile: profile ?? profileOf(term, now),
     period: { start: term.period.start, end: term.period.end }, classes: classesOf(term), helper: 'assistant',
+    base: baseOf({ term, courses: [], isCustom: true }),
   };
+}
+
+/** The same text whatever the order of the fields, which a save may change. */
+const steady = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)) ?? '';
+
+/** Tells whether the timetable is still the one a draft started from. */
+export function baseOf({ term, isCustom }: Catalog): string | null {
+  return isCustom ? `${term.storageKey} ${fingerprint(steady(term.personalSchedule ?? null))}` : null;
+}
+
+/** The draft left halfway, unless it would undo a timetable or a profile changed since in another way. */
+export function liveDraft(catalog: Catalog, saved: SetupDraft | null, profile: StudentProfile | null): SetupDraft | null {
+  if (!saved || saved.base !== baseOf(catalog)) return null;
+  return profile && profile.updatedAt !== saved.profile.updatedAt ? null : saved;
+}
+
+export function currentDraft(catalog: Catalog, saved: SetupDraft | null, profile: StudentProfile | null, today: string, now: number): SetupDraft {
+  const draft = liveDraft(catalog, saved, profile);
+  if (!draft) return catalog.isCustom ? draftOfTerm(catalog.term, profile, now) : newDraft(today, profile);
+  // Adding a late exam may have moved the end of the term.
+  const { start, end } = catalog.term.period;
+  return draft.step >= 5 && catalog.isCustom ? { ...draft, period: { start, end } } : draft;
 }
 
 function readDraft(raw: unknown): SetupDraft | null {
@@ -63,6 +89,7 @@ function readDraft(raw: unknown): SetupDraft | null {
     period: { start, end },
     classes: readEvents(raw.classes),
     helper: raw.helper === 'self' ? 'self' : 'assistant',
+    base: typeof raw.base === 'string' ? raw.base : null,
   };
 }
 

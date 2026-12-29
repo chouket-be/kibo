@@ -104,7 +104,9 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
       {!isCustom && (
         <div className="kibo-sync-strip">
           <span>{t.hub.sampleNotice}</span>
-          <a className="kb-link" href="#/import">{t.hub.sampleImport}</a>
+          {window.atelierInstaller
+            ? <a className="kb-link" href="#/import">{t.hub.sampleImport}</a>
+            : <a className="kb-link" href="#/setup">{t.setup.prepare}</a>}
         </div>
       )}
 

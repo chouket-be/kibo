@@ -192,7 +192,7 @@ export function updateSession(current: Catalog, session: { name: string; start: 
   };
 }
 
-const sameName = (a: string, b: string) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base' }) === 0;
+export const sameName = (a: string, b: string) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base' }) === 0;
 
 /**
  * Adds the courses of the assistant's answer to the setup. The term is the student's own answers, never touched.

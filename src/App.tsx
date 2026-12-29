@@ -22,10 +22,13 @@ import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 import { SessionFormView } from './views/SessionFormView';
+import { SetupView } from './views/setup/SetupView';
+import { loadProfile } from './store/profile';
+import { liveDraft, loadDraft, opensSetup } from './store/setup';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, getCourse, getChapter, isLoaded, isCustom, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, termConfig, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -50,6 +53,21 @@ export function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, [courses]);
+
+  // Once left, the setup only opens again when asked, even in a browser that saves nothing.
+  const [setupClosed, setSetupClosed] = useState(false);
+  const closeSetup = useCallback(() => setSetupClosed(true), []);
+  const startSetup =
+    isLoaded && route.name === 'hub' && !setupClosed &&
+    opensSetup({
+      draft: liveDraft({ term: termConfig, courses, isCustom }, loadDraft(), loadProfile()),
+      isCustom,
+      hasErrors: workspaceErrors.length > 0,
+      desktop: Boolean(window.atelierInstaller),
+    });
+  useEffect(() => {
+    if (startSetup) window.location.replace('#/setup');
+  }, [startSetup]);
 
   const activeCourseId: CourseId | null =
     route.name === 'course' ||
@@ -93,6 +111,7 @@ export function App() {
     const home = { label: t.common.hub, href: '#/' };
     switch (route.name) {
       case 'hub':
+      case 'setup':
         return [];
       case 'review':
         return [home, { label: t.app.dailyReview }];
@@ -143,7 +162,7 @@ export function App() {
       case 'session':
         return <SessionFormView />;
       case 'course-new':
-        return <CourseFormView key="new" onRemoved={setRemoved} />;
+        return <CourseFormView key="new" title={route.title} fromSetup={route.fromSetup} onRemoved={setRemoved} />;
       case 'course-edit':
         // The sample is not the student's to edit.
         if (isCustom) return <CourseFormView key={route.courseId} course={getCourse(route.courseId)} onRemoved={setRemoved} />;
@@ -184,7 +203,8 @@ export function App() {
   };
 
   // Never flash the sample course before the student's own workspace is read.
-  if (!isLoaded) return null;
+  if (!isLoaded || startSetup) return null;
+  if (route.name === 'setup') return <SetupView step={route.step} onClose={closeSetup} />;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-nav={mobileOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
