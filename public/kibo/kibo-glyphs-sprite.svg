@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <title>Glyphes Kibo</title>
-  <desc>28 glyphes vectoriels Kibo sur grille 24 par 24, trait 1.75 arrondi en duo de tons.</desc>
+  <desc>51 glyphes vectoriels Kibo sur grille 24 par 24, trait 1.75 arrondi en duo de tons.</desc>
   <defs>
     <symbol id="kibo-courses" viewBox="0 0 24 24">
       <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -168,6 +168,144 @@
       <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
         <path stroke="currentColor" d="M13 2L4 14H11L10 22L20 10H13Z"/>
         <path stroke="var(--cq-accent, currentColor)" d="M11 10H15"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-home" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 11L12 3L21 11M5 10V21H19V10"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M10 21V14H14V21"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-search" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M15 15L21 21"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-menu" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 6H21M3 18H21"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M3 12H15"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-close" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M5 5L19 19"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M19 5L5 19"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-settings" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 6H6M10 6H21M3 12H14M18 12H21M3 18H7M11 18H21"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M6 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM14 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0ZM7 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-theme" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M12 3a9 9 0 1 0 9 9a6.5 6.5 0 0 1 -9 -9Z"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M18 4V7M16.5 5.5H19.5"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-import" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M4 15V20H20V15"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M12 3V15M7 10L12 15L17 10"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-export" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M4 15V20H20V15"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M12 15V3M7 8L12 3L17 8"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-meal" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M6 3V10M9 3V10M7.5 3V21"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M16 3V21M16 3Q20 6 19 12H16"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-break" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M4 9H16V15A4 4 0 0 1 12 19H8A4 4 0 0 1 4 15ZM16 10H18A2.5 2.5 0 0 1 18 15H16"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M7 5Q8 3 9 5M11 5Q12 3 13 5"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-lecture" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 5H21V16H3ZM12 16V20M8 20H16"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M7 9H13M7 12H17"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-commute" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M5 6Q5 4 7 4H17Q19 4 19 6V16H5ZM5 11H19M7 16L6 20M17 16L18 20"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M8 14H8.1M16 14H16.1"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-pin" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M9 4H15L14 10L18 13V15H6V13L10 10Z"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M12 15V21"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-copy" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M7 16H3V3H16V7"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M8 8H21V21H8Z"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-download" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 15V20H21V15"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M12 3V15M7 10L12 15L17 10"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-refresh" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M20 9A8 8 0 0 0 5 8M4 15A8 8 0 0 0 19 16"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M15 9H20V4M9 15H4V20"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-delete" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M5 7L6 21H18L19 7M3 6H21M9 6V3H15V6"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M10 10V17M14 10V17"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-plus" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M12 4V20"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M4 12H20"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-minus" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M5 12H19"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M8 12H16"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-back" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M4 12H21"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M10 5L3 12L10 19"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-upload" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M3 15V20H21V15"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M12 15V3M7 8L12 3L17 8"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-prev" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M15 5L8 12L15 19"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M15 12H16"/>
+      </g>
+    </symbol>
+    <symbol id="kibo-next" viewBox="0 0 24 24">
+      <g fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="currentColor" d="M9 5L16 12L9 19"/>
+        <path stroke="var(--cq-accent, currentColor)" d="M8 12H9"/>
       </g>
     </symbol>
   </defs>

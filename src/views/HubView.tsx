@@ -123,8 +123,8 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                   {focusBlock.courseId ? ` · ${getCourse(focusBlock.courseId).code}` : ''}
                   {notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
                 </div>
-                <h2 className="kb-title">{focusBlock.title}</h2>
-                {focusBlock.adaptiveReason && <p className="kb-lead">{focusBlock.adaptiveReason}</p>}
+                <h2 className="kibo-page-title">{focusBlock.title}</h2>
+                {focusBlock.adaptiveReason && <p className="kibo-page-lead">{focusBlock.adaptiveReason}</p>}
               </>
             ) : (
               <>
@@ -132,23 +132,23 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
                   {continueTarget.courseCode}
                   {todayPlan ? ` · ${formatShortDate(todayPlan.date, t.locale)}` : ''}
                 </div>
-                <h2 className="kb-title">{continueTarget.label}</h2>
+                <h2 className="kibo-page-title">{continueTarget.label}</h2>
               </>
             )}
           </div>
 
           <div className="kb-row">
             {target && (
-              <a href={target.href} className="kb-btn">
+              <a href={target.href} className="kibo-btn kibo-btn-primary">
                 {target.authored ? t.hub.openChapter : t.schedule.openCourseSyllabus}
               </a>
             )}
             {(!target || (validLastVisited && target.href !== continueTarget.href)) && firstChapter && (
-              <a href={continueTarget.href} className={target ? 'kb-btn kb-btn-second' : 'kb-btn'}>
+              <a href={continueTarget.href} className={target ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'}>
                 {validLastVisited ? `${t.hub.continueStudying} : ${continueTarget.label}` : t.hub.openChapter}
               </a>
             )}
-            <a href={scheduleHref} className="kb-btn kb-btn-second">
+            <a href={scheduleHref} className="kibo-btn">
               {t.hub.openSchedule}
             </a>
           </div>

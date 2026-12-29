@@ -57,8 +57,8 @@ const painted = new Map<string, { plain: Range[]; noted: Range[] }>();
 function paint() {
   if (!('Highlight' in window) || !('highlights' in CSS)) return;
   const all = [...painted.values()];
-  CSS.highlights.set('mark', new window.Highlight(...all.flatMap((x) => x.plain)));
-  CSS.highlights.set('mark-note', new window.Highlight(...all.flatMap((x) => x.noted)));
+  CSS.highlights.set('kibo-mark', new window.Highlight(...all.flatMap((x) => x.plain)));
+  CSS.highlights.set('kibo-note', new window.Highlight(...all.flatMap((x) => x.noted)));
 }
 
 type Popup = { x: number; y: number } & (
@@ -117,7 +117,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   useEffect(() => {
     if (!popup) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.kb-hl-popup')) setPopup(null);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.kibo-hl-popup')) setPopup(null);
     };
     document.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -128,7 +128,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   }, [popup]);
 
   const onClick = (e: React.MouseEvent) => {
-    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .kb-hl-popup')) return;
+    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .kibo-hl-popup')) return;
     for (const [key, h] of own) {
       const r = rangeOf(root.current!, h);
       const box = r && [...r.range.getClientRects()].find((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom);
@@ -152,11 +152,11 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
     <div ref={root} onClick={onClick}>
       {children}
       {popup?.kind === 'new' && (
-        <div className="kb-hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
-          <button type="button" className="kb-btn kb-btn-quiet" onClick={() => add(false)}>
+        <div className="kibo-hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
+          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => add(false)}>
             {t.highlights.highlight}
           </button>
-          <button type="button" className="kb-btn kb-btn-quiet" onClick={() => add(true)}>
+          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => add(true)}>
             {t.highlights.addNote}
           </button>
         </div>
@@ -185,13 +185,13 @@ function NoteEditor({ x, y, note, onSave, onDelete }: { x: number; y: number; no
   const { t } = useI18n();
   const [text, setText] = useState(note);
   return (
-    <div className="kb-hl-popup kb-hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
-      <textarea className="kb-input kb-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="kibo-hl-popup kb-hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
+      <textarea className="kibo-input kb-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="kb-row kb-split">
-        <button type="button" className="kb-btn" onClick={() => onSave(text.trim())}>
+        <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => onSave(text.trim())}>
           {t.common.save}
         </button>
-        <button type="button" className="kb-btn kb-btn-quiet" onClick={onDelete}>
+        <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onDelete}>
           {t.highlights.removeHighlight}
         </button>
       </div>

@@ -57,7 +57,7 @@ export function GlobalReviewView() {
       <PageHeader
         title={t.review.globalTitle}
         actions={
-          <a href="#/errors" className="kb-btn kb-btn-second">
+          <a href="#/errors" className="kibo-btn">
             {toRedo ? fmt(t.review.errorNotebookLink, { n: toRedo }) : t.app.errorNotebook}
           </a>
         }
@@ -69,7 +69,7 @@ export function GlobalReviewView() {
           {weakCourses.map(({ course, items }) => (
             <div className="kibo-review-group" key={course.id} data-course={course.id}>
               <h3 className="kb-row kb-group-title">
-                <span className="kb-dot" style={{ background: course.colorVar }} />
+                <span className="kibo-dot" style={{ background: course.colorVar }} />
                 {course.code}
               </h3>
               {items.map(({ ch, section }) => (

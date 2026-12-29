@@ -20,7 +20,7 @@ export function UndoToast({ text, onUndo, onClose }: UndoToastProps) {
   }, [held, failed, onClose]);
   return (
     <div
-      className="kb-toast"
+      className="kibo-toast kb-toast"
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}

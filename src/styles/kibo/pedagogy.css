@@ -13,6 +13,83 @@
   overflow-wrap: anywhere;
 }
 
+.kibo-syllabus > * {
+  min-width: 0;
+}
+
+.kibo-syllabus :not(pre) > code {
+  padding: 1px var(--cq-space-1);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-well);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  font-family: var(--cq-font-code);
+  font-size: 0.9em;
+}
+
+.kibo-syllabus-compact,
+.kibo-syllabus[data-density="compact"] {
+  font-size: var(--cq-size-caption);
+  line-height: var(--cq-leading-body);
+  gap: var(--cq-space-3);
+}
+
+/* Two-column study layout with sticky table of contents. */
+.kibo-study {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: start;
+  gap: var(--cq-space-8);
+}
+
+.kibo-toc {
+  position: sticky;
+  top: var(--cq-space-5);
+  display: grid;
+  gap: var(--cq-space-1);
+  padding-left: var(--cq-space-3);
+  border-left: var(--cq-border-thin) solid var(--cq-hair);
+  font-size: var(--cq-size-caption);
+}
+
+.kibo-toc-item {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-1) var(--cq-space-2);
+  border-radius: var(--cq-radius-control);
+  color: var(--cq-muted);
+  text-decoration: none;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-toc-item:hover {
+  background: var(--cq-well);
+  color: var(--cq-text);
+}
+
+.kibo-toc-item[aria-current="location"] {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  font-weight: 700;
+}
+
+.kibo-toc-item[data-read="true"] {
+  color: var(--cq-success);
+}
+
+@media (max-width: 1120px) {
+  .kibo-study {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kibo-toc {
+    position: static;
+    border-left: 0;
+    padding-left: 0;
+    padding-bottom: var(--cq-space-3);
+    border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+  }
+}
+
 .kibo-syllabus :is(h1, h2, h3) {
   font-family: var(--cq-font-display);
   font-weight: 400;
@@ -91,6 +168,46 @@
 
 .kibo-code-key {
   background: var(--cq-warning-soft);
+}
+
+/* Code notebook cells (source, text output, rendered media). */
+.kibo-notebook-cell {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  break-inside: avoid;
+}
+
+.kibo-notebook-out {
+  margin: 0;
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-well);
+  border-left: 3px solid var(--cq-line);
+  font-family: var(--cq-font-code);
+  font-size: var(--cq-size-caption);
+  line-height: var(--cq-leading-body);
+  color: var(--cq-text);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.kibo-notebook-media {
+  display: grid;
+  justify-items: center;
+  padding: var(--cq-space-3);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.kibo-notebook-media :is(img, svg) {
+  display: block;
+  max-width: 100%;
+  height: auto;
 }
 
 /* KaTeX styling only: math engine stays inside Kibo. */
@@ -187,15 +304,20 @@
   width: 100%;
   margin-inline: auto;
   border-radius: var(--cq-radius-soft);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   border: var(--cq-border-thin) solid var(--cq-hair);
+  background: var(--cq-well);
+}
+
+.kibo-figure-stage[data-paper="light"] {
   background: var(--cq-brand-cream);
 }
 
 .kibo-figure-stage > :is(img, svg) {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   margin: 0;
 }
 
@@ -208,10 +330,28 @@
   font-size: var(--cq-size-label);
   font-weight: 700;
   line-height: 1.15;
-  color: var(--cq-brand-night);
+  color: var(--cq-text);
   white-space: nowrap;
   pointer-events: none;
 }
+
+.kibo-figure-stage[data-paper="light"] .kibo-figure-label {
+  color: var(--cq-brand-night);
+}
+
+/* SVG diagram tone classes following the active theme. */
+.kibo-svg-text { fill: var(--cq-text); font-family: var(--cq-font-body); }
+.kibo-svg-muted { fill: var(--cq-muted); font-family: var(--cq-font-mono); }
+.kibo-svg-box { fill: var(--cq-surface); stroke: var(--cq-control); stroke-width: 1.5; }
+.kibo-svg-accent { fill: var(--cq-selected); stroke: var(--cq-focus); stroke-width: 1.5; }
+.kibo-svg-line { fill: none; stroke: var(--cq-control); stroke-width: 1.75; }
+.kibo-svg-grid { fill: none; stroke: var(--cq-hair); stroke-width: 1; }
+.kibo-svg-series-1 { fill: none; stroke: var(--cq-chart-1); stroke-width: 2; }
+.kibo-svg-series-2 { fill: none; stroke: var(--cq-chart-2); stroke-width: 2; }
+.kibo-svg-series-3 { fill: none; stroke: var(--cq-chart-3); stroke-width: 2; }
+.kibo-svg-series-4 { fill: none; stroke: var(--cq-chart-4); stroke-width: 2; }
+.kibo-svg-series-5 { fill: none; stroke: var(--cq-chart-5); stroke-width: 2; }
+.kibo-svg-series-6 { fill: none; stroke: var(--cq-chart-6); stroke-width: 2; }
 
 .kibo-figure-legend {
   font-size: var(--cq-size-caption);
@@ -237,6 +377,30 @@
   background: var(--cq-warning-soft);
   border-bottom: var(--cq-border-strong) solid var(--cq-warning);
   color: var(--cq-text);
+}
+
+::highlight(kibo-mark) {
+  background-color: var(--cq-warning-soft);
+  color: var(--cq-text);
+}
+
+::highlight(kibo-note) {
+  background-color: var(--cq-selected);
+  color: var(--cq-on-selected);
+}
+
+.kibo-hl-popup {
+  position: fixed;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-1);
+  padding: var(--cq-space-1);
+  border-radius: var(--cq-radius-panel);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  box-shadow: var(--cq-shadow-overlay);
+  animation: var(--cq-move-open);
 }
 
 .kibo-annotation {
@@ -276,6 +440,132 @@
 
 .kibo-correction[hidden] {
   display: none;
+}
+
+/* Flashcard (front/back with reveal animation). */
+.kibo-flashcard {
+  display: grid;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  break-inside: avoid;
+}
+
+.kibo-flashcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--cq-muted);
+}
+
+.kibo-flashcard-front {
+  font-size: var(--cq-size-reading);
+  line-height: var(--cq-leading-body);
+  color: var(--cq-text);
+}
+
+.kibo-flashcard-back {
+  padding-top: var(--cq-space-4);
+  border-top: var(--cq-border-thin) solid var(--cq-hair);
+  animation: var(--cq-kibo-reveal, var(--cq-move-open));
+}
+
+.kibo-flashcard-back[hidden] {
+  display: none;
+}
+
+.kibo-flashcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2);
+}
+
+/* Multiple-choice option (idle, selected, correct, incorrect). */
+.kibo-option {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-3);
+  width: 100%;
+  min-height: var(--cq-control-min);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border: var(--cq-border-thin) solid var(--cq-control);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  font-size: var(--cq-size-body);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-option:hover:not(:disabled) {
+  background: var(--cq-well);
+}
+
+.kibo-option:is([aria-checked="true"], [aria-pressed="true"], [data-state="selected"]) {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  border-color: var(--cq-focus);
+  border-width: var(--cq-border-strong);
+}
+
+.kibo-option[data-state="correct"] {
+  background: var(--cq-success-soft);
+  color: var(--cq-success);
+  border-color: var(--cq-success);
+  border-style: solid;
+  border-width: var(--cq-border-strong);
+}
+
+.kibo-option[data-state="incorrect"] {
+  background: var(--cq-danger-soft);
+  color: var(--cq-danger);
+  border-color: var(--cq-danger);
+  border-style: double;
+  border-width: 4px;
+}
+
+.kibo-option:disabled {
+  cursor: not-allowed;
+}
+
+/* Previous / next chapter navigation. */
+.kibo-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  padding-top: var(--cq-space-5);
+  border-top: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.kibo-pager > a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+  min-height: var(--cq-control-min);
+  padding: var(--cq-space-2) var(--cq-space-4);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  font-size: var(--cq-size-caption);
+  font-weight: 700;
+  text-decoration: none;
+  transition: var(--cq-move-touch);
+}
+
+.kibo-pager > a:hover {
+  background: var(--cq-well);
 }
 
 /* Visually distinct revision sheet vs full syllabus. */

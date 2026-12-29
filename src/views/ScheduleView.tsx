@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chip, ChipTone, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
+import { Chip, ChipTone, Glyph, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
 import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
@@ -158,7 +158,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
           {/* Horizontal date ribbon */}
           <div className="kb-row kb-ribbon-wrap">
-            <div className="kb-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
+            <div className="kibo-ribbon kb-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
               {plan.map((d) => {
                 const examCourse = d.examCourseId ? getCourse(d.examCourseId) : null;
                 return (
@@ -168,7 +168,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     role="tab"
                     aria-selected={d.date === day.date}
                     aria-current={d.date === todayStr ? 'date' : undefined}
-                    className="kb-day"
+                    data-exam={examCourse ? 'true' : undefined}
+                    className="kibo-day kb-day"
                     onClick={() => selectDate(d.date)}
                   >
                     <span>{formatWeekdayShort(d.date, t.locale)}</span>
@@ -194,7 +195,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             </div>
 
             {todayStr >= periodStart && todayStr <= periodEnd && day.date !== todayStr && (
-              <button type="button" className="kb-btn kb-btn-second" onClick={() => selectDate(todayStr)}>
+              <button type="button" className="kibo-btn" onClick={() => selectDate(todayStr)}>
                 {t.common.today}
               </button>
             )}
@@ -237,6 +238,12 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     ? day.feedback?.lessons[lessonKey(block.courseId, block.chapterId)]?.score
                     : undefined;
 
+                const kindGlyph =
+                  block.kind === 'meal' ? 'meal' as const
+                  : block.kind === 'relax' ? 'break' as const
+                  : block.kind === 'class' ? 'lecture' as const
+                  : block.kind === 'commute' ? 'commute' as const
+                  : null;
                 const kindLabel =
                   block.kind === 'meal' ? t.schedule.kindMeal
                   : block.kind === 'relax' ? t.schedule.kindRelax
@@ -248,9 +255,15 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                   : block.kind === 'commute' ? 'kibo-plan-commute'
                   : block.purpose === 'review' || block.purpose === 'reinforce' ? 'kibo-plan-revoir'
                   : '';
+                const slotState =
+                  block.kind === 'exam' ? 'exam'
+                  : block.missed ? 'missed'
+                  : block.done ? 'done'
+                  : isNow ? 'now'
+                  : undefined;
 
                 return (
-                  <li key={block.id} className={`kibo-plan-slot ${variant} ${isNow ? 'kb-now' : ''}`} data-course={block.courseId}>
+                  <li key={block.id} className={`kibo-plan-slot ${variant}`} data-state={slotState} data-course={block.courseId}>
                     <div className="kibo-plan-time">
                       <div>{block.start}</div>
                       <div>{block.end}</div>
@@ -261,13 +274,23 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       <div className="kb-row">
                         {course && (
                           <strong className="kb-row kb-tight">
-                            <span className="kb-dot" style={{ background: course.colorVar }} />
+                            <span className="kibo-dot" style={{ background: course.colorVar }} />
                             {course.code}
                             {block.chapterNum !== undefined ? ` · ${String(block.chapterNum).padStart(2, '0')}` : ''}
                           </strong>
                         )}
-                        {kindLabel && <span>{kindLabel}</span>}
-                        {block.pinned && <span>{t.schedule.pinnedAria}</span>}
+                        {kindLabel && (
+                          <span className="kb-row kb-tight">
+                            {kindGlyph && <Glyph name={kindGlyph} />}
+                            {kindLabel}
+                          </span>
+                        )}
+                        {block.pinned && (
+                          <span className="kb-row kb-tight">
+                            <Glyph name="pin" />
+                            {t.schedule.pinnedAria}
+                          </span>
+                        )}
                         {isNow && <Chip tone="act" icon="progress">{t.schedule.now}</Chip>}
                         {block.done && <Chip tone="ok" icon="corrected">{t.schedule.done}</Chip>}
                         {block.missed && <Chip tone="err" icon="error">{t.schedule.missed}</Chip>}
@@ -367,10 +390,10 @@ function SessionEditor({
   const apply = (f: () => void) => { f(); onClose(); };
 
   return (
-    <div className="kb-stack">
-      <label className="kb-field">
-        <span>{t.schedule.anotherChapter}</span>
-        <select className="kb-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
+    <div className="kibo-plan-edit">
+      <label className="kibo-field">
+        <span className="kibo-label">{t.schedule.anotherChapter}</span>
+        <select className="kibo-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
           {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
               {studyChapters(c).map((ch) => (
@@ -382,10 +405,10 @@ function SessionEditor({
           ))}
         </select>
       </label>
-      <label className="kb-field">
-        <span>{t.schedule.swapWith}</span>
+      <label className="kibo-field">
+        <span className="kibo-label">{t.schedule.swapWith}</span>
         <select
-          className="kb-input"
+          className="kibo-input"
           value=""
           onChange={(e) => {
             const o = others[Number(e.target.value)];
@@ -403,15 +426,15 @@ function SessionEditor({
       </label>
       <div className="kb-row">
         {block.pinned ? (
-          <button type="button" className="kb-btn kb-btn-second" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
+          <button type="button" className="kibo-btn" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
             {t.schedule.letPlanDecide}
           </button>
         ) : (
-          <button type="button" className="kb-btn kb-btn-second" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
+          <button type="button" className="kibo-btn" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
             {t.schedule.keepItHere}
           </button>
         )}
-        <button type="button" className="kb-btn kb-btn-quiet" onClick={onClose}>
+        <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onClose}>
           {t.common.cancel}
         </button>
       </div>
@@ -527,7 +550,7 @@ function DayCheckinPanel({
             value={dayFeeling}
             onChange={(e) => setDayFeeling(Number(e.target.value))}
           />
-          <div className="kibo-keys kb-two-lines">
+          <div className="kibo-keys kb-two-lines" data-lines="2">
             {[
               [35, t.schedule.presetTough],
               [55, t.schedule.presetOkay],
@@ -555,7 +578,7 @@ function DayCheckinPanel({
               return (
                 <div key={l.key} className="sim-control kb-lesson">
                   <span className="kb-caption">
-                    <span className="kb-dot kb-inline-dot" style={{ background: course.colorVar }} />
+                    <span className="kibo-dot kb-inline-dot" style={{ background: course.colorVar }} />
                     {course.code}
                     {l.chapterNum !== undefined ? `·${String(l.chapterNum).padStart(2, '0')}` : ''}
                     {!l.planned && ` · ${t.schedule.offPlan}`}
@@ -563,7 +586,7 @@ function DayCheckinPanel({
                   <span>{l.title}</span>
                   <button
                     type="button"
-                    className="kb-btn kb-btn-second kb-start"
+                    className="kibo-btn kb-start"
                     aria-pressed={studied}
                     onClick={() => setToggled((p) => ({ ...p, [l.key]: !studied }))}
                   >
@@ -602,18 +625,18 @@ function DayCheckinPanel({
         )}
 
         {/* Reflection note */}
-        <div className="kb-field">
-          <label htmlFor="ci-note">{t.schedule.reflectionOptional}</label>
+        <div className="kibo-field">
+          <label className="kibo-label" htmlFor="ci-note">{t.schedule.reflectionOptional}</label>
           <textarea
             id="ci-note"
-            className="kb-input kb-textarea"
+            className="kibo-input kb-textarea"
             placeholder={t.schedule.reflectionPlaceholder}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
-        <button type="submit" className="kb-btn">
+        <button type="submit" className="kibo-btn kibo-btn-primary">
           {justSaved ? (
             <>
               <StatusIcon name="corrected" />
@@ -666,7 +689,7 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
   }, [logged]);
 
   return (
-    <section className="kb-card">
+    <section className="kibo-card">
       <div className="kb-stack kb-tight">
         <h2 className="kb-heading">{t.schedule.trendsTitle}</h2>
         <p className="kb-caption kb-flat">{t.schedule.trendsSub}</p>
@@ -684,7 +707,7 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
           </div>
         ) : (
           <div className="sim-scroll">
-          <svg className="sim-svg kb-chart" viewBox={`0 0 ${chart.W} ${chart.H}`} role="img" aria-label={t.schedule.trendsChartAria}>
+          <svg className="sim-svg sim-svg-wide" viewBox={`0 0 ${chart.W} ${chart.H}`} role="img" aria-label={t.schedule.trendsChartAria}>
             {[0, 25, 50, 75, 100].map((v) => (
               <g key={v}>
                 <line x1={chart.padL} x2={chart.W - chart.padR} y1={chart.yOf(v)} y2={chart.yOf(v)} stroke="var(--cq-hair)" strokeDasharray={v === 0 ? undefined : '3,4'} />

@@ -27,7 +27,7 @@ const LEVEL_TAGS: Record<string, Tag> = {
 
 const bar = (level: number, projected: number) => (
   <>
-    <i className="kb-bar-expected" style={{ width: `${projected}%` }} />
+    <i className="kibo-progress-projected" style={{ width: `${projected}%` }} />
     <i style={{ width: `${level}%` }} />
   </>
 );
@@ -73,16 +73,16 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
         {plan.courses.map((c) => {
           const course = getCourse(c.courseId);
           return (
-            <section key={c.courseId} className="kb-card" data-course={c.courseId}>
+            <section key={c.courseId} className="kibo-card" data-course={c.courseId}>
               <div className="kb-row kb-split">
                 <strong className="kb-row">
-                  <span className="kb-dot" style={{ background: course.colorVar }} />
+                  <span className="kibo-dot" style={{ background: course.colorVar }} />
                   {course.code}
                 </strong>
                 <Chip {...STATUS_TAGS[c.status]}>{statusLabel[c.status]}</Chip>
               </div>
               <div>{course.shortTitle || course.title}</div>
-              <div className="kb-bar" role="img" aria-label={fmt(t.readiness.barAria, { level: c.level, projected: c.projected })}>
+              <div className="kibo-course-progress" role="img" aria-label={fmt(t.readiness.barAria, { level: c.level, projected: c.projected })}>
                 {bar(c.level, c.projected)}
               </div>
               <div className="kb-row kb-split kb-caption">
@@ -105,7 +105,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
         })}
       </div>
 
-      <p className="kb-lead">{t.readiness.explanation}</p>
+      <p className="kibo-page-lead">{t.readiness.explanation}</p>
 
       {plan.courses.map((c) => {
         const course = getCourse(c.courseId);
@@ -122,7 +122,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
                         <span className="kb-num">{String(x.chapter.num).padStart(2, '0')}</span> {x.chapter.title}
                       </a>
                       {weakPoint(x) && <span className="kb-caption">{weakPoint(x)}</span>}
-                      <div className="kb-bar" aria-hidden="true">{bar(x.mastery.level, x.projected)}</div>
+                      <div className="kibo-course-progress" aria-hidden="true">{bar(x.mastery.level, x.projected)}</div>
                     </div>
                     <div className="kb-stack kb-tight kb-end">
                       <Chip {...LEVEL_TAGS[l.cls]}>{l.label}</Chip>

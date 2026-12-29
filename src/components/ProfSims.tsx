@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import tokensCss from '@chouket-be/tokens/tokens.css?inline';
-import activitiesCss from '../styles/kibo/activities.css?inline';
+import standaloneActivitiesCss from '../styles/kibo/activities-standalone.css?inline';
 import type { ProfSim } from '../data/labs';
 import { useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
@@ -15,7 +14,7 @@ const SAFE_ID_RE = /^[\w-]+$/;
 function themed(html: string, theme: string) {
   return html
     .replace('<html', () => (theme === 'system' ? '<html' : `<html data-cq-theme="${theme}"`))
-    .replace('<head>', () => `<head><style>${tokensCss}${activitiesCss}</style>`);
+    .replace('<head>', () => `<head><style>${standaloneActivitiesCss}</style>`);
 }
 
 /** HTML simulators served from public/cnp3 and shown in a sandboxed iframe. */

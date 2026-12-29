@@ -24,10 +24,10 @@ export function EmptyHub() {
     <>
       <PageHeader title={termConfig.sessionTitle} actions={<a className="kb-link" href="#/session">{t.hub.editSession}</a>} />
       <section className="kibo-home-primary">
-        <h2 className="kb-title">{t.hub.emptyTitle}</h2>
+        <h2 className="kibo-page-title">{t.hub.emptyTitle}</h2>
         <div className="kb-row">
-          <a href="#/add-course" className="kb-btn">{t.hub.addCourse}</a>
-          <button type="button" className="kb-btn kb-btn-second" onClick={() => fileRef.current?.click()}>
+          <a href="#/add-course" className="kibo-btn kibo-btn-primary">{t.hub.addCourse}</a>
+          <button type="button" className="kibo-btn" onClick={() => fileRef.current?.click()}>
             <Glyph name="planning" /> {t.hub.emptyTimetable}
           </button>
           <input

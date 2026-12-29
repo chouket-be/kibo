@@ -187,7 +187,7 @@ export function App() {
   if (!isLoaded) return null;
 
   return (
-    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-course={activeCourseId ?? undefined}>
+    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-nav={mobileOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
       <Sidebar
         route={route}
         activeCourseId={activeCourseId}
@@ -199,32 +199,35 @@ export function App() {
       <div className="kibo-workspace">
         <header className="kibo-header">
           <div className={`kibo-header-top ${route.name === 'hub' ? 'kb-phone-row' : ''}`}>
-            <nav className="kb-crumbs" aria-label={t.app.breadcrumb}>
-              {crumbs().map((c, i) =>
-                c.href ? (
-                  <span key={i}>
-                    <a href={c.href}>{c.label}</a> /
-                  </span>
-                ) : (
-                  <span key={i} aria-current="page">
-                    {c.label}
-                  </span>
-                )
-              )}
+            <nav className="kibo-crumbs" aria-label={t.app.breadcrumb}>
+              <ol>
+                {crumbs().map((c, i) =>
+                  c.href ? (
+                    <li key={i}>
+                      <a href={c.href}>{c.label}</a>
+                    </li>
+                  ) : (
+                    <li key={i} aria-current="page">
+                      {c.label}
+                    </li>
+                  )
+                )}
+              </ol>
             </nav>
             <div className="kibo-header-actions">
-              <button type="button" className="kb-btn kb-btn-quiet kb-phone-only" onClick={() => setMobileOpen(true)} aria-label={t.app.openNavMenu}>
-                {t.app.menu}
+              <button type="button" className="kibo-btn kibo-btn-quiet kb-phone-only" onClick={() => setMobileOpen(true)} aria-label={t.app.openNavMenu}>
+                <Glyph name="menu" />
+                <span>{t.app.menu}</span>
               </button>
               {route.name === 'chapter' && <ReadingMenu />}
               {activeCourse?.formulaSheetMarkdown && (
-                <button type="button" className="kb-btn kb-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
+                <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
                   <Glyph name="formulas" />
                 </button>
               )}
               <button
                 type="button"
-                className="kb-btn kb-btn-quiet"
+                className="kibo-btn kibo-btn-quiet"
                 onClick={toggleFocusMode}
                 data-role="focus"
                 aria-pressed={state.focusMode}
@@ -238,7 +241,7 @@ export function App() {
           <div className="kb-header-body" ref={setHeaderSlot} />
         </header>
 
-        <main className="kb-page">
+        <main className="kibo-page">
           <HeaderSlot.Provider value={headerSlot}>
           {workspaceStatus !== 'ok' && (
             <div className="kibo-error" role="alert">
@@ -246,11 +249,11 @@ export function App() {
               <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
               <div className="kb-row">
                 {workspaceStatus === 'conflict' && (
-                  <button type="button" className="kb-btn" onClick={() => void settleWorkspace('file')}>
+                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void settleWorkspace('file')}>
                     {t.app.workspaceUseFile}
                   </button>
                 )}
-                <button type="button" className="kb-btn kb-btn-second" onClick={() => void settleWorkspace('mine')}>
+                <button type="button" className="kibo-btn" onClick={() => void settleWorkspace('mine')}>
                   {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
                 </button>
               </div>
@@ -285,9 +288,9 @@ export function App() {
         )}
       </div>
 
-      <nav className="kb-tabbar" aria-label={t.app.mobileQuickNav}>
+      <nav className="kibo-tabbar" aria-label={t.app.mobileQuickNav}>
         <a href="#/" aria-current={route.name === 'hub' ? 'page' : undefined}>
-          <Glyph name="resume" />
+          <Glyph name="home" />
           <span>{t.common.today}</span>
         </a>
         <a href="#/schedule" aria-current={route.name === 'schedule' ? 'page' : undefined}>
