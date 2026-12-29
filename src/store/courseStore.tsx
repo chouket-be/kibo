@@ -6,6 +6,7 @@ import { withCalendars } from '../utils/calendarLinks';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
 import { validateImportJson } from '../utils/importValidation';
 import { personalScheduleFor } from '../utils/personalSchedule';
+import { applySetupAnswer } from './catalogEdit';
 import {
   applyTermImport,
   chooseCatalog,
@@ -139,6 +140,8 @@ export interface CourseCatalogValue {
   /** `acceptedLosses` is the list the student agreed to; a different one is asked again. */
   importJsonText: (raw: string, acceptedLosses?: string[]) => Promise<ImportResult>;
   importIcsText: (raw: string, commuteMin?: number) => Promise<ImportResult>;
+  /** The answer of the assistant to the setup: only its courses are taken. */
+  importSetupAnswer: (raw: string) => Promise<ImportResult>;
   /** Present after a change made in the app, until the page closes or the workspace file changes. */
   undoImport: (() => Promise<boolean>) | null;
   showSample: () => Promise<void>;
@@ -441,6 +444,20 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     [change, lang]
   );
 
+  const importSetupAnswer = useCallback(
+    async (raw: string): Promise<ImportResult> => {
+      const checked = validateImportJson(raw);
+      if (!checked.ok) return checked;
+      const { bundle } = checked;
+      if (bundle.kind === 'chapter-bundle') return importJsonText(raw);
+      if (bundle.kind !== 'term-bundle') {
+        return { ok: false, errors: ['Expected kind "term-bundle" with the courses and their chapters.'] };
+      }
+      return change((current) => ({ next: applySetupAnswer(current, bundle.courses), message: '' }), []);
+    },
+    [change, importJsonText]
+  );
+
   const undoImport = useCallback(
     () =>
       inTurn(async () => {
@@ -525,13 +542,14 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       getChapter,
       importJsonText,
       importIcsText,
+      importSetupAnswer,
       undoImport: canUndo ? undoImport : null,
       showSample,
       exportCatalogJson,
       editCatalog,
     }),
     [active, courses, allChapters, termConfig, planTerm, calendars, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
-      importJsonText, importIcsText, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
+      importJsonText, importIcsText, importSetupAnswer, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

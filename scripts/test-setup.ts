@@ -8,6 +8,10 @@ import type { CourseMeta } from '../src/types/course';
 import { validateImportJson } from '../src/utils/importValidation';
 import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
 import { campusesOf, courseNames, readTimetable, weeklyCount, withoutRooms } from '../src/utils/timetable';
+import { applySetupAnswer } from '../src/store/catalogEdit';
+import { buildPlan } from '../src/utils/planner';
+import { setupMessage } from '../src/utils/setupMessage';
+import { setupWeek } from '../src/utils/setupWeek';
 
 const store = new Map<string, string>();
 let full = false;
@@ -207,6 +211,79 @@ test('an ordinary week is counted', () => {
   const dated = ['2027-02-01', '2027-02-02', '2027-02-08', '2027-02-09', '2027-02-15', '2027-07-05'].map((d) => cls('A', undefined, d));
   assert.equal(weeklyCount(dated, period), 2);
   assert.equal(weeklyCount([], period), 0);
+});
+
+/* ---- The message, the answer and the week ---- */
+const NAMES = ['Algorithmique', 'Bases de données'];
+const planned = (id: string, title: string) => ({ id, num: Number(id.slice(2)), title, sourceLabel: 'Syllabus', description: '' });
+const written = (courseId: string, id: string, title: string) => ({
+  id, courseId, num: Number(id.slice(2)), title, sources: ['Syllabus'], summary: '', estimatedMinutes: 60,
+  sections: [{ id: `${id}-s1`, title: 'S', markdown: 'Texte' }], glossary: [], flashcards: [], quiz: [], exercises: [],
+});
+
+test('the message holds what the assistant needs and nothing private', () => {
+  const draft = { ...DRAFT, classes: [LECTURE, { ...LECTURE, campus: 'Érasme' }], profile: { ...PROFILE, commuteByCampus: { Solbosch: 25 }, commuteMin: 37 } };
+  for (const lang of ['fr', 'en'] as const) {
+    const text = setupMessage(draft, NAMES, lang);
+    for (const part of ['Droit', '2027-02-01', '2027-06-30', ...NAMES, '60 min']) assert.ok(text.includes(part), `${lang} ${part}`);
+    for (const secret of ['Solbosch', 'Érasme', 'Football', '37', '25 min', '18:00', '09:00', 'http']) assert.ok(!text.includes(secret), `${lang} ${secret}`);
+    const example = validateImportJson(text);
+    assert.ok(example.ok && example.bundle.kind === 'term-bundle', `${lang} ${JSON.stringify(example)}`);
+  }
+  assert.ok(!/undefined|null|\{\w+\}/.test(setupMessage(newDraft(TODAY, null), [], 'fr')));
+});
+test('an answer brings its courses, and the setup keeps the rest', () => {
+  const desk = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  const answer = [{ ...course('algo'), title: 'Algorithmique', plannedChapters: [planned('ch01', 'Tris'), planned('ch02', 'Graphes')] }, course('bdd')];
+  const next = applySetupAnswer(desk, answer);
+  assert.equal(next.term, desk.term);
+  assert.deepEqual(next.courses.map((c) => c.id), ['algo', 'bdd']);
+  assert.notEqual(next.courses[0].colorVar, next.courses[1].colorVar);
+  assert.ok(next.courses[0].plannedChapters.every((p) => p.selfStudy));
+  const state = { readSections: {}, quizResults: {}, exercisesDone: {}, exerciseGrades: {}, sm2Cards: {}, dayFeedbacks: {}, activity: {}, dayPlans: {}, dayModes: {}, pins: {} };
+  const sessions = buildPlan(next.courses, state, +new Date('2027-02-01T07:00:00'), next.term, 'fr').days.flatMap((d) => d.blocks.filter((b) => b.kind === 'study' && b.courseId === 'algo'));
+  assert.ok(sessions.length > 0, 'chapters without content get sessions');
+  assert.ok(validateImportJson(serializeCatalog(next)).ok);
+});
+test('a second answer adds to the first and loses nothing', () => {
+  const desk = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  const mine = { ...course('algorithmique'), title: 'Algorithmique', plannedChapters: [planned('ch01', 'Chapitre 1'), planned('ch02', 'Chapitre 2')], chapters: [written('algorithmique', 'ch02', 'Chapitre 2')] };
+  const next = applySetupAnswer({ ...desk, courses: [mine, course('droit')] }, [
+    { ...course('algo'), title: 'algorithmique', plannedChapters: [planned('ch01', 'Tris')], chapters: [written('algo', 'ch01', 'Tris')] },
+  ]);
+  assert.deepEqual(next.courses.map((c) => c.id).sort(), ['algorithmique', 'droit']);
+  const algo = next.courses.find((c) => c.id === 'algorithmique')!;
+  assert.deepEqual(algo.plannedChapters.map((p) => p.title), ['Tris', 'Chapitre 2']);
+  assert.deepEqual(algo.chapters.map((ch) => [ch.id, ch.courseId]), [['ch01', 'algorithmique'], ['ch02', 'algorithmique']]);
+  assert.ok(validateImportJson(serializeCatalog(next)).ok);
+});
+test('what the assistant does not know never erases what the student typed', () => {
+  const desk = applySetup(SAMPLE, DRAFT, TODAY, 'fr');
+  const mine = { ...course('algo'), code: 'INFO-F101', professor: 'Dupont', professorAdviceMarkdown: 'Conseil', exam: { ...course('algo').exam, dateIso: '2027-06-10T09:00:00', dateLabel: 'jeu. 10 juin' } };
+  const kept = applySetupAnswer({ ...desk, courses: [mine] }, [course('algo')]).courses[0];
+  assert.deepEqual([kept.code, kept.title, kept.professor, kept.professorAdviceMarkdown, kept.exam], [mine.code, mine.title, 'Dupont', 'Conseil', mine.exam]);
+  const dated = { ...course('algo'), professor: 'Martin', exam: { ...mine.exam, dateIso: '2027-06-12T09:00:00' } };
+  const got = applySetupAnswer({ ...desk, courses: [course('algo')] }, [dated]).courses[0];
+  assert.deepEqual([got.professor, got.exam.dateIso], ['Martin', '2027-06-12T09:00:00']);
+});
+test('the week shown is the one of the planner', () => {
+  const profile = { ...PROFILE, restWeekdays: [7], maxDailyStudyMin: 120 };
+  const { term } = applySetup(SAMPLE, { ...DRAFT, profile, period: { start: '2027-02-03', end: '2027-06-30' } }, TODAY, 'fr');
+  const week = setupWeek(term, TODAY, 'fr');
+  assert.equal(week.monday, '2027-02-08', 'the first full week');
+  const days = enumerateDates('2027-02-08', '2027-02-14');
+  const slots = days.flatMap((d, i) => (i === 6 ? [] : computePersonalDay(d, 'normal', term.personalSchedule!, 'fr').slots.map((s) => [i + 1, s.start, s.end])));
+  assert.deepEqual(week.blocks.filter((b) => b.kind === 'study').map((b) => [b.day, b.start, b.end]), slots);
+  assert.deepEqual(week.blocks.filter((b) => b.kind !== 'study').map((b) => [b.kind, b.day]), [['class', 1], ['own', 3]]);
+  assert.ok(week.studyMin > 0 && week.studyMin <= 6 * 120);
+  assert.equal(week.restDays, 1);
+  assert.equal(week.busyEvenings, 1);
+});
+test('a week without classes gives way to the next one', () => {
+  const at = (day: string, period = DRAFT.period) => setupWeek(applySetup(SAMPLE, { ...DRAFT, period, classes: [on(day)] }, TODAY, 'fr').term, TODAY, 'fr').monday;
+  assert.equal(at('2027-02-18'), '2027-02-15');
+  assert.equal(at('2027-07-02'), '2027-02-01', 'none at all: the first one');
+  assert.equal(at('2027-07-02', { start: '2027-01-20', end: '2027-01-23' }), '2027-01-18', 'a very short term');
 });
 
 console.log(`Setup: ${n} tests passed`);
