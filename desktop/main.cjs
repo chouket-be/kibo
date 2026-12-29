@@ -88,7 +88,7 @@ const DESKTOP_I18N = {
   },
   fr: {
     captureTitle: 'Kibo — Capture Moodle / LMS',
-    lmsLoginTitle: 'Connexion à votre plateforme de cours (session temporaire)',
+    lmsLoginTitle: 'Connexion à ta plateforme de cours (session temporaire)',
     menuRunWizard: 'Lancer la configuration / Nouvelle session',
     menuCapture: 'Capturer les supports de cours (Moodle / LMS)…',
     menuOpenFolder: 'Ouvrir le dossier d’étude',
@@ -96,17 +96,17 @@ const DESKTOP_I18N = {
     menuDevTools: 'Outils de développement',
     menuQuit: 'Quitter',
     menuEdit: 'Édition',
-    pickFolderTitle: 'Choisir le dossier de votre espace Kibo',
+    pickFolderTitle: 'Choisir le dossier de ton espace Kibo',
     overwriteTitle: 'Espace déjà existant',
     overwriteMsg: 'Ce dossier contient déjà un espace Kibo.',
     overwriteDetail: 'Continuer écrasera src/term.config.ts, src/data/index.ts, les chapitres de départ et workspace-bundle.json.',
     cancel: 'Annuler',
     overwriteBtn: 'Écraser l’espace',
-    errMissingTemplate: 'Les ressources du modèle intégré sont absentes. Recompilez l’application desktop.',
+    errMissingTemplate: 'Les ressources du modèle intégré sont absentes. Recompile l’application desktop.',
     errCancelledOverwrite: 'Annulé\u00a0: l’espace existant n’a pas été modifié.',
-    errOpenLoginFirst: 'Ouvrez d’abord la fenêtre de connexion.',
-    errLoginClosed: 'La fenêtre de connexion est fermée. Rouvrez-la et connectez-vous d’abord.',
-    errRunWizardFirst: 'Lancez d’abord l’assistant de configuration pour créer votre dossier d’étude.',
+    errOpenLoginFirst: 'Ouvre d’abord la fenêtre de connexion.',
+    errLoginClosed: 'La fenêtre de connexion est fermée. Rouvre-la et connecte-toi d’abord.',
+    errRunWizardFirst: 'Lance d’abord la configuration pour créer ton dossier d’étude.',
     errNoFilesSelected: 'Aucun fichier sélectionné.',
     errInvalidUrl: 'URL invalide (http:// ou https:// attendu).',
     errBlockedUrl: 'Les adresses locales ou réseau privé ne sont pas autorisées.',
@@ -724,7 +724,7 @@ export const ch00: Chapter = {
   num: 0,
   title: 'Course Overview & Key Concepts',
   sources: ['Starter chapter — add your lecture slides and TDs'],
-  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your agent with skills/kibo/SKILL.md to populate chapters from your lectures.`)},
+  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your assistant with skills/kibo/SKILL.md to populate chapters from your lectures.`)},
   estimatedMinutes: 20,
   sections: [
     {
@@ -733,7 +733,7 @@ export const ch00: Chapter = {
       markdown: ${JSON.stringify(`Welcome to **${course.code} (${course.title})**.
 
 :::tip
-Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your agent to populate this course using \`skills/kibo/SKILL.md\` and \`SCHEMA.md\`.
+Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your assistant to populate this course using \`skills/kibo/SKILL.md\` and \`SCHEMA.md\`.
 :::`)},
     },
   ],

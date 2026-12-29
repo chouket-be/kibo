@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Every French text of the app says « tu » and « ton assistant ».
+**Goal:** Every French text of the app says « tu » and « ton assistant », and every English one « your assistant ».
 
 **Architecture:** Texts only, in place: no key, no function and no layout changes. A test reads the French texts and refuses the formal form, so that it cannot come back.
 
@@ -16,7 +16,8 @@
 - Buttons where the student speaks keep the first person: « mon assistant ».
 - No word that supposes the student's gender: « reste au calme », not « reste serein ».
 - Imperatives without a final s for -er verbs: « Appuie », « Note », « Colle », but « Fais », « Dis », « Écris », « Reviens ».
-- File names (`PREPARED-FOR-AI.md`), the prompts copied to the assistant (`promptSchedule`, `promptSkeleton`, `promptChapter`), JSON keys and the English texts stay as they are.
+- File names (`PREPARED-FOR-AI.md`), the prompts copied to the assistant (`promptSchedule`, `promptSkeleton`, `promptChapter`), JSON keys and the names of tools (`.agents`) stay as they are.
+- English changes only where it says « agent »: « your assistant », « Import / Assistant ».
 - Out of scope, replaced by steps 5 and 6: `desktop/wizard.js`, `desktop/wizard.html`, `landing/`. No desktop release before step 5.
 
 ## Review Focus
@@ -36,11 +37,11 @@
 
 ```ts
 const word = (list: string) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
-const FORMAL = word('vous|votre|vos|vôtres?|faites|dites|êtes|(?!(?:chez|assez|nez|rez)(?!\\p{L}))\\p{L}+ez');
+const FORMAL = word('vous|votre|vos|vôtres?|(?:re|dé)?faites|(?:re)?dites|êtes|(?!(?:chez|assez|nez|rez)(?!\\p{L}))\\p{L}+ez');
 const AGENT = word('agents?|IA');                                      // dictionary
 const FRENCH_AGENT = /(?:votre|ton|mon|un|des?|l’|d’)\s?agents?|Importer \/ Agents/i;  // source files, which also hold English
 
-for (const bad of ['Faites un quiz', 'Reposez-vous', 'Fêtez la fin', 'Vous êtes prêt', 'votre note']) assert.match(bad, FORMAL);
+for (const bad of ['Faites un quiz', 'Refaites tes erreurs', 'Reposez-vous', 'Fêtez la fin', 'Vous êtes prêt', 'votre note']) assert.match(bad, FORMAL);
 for (const good of ['chez toi', 'Assez dormi', 'Fais un quiz', 'Note ta journée']) assert.doesNotMatch(good, FORMAL);
 ```
 
@@ -96,5 +97,5 @@ for (const good of ['chez toi', 'Assez dormi', 'Fais un quiz', 'Note ta journée
 ### Task 4: Read it as a student
 
 - [ ] **Step 1: Read the whole French diff aloud once**: agreement, « ton » before a vowel, the gender rule, non-breaking spaces and curly apostrophes kept.
-- [ ] **Step 2: On the preview of the pull request**, in Chrome at 390 and 1280 px, French: home, schedule, a day's report, a course, review, mistakes, import, calendar link. No text cut, no overflow, no « vous » in the page text. English: same text as on the live app.
+- [ ] **Step 2: On the preview of the pull request**, in Chrome at 390 and 1280 px, French: home, schedule, a day's report, a course, review, mistakes, import, calendar link. No text cut, no overflow, no « vous » in the page text. English: same text as on the live app, except « assistant ».
 - [ ] **Step 3: One fresh review** of the branch, then the pull request is ready for Matteo.

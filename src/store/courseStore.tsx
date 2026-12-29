@@ -270,7 +270,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
               ok: false,
               errors: [
                 lang === 'fr'
-                  ? 'Choisissez d’abord la version à garder, en haut de la page.'
+                  ? 'Choisis d’abord la version à garder, en haut de la page.'
                   : 'First choose which version to keep, at the top of the page.',
               ],
             };
@@ -297,8 +297,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
           ok: false,
           errors: [
             lang === 'fr'
-              ? 'Votre agent modifie l’espace en ce moment. Réessayez quand il a terminé.'
-              : 'Your agent is changing the workspace right now. Try again when it is done.',
+              ? 'Ton assistant modifie l’espace en ce moment. Réessaye quand il a terminé.'
+              : 'Your assistant is changing the workspace right now. Try again when it is done.',
           ],
         };
       }),
@@ -340,7 +340,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
           return {
             errors: [
               lang === 'fr'
-                ? `Le cours «\u00a0${courseId}\u00a0» n’existe pas encore. Importez d’abord un term-bundle qui le contient.`
+                ? `Le cours «\u00a0${courseId}\u00a0» n’existe pas encore. Importe d’abord un term-bundle qui le contient.`
                 : `Course "${courseId}" does not exist yet. Import a term-bundle containing it first.`,
             ],
           };

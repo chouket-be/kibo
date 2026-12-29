@@ -15,7 +15,7 @@ const I18N = {
     pageTitle: 'Kibo — Moodle / LMS Capture',
     langGroupAria: 'Language',
     title: 'Capture Course Materials',
-    subtitle: 'Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your agent.',
+    subtitle: 'Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your assistant.',
     step1Title: '1. Sign in to your course platform',
     step1Hint: 'Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.',
     urlLabel: 'Moodle / LMS course URL',
@@ -37,7 +37,7 @@ const I18N = {
     nextStepsTitle: 'What to do next',
     nextStepsList:
       '<li>Open the preprocessed folder below and attach <code>PREPARED-FOR-AI.md</code> (and any PDFs without extracted text) to ChatGPT, Claude, or Gemini.</li>' +
-      '<li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Agents</strong> tab inside Kibo.</li>' +
+      '<li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Assistant</strong> tab inside Kibo.</li>' +
       '<li>Drop the reply (<code>.json</code>) into Kibo to add the chapter!</li>',
     openPreBtn: 'Open Preprocessed Folder',
     closeBtn: 'Done',
@@ -51,16 +51,16 @@ const I18N = {
     pageTitle: 'Kibo — Capture Moodle / LMS',
     langGroupAria: 'Langue',
     title: 'Capturer les supports de cours',
-    subtitle: 'Connectez-vous dans une fenêtre temporaire, sélectionnez les PDF/slides à télécharger et préparez-les localement pour votre agent.',
-    step1Title: '1. Se connecter à votre plateforme de cours',
-    step1Hint: 'Kibo <strong>ne voit ni ne stocke jamais votre mot de passe</strong>. La session vit uniquement en mémoire et est effacée dès que vous fermez la fenêtre.',
+    subtitle: 'Connecte-toi dans une fenêtre temporaire, sélectionne les PDF/slides à télécharger et prépare-les localement pour ton assistant.',
+    step1Title: '1. Se connecter à ta plateforme de cours',
+    step1Hint: 'Kibo <strong>ne voit ni ne stocke jamais ton mot de passe</strong>. La session vit uniquement en mémoire et est effacée dès que tu fermes la fenêtre.',
     urlLabel: 'URL du cours Moodle / LMS',
     openLoginBtn: 'Ouvrir la fenêtre de connexion',
     step2Title: '2. Détecter et choisir les fichiers à télécharger',
     scanBtn: 'Analyser la page actuelle',
     scanningBtn: 'Analyse en cours…',
-    scanIdle: 'Connectez-vous et allez sur la page d’un cours, puis cliquez sur <strong>Analyser la page actuelle</strong>.',
-    scanOpened: 'Fenêtre de connexion ouverte. Connectez-vous manuellement, ouvrez la page d’un cours, puis cliquez sur «\u00a0Analyser la page actuelle\u00a0».',
+    scanIdle: 'Connecte-toi et va sur la page d’un cours, puis clique sur <strong>Analyser la page actuelle</strong>.',
+    scanOpened: 'Fenêtre de connexion ouverte. Connecte-toi manuellement, ouvre la page d’un cours, puis clique sur «\u00a0Analyser la page actuelle\u00a0».',
     scanNone: '«\u00a0{title}\u00a0» analysée — aucun lien téléchargeable trouvé sur cette page.',
     scanFound: '{n} lien(s) de fichier trouvé(s) sur «\u00a0{title}\u00a0».',
     saveCourseLabel: 'Enregistrer dans le dossier du cours',
@@ -72,15 +72,15 @@ const I18N = {
     failNote: ' ({n} ignoré(s)/en échec)',
     nextStepsTitle: 'Étapes suivantes',
     nextStepsList:
-      '<li>Ouvrez le dossier préparé ci-dessous et joignez <code>PREPARED-FOR-AI.md</code> (et les PDF sans texte extrait) à votre agent (Claude, ChatGPT ou Gemini).</li>' +
-      '<li>Copiez le prompt <strong>Étape 2\u00a0: chapitre suivant</strong> depuis l’onglet <strong>Importer / Agents</strong> dans Kibo.</li>' +
-      '<li>Déposez la réponse (<code>.json</code>) dans Kibo pour ajouter le chapitre\u00a0!</li>',
+      '<li>Ouvre le dossier préparé ci-dessous et joins <code>PREPARED-FOR-AI.md</code> (et les PDF sans texte extrait) à ton assistant (Claude, ChatGPT ou Gemini).</li>' +
+      '<li>Copie le prompt <strong>Étape 2\u00a0: chapitre suivant</strong> depuis l’onglet <strong>Importer / Assistant</strong> dans Kibo.</li>' +
+      '<li>Dépose la réponse (<code>.json</code>) dans Kibo pour ajouter le chapitre\u00a0!</li>',
     openPreBtn: 'Ouvrir le dossier préparé',
     closeBtn: 'Terminé',
-    errUrl: 'Saisissez une URL http:// ou https:// valide pour votre page Moodle / LMS.',
+    errUrl: 'Saisis une URL http:// ou https:// valide pour ta page Moodle / LMS.',
     errOpen: 'Impossible d’ouvrir la fenêtre de connexion.',
     errScan: 'Échec de l’analyse de la page actuelle.',
-    errSelect: 'Sélectionnez au moins un fichier à télécharger.',
+    errSelect: 'Sélectionne au moins un fichier à télécharger.',
     errDownload: 'Échec du téléchargement.',
   },
 };
