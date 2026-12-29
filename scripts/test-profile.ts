@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TERM_CONFIG, type PersonalScheduleConfig, type TermConfig } from '../src/term.config';
-import { applyProfile, DEFAULT_PROFILE, lighten, loadProfile, profileOf, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
+import { applyProfile, backupText, DEFAULT_PROFILE, lighten, loadProfile, profileInBackup, profileOf, restoreProfile, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
+import { DEFAULT_STATE, withDefaults } from '../src/store/state';
 import { validateImportJson } from '../src/utils/importValidation';
 import { withCalendars } from '../src/utils/calendarLinks';
 import { personalScheduleFor } from '../src/utils/personalSchedule';
@@ -217,6 +218,49 @@ test('a lighter week frees the evening, except for a student who works best then
   assert.equal(lighten({ ...PROFILE, dayEnd: '18:00' })!.dayEnd, '18:00');
   assert.equal(lighten({ ...PROFILE, bestMoment: 'evening' })!.dayEnd, '22:00');
   assert.equal(lighten({ ...PROFILE, dayStart: '18:30' })!.dayEnd, '22:00');
+});
+
+/* ---- The profile in the backup ---- */
+const STATE = { ...DEFAULT_STATE, updatedAt: 42, notes: { a: 'b' } } as typeof DEFAULT_STATE;
+
+test('without a profile the backup is the one of today', () => {
+  assert.equal(backupText(STATE, null), JSON.stringify(STATE, null, 2));
+  assert.equal(profileInBackup(backupText(STATE, null)), null);
+  for (const text of ['{broken', 'null', '[]', '{"version":1,"profile":"x"}']) assert.equal(profileInBackup(text), null, text);
+});
+test('a backup carries the progress and the profile', () => {
+  const text = backupText(STATE, PROFILE);
+  assert.deepEqual(withDefaults(JSON.parse(text)), withDefaults(STATE));
+  assert.deepEqual(profileInBackup(text), PROFILE);
+});
+test('restoring brings the profile, undoing puts back the one of before', () => {
+  const mine = { ...PROFILE, studies: 'Médecine', updatedAt: 9 };
+  for (const before of [mine, null]) {
+    saveProfile(before);
+    const undo = restoreProfile(backupText(STATE, PROFILE));
+    assert.deepEqual(loadProfile(), PROFILE);
+    undo();
+    assert.deepEqual(loadProfile(), before);
+  }
+  store.clear();
+});
+test('an old backup leaves the profile of the device alone', () => {
+  saveProfile(PROFILE);
+  const undo = restoreProfile(backupText(STATE, null));
+  assert.deepEqual(loadProfile(), PROFILE);
+  const later = { ...PROFILE, studies: 'Biologie', updatedAt: 10 };
+  saveProfile(later);
+  undo();
+  assert.deepEqual(loadProfile(), later);
+  store.clear();
+});
+test('undoing does not erase answers given after the restore', () => {
+  const undo = restoreProfile(backupText(STATE, PROFILE));
+  const later = { ...PROFILE, studies: 'Biologie', updatedAt: 10 };
+  saveProfile(later);
+  undo();
+  assert.deepEqual(loadProfile(), later);
+  store.clear();
 });
 
 console.log(`Profile: ${n} tests passed`);

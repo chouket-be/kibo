@@ -1,4 +1,5 @@
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
+import type { StudyPersistedState } from './state';
 
 const LS_KEY = 'kibo:profile:v1';
 
@@ -184,4 +185,28 @@ export function lighten(profile: StudentProfile): StudentProfile | null {
   if (!maxDailyStudyMin) return null;
   const freeEvening = profile.bestMoment !== 'evening' && profile.dayStart < '18:00' && profile.dayEnd > '19:00';
   return { ...profile, maxDailyStudyMin, dayEnd: freeEvening ? '19:00' : profile.dayEnd };
+}
+
+/** The backup file: the progress, with the profile beside it when there is one. */
+export function backupText(state: StudyPersistedState, profile: StudentProfile | null): string {
+  return JSON.stringify(profile ? { ...state, profile } : state, null, 2);
+}
+
+export function profileInBackup(text: string): StudentProfile | null {
+  try {
+    return readProfile(JSON.parse(text)?.profile);
+  } catch {
+    return null;
+  }
+}
+
+/** Saves the profile of a backup, if it has one. The answer undoes it, unless the student changed their profile since. */
+export function restoreProfile(text: string): () => void {
+  const restored = profileInBackup(text);
+  if (!restored) return () => {};
+  const before = loadProfile();
+  saveProfile(restored);
+  return () => {
+    if (JSON.stringify(loadProfile()) === JSON.stringify(restored)) saveProfile(before);
+  };
 }
