@@ -1,5 +1,6 @@
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
+import { readEvents, readMeals } from './timetableFields';
 import { checkStandalone } from './standalone';
 import { checkSectionRefs } from './sectionQuestions';
 import { getSimulator } from '../simulators/registry';
@@ -502,6 +503,9 @@ function validateTermPartial(term: unknown, errors: string[]): Partial<TermConfi
   if (term.personalSchedule !== undefined) {
     const ps = validatePersonalSchedule(term.personalSchedule, errors);
     if (ps) out.personalSchedule = ps;
+  }
+  if (isPlainObject(term.fromProfile)) {
+    out.fromProfile = { regular: readEvents(term.fromProfile.regular), meals: readMeals(term.fromProfile.meals) };
   }
   return out;
 }

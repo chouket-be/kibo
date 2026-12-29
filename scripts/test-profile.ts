@@ -157,17 +157,16 @@ const TERM = termWith({ ...base, transitionMin: 5, breakMin: 20, campusTransfers
 const titles = (term: TermConfig) => term.personalSchedule!.busyEvents.map((e) => e.title);
 
 test('classes stay, activities follow the profile without doubling', () => {
-  const once = applyProfile(TERM, PROFILE, null, 'fr');
+  const once = applyProfile(TERM, PROFILE, 'fr');
   assert.deepEqual(titles(once), ['Algebra', 'Lab', 'Football']);
-  assert.deepEqual(applyProfile(once, PROFILE, PROFILE, 'fr'), once);
-  assert.deepEqual(applyProfile(once, PROFILE, null, 'fr'), once);
+  assert.deepEqual(applyProfile(once, PROFILE, 'fr'), once);
   const moved = { ...PROFILE, regular: [{ ...FOOTBALL, day: 5 }] };
-  assert.deepEqual(applyProfile(once, moved, PROFILE, 'fr').personalSchedule!.busyEvents, [LECTURE, LAB, { ...FOOTBALL, day: 5 }]);
-  assert.deepEqual(titles(applyProfile(once, { ...PROFILE, regular: [] }, PROFILE, 'fr')), ['Algebra', 'Lab']);
+  assert.deepEqual(applyProfile(once, moved, 'fr').personalSchedule!.busyEvents, [LECTURE, LAB, { ...FOOTBALL, day: 5 }]);
+  assert.deepEqual(titles(applyProfile(once, { ...PROFILE, regular: [] }, 'fr')), ['Algebra', 'Lab']);
 });
 test('the answers reach the timetable, the rest of the term is untouched', () => {
   const before = JSON.stringify(TERM);
-  const { personalSchedule, ...rest } = applyProfile(TERM, PROFILE, null, 'fr');
+  const { personalSchedule, fromProfile: _put, ...rest } = applyProfile(TERM, PROFILE, 'fr');
   const { personalSchedule: _, ...restBefore } = TERM;
   assert.deepEqual(rest, restBefore);
   assert.equal(JSON.stringify(TERM), before);
@@ -181,7 +180,7 @@ test('the answers reach the timetable, the rest of the term is untouched', () =>
   assert.ok(read.ok, 'the result is a valid timetable');
 });
 test('a term without a timetable gets one', () => {
-  const ps = applyProfile(termWith(undefined), PROFILE, null, 'en').personalSchedule!;
+  const ps = applyProfile(termWith(undefined), PROFILE, 'en').personalSchedule!;
   assert.deepEqual(ps.busyEvents, [FOOTBALL]);
   assert.deepEqual(ps.meals!.map((m) => m.title), ['Lunch', 'Dinner']);
 });
@@ -191,7 +190,7 @@ test('meals of the student stay as they are', () => {
   const term = termWith({ ...base, meals: [breakfast, late] });
   const profile = profileOf(term, 1);
   assert.deepEqual(profile.meals, { lunch: ['12:00', '12:45'], dinner: null });
-  assert.deepEqual(applyProfile(term, profile, null, 'en').personalSchedule!.meals, [breakfast, late]);
+  assert.deepEqual(applyProfile(term, profile, 'en').personalSchedule!.meals, [breakfast, late]);
 });
 test('a first profile changes no day of a student without a maximum', () => {
   const ps = fixture.schedules[0];
@@ -200,23 +199,23 @@ test('a first profile changes no day of a student without a maximum', () => {
   assert.equal(profile.updatedAt, 7);
   assert.equal(profile.maxDailyStudyMin, null);
   assert.deepEqual(profile.regular, [], 'events of a term stay classes');
-  assert.deepEqual(days(applyProfile(termWith(ps), profile, null, 'en').personalSchedule!), fixture.results[0]);
+  assert.deepEqual(days(applyProfile(termWith(ps), profile, 'en').personalSchedule!), fixture.results[0]);
 });
 test('a first profile does not move the week of a student who has a maximum', () => {
   const ps = fixture.schedules[1];
   const first = (s: PersonalScheduleConfig) => DAYS.map((d) => computePersonalDay(d, 'normal', s).slots[0]?.start);
-  assert.deepEqual(first(applyProfile(termWith(ps), profileOf(termWith(ps), 7), null, 'en').personalSchedule!), first(ps));
+  assert.deepEqual(first(applyProfile(termWith(ps), profileOf(termWith(ps), 7), 'en').personalSchedule!), first(ps));
 });
 test('a first profile keeps the settings of the student', () => {
   const ps = { ...fixture.schedules[1], blockMin: 75, bestMoment: 'evening' as const };
-  const back = applyProfile(termWith(ps), profileOf(termWith(ps), 7), null, 'en').personalSchedule!;
+  const back = applyProfile(termWith(ps), profileOf(termWith(ps), 7), 'en').personalSchedule!;
   assert.deepEqual(back, ps);
   assert.deepEqual(profileOf(termWith(undefined), 7), { ...DEFAULT_PROFILE, updatedAt: 7 });
 });
 test('a followed calendar stays out of the profile and of the term', () => {
   const link = { id: 'x', url: 'https://example.org/a.ics', name: 'Agenda', events: [{ day: 2, start: '10:00', end: '11:00', title: 'Secret' }], updatedAt: 1, failure: null };
   assert.ok(titles(withCalendars(TERM, [link] as never, 'fr')).includes('Secret'), 'the link is read');
-  const after = applyProfile(TERM, profileOf(TERM, 1), null, 'fr');
+  const after = applyProfile(TERM, profileOf(TERM, 1), 'fr');
   assert.ok(!JSON.stringify([after, profileOf(TERM, 1)]).includes('Secret'));
 });
 test('a lighter week goes down one step at a time', () => {

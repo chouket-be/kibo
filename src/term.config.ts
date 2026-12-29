@@ -78,6 +78,8 @@ export interface TermConfig {
   schedulePreset?: SchedulePreset;
   /** Optional scanned personal timetable with multi-campus commute buffers. Overrides `schedulePreset` when present. */
   personalSchedule?: PersonalScheduleConfig;
+  /** What the student profile put in `personalSchedule`: the part to replace when the profile changes. */
+  fromProfile?: { regular: BusyEvent[]; meals: NonNullable<PersonalScheduleConfig['meals']> };
   /** Optional relative exam importance weights per chapter (default: 1.0). */
   chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
 }

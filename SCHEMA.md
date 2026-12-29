@@ -13,6 +13,7 @@ Contract for coding agents, chat workflows, and humans authoring or updating cou
 | `storageKey` | `localStorage` key for student progress | **NEVER change mid-term** |
 | `period` | `{ start, end, label }` — inclusive `YYYY-MM-DD` schedule window | Safe to extend |
 | `schedulePreset?` | `'blocus' \| 'early' \| 'semester'` daily rhythm preset | Safe to change |
+| `fromProfile?` | Activities and meals Kibo copied from the student profile into `personalSchedule` | Written by Kibo, leave it out |
 | `personalSchedule?` | `PersonalScheduleConfig` (overrides `schedulePreset` when present) | Safe to update |
 | `chapterWeights?` | Optional relative exam weight (`courseId -> chapterId -> number`, default `1.0`) | Safe to tune |
 

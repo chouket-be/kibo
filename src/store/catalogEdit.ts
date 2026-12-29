@@ -94,7 +94,7 @@ function newId(base: string, courses: CourseMeta[]): string {
 }
 
 /** The sample is not the student's: their first course opens a session of their own, with its own progress. */
-function ownSession(today: string, date: string, lang: ScheduleLang): Catalog {
+export function ownSession(today: string, date: string, lang: ScheduleLang): Catalog {
   const end = [addDays(today, 27), date].sort()[1];
   const name = lang === 'fr' ? 'Ma session' : 'My session';
   return {

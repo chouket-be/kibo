@@ -1,4 +1,5 @@
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
+import { areHours, isBetween, isObject, isWeekday, readEvents } from '../utils/timetableFields';
 import type { StudyPersistedState } from './state';
 
 const LS_KEY = 'kibo:profile:v1';
@@ -45,30 +46,11 @@ export const DEFAULT_PROFILE: StudentProfile = {
 
 const YEARS: unknown[] = ['1', '2', '3', 'master', 'other', ''];
 const MOMENTS: unknown[] = ['morning', 'afternoon', 'evening'];
-const PLACES: unknown[] = ['campus', 'home', 'other'];
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const isBetween = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
-const isWeekday = (v: unknown): v is number => Number.isInteger(v) && isBetween(v, 1, 7);
-const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const areHours = (start: unknown, end: unknown) => isTime(start) && isTime(end) && start < end;
 
 function readMeal(raw: unknown, usual: Hours | null): Hours | null {
   if (raw === null) return null;
   return Array.isArray(raw) && areHours(raw[0], raw[1]) ? [raw[0], raw[1]] : usual;
-}
-
-function readActivity(raw: unknown): BusyEvent[] {
-  if (!isObject(raw) || !isWeekday(raw.day) || !areHours(raw.start, raw.end)) return [];
-  if (typeof raw.title !== 'string' || !raw.title.trim()) return [];
-  return [{
-    day: raw.day,
-    start: raw.start as string,
-    end: raw.end as string,
-    title: raw.title.trim(),
-    ...(PLACES.includes(raw.location) ? { location: raw.location as BusyEvent['location'] } : {}),
-    ...(typeof raw.campus === 'string' && raw.campus.trim() ? { campus: raw.campus.trim() } : {}),
-  }];
 }
 
 /** A wrong field takes its default. Null when this is not a profile this version can read. */
@@ -88,7 +70,7 @@ export function readProfile(raw: unknown): StudentProfile | null {
       : {},
     restWeekdays: Array.isArray(raw.restWeekdays) ? raw.restWeekdays.filter(isWeekday) : [...usual.restWeekdays],
     meals: { lunch: readMeal(meals.lunch, usual.meals.lunch), dinner: readMeal(meals.dinner, usual.meals.dinner) },
-    regular: Array.isArray(raw.regular) ? raw.regular.flatMap(readActivity) : [],
+    regular: Array.isArray(raw.regular) ? readEvents(raw.regular).filter((e) => typeof e.day === 'number') : [],
     bestMoment: MOMENTS.includes(raw.bestMoment) ? (raw.bestMoment as BestMoment) : usual.bestMoment,
     blockMin: isBetween(raw.blockMin, 30, 180) ? raw.blockMin : usual.blockMin,
     maxDailyStudyMin:
@@ -121,23 +103,35 @@ type Meal = NonNullable<PersonalScheduleConfig['meals']>[number];
 
 const MEAL_TITLES = { fr: { lunch: 'Déjeuner', dinner: 'Dîner' }, en: { lunch: 'Lunch', dinner: 'Dinner' } } as const;
 
-function mealsOf(term: TermConfig): { lunch?: Meal; dinner?: Meal; others: Meal[] } {
-  const all = term.personalSchedule?.meals ?? [];
+function mealsOf(all: Meal[]): { lunch?: Meal; dinner?: Meal; others: Meal[] } {
   const lunch = all.find((m) => m.start >= '11:00' && m.start < '16:00');
-  const dinner = all.find((m) => m.start >= '17:00');
+  // The last one: a snack at 17:00 is not the dinner.
+  const dinner = all.filter((m) => m.start >= '17:00').sort((a, b) => a.start.localeCompare(b.start)).pop();
   return { lunch, dinner, others: all.filter((m) => m !== lunch && m !== dinner) };
 }
 
-/** The term with these answers. Classes stay; the activities of `previous` are replaced by those of `next`. */
-export function applyProfile(term: TermConfig, next: StudentProfile, previous: StudentProfile | null, lang: 'en' | 'fr'): TermConfig {
+const eventKey = (e: BusyEvent) => `${e.day}|${e.start}|${e.end}|${e.title}`;
+
+/** The events of a term the profile did not put there: classes, exams, appointments. */
+export function classesOf(term: TermConfig): BusyEvent[] {
+  const own = new Set((term.fromProfile?.regular ?? []).map(eventKey));
+  return (term.personalSchedule?.busyEvents ?? []).filter((e) => !own.has(eventKey(e)));
+}
+
+/** The term with these answers. What the profile put there before is replaced; classes and other meals stay. */
+export function applyProfile(term: TermConfig, next: StudentProfile, lang: 'en' | 'fr'): TermConfig {
   const old = term.personalSchedule;
-  const key = (e: BusyEvent) => `${e.day}|${e.start}|${e.end}|${e.title}`;
-  const activities = new Set([...(previous?.regular ?? []), ...next.regular].map(key));
-  const meals = mealsOf(term).others;
-  for (const name of ['lunch', 'dinner'] as const) {
+  const activities = new Set(next.regular.map(eventKey));
+  const own: Meal[] = (['lunch', 'dinner'] as const).flatMap((name) => {
     const hours = next.meals[name];
-    if (hours) meals.push({ start: hours[0], end: hours[1], title: MEAL_TITLES[lang][name] });
-  }
+    return hours ? [{ start: hours[0], end: hours[1], title: MEAL_TITLES[lang][name] }] : [];
+  });
+  const put = term.fromProfile?.meals;
+  const others = put
+    ? (old?.meals ?? []).filter((m) => !put.some((p) => p.start === m.start && p.end === m.end && p.title === m.title))
+    : mealsOf(old?.meals ?? []).others;
+  // An assistant may have rewritten them meanwhile: never two meals at the same time.
+  const meals = [...others.filter((m) => !own.some((o) => m.start < o.end && o.start < m.end)), ...own];
   return {
     ...term,
     personalSchedule: {
@@ -153,16 +147,17 @@ export function applyProfile(term: TermConfig, next: StudentProfile, previous: S
       ...(next.maxDailyStudyMin !== null ? { maxDailyStudyMin: next.maxDailyStudyMin } : {}),
       bestMoment: next.bestMoment,
       restWeekdays: next.restWeekdays,
-      busyEvents: [...(old?.busyEvents ?? []).filter((e) => !activities.has(key(e))), ...next.regular],
+      busyEvents: [...classesOf(term).filter((e) => !activities.has(eventKey(e))), ...next.regular],
     },
+    fromProfile: { regular: next.regular, meals: own },
   };
 }
 
-/** First profile of a student who already has a term. Its events all stay classes. */
+/** First profile of a student who already has a term. Its events stay classes, except those a profile put there. */
 export function profileOf(term: TermConfig, now: number): StudentProfile {
   const ps = term.personalSchedule;
   if (!ps) return { ...DEFAULT_PROFILE, updatedAt: now };
-  const { lunch, dinner } = mealsOf(term);
+  const { lunch, dinner } = mealsOf(ps.meals ?? []);
   return {
     ...DEFAULT_PROFILE,
     updatedAt: now,
@@ -170,6 +165,7 @@ export function profileOf(term: TermConfig, now: number): StudentProfile {
     commuteByCampus: ps.commuteByCampus ?? {},
     restWeekdays: ps.restWeekdays ?? [],
     meals: { lunch: lunch ? [lunch.start, lunch.end] : null, dinner: dinner ? [dinner.start, dinner.end] : null },
+    regular: term.fromProfile?.regular ?? [],
     // The planner fills a day from the morning: anything else would move the week of a student who never answered.
     bestMoment: ps.bestMoment ?? 'morning',
     blockMin: ps.blockMin ?? 90,
