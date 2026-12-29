@@ -1,11 +1,7 @@
-// Language and theme of the public page. The English text of index.html reads without this file.
+// Language of the public page; the theme follows the device. The English text of index.html reads without this file.
 const I18N = {
   en: {
     pageTitle: 'Kibo — One calm desk for your whole semester',
-    themeAria: 'Theme',
-    themeAuto: 'Auto',
-    themeLight: 'Light',
-    themeDark: 'Dark',
     langAria: 'Language',
     heroTitle: 'One calm desk for your whole semester.',
     heroLead: 'Your schedule, your courses and your revision in one place. Everything stays on your device.',
@@ -53,10 +49,6 @@ const I18N = {
   },
   fr: {
     pageTitle: 'Kibo — Un bureau serein pour tout votre semestre',
-    themeAria: 'Thème',
-    themeAuto: 'Auto',
-    themeLight: 'Clair',
-    themeDark: 'Nuit',
     langAria: 'Langue',
     heroTitle: 'Un bureau serein pour tout votre semestre.',
     heroLead: 'Votre planning, vos cours et vos révisions au même endroit. Tout reste sur votre appareil.',
@@ -139,12 +131,6 @@ function applyLang(lang) {
   document.querySelectorAll('[data-i18n-alt]').forEach((el) => (el.alt = dict[el.dataset.i18nAlt]));
 }
 
-function applyTheme(theme) {
-  if (theme === 'auto') delete root.dataset.cqTheme;
-  else root.dataset.cqTheme = theme;
-  press('data-set-theme', theme);
-}
-
 function initialLang() {
   const asked = new URLSearchParams(location.search).get('lang');
   if (asked === 'fr' || asked === 'en') return asked;
@@ -159,12 +145,5 @@ document.querySelectorAll('[data-set-lang]').forEach((button) => {
     applyLang(button.dataset.setLang);
   });
 });
-document.querySelectorAll('[data-set-theme]').forEach((button) => {
-  button.addEventListener('click', () => {
-    save('kibo-theme', button.dataset.setTheme);
-    applyTheme(button.dataset.setTheme);
-  });
-});
 document.querySelectorAll('.js-only').forEach((el) => (el.hidden = false));
-applyTheme(root.dataset.cqTheme ?? 'auto');
 applyLang(initialLang());

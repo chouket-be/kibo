@@ -4,9 +4,9 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Moves the rules of the app's `_headers` file under /app. */
-export function appHeaders(text) {
-  return text.replace(/^\//gm, '/app/');
+/** Turns the app's `_headers` file into the one of the site: `/*` covers everything, the other rules move under /app. */
+export function siteHeaders(text) {
+  return text.replace(/^\/(?!\*$)/gm, '/app/');
 }
 
 /** Replaces `out`. */
@@ -18,7 +18,7 @@ export function buildSite({ landing, dist, out }) {
   cpSync(dist, join(out, 'app'), { recursive: true });
   // The host reads this file at the root only.
   const headers = join(out, 'app/_headers');
-  writeFileSync(join(out, '_headers'), appHeaders(readFileSync(headers, 'utf8')));
+  writeFileSync(join(out, '_headers'), siteHeaders(readFileSync(headers, 'utf8')));
   rmSync(headers);
 }
 
