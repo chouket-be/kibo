@@ -1,4 +1,4 @@
-import type { BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
+import type { BestMoment, BusyEvent, PersonalScheduleConfig, SchedulePreset, TermConfig } from '../term.config';
 import type { Chapter, CourseMeta } from '../types/course';
 import { checkStandalone } from './standalone';
 import { checkSectionRefs } from './sectionQuestions';
@@ -81,6 +81,15 @@ function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalSchedu
       maxDailyStudyMin = ps.maxDailyStudyMin;
     } else {
       errors.push('personalSchedule.maxDailyStudyMin must be between 30 and 900.');
+    }
+  }
+
+  let bestMoment: BestMoment | undefined;
+  if (ps.bestMoment !== undefined) {
+    if (ps.bestMoment === 'morning' || ps.bestMoment === 'afternoon' || ps.bestMoment === 'evening') {
+      bestMoment = ps.bestMoment;
+    } else {
+      errors.push('personalSchedule.bestMoment must be "morning", "afternoon", or "evening".');
     }
   }
 
@@ -214,6 +223,7 @@ function validatePersonalSchedule(ps: unknown, errors: string[]): PersonalSchedu
     ...(blockMin !== undefined ? { blockMin } : {}),
     ...(breakMin !== undefined ? { breakMin } : {}),
     ...(maxDailyStudyMin !== undefined ? { maxDailyStudyMin } : {}),
+    ...(bestMoment ? { bestMoment } : {}),
     ...(restWeekdays ? { restWeekdays } : {}),
     busyEvents,
   };

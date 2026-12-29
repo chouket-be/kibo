@@ -17,6 +17,9 @@ export interface BusyEvent {
   campus?: string;
 }
 
+/** Part of the day the student works best in: before 12:00, before 18:00, or after. */
+export type BestMoment = 'morning' | 'afternoon' | 'evening';
+
 export interface PersonalScheduleConfig {
   /** Default one-way commute time to/from campus in minutes (fallback if `campus` isn't listed in `commuteByCampus`). */
   commuteMin: number;
@@ -38,6 +41,8 @@ export interface PersonalScheduleConfig {
   breakMin?: number;
   /** Optional cap on total study minutes per day. */
   maxDailyStudyMin?: number;
+  /** Part of the day filled first when the daily cap leaves a choice. */
+  bestMoment?: BestMoment;
   /** ISO weekdays (1..7) defaulted to rest unless overridden. */
   restWeekdays?: number[];
   /** Fixed classes, labs, work shifts, sports, or appointments. */
