@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TERM_CONFIG, type PersonalScheduleConfig } from '../src/term.config';
+import { DEFAULT_PROFILE, loadProfile, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
 import { validateImportJson } from '../src/utils/importValidation';
 import { personalScheduleFor } from '../src/utils/personalSchedule';
 import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
+
+const store = new Map<string, string>();
+let full = false;
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, text: string) => {
+      if (full) throw new Error('QuotaExceededError');
+      store.set(key, text);
+    },
+    removeItem: (key: string) => void store.delete(key),
+  },
+});
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -81,6 +96,48 @@ test('an import keeps the best moment and refuses an unknown one', () => {
 });
 test('a new timetable keeps the best moment', () => {
   assert.equal(personalScheduleFor({ ...TERM_CONFIG, personalSchedule: { ...base, bestMoment: 'morning' } }, 'en', []).bestMoment, 'morning');
+});
+
+/* ---- The profile and its storage ---- */
+const FOOTBALL = { day: 3, start: '18:00', end: '20:00', title: 'Football', location: 'other' as const };
+const PROFILE: StudentProfile = {
+  ...DEFAULT_PROFILE, updatedAt: 5, studies: 'Droit', year: '2', commuteMin: 20, commuteByCampus: { Solbosch: 25 },
+  regular: [FOOTBALL], bestMoment: 'morning', blockMin: 30,
+};
+
+test('a saved profile comes back the same, apart from the term', () => {
+  assert.equal(saveProfile(PROFILE), true);
+  assert.deepEqual(loadProfile(), PROFILE);
+  assert.deepEqual([...store.keys()], ['kibo:profile:v1']);
+  saveProfile(null);
+  assert.equal(loadProfile(), null);
+});
+test('nothing usable gives no profile', () => {
+  for (const text of ['{broken', 'null', '[]', '{}', '{"version":2}']) {
+    store.set('kibo:profile:v1', text);
+    assert.equal(loadProfile(), null, text);
+  }
+  store.clear();
+});
+test('a wrong field takes its default, the others are kept', () => {
+  assert.deepEqual(readProfile({ version: 1, blockMin: 'x', restWeekdays: [1, 9], studies: 'Law' }), {
+    ...DEFAULT_PROFILE, studies: 'Law', restWeekdays: [1],
+  });
+  const read = readProfile({
+    version: 1, year: '12', commuteMin: 900, commuteByCampus: { A: 30, B: 'far' }, maxDailyStudyMin: 5000, bestMoment: 'night',
+    dayStart: '22:00', dayEnd: '08:00', meals: { lunch: ['13:00', '12:00'], dinner: null }, studies: 'x'.repeat(200),
+    regular: [FOOTBALL, { ...FOOTBALL, day: '2027-02-03' }, { ...FOOTBALL, end: '17:00' }, { ...FOOTBALL, title: ' ' }, null],
+  });
+  assert.deepEqual(read, {
+    ...DEFAULT_PROFILE, commuteByCampus: { A: 30 }, meals: { lunch: DEFAULT_PROFILE.meals.lunch, dinner: null },
+    regular: [FOOTBALL], studies: 'x'.repeat(80),
+  });
+});
+test('a day without a maximum is kept', () => assert.equal(readProfile({ version: 1, maxDailyStudyMin: null })?.maxDailyStudyMin, null));
+test('a browser that refuses to save says so', () => {
+  full = true;
+  assert.equal(saveProfile(PROFILE), false);
+  full = false;
 });
 
 console.log(`Profile: ${n} tests passed`);
