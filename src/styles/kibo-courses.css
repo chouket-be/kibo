@@ -7,6 +7,8 @@
 .kb-form { display: grid; gap: var(--cq-space-5); width: 100%; max-width: 560px; }
 .kb-form .kibo-card > [hidden] { display: none; }
 .kb-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: var(--cq-space-3); }
+.kb-pair .kibo-input { width: 100%; min-width: 0; }
+.kb-pair > * { min-width: 0; }
 .kb-count { width: 7ch; min-width: 7ch; text-align: center; }
 .kb-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .kb-fieldset.kibo-callout { padding: var(--cq-space-4) var(--cq-space-5); border-left: 4px solid var(--cq-warning); }

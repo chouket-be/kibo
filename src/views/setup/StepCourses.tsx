@@ -24,6 +24,7 @@ export function StepCourses({ draft, onChange }: StepProps) {
   const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const chapters = courses.reduce((n, c) => n + new Set([...c.plannedChapters, ...c.chapters].map((ch) => ch.id)).size, 0);
 
@@ -51,6 +52,8 @@ export function StepCourses({ draft, onChange }: StepProps) {
     setAtRisk(!res.ok && 'losses' in res ? { text, losses: res.losses } : null);
     setErrors(!res.ok && 'errors' in res ? res.errors : []);
     if (res.ok) setAnswer('');
+    // The result comes under the main button on a phone.
+    window.setTimeout(() => resultRef.current?.scrollIntoView({ block: 'center' }), 50);
   };
 
   const readFile = async (file: File | undefined) => {
@@ -107,7 +110,7 @@ export function StepCourses({ draft, onChange }: StepProps) {
               }}
             />
             <div className="kb-row">
-              <button type="button" className="kibo-btn" disabled={busy || !answer.trim()} onClick={() => void use(answer)}>{f.use}</button>
+              <button type="button" className="kibo-btn" disabled={busy || !answer.trim()} data-setup-pending={(answer.trim() && !errors.length) || undefined} onClick={() => void use(answer)}>{f.use}</button>
               <button type="button" className="kb-link kb-tap" onClick={() => fileRef.current?.click()}>{f.file}</button>
               <input
                 ref={fileRef} type="file" accept="application/json,.json,.txt" hidden
@@ -117,6 +120,7 @@ export function StepCourses({ draft, onChange }: StepProps) {
                 }}
               />
             </div>
+            <div ref={resultRef}>
             {errors.length > 0 && (
               <div className="kibo-error" role="alert">
                 <strong>{f.wrong}</strong>
@@ -127,10 +131,14 @@ export function StepCourses({ draft, onChange }: StepProps) {
             <div role="status">
               {courses.length > 0 && !errors.length && (
                 <div className="kb-setup-found">
-                  <strong>{fmt(f.ready, { courses: courses.length, chapters })}</strong>
+                  <strong>{fmt(f.ready, {
+                    courses: fmt(courses.length === 1 ? f.courseOne : f.courseMany, { n: courses.length }),
+                    chapters: fmt(chapters === 1 ? f.chapterOne : f.chapterMany, { n: chapters }),
+                  })}</strong>
                   <span>{courses.map((c) => c.title).join(', ')}</span>
                 </div>
               )}
+            </div>
             </div>
           </li>
         </ol>

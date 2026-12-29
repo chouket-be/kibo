@@ -75,7 +75,7 @@ export function EventForm({ kind, onAdd, onClose }: EventFormProps) {
       )}
       {wrong && <p className="kibo-field-error kb-row" id={`${id}-wrong`} role="alert"><StatusIcon name="error" />{f.wrong}</p>}
       <div className="kb-row">
-        <button type="submit" className="kibo-btn kibo-btn-primary">{f.add}</button>
+        <button type="submit" className="kibo-btn kibo-btn-primary" data-setup-pending={(draft.title.trim() && !wrong) || undefined}>{f.add}</button>
         <button type="button" className="kibo-btn" onClick={onClose}>{f.cancel}</button>
       </div>
     </form>

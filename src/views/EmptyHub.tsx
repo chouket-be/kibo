@@ -43,8 +43,9 @@ export function EmptyHub() {
         </div>
         <div className="kb-row">
           <a href="#/import" className="kb-link">{t.calendars.emptyHub}</a>
-          <a href="#/import" className="kb-link">{t.hub.emptyAskAgent}</a>
-          {!window.atelierInstaller && <a href="#/setup/5" className="kb-link">{t.setup.courses.pasteLater}</a>}
+          {window.atelierInstaller
+            ? <a href="#/import" className="kb-link">{t.hub.emptyAskAgent}</a>
+            : <a href="#/setup/5" className="kb-link">{t.setup.courses.pasteLater}</a>}
         </div>
       </section>
       {notice && (

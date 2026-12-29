@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { fmt, useI18n } from '../../i18n';
 import { useCourseCatalog } from '../../store/courseStore';
 import type { StudentProfile } from '../../store/profile';
@@ -12,11 +12,10 @@ const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slic
 
 interface StepWeekProps {
   profile: StudentProfile;
-  busy: boolean;
   onApply: (profile: StudentProfile) => Promise<boolean>;
 }
 
-export function StepWeek({ profile, busy, onApply }: StepWeekProps) {
+export function StepWeek({ profile, onApply }: StepWeekProps) {
   const { t, lang } = useI18n();
   const f = t.setup.week;
   const { termConfig } = useCourseCatalog();
@@ -39,8 +38,13 @@ export function StepWeek({ profile, busy, onApply }: StepWeekProps) {
     evenings,
   ].filter(Boolean).join(', ');
 
+  // Not `disabled` meanwhile, which would take the keyboard focus away.
+  const busyRef = useRef(false);
   const make = async (next: StudentProfile, history: StudentProfile[]) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     if (await onApply(next)) setBefore(history);
+    busyRef.current = false;
   };
 
   return (
@@ -65,8 +69,8 @@ export function StepWeek({ profile, busy, onApply }: StepWeekProps) {
       </div>
       <p className="kb-setup-sum" role="status">{week.studyMin ? sum : f.none}</p>
       <div className="kb-setup-links">
-        {lighter && <button type="button" className="kibo-btn kb-setup-wide" disabled={busy} onClick={() => void make(lighter, [...before, profile])}>{f.lighter}</button>}
-        {before.length > 0 && <button type="button" className="kb-link kb-tap" disabled={busy} onClick={() => void make(before[before.length - 1], before.slice(0, -1))}>{f.before}</button>}
+        {lighter && <button type="button" className="kibo-btn kb-setup-wide" onClick={() => void make(lighter, [...before, profile])}>{f.lighter}</button>}
+        {before.length > 0 && <button type="button" className="kb-link kb-tap" onClick={() => void make(before[before.length - 1], before.slice(0, -1))}>{f.before}</button>}
       </div>
     </>
   );

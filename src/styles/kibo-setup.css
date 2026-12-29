@@ -13,7 +13,7 @@
 .kb-setup .kibo-input { min-height: 48px; min-width: 0; width: 100%; font-size: 1rem; }
 .kb-setup .kibo-input.kb-paste { font-size: 1rem; }
 .kb-setup-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 48px; font-size: var(--cq-size-caption); color: var(--cq-muted); }
-.kb-setup-bar > :last-child { justify-self: end; }
+.kb-setup .kb-setup-bar > :last-child { justify-self: end; }
 .kb-setup-progress > i { transition: background .25s; }
 .kb-setup-progress > i[data-on] { background: var(--cq-action); }
 .kb-setup-lead { color: var(--cq-muted); font-size: var(--cq-size-reading); }

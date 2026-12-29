@@ -69,7 +69,7 @@ export function SetupView({ step: asked, onClose }: SetupViewProps) {
     window.location.hash = '#/';
   };
   const later = () => {
-    keep({ ...draft, putOff: true });
+    if (draft.first) keep({ ...draft, putOff: true });
     leave();
   };
 
@@ -91,6 +91,12 @@ export function SetupView({ step: asked, onClose }: SetupViewProps) {
   };
 
   const forward = async () => {
+    // Something typed but not added yet: add it and show the result, rather than lose it.
+    const pending = document.querySelector<HTMLButtonElement>('[data-setup-pending]:not(:disabled)');
+    if (pending) {
+      pending.click();
+      return;
+    }
     if (step === 1 && dateError) {
       setShowDates(true);
       document.getElementById(dateError === 'order' && !draft.period.start ? 'setup-start' : 'setup-end')?.focus();
@@ -150,7 +156,7 @@ export function SetupView({ step: asked, onClose }: SetupViewProps) {
         {step === 3 && <StepOutside {...props} />}
         {step === 4 && <StepRhythm {...props} />}
         {step === 5 && <StepCourses {...props} />}
-        {step === 6 && <StepWeek profile={draft.profile} busy={busy} onApply={(profile) => apply(profile, 6)} />}
+        {step === 6 && <StepWeek profile={draft.profile} onApply={(profile) => apply(profile, 6)} />}
         {notKept && <p className="kibo-callout" role="status">{f.notKept}</p>}
         {errors.length > 0 && (
           <div className="kibo-error" role="alert">

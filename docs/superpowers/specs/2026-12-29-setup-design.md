@@ -49,11 +49,14 @@ Mock-up: `.superpowers/brainstorm/wizard-a/site` of the main checkout (local fil
 - **Screen 5 with the assistant**: one message to copy, holding the answers and the format expected. « Voir le message »
   shows what leaves Kibo before it is copied. The answer is pasted or dropped as a file; an invalid one gives a message to
   copy back to the assistant. The setup answers win over any schedule in that answer. The student may go on without waiting
-  and paste it later from the home.
+  and paste it later from the home. Its chapters have no content yet: they are studied from the student's own notes, so
+  they get sessions at once. An answer adds to the courses already there and never removes what the student typed.
 - **Screen 5 alone**: the courses found in the timetable, each to complete with the existing course form.
-- **Screen 6**: the week comes from the real planner. Without courses yet, it shows the free study sessions. « Alléger »
+- **Screen 6**: the week comes from the real planner. It shows the most the week can hold
+  (« jusqu’à 12 h d’étude »), as the real sessions depend on the courses and the exams. « Alléger »
   lowers the daily maximum by one step and frees the evenings; it can be repeated and undone.
-- **After, on a phone**: how to add Kibo to the home screen.
+- **Before, on iPhone and iPad in Safari**: how to add Kibo to the home screen. The app there does not see what was done in
+  Safari, so it comes first. It can be passed.
 - **Desktop only**: screen 1 shows the folder chosen by default, with « Changer ». Screen 5 keeps what the present wizard
   does: installing the Kibo instructions for Claude Code, Codex and the others, and collecting files from Moodle.
 
@@ -61,7 +64,7 @@ Mock-up: `.superpowers/brainstorm/wizard-a/site` of the main checkout (local fil
 
 - No saved courses and no workspace: the setup opens. « Voir un exemple » leads to the sample.
 - Courses already there: never by itself. The settings of the session open the same screens, filled in.
-- Setup left halfway: it opens again on the same screen.
+- Setup left halfway: it opens again on the same screen, unless the timetable or the profile changed since in another way.
 
 ## Data
 
@@ -92,7 +95,8 @@ One pull request each, with a preview to open on a phone:
 1. Automatic deployment, with the present page unchanged.
 2. Profile and planner changes, nothing visible.
 3. The French texts of the whole app say « tu » and « ton assistant », like the page and the setup.
-4. The setup in the web version, not linked from the page yet.
+4. The setup in the web version, not linked from the page yet. Then 4b, the protection of the data: lasting storage, one
+   complete backup with the courses, a reminder, and the home screen on Android.
 5. The setup in the desktop app, the old wizard removed, and the notice of a newer version.
 6. The new public page. It is merged after the new release, as its buttons need the new files.
 
