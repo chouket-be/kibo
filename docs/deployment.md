@@ -17,7 +17,7 @@ the web app under `app/`. When every check passes, it uploads that folder to the
 ## Try it locally
 
     npm run site:build
-    npx wrangler@4.177.0 pages dev site
+    cd site && npx wrangler@4.177.0 pages dev .
 
 ## Go back to the previous version
 

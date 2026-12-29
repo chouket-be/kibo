@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { chooseCatalog } from '../src/store/catalog';
 import { loadState } from '../src/store/state';
+import { validateImportJson } from '../src/utils/importValidation';
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -33,6 +34,11 @@ for (const file of files) {
     store.set(catalog.term.storageKey, JSON.stringify(state));
     const kept = loadState(catalog.term.storageKey) as unknown as Record<string, unknown>;
     for (const [field, value] of Object.entries(state)) assert.deepEqual(kept[field], value, field);
+  });
+
+  test(`${file}: the data is what Kibo accepts`, () => {
+    const checked = validateImportJson(JSON.stringify({ kind: 'term-bundle', term: catalog.term, courses: catalog.courses }));
+    assert.deepEqual(checked.ok ? [] : checked.errors, []);
   });
 
   test(`${file}: courses`, () => {

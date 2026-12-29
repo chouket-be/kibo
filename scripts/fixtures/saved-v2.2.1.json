@@ -39,9 +39,6 @@
             "score": 65
           }
         },
-        "excluded": [
-          "nets:ch01"
-        ],
         "note": "Good day",
         "savedAt": 1797760000000
       }
@@ -209,7 +206,7 @@
                 "type": "tf",
                 "q": "True?",
                 "answer": true,
-                "explanation": "Invented."
+                "explain": "Invented."
               }
             ],
             "exercises": [
@@ -218,7 +215,9 @@
                 "title": "Exercise",
                 "statement": "Do it.",
                 "hints": [],
-                "solution": "Done."
+                "solution": "Done.",
+                "source": "Invented sheet",
+                "difficulty": "easy"
               }
             ]
           }
@@ -285,7 +284,7 @@
                 "type": "tf",
                 "q": "True?",
                 "answer": true,
-                "explanation": "Invented."
+                "explain": "Invented."
               }
             ],
             "exercises": [
@@ -294,7 +293,9 @@
                 "title": "Exercise",
                 "statement": "Do it.",
                 "hints": [],
-                "solution": "Done."
+                "solution": "Done.",
+                "source": "Invented sheet",
+                "difficulty": "easy"
               }
             ]
           }

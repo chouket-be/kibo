@@ -27,6 +27,7 @@ jobs:
           name: site
           path: site
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
   # Uploads the folder that was checked: see docs/deployment.md.
@@ -40,8 +41,10 @@ jobs:
     timeout-minutes: 10
     concurrency:
       group: deploy-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+      # By default a late job for an older commit cancels the one waiting for the newest.
+      queue: max
     environment:
-      name: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      name: ${{ github.event_name == 'push' && 'production' || format('preview-{0}', github.event.number) }}
       url: ${{ steps.pages.outputs.url }}
     env:
       BRANCH: ${{ github.head_ref || github.ref_name }}
@@ -54,6 +57,7 @@ jobs:
       - name: Check that this is still the latest commit
         id: latest
         run: |
+          set -o pipefail
           head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/heads/$BRANCH" | cut -f1)
           if [ -n "$head" ] && [ "$head" != "$COMMIT" ]; then
             echo "A newer commit exists: nothing to put online." >> "$GITHUB_STEP_SUMMARY"

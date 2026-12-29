@@ -20,6 +20,9 @@ interface SyncPutResponse {
 const SYNC_DEBOUNCE_MS = 1500;
 const SYNC_RETRY_MS = 15_000;
 
+/** No sync function on this host (404), sync not set up (501) or progress too large (413): asking again is useless. */
+export const isSyncUnavailable = (status: number) => status === 404 || status === 501 || status === 413;
+
 /**
  * Synchronizes persisted study state with `/api/sync` (Cloudflare Pages Function + KV).
  * Falls back gracefully to local-only mode when offline or unconfigured.
@@ -83,7 +86,7 @@ export function useCloudSync(
       const res = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
       if (isStale()) return;
 
-      if (res.status === 501 || res.status === 413) {
+      if (isSyncUnavailable(res.status)) {
         permanentErrorRef.current = true;
         setSyncStatus('local');
         return;
@@ -125,7 +128,7 @@ export function useCloudSync(
         let put = await pushState(merged.state, lastSyncedRef.current);
         if (isStale()) return;
 
-        if (put.status === 501 || put.status === 413) {
+        if (isSyncUnavailable(put.status)) {
           permanentErrorRef.current = true;
           setSyncStatus('local');
           return;
@@ -143,7 +146,7 @@ export function useCloudSync(
             setRawState((prev) => (isStale() ? prev : mergeStates(prev, conflictRemote).state));
             put = await pushState(remerged.state, lastSyncedRef.current);
             if (isStale()) return;
-            if (put.status === 501 || put.status === 413) {
+            if (isSyncUnavailable(put.status)) {
               permanentErrorRef.current = true;
               setSyncStatus('local');
               return;

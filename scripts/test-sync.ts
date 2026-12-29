@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isValidStatePayload, onRequestGet, onRequestPut, parseSyncKey } from '../functions/api/sync';
 import { mergeStates, stampChanges } from '../src/store/merge';
 import { withDefaults } from '../src/store/state';
+import { isSyncUnavailable } from '../src/store/useCloudSync';
 import type { StudyPersistedState } from '../src/store/useStudyStore';
 
 let n = 0;
@@ -211,6 +212,11 @@ run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces strea
   assert.equal(bigRes.status, 413);
   assert.equal(cancelled, true);
 });
+
+tasks.push(test('a host without the sync function is asked once, a passing failure is tried again', () => {
+  assert.deepEqual([404, 501, 413].map(isSyncUnavailable), [true, true, true]);
+  assert.deepEqual([200, 409, 429, 500, 503].map(isSyncUnavailable), [false, false, false, false, false]);
+}));
 
 await Promise.all(tasks);
 console.log(`${n} sync tests passed`);
