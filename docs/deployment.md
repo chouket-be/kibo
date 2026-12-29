@@ -1,0 +1,34 @@
+# Putting the site online
+
+The workflow `Check` (`.github/workflows/ci.yml`) builds one folder, `site/`: the public page (`landing/`) at the root and
+the web app under `app/`. When every check passes, it uploads that folder to the Cloudflare Pages project `kibo`.
+
+| Event | Where |
+|---|---|
+| Merge into `main` | https://kibo.chouket.be and https://kibo.chouket.be/app/ |
+| Pull request of this repository | an address of its own, shown on the pull request (« View deployment ») |
+| Pull request of a fork | nothing: the checks run, without the secrets |
+
+- A preview keeps its own data: nothing typed there reaches the real site.
+- `functions/` is not sent. On an open site the calendar reader would be a public relay, and sync needs Cloudflare Access.
+- The desktop app is not concerned: it is released with a tag (`release-desktop.yml`).
+- Unfinished work can be merged as long as nothing leads to it.
+
+## Try it locally
+
+    npm run site:build
+    npx wrangler@4.177.0 pages dev site
+
+## Go back to the previous version
+
+Cloudflare dashboard, Workers & Pages, `kibo`, Deployments: on the last good one, « Rollback to this deployment ». Then
+revert the faulty merge, or the next merge puts it online again.
+
+## Replace the token
+
+The repository holds two secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (permission « Account, Cloudflare
+Pages, Edit », this account only). Create a new token, run `gh secret set CLOUDFLARE_API_TOKEN`, then delete the old one.
+
+## Saved work
+
+`scripts/test-saved-data.ts` opens what earlier versions saved. At each release, add `scripts/fixtures/saved-vX.Y.Z.json`.
