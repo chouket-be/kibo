@@ -39,6 +39,7 @@ interface PersonalScheduleConfig {
   blockMin?: number;                          // 30..180 (default 90)
   breakMin?: number;                          // 0..60 (default 15)
   maxDailyStudyMin?: number;                  // 30..900
+  bestMoment?: 'morning' | 'afternoon' | 'evening'; // filled first when maxDailyStudyMin leaves a choice
   restWeekdays?: number[];                    // ISO weekdays 1..7
   busyEvents: BusyEvent[];
 }

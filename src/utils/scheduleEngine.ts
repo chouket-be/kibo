@@ -574,7 +574,10 @@ export function computePersonalDay(
   const blockMin = Math.max(30, ps.blockMin ?? 90);
   const breakMin = Math.max(0, ps.breakMin ?? 15);
   const transitionMin = Math.max(0, Math.min(30, ps.transitionMin ?? 10));
-  const minSlotMin = 45;
+  // Only with the new answers: a shorter minimum would move the sessions of an existing plan.
+  const minSlotMin = ps.bestMoment ? Math.min(45, blockMin) : 45;
+  // Without a daily cap the whole day is used: the best moment has nothing to choose.
+  const best = ps.maxDailyStudyMin ? ps.bestMoment : undefined;
 
   // Build free intervals inside [winStart, winEnd], leaving `transitionMin` breathing room around every fixed block.
   const freeWindows: { startMin: number; endMin: number }[] = [];
@@ -588,8 +591,16 @@ export function computePersonalDay(
   }
   if (cursor < winEnd) freeWindows.push({ startMin: cursor, endMin: winEnd });
 
+  // With a daily cap, a session starts with the best moment instead of running across its start.
+  const bestStart = best ? { morning: 0, afternoon: 12 * 60, evening: 18 * 60 }[best] : 0;
+  const windows = freeWindows.flatMap((w) =>
+    w.startMin < bestStart && w.endMin - bestStart >= minSlotMin
+      ? [{ startMin: w.startMin, endMin: bestStart }, { startMin: bestStart, endMin: w.endMin }]
+      : [w]
+  );
+
   const allSlots: StudySlotTemplate[] = [];
-  for (const win of freeWindows) {
+  for (const win of windows) {
     let cur = win.startMin;
     while (win.endMin - cur >= minSlotMin) {
       const rem = win.endMin - cur;
@@ -600,7 +611,8 @@ export function computePersonalDay(
         end: formatMinToClock(end),
         durationMin: dur,
         label: cur >= 19 * 60 + 30 ? tx.eveningRecall : tx.focusedStudy,
-        ...(cur >= 19 * 60 + 30 ? { isEvening: true } : {}),
+        // Evening slots only get light recall: not for a student who works best then.
+        ...(cur >= 19 * 60 + 30 && ps.bestMoment !== 'evening' ? { isEvening: true } : {}),
       });
       cur = end + breakMin;
     }
@@ -613,8 +625,17 @@ export function computePersonalDay(
       : maxNormal;
   const slots: StudySlotTemplate[] = [];
   let used = 0;
-  for (const slot of allSlots) {
-    if (slots.length > 0 && used + slot.durationMin > budget) break;
+  const isBest = (slot: StudySlotTemplate) =>
+    (slot.start < '12:00' ? 'morning' : slot.start < '18:00' ? 'afternoon' : 'evening') === best;
+  const ordered = best ? [...allSlots.filter(isBest), ...allSlots.filter((s) => !isBest(s))] : allSlots;
+  for (const slot of ordered) {
+    if (slots.length > 0 && used + slot.durationMin > budget) {
+      const left = Math.floor(budget - used);
+      if (best && left >= minSlotMin) {
+        slots.push({ ...slot, end: formatMinToClock(parseClockToMin(slot.start) + left), durationMin: left });
+      }
+      break;
+    }
     if (slots.length === 0 && slot.durationMin > budget && budget >= 30) {
       const startMin = parseClockToMin(slot.start);
       const trimmedDur = Math.floor(budget);
@@ -630,6 +651,8 @@ export function computePersonalDay(
     used += slot.durationMin;
   }
 
+  // Pins and day plans refer to a position in the day.
+  slots.sort((a, b) => a.start.localeCompare(b.start));
   return { slots, fixedBlocks: fixed.map((f) => f.block) };
 }
 

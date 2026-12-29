@@ -22,6 +22,7 @@ export function personalScheduleFor(
     blockMin: prev?.blockMin ?? 90,
     breakMin: prev?.breakMin ?? 15,
     ...(prev?.maxDailyStudyMin !== undefined ? { maxDailyStudyMin: prev.maxDailyStudyMin } : {}),
+    ...(prev?.bestMoment ? { bestMoment: prev.bestMoment } : {}),
     ...(prev?.restWeekdays ? { restWeekdays: prev.restWeekdays } : {}),
     meals: prev?.meals ?? [
       { start: '12:30', end: '13:30', title: lang === 'fr' ? 'Déjeuner' : 'Lunch' },

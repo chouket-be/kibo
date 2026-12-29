@@ -624,6 +624,8 @@ export interface PersonalScheduleConfig {
   breakMin?: number;
   /** Optional cap on total study minutes per day. */
   maxDailyStudyMin?: number;
+  /** Part of the day filled first when the daily cap leaves a choice. */
+  bestMoment?: 'morning' | 'afternoon' | 'evening';
   /** ISO weekdays (1..7) defaulted to rest unless overridden. */
   restWeekdays?: number[];
   /** Fixed classes, labs, work shifts, sports, or appointments. */

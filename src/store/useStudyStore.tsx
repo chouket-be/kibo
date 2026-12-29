@@ -5,6 +5,7 @@ import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
 import { computeNextSm2 } from '../utils/sm2';
 import { useCourseCatalog } from './courseStore';
+import { backupText, loadProfile, restoreProfile } from './profile';
 import { stampChanges } from './merge';
 import {
   DEFAULT_STATE,
@@ -350,9 +351,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [state.sm2Cards]
   );
 
-  const exportProgressJSON = useCallback(() => JSON.stringify(state, null, 2), [state]);
+  const exportProgressJSON = useCallback(() => backupText(state, loadProfile()), [state]);
 
-  const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState } | null>(null);
+  const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
 
   const importProgressJSON = useCallback((json: string) => {
     try {
@@ -361,7 +362,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
       }
       const at = Date.now();
-      setBeforeImport({ key: storageKey, at, state });
+      setBeforeImport({ key: storageKey, at, state, undoProfile: restoreProfile(json) });
       setState({ ...withDefaults(parsed), updatedAt: at });
       return { ok: true };
     } catch {
@@ -375,6 +376,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const undoProgressImport = useCallback(() => {
     if (!beforeImport || !canUndoProgress) return;
     setState({ ...beforeImport.state, updatedAt: Date.now() });
+    beforeImport.undoProfile();
     setBeforeImport(null);
   }, [beforeImport, canUndoProgress, setState]);
 
