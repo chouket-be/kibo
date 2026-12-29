@@ -95,17 +95,17 @@ const TRY_SIM_LABEL: Record<Lang, string> = {
 };
 
 /** Package class of each callout role, and its icon where the status sprite has one. */
-const CALLOUT_STYLES: Record<string, [className: string, icon?: StatusName]> = {
+const CALLOUT_STYLES: Record<string, [className: string, icon: StatusName]> = {
   def: ['kibo-def', 'definition'],
-  theorem: ['kibo-thm'],
-  algo: ['kibo-algo'],
-  example: ['kibo-ex'],
+  theorem: ['kibo-thm', 'theorem'],
+  algo: ['kibo-algo', 'algorithm'],
+  example: ['kibo-ex', 'example'],
   intuition: ['kibo-intuition', 'intuition'],
-  warn: ['kibo-warn'],
+  warn: ['kibo-warn', 'warning'],
   exam: ['kibo-exam', 'exam'],
-  code: ['kibo-code-block'],
-  note: ['kibo-note'],
-  tip: ['kibo-tip'],
+  code: ['kibo-code-block', 'code'],
+  note: ['kibo-note', 'note'],
+  tip: ['kibo-tip', 'tip'],
 };
 
 /** Written without spaces: highlights count the characters of the text. */
@@ -233,8 +233,7 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
     const f = figures[Number(i)];
     if (!f) return '';
     const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">${TRY_SIM_LABEL[lang]}</a>` : '';
-    // The stage of the package is always light, so the drawing keeps the light tokens.
-    return `<figure class="kibo-figure"><div class="kibo-figure-stage fig-scroll" data-cq-theme="light">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption class="kibo-figure-legend">${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
+    return `<figure class="kibo-figure"><div class="kibo-figure-stage fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption class="kibo-figure-legend">${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });
 }
 

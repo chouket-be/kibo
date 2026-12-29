@@ -112,6 +112,10 @@
   margin-inline: auto;
 }
 
+.sim-svg-wide {
+  min-width: 480px;
+}
+
 /* Legend using distinct stroke/marker patterns + labels (never color alone). */
 .sim-legend {
   display: flex;
@@ -182,7 +186,7 @@
 
 .sim-control :is(input[type="number"], input[type="text"], select, textarea) {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--cq-control-min);
   padding: var(--cq-space-2) var(--cq-space-3);
   border: var(--cq-border-thin) solid var(--cq-control);
   border-radius: var(--cq-radius-control);
@@ -195,7 +199,7 @@
 
 .sim-control input[type="range"] {
   width: 100%;
-  min-height: 32px;
+  min-height: var(--cq-control-min);
   accent-color: var(--cq-kibo-point-active);
   cursor: pointer;
 }
@@ -220,7 +224,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--cq-space-2);
-  min-height: 38px;
+  min-height: var(--cq-control-min);
   padding: 0 var(--cq-space-3);
   border: var(--cq-border-thin) solid var(--cq-control);
   border-radius: var(--cq-radius-soft);
@@ -266,6 +270,7 @@
 }
 
 .sim-transport > button[data-role="primary"] {
+  --cq-accent: currentColor;
   background: var(--cq-action);
   color: var(--cq-on-action);
   border-color: var(--cq-action);
@@ -349,9 +354,12 @@
   text-align: right;
 }
 
-.sim-table tr[data-state="valid"] { background: var(--cq-kibo-valid-bg); }
-.sim-table tr[data-state="invalid"] { background: var(--cq-kibo-invalid-bg); }
-.sim-table tr[data-state="warning"] { background: var(--cq-kibo-warn-bg); }
+.sim-table tr[data-state="valid"],
+.sim-table td[data-state="valid"] { background: var(--cq-kibo-valid-bg); }
+.sim-table tr[data-state="invalid"],
+.sim-table td[data-state="invalid"] { background: var(--cq-kibo-invalid-bg); }
+.sim-table tr[data-state="warning"],
+.sim-table td[data-state="warning"] { background: var(--cq-kibo-warn-bg); }
 
 /* Pedagogical blocks: prediction before manipulation, notes and hints. */
 .predict,

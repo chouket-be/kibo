@@ -1,4 +1,4 @@
-/* Setup and capture pages. Package classes first; only what is missing is here, with package variables. */
+/* Setup and capture pages. Minimal helpers complementing the Kibo package styles. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); }
@@ -8,34 +8,21 @@ h3 { font-size: var(--cq-size-reading); }
 ol { margin: 0; padding-left: var(--cq-space-5); display: grid; gap: var(--cq-space-2); }
 code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); overflow-wrap: anywhere; }
 
-.wz-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-.wizard.kb-page { max-width: 880px; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-6); padding-bottom: var(--cq-space-16); }
+.wizard.kibo-page { max-width: 880px; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-6); padding-bottom: var(--cq-space-16); }
 
 .wz-brand { display: flex; align-items: center; gap: var(--cq-space-3); }
 .wz-brand .kibo-bookmark { width: var(--cq-space-3); height: var(--cq-space-5); }
 .wz-mark { width: auto; height: var(--cq-space-8); }
 .wz-mark-dark, [data-cq-theme="dark"] .wz-mark-light { display: none; }
 [data-cq-theme="dark"] .wz-mark-dark { display: block; }
-.kibo-keys button { min-height: var(--cq-control-min); min-width: var(--cq-control-min); padding-inline: var(--cq-space-3); cursor: pointer; font-family: inherit; }
 .wz-badge { justify-self: start; }
 
 .wz-grid-2, .wz-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-3); }
-.wz-choice { display: grid; align-content: start; gap: var(--cq-space-2); padding: var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-card); background: var(--cq-surface); color: var(--cq-text); font: inherit; text-align: left; cursor: pointer; transition: var(--cq-move-touch); }
-.wz-choice:hover { background: var(--cq-well); }
-.wz-choice[aria-pressed="true"] { background: var(--cq-selected); color: var(--cq-on-selected); border-color: var(--cq-focus); box-shadow: inset 0 0 0 var(--cq-border-strong) var(--cq-focus); }
-.wz-choice[aria-pressed="true"] :is(.wz-choice-desc, .kb-caption) { color: var(--cq-on-selected); }
-.wz-choice-title { font-weight: 700; }
 .wz-choice-desc { font-size: var(--cq-size-caption); color: var(--cq-muted); }
+.kibo-choice[aria-pressed="true"] :is(.wz-choice-desc, .kb-caption) { color: var(--cq-on-selected); }
 
 .wz-field-row { display: flex; flex-direction: column; gap: var(--cq-space-3); }
 .wz-grow { flex: 1; }
-.kb-input:disabled { background: var(--cq-disabled); color: var(--cq-on-disabled); }
-.wz-check { display: flex; align-items: center; gap: var(--cq-space-3); min-height: var(--cq-control-min); cursor: pointer; }
-.wz-check input { width: var(--cq-space-5); height: var(--cq-space-5); flex: none; accent-color: var(--cq-action); }
-.wz-check span { min-width: 0; overflow-wrap: anywhere; }
-.wz-more { display: grid; gap: var(--cq-space-3); }
-.wz-more summary { min-height: var(--cq-control-min); padding-block: var(--cq-space-3); cursor: pointer; font-weight: 700; font-size: var(--cq-size-caption); }
-.wz-more > :not(summary) { margin-bottom: var(--cq-space-3); }
 .wz-files { max-height: 260px; overflow-y: auto; border: var(--cq-border-thin) solid var(--cq-hair); border-radius: var(--cq-radius-soft); padding: var(--cq-space-2) var(--cq-space-4); }
 .wz-prompt { margin: 0; max-height: 180px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wz-alert { display: flex; align-items: center; gap: var(--cq-space-3); }

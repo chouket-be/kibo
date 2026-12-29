@@ -112,42 +112,44 @@ export function ImportView() {
       <PageHeader title={t.importView.title} lead={t.importView.lead} />
       <div className="kibo-callout kibo-tip">
         <span className="kibo-callout-label">
-          <StatusIcon name="intuition" />
+          <StatusIcon name="tip" />
           {t.importView.tipLabel}
         </span>
         <span>{t.importView.tipBody}</span>
       </div>
 
       {canCaptureLms && (
-        <section className="kb-card">
+        <section className="kibo-card">
           <h2 className="kb-heading">{t.importView.lmsTitle}</h2>
-          <p className="kb-lead">{t.importView.lmsDesc}</p>
+          <p className="kibo-page-lead">{t.importView.lmsDesc}</p>
           <div>
-            <button type="button" className="kb-btn" onClick={() => void window.atelierInstaller?.openCapture?.()}>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void window.atelierInstaller?.openCapture?.()}>
               {t.importView.lmsBtn}
             </button>
           </div>
         </section>
       )}
 
-      <section className="kb-card">
+      <section className="kibo-card">
         <h2 className="kb-heading">{t.importView.step1Title}</h2>
-        <p className="kb-lead">{t.importView.step1Lead}</p>
+        <p className="kibo-page-lead">{t.importView.step1Lead}</p>
 
         <div className="kb-row">
-          <button type="button" className="kb-btn kb-btn-second" onClick={() => void copyText('schedule', schedulePrompt)}>
-            {copiedKey === 'schedule' ? t.common.copied : t.importView.btnSchedulePrompt}
+          <button type="button" className="kibo-btn" onClick={() => void copyText('schedule', schedulePrompt)}>
+            <Glyph name="copy" />
+            <span>{copiedKey === 'schedule' ? t.common.copied : t.importView.btnSchedulePrompt}</span>
           </button>
-          <button type="button" className={selectedCourse ? 'kb-btn kb-btn-second' : 'kb-btn'} onClick={() => void copyText('skeleton', skeletonPrompt)}>
-            {copiedKey === 'skeleton' ? t.common.copied : t.importView.btnSkeletonPrompt}
+          <button type="button" className={selectedCourse ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} onClick={() => void copyText('skeleton', skeletonPrompt)}>
+            <Glyph name="copy" />
+            <span>{copiedKey === 'skeleton' ? t.common.copied : t.importView.btnSkeletonPrompt}</span>
           </button>
         </div>
 
         {selectedCourse && (
           <>
-            <label className="kb-field">
-              <span>{t.importView.targetCourse}</span>
-              <select className="kb-input" value={selectedCourse.id} onChange={(e) => setSelectedCourseId(e.target.value)}>
+            <label className="kibo-field">
+              <span className="kibo-label">{t.importView.targetCourse}</span>
+              <select className="kibo-input" value={selectedCourse.id} onChange={(e) => setSelectedCourseId(e.target.value)}>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} — {c.title}
@@ -156,8 +158,9 @@ export function ImportView() {
               </select>
             </label>
             <div>
-              <button type="button" className="kb-btn" onClick={() => void copyText('chapter', chapterPrompt)}>
-                {copiedKey === 'chapter' ? t.common.copied : fmt(t.importView.btnChapterPrompt, { code: selectedCourse.code })}
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void copyText('chapter', chapterPrompt)}>
+                <Glyph name="copy" />
+                <span>{copiedKey === 'chapter' ? t.common.copied : fmt(t.importView.btnChapterPrompt, { code: selectedCourse.code })}</span>
               </button>
             </div>
           </>
@@ -166,13 +169,13 @@ export function ImportView() {
 
       <CalendarLinks commuteMin={commuteMin} />
 
-      <section className="kb-card">
+      <section className="kibo-card">
         <h2 className="kb-heading">{t.importView.step2Title}</h2>
-        <label className="kb-field">
-          <span>{t.importView.commuteLabel}</span>
+        <label className="kibo-field">
+          <span className="kibo-label">{t.importView.commuteLabel}</span>
           <input
             type="number"
-            className="kb-input kb-count"
+            className="kibo-input kb-count"
             min={0}
             max={240}
             step={5}
@@ -181,8 +184,8 @@ export function ImportView() {
           />
         </label>
         <div
-          className="kb-drop"
-          data-dragging={dragging || undefined}
+          className="kibo-drop"
+          data-state={dragging ? 'over' : undefined}
           onDragOver={(e) => {
             e.preventDefault();
             setDragging(true);
@@ -195,6 +198,7 @@ export function ImportView() {
           }}
           onClick={() => fileRef.current?.click()}
         >
+          <Glyph name="upload" />
           <strong>{t.importView.dropTitle}</strong>
           <span className="kb-caption">{t.importView.dropSub}</span>
           <input
@@ -210,7 +214,7 @@ export function ImportView() {
         </div>
 
         <textarea
-          className="kb-input kb-paste"
+          className="kibo-input kb-paste"
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
           placeholder={t.importView.pastePlaceholder}
@@ -218,7 +222,7 @@ export function ImportView() {
         />
 
         <div>
-          <button type="button" className="kb-btn" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
+          <button type="button" className="kibo-btn kibo-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
             {t.importView.validateBtn}
           </button>
         </div>
@@ -234,7 +238,7 @@ export function ImportView() {
               <div>
                 <button
                   type="button"
-                  className="kb-btn kb-btn-second"
+                  className="kibo-btn"
                   onClick={() => void undoImport().then((done) =>
                     setStatus(done ? { kind: 'ok', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
                   )}
@@ -265,26 +269,27 @@ export function ImportView() {
       </section>
 
       {selectedCourse && (
-        <section className="kb-card">
+        <section className="kibo-card">
           <h2 className="kb-heading">{t.importView.step3Title}</h2>
-          <p className="kb-lead">{fmt(t.importView.step3Desc, { code: selectedCourse.code })}</p>
+          <p className="kibo-page-lead">{fmt(t.importView.step3Desc, { code: selectedCourse.code })}</p>
           <div className="kb-row">
-            <button type="button" className="kb-btn" onClick={() => downloadSynthesisPack(selectedCourse, state)}>
-              <Glyph name="sheet" />
-              {t.importView.downloadSynthesis}
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => downloadSynthesisPack(selectedCourse, state)}>
+              <Glyph name="download" />
+              <span>{t.importView.downloadSynthesis}</span>
             </button>
-            <button type="button" className="kb-btn kb-btn-second" onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}>
-              {copiedKey === 'synthesis' ? t.common.copied : t.importView.copySynthesis}
+            <button type="button" className="kibo-btn" onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}>
+              <Glyph name="copy" />
+              <span>{copiedKey === 'synthesis' ? t.common.copied : t.importView.copySynthesis}</span>
             </button>
           </div>
         </section>
       )}
 
-      <section className="kb-card">
+      <section className="kibo-card">
         <h2 className="kb-heading">
           {fmt(t.importView.catalogTitle, { mode: isCustom ? t.importView.catalogCustom : t.importView.catalogBuiltIn })}
         </h2>
-        <p className="kb-lead">
+        <p className="kibo-page-lead">
           {fmt(t.importView.catalogMeta, {
             appName: termConfig.appName,
             termBadge: termConfig.termBadge,
@@ -300,11 +305,12 @@ export function ImportView() {
           ))}
         </ul>
         <div className="kb-row">
-          <button type="button" className="kb-btn kb-btn-second" onClick={handleExport}>
-            {t.importView.exportJson}
+          <button type="button" className="kibo-btn" onClick={handleExport}>
+            <Glyph name="export" />
+            <span>{t.importView.exportJson}</span>
           </button>
           {canShowSample && (
-            <button type="button" className="kb-btn kb-btn-second" onClick={() => setAskSample(true)}>
+            <button type="button" className="kibo-btn" onClick={() => setAskSample(true)}>
               {t.importView.resetBuiltIn}
             </button>
           )}

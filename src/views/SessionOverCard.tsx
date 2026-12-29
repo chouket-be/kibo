@@ -14,9 +14,9 @@ export function SessionOverCard({ ahead, resume }: SessionOverCardProps) {
   return (
     <section className="kibo-home-primary" aria-label={t.hub.sessionOver}>
       <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
-        <h2 className="kb-title">{t.hub.sessionOver}</h2>
+        <h2 className="kibo-page-title">{t.hub.sessionOver}</h2>
         {ahead && (
-          <p className="kb-lead">
+          <p className="kibo-page-lead">
             {fmt(t.hub.examAhead, {
               course: ahead.shortTitle || ahead.title,
               when: formatCountdown(ahead.exam.dateIso, new Date(), t.common),
@@ -25,9 +25,9 @@ export function SessionOverCard({ ahead, resume }: SessionOverCardProps) {
         )}
       </div>
       <div className="kb-row">
-        <a href="#/session" className="kb-btn">{ahead ? t.hub.extendSession : t.hub.nextSession}</a>
+        <a href="#/session" className="kibo-btn kibo-btn-primary">{ahead ? t.hub.extendSession : t.hub.nextSession}</a>
         {resume && (
-          <a href={resume.href} className="kb-btn kb-btn-second">
+          <a href={resume.href} className="kibo-btn">
             {t.hub.continueStudying} : {resume.label}
           </a>
         )}

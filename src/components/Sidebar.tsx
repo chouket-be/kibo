@@ -93,15 +93,15 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
       className="kibo-nav-item"
       aria-current={current(activeCourseId === course.id && route.name === 'course')}
     >
-      <span className="kb-dot" style={{ background: course.colorVar }} />
+      <span className="kibo-dot" style={{ background: course.colorVar }} />
       <span className="kb-nav-text">{course.shortTitle || course.code}</span>
     </a>
   );
 
   return (
     <>
-      {open && <div className="kb-scrim" onClick={onCloseMobile} />}
-      <aside className="kibo-sidebar" data-open={open} data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
+      {open && <div className="kibo-nav-scrim" onClick={onCloseMobile} />}
+      <aside className="kibo-sidebar" data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
         <a href="#/" className="kibo-brand" style={{ textDecoration: 'none' }} onClick={onCloseMobile}>
           <KiboMark height={26} label="" />
           <span className="kibo-wordmark">{termConfig.appName}</span>
@@ -110,7 +110,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
         <nav className="kibo-nav" onClick={(e) => (e.target as HTMLElement).closest('a') && onCloseMobile()}>
           <a href="#/" className="kibo-nav-item" aria-current={current(route.name === 'hub')}>
-            <Glyph name="resume" />
+            <Glyph name="home" />
             <span>{t.common.today}</span>
           </a>
           <a href="#/schedule" className="kibo-nav-item" aria-current={current(route.name === 'schedule')}>
@@ -135,10 +135,10 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             <span>{t.sidebar.importAgents}</span>
           </a>
 
-          <div className="kb-nav-label">{t.sidebar.courses}</div>
+          <div className="kibo-nav-label">{t.sidebar.courses}</div>
           {active.map(courseLink)}
           {past.length > 0 && (
-            <details>
+            <details className="kibo-nav-group">
               <summary className="kibo-nav-item">{t.common.pastExams}</summary>
               {past.map(courseLink)}
             </details>
@@ -146,7 +146,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
 
           {activeCourse && !(route.name === 'chapter' && route.tab === 'study') && (
             <>
-              <div className="kb-nav-label">{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</div>
+              <div className="kibo-nav-label">{fmt(t.sidebar.syllabus, { code: activeCourse.code })}</div>
               {activeCourse.plannedChapters.map((pc) => {
                 const authored = activeCourse.chapters.find((ch) => ch.id === pc.id);
                 if (!authored)
@@ -194,6 +194,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             </div>
           )}
           <button type="button" className="kibo-nav-item" onClick={onOpenSearch}>
+            <Glyph name="search" />
             <span>{t.common.search}</span>
             <kbd className="kibo-nav-note">⌘K</kbd>
           </button>
@@ -209,11 +210,16 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
                   : t.sidebar.localOnlyTitle
             }
           >
+            <Glyph name="refresh" />
             <span>{syncText}</span>
           </button>
-          <details>
-            <summary className="kibo-nav-item">{t.sidebar.settings}</summary>
+          <details className="kibo-nav-group">
+            <summary className="kibo-nav-item">
+              <Glyph name="settings" />
+              <span>{t.sidebar.settings}</span>
+            </summary>
             <button type="button" className="kibo-nav-item" onClick={cycleTheme} aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}>
+              <Glyph name="theme" />
               <span>{t.sidebar.theme}</span>
               <span className="kibo-nav-note">{themeLabel}</span>
             </button>
@@ -226,10 +232,12 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
               <span className="kibo-nav-note">{state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans}</span>
             </button>
             <button type="button" className="kibo-nav-item" onClick={handleExport}>
-              {t.sidebar.exportAria}
+              <Glyph name="export" />
+              <span>{t.sidebar.exportAria}</span>
             </button>
             <button type="button" className="kibo-nav-item" onClick={() => fileRef.current?.click()}>
-              {t.sidebar.importAria}
+              <Glyph name="import" />
+              <span>{t.sidebar.importAria}</span>
             </button>
             <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
           </details>

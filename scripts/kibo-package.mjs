@@ -14,7 +14,7 @@ export function copyKiboPackage(out, art) {
   const files = [
     ...['tokens.css', 'fonts.css', 'motion.css', 'LICENSE', 'fonts/OFL.txt', ...fonts]
       .map((file) => [`${tokens}/${file}`, `tokens/${file}`]),
-    ...['kibo/motion.css', 'kibo/carnet.css', 'kibo/pedagogy.css', 'kibo/lesson.css', 'kibo-app.css']
+    ...['kibo/motion.css', 'kibo/carnet.css', 'kibo/pedagogy.css', 'kibo/lesson.css', 'kibo/landing.css', 'kibo-app.css']
       .map((file) => [`src/styles/${file}`, `styles/${file.replace('kibo/', '')}`]),
     ...[...art, 'NOTICE.md'].map((file) => [`public/kibo/${file}`, `kibo/${file}`]),
   ];

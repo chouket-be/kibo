@@ -22,6 +22,7 @@
     "public/kibo/tangent-function.svg": "artwork/tangent-function.svg",
     "src/styles/kibo/activities.css": "activities.css",
     "src/styles/kibo/carnet.css": "carnet.css",
+    "src/styles/kibo/landing.css": "landing.css",
     "src/styles/kibo/lesson.css": "lesson.css",
     "src/styles/kibo/motion.css": "motion.css",
     "src/styles/kibo/pedagogy.css": "pedagogy.css"

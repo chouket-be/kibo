@@ -12,20 +12,21 @@
     <link rel="stylesheet" href="assets/styles/carnet.css" />
     <link rel="stylesheet" href="assets/styles/pedagogy.css" />
     <link rel="stylesheet" href="assets/styles/lesson.css" />
+    <link rel="stylesheet" href="assets/styles/landing.css" />
     <link rel="stylesheet" href="assets/styles/kibo-app.css" />
     <link rel="stylesheet" href="landing.css" />
     <script src="theme.js"></script>
   </head>
-  <body>
-    <header class="kl-wrap kl-header">
-      <a class="kl-brand" href="./">
-        <img class="kl-mark kl-mark-light" src="assets/kibo/k-pupitre.svg" alt="" width="108" height="112" />
-        <img class="kl-mark kl-mark-dark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
+  <body class="kibo-landing">
+    <header class="kibo-landing-wrap kibo-landing-header">
+      <a class="kibo-landing-brand" href="./">
+        <img class="kl-mark kibo-mark-light" src="assets/kibo/k-pupitre.svg" alt="" width="108" height="112" />
+        <img class="kl-mark kibo-mark-dark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
         <span class="kibo-wordmark">Kibo</span>
         <span class="kb-caption">by Chouket</span>
       </a>
       <div class="kb-row">
-        <a class="kb-btn kb-btn-quiet kl-wide" href="https://github.com/chouket-be/kibo">GitHub</a>
+        <a class="kibo-btn kibo-btn-quiet kl-wide" href="https://github.com/chouket-be/kibo">GitHub</a>
         <div class="kibo-keys js-only" role="group" aria-label="Theme" data-i18n-aria-label="themeAria" hidden>
           <button type="button" data-set-theme="auto" aria-pressed="true" data-i18n="themeAuto">Auto</button>
           <button type="button" data-set-theme="light" aria-pressed="false" data-i18n="themeLight">Light</button>
@@ -39,40 +40,40 @@
     </header>
 
     <main>
-      <section class="kl-wrap kl-hero">
-        <div class="kl-pitch">
-          <h1 data-i18n="heroTitle">One calm desk for your whole semester.</h1>
-          <p class="kl-lead" data-i18n="heroLead">Your schedule, your courses and your revision in one place. Everything stays on your device.</p>
-          <div class="kb-row kl-actions">
-            <a class="kb-btn kl-download" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="download">Download the desktop app</a>
+      <section class="kibo-landing-wrap kibo-landing-hero">
+        <div class="kibo-landing-pitch">
+          <h1 class="kibo-landing-title" data-i18n="heroTitle">One calm desk for your whole semester.</h1>
+          <p class="kibo-landing-lead" data-i18n="heroLead">Your schedule, your courses and your revision in one place. Everything stays on your device.</p>
+          <div class="kibo-landing-actions">
+            <a class="kibo-btn kibo-btn-primary kibo-landing-cta" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="download">Download the desktop app</a>
             <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="guide">Local guide</a>
           </div>
           <p class="kb-caption" data-i18n="facts">Open-core · Apache-2.0 · Local-first</p>
         </div>
 
-        <figure class="kl-shot">
-          <img class="kl-ribbon" src="assets/kibo/kibo-bookmark.svg" alt="" width="24" height="36" />
-          <div class="kl-window">
-            <div class="kl-rail" data-cq-theme="dark" aria-hidden="true">
+        <figure class="kibo-preview">
+          <img class="kibo-preview-bookmark" src="assets/kibo/kibo-bookmark.svg" alt="" width="24" height="36" />
+          <div class="kibo-preview-window">
+            <div class="kibo-preview-rail" data-cq-theme="dark" aria-hidden="true">
               <div class="kl-rail-brand">
                 <img class="kl-mark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
                 <span class="kibo-wordmark">Kibo</span>
               </div>
               <div class="kibo-nav">
-                <span class="kibo-nav-item" aria-current="page"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-resume" /></svg><span data-i18n="navToday">Today</span></span>
+                <span class="kibo-nav-item" aria-current="page"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-home" /></svg><span data-i18n="navToday">Today</span></span>
                 <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-planning" /></svg><span data-i18n="navSchedule">Schedule</span></span>
                 <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-review" /></svg><span data-i18n="navReview">Needs review</span></span>
                 <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-revisit" /></svg><span data-i18n="navErrors">Error notebook</span></span>
                 <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-assistant" /></svg><span data-i18n="navImport">Import / Agents</span></span>
               </div>
             </div>
-            <div class="kl-screen">
+            <div class="kibo-preview-screen">
               <div class="kibo-home-primary">
                 <div class="kb-caption"><span class="kb-num">10:30–12:30</span> · SAMPLE101</div>
-                <div class="kb-title">Spaced Repetition &amp; Active Recall</div>
+                <div class="kibo-page-title">Spaced Repetition &amp; Active Recall</div>
                 <div class="kb-row" aria-hidden="true">
-                  <span class="kb-btn" data-i18n="openChapter">Open chapter</span>
-                  <span class="kb-btn kb-btn-second" data-i18n="openSchedule">Open schedule</span>
+                  <span class="kibo-btn kibo-btn-primary" data-i18n="openChapter">Open chapter</span>
+                  <span class="kibo-btn" data-i18n="openSchedule">Open schedule</span>
                 </div>
               </div>
               <div class="kibo-sync-strip">
@@ -86,7 +87,7 @@
                 <li>
                   <div class="kb-stack">
                     <strong data-i18n="sampleCourse">Sample Course</strong>
-                    <div class="kb-segments" aria-hidden="true"><i></i><i></i><i></i></div>
+                    <div class="kibo-segments" aria-hidden="true"><i></i><i></i><i></i></div>
                   </div>
                   <span class="kb-num kb-caption" data-i18n="daysLeft">17d left</span>
                 </li>
@@ -97,10 +98,10 @@
         </figure>
       </section>
 
-      <section class="kl-wrap kl-section">
+      <section class="kibo-landing-wrap kibo-landing-section">
         <div class="kb-stack">
           <h2 data-i18n="planTitle">A schedule that follows your results</h2>
-          <p class="kl-lead" data-i18n="planLead">Three weeks before the exams or at the start of the year: the guided setup adapts. Weak chapters come back sooner.</p>
+          <p class="kibo-landing-lead" data-i18n="planLead">Three weeks before the exams or at the start of the year: the guided setup adapts. Weak chapters come back sooner.</p>
           <p data-i18n-html="planMore">Drop your <code>.ics</code> calendar to count the trips between campuses, and capture your course files from Moodle or another LMS.</p>
         </div>
         <ul class="kibo-plan-list" aria-label="Sample day" data-i18n-aria-label="dayAria">
@@ -113,10 +114,10 @@
         </ul>
       </section>
 
-      <section class="kl-wrap kl-section kl-flip">
+      <section class="kibo-landing-wrap kibo-landing-section kibo-landing-flip">
         <div class="kb-stack">
           <h2 data-i18n="studyTitle">Revise until it holds</h2>
-          <p class="kl-lead" data-i18n="studyLead">SM-2 flashcards, quizzes, exercises, mock exams and an error notebook.</p>
+          <p class="kibo-landing-lead" data-i18n="studyLead">SM-2 flashcards, quizzes, exercises, mock exams and an error notebook.</p>
           <p data-i18n="studyMore">Before each exam, export a single synthesis pack.</p>
         </div>
         <figure class="kibo-figure">
@@ -125,17 +126,17 @@
         </figure>
       </section>
 
-      <section class="kl-wrap kl-section">
+      <section class="kibo-landing-wrap kibo-landing-section">
         <h2 data-i18n="agentsTitle">With agents, or without</h2>
         <div class="kb-stack">
-          <p class="kl-lead" data-i18n="agentsLead">Step-by-step guides for Claude Code, Codex, Antigravity, Cursor or a web chat.</p>
+          <p class="kibo-landing-lead" data-i18n="agentsLead">Step-by-step guides for Claude Code, Codex, Antigravity, Cursor or a web chat.</p>
           <p data-i18n-html="agentsMore">Or do everything yourself, starting with the <code>.ics</code> import. Your progress never leaves your device.</p>
         </div>
       </section>
 
-      <section class="kl-wrap kl-install">
+      <section class="kibo-landing-wrap kl-install">
         <h2 data-i18n="installTitle">Install your way</h2>
-        <div class="kl-ways">
+        <div class="kibo-landing-grid">
           <div class="kb-stack">
             <h3 data-i18n="desktopTitle">Desktop app</h3>
             <p data-i18n-html="desktopText">macOS (<code>arm64</code>, <code>x64</code>), Windows (<code>.exe</code>) and Linux (<code>.AppImage</code>), with SHA-256 checksums.</p>
@@ -158,7 +159,7 @@
       </section>
     </main>
 
-    <footer class="kl-wrap kl-footer kb-caption">
+    <footer class="kibo-landing-wrap kibo-landing-footer kb-caption">
       <span data-i18n="footer">Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
       <span class="kb-row">
         <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo">GitHub</a>

@@ -69,7 +69,7 @@ export const Note = ({ tone, children }: { tone?: MetricTone; children: ReactNod
 
 /** Drawing made with figures/draw.ts. */
 export function Svg({ w = 600, h, children, label }: { w?: number; h: number; children: string; label: string }) {
-  return <div className="sim-scroll"><svg className="sim-svg" style={{ minWidth: 460 }} viewBox={`0 0 ${w} ${Math.ceil(h)}`} role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: children }} /></div>;
+  return <div className="sim-scroll"><svg className="sim-svg sim-svg-wide" viewBox={`0 0 ${w} ${Math.ceil(h)}`} role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: children }} /></div>;
 }
 
 /** Position in a list of steps, with optional automatic play. Returns to 0 when `key` changes. */
