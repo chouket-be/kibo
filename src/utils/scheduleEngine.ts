@@ -574,7 +574,8 @@ export function computePersonalDay(
   const blockMin = Math.max(30, ps.blockMin ?? 90);
   const breakMin = Math.max(0, ps.breakMin ?? 15);
   const transitionMin = Math.max(0, Math.min(30, ps.transitionMin ?? 10));
-  const minSlotMin = Math.min(45, blockMin);
+  // Only with the new answers: a shorter minimum would move the sessions of an existing plan.
+  const minSlotMin = ps.bestMoment ? Math.min(45, blockMin) : 45;
   // Without a daily cap the whole day is used: the best moment has nothing to choose.
   const best = ps.maxDailyStudyMin ? ps.bestMoment : undefined;
 
@@ -593,7 +594,7 @@ export function computePersonalDay(
   // With a daily cap, a session starts with the best moment instead of running across its start.
   const bestStart = best ? { morning: 0, afternoon: 12 * 60, evening: 18 * 60 }[best] : 0;
   const windows = freeWindows.flatMap((w) =>
-    w.startMin < bestStart && bestStart < w.endMin
+    w.startMin < bestStart && w.endMin - bestStart >= minSlotMin
       ? [{ startMin: w.startMin, endMin: bestStart }, { startMin: bestStart, endMin: w.endMin }]
       : [w]
   );

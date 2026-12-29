@@ -68,6 +68,8 @@ Mock-up: `.superpowers/brainstorm/wizard-a/site` of the main checkout (local fil
 - The profile (studies, year, commute, rest, rhythm, meals, regular activities) is a record of its own, with a version
   number, apart from the term. The term is built from it. A new term starts from the last profile.
 - On desktop it is also a file in the workspace, so the assistant can read it. It is part of the backup export.
+- Each term remembers the activities and meals the profile put in it. They are the ones to replace next time: the profile
+  may have changed since, through a restored backup or another term, and a sport given up must not stay as a class.
 - Calendar links keep their rule: never in the profile, an export, a message or a file.
 
 ## Planner changes

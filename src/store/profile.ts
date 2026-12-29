@@ -170,7 +170,8 @@ export function profileOf(term: TermConfig, now: number): StudentProfile {
     commuteByCampus: ps.commuteByCampus ?? {},
     restWeekdays: ps.restWeekdays ?? [],
     meals: { lunch: lunch ? [lunch.start, lunch.end] : null, dinner: dinner ? [dinner.start, dinner.end] : null },
-    bestMoment: ps.bestMoment ?? DEFAULT_PROFILE.bestMoment,
+    // The planner fills a day from the morning: anything else would move the week of a student who never answered.
+    bestMoment: ps.bestMoment ?? 'morning',
     blockMin: ps.blockMin ?? 90,
     maxDailyStudyMin: ps.maxDailyStudyMin ?? null,
     dayStart: ps.dayStart,

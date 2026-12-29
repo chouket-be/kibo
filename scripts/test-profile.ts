@@ -64,6 +64,11 @@ test('a day busy at that moment is still used', () => {
   const day = starts({ bestMoment: 'morning', busyEvents: [{ day: 1, start: '08:00', end: '12:30', title: 'Lecture', location: 'home' }] });
   assert.ok(day.length > 0 && day.every((t) => t >= '12:00'), String(day));
 });
+test('free time across the start of the best moment is not lost', () => {
+  const only = (dayStart: string, dayEnd: string, bestMoment: (typeof MOMENTS)[number]) => slots({ dayStart, dayEnd, bestMoment, meals: [] }).map((s) => s.start);
+  assert.deepEqual(only('17:20', '18:40', 'evening'), ['17:20']);
+  assert.deepEqual(only('11:20', '12:20', 'afternoon'), ['11:20']);
+});
 test('sessions stay in the order of the day and within the maximum', () => {
   for (const bestMoment of MOMENTS) for (const mode of ['normal', 'light'] as const) for (const maxDailyStudyMin of [60, 120, 200, 360]) {
     const day = slots({ bestMoment, maxDailyStudyMin }, mode);
@@ -87,7 +92,7 @@ test('without a maximum the best moment moves nothing', () => {
   }
 });
 test('30 minutes free are enough for a 30 minute session', () => {
-  const free = { dayStart: '14:00', dayEnd: '14:30', meals: [] };
+  const free = { dayStart: '14:00', dayEnd: '14:30', meals: [], bestMoment: 'afternoon' as const };
   assert.deepEqual(slots({ ...free, blockMin: 30 }).map((s) => [s.start, s.end]), [['14:00', '14:30']]);
   assert.deepEqual(slots({ ...free, blockMin: 60 }), []);
 });
@@ -196,6 +201,11 @@ test('a first profile changes no day of a student without a maximum', () => {
   assert.equal(profile.maxDailyStudyMin, null);
   assert.deepEqual(profile.regular, [], 'events of a term stay classes');
   assert.deepEqual(days(applyProfile(termWith(ps), profile, null, 'en').personalSchedule!), fixture.results[0]);
+});
+test('a first profile does not move the week of a student who has a maximum', () => {
+  const ps = fixture.schedules[1];
+  const first = (s: PersonalScheduleConfig) => DAYS.map((d) => computePersonalDay(d, 'normal', s).slots[0]?.start);
+  assert.deepEqual(first(applyProfile(termWith(ps), profileOf(termWith(ps), 7), null, 'en').personalSchedule!), first(ps));
 });
 test('a first profile keeps the settings of the student', () => {
   const ps = { ...fixture.schedules[1], blockMin: 75, bestMoment: 'evening' as const };
