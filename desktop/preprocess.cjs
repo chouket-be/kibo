@@ -78,7 +78,7 @@ async function preprocessCourseFolder(rawDir, outDir, meta = {}) {
     const ext = path.extname(fileName).toLowerCase();
     const baseName = path.basename(fileName, ext);
 
-    let status = 'Saved raw (attach directly to your AI)';
+    let status = 'Saved raw (attach directly to your assistant)';
     let extractedText = null;
 
     if (ext === '.md' || ext === '.txt') {
@@ -100,7 +100,7 @@ async function preprocessCourseFolder(rawDir, outDir, meta = {}) {
         extractedText = text;
         status = 'PDF → text (pdftotext)';
       } else {
-        status = 'PDF saved (attach directly to your AI — install poppler/pdftotext for auto text extraction)';
+        status = 'PDF saved (attach directly to your assistant — install poppler/pdftotext for auto text extraction)';
       }
     }
 
@@ -136,7 +136,7 @@ async function preprocessCourseFolder(rawDir, outDir, meta = {}) {
   const indexFile = path.join(outDir, 'COURSE-INDEX.md');
   const aiBundleFile = path.join(outDir, 'PREPARED-FOR-AI.md');
   fs.writeFileSync(indexFile, indexLines.join('\n'), 'utf8');
-  fs.writeFileSync(aiBundleFile, digestParts.join('\n\n---\n\n') || '# No extractable text yet\n\nAttach the PDF files from `raw/` directly to your AI assistant.\n', 'utf8');
+  fs.writeFileSync(aiBundleFile, digestParts.join('\n\n---\n\n') || '# No extractable text yet\n\nAttach the PDF files from `raw/` directly to your assistant.\n', 'utf8');
 
   return { indexFile, aiBundleFile, fileCount: records.length, records };
 }

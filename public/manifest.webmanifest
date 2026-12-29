@@ -1,7 +1,7 @@
 {
   "name": "Kibo",
   "short_name": "Kibo",
-  "description": "Open-core, offline-capable student study desk with adaptive multi-campus scheduling, SM-2 flashcards, quizzes, mock exams, and agent-powered course import.",
+  "description": "Open-core, offline-capable student study desk with adaptive multi-campus scheduling, SM-2 flashcards, quizzes, mock exams, and course import with your assistant.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

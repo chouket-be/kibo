@@ -6,14 +6,16 @@ import { fr } from '../src/i18n/fr';
 
 const word = (list: string) => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
 const FORMAL = word('vous|votre|vos|vôtres?|(?:re|dé)?faites|(?:re)?dites|êtes|(?!(?:chez|assez|nez|rez)(?!\\p{L}))\\p{L}+ez');
+/** « Génère » but « générer »: no French word ends in è, a consonant and -er. */
+const MISSPELT = word('\\p{L}*è\\p{L}er');
 const AGENT = word('agents?|IA');
 /** Source files also hold code and comments: only wording shown to the student. */
-const SHOWN_AGENT = /(?:votre|ton|mon|un|des?|l’|d’|your|my)\s?agents?\b|Import(?:er)? \/ Agents/i;
+const SHOWN_AGENT = /(?:votre|ton|mon|un|des?|l’|d’|your|my)\s?agents?\b|your AI\b|agent-powered|Import(?:er)? \/ Agents/i;
 /** Copied to the assistant, so « tu » is the assistant there. */
 const PROMPTS = ['promptSchedule', 'promptSkeleton', 'promptChapter'];
 const FILES = [
   'src/utils/scheduleEngine.ts', 'src/utils/planner.ts', 'src/store/courseStore.tsx', 'src/store/useStudyStore.tsx',
-  'desktop/capture.js', 'desktop/capture.html', 'desktop/main.cjs',
+  'desktop/capture.js', 'desktop/capture.html', 'desktop/main.cjs', 'desktop/preprocess.cjs', 'public/manifest.webmanifest',
 ];
 
 for (const bad of ['Faites un quiz', 'Refaites tes erreurs', 'Reposez-vous', 'Fêtez la fin', 'Vous êtes prêt', 'votre note']) assert.match(bad, FORMAL);
@@ -27,7 +29,7 @@ function check(texts: object, lang: 'fr' | 'en', prefix = '') {
     if (typeof value !== 'string') check(value as object, lang, `${prefix}${key}.`);
     else {
       read++;
-      if (AGENT.test(value) || (lang === 'fr' && FORMAL.test(value))) faults.push(`${lang} ${prefix}${key}: ${value}`);
+      if (AGENT.test(value) || (lang === 'fr' && (FORMAL.test(value) || MISSPELT.test(value)))) faults.push(`${lang} ${prefix}${key}: ${value}`);
     }
   }
 }
@@ -40,5 +42,5 @@ for (const file of FILES) {
   });
 }
 
-assert.deepEqual(faults, [], `${faults.length} text(s) with « vous » or « agent »:\n${faults.join('\n')}`);
+assert.deepEqual(faults, [], `${faults.length} text(s) to correct:\n${faults.join('\n')}`);
 console.log(`PASS tone (${read} texts and ${FILES.length} source files)`);
