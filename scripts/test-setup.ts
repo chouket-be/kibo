@@ -7,6 +7,7 @@ import { applySetup, draftOfTerm, loadDraft, newDraft, opensSetup, periodError, 
 import type { CourseMeta } from '../src/types/course';
 import { validateImportJson } from '../src/utils/importValidation';
 import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
+import { campusesOf, courseNames, readTimetable, weeklyCount, withoutRooms } from '../src/utils/timetable';
 
 const store = new Map<string, string>();
 let full = false;
@@ -167,6 +168,45 @@ test('the setup opens by itself only for a student who starts', () => {
   assert.equal(opens({ draft: { ...DRAFT, first: false }, isCustom: true }), false);
   assert.equal(opens({ desktop: true }), false);
   assert.equal(opens({ hasErrors: true }), false);
+});
+
+/* ---- What the timetable says ---- */
+const ics = (events: string[]) => ['BEGIN:VCALENDAR', ...events.flatMap((e) => ['BEGIN:VEVENT', ...e.split('|'), 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n');
+const cls = (title: string, campus?: string, day: number | string = 1, end = '11:00'): BusyEvent => ({ day, start: '09:00', end, title, location: 'campus', ...(campus ? { campus } : {}) });
+
+test('a calendar is read over a wide window', () => {
+  const read = readTimetable(ics([
+    'UID:1|DTSTART:20270208T090000|DTEND:20270208T110000|SUMMARY:Algorithmique|LOCATION:Solbosch - A101|RRULE:FREQ=WEEKLY;UNTIL=20270223T000000',
+    'UID:2|DTSTART:20260101T090000|DTEND:20260101T110000|SUMMARY:Trop vieux',
+  ]), TODAY);
+  assert.ok('classes' in read);
+  assert.deepEqual(read.classes.map((e) => [e.day, e.campus]), [['2027-02-08', 'Solbosch'], ['2027-02-15', 'Solbosch'], ['2027-02-22', 'Solbosch']]);
+  assert.deepEqual(readTimetable('PK bonjour', TODAY), { error: 'not-ics' });
+  assert.deepEqual(readTimetable(ics(['UID:3|DTSTART;VALUE=DATE:20270208|SUMMARY:Congé']), TODAY), { error: 'empty' });
+});
+test('rooms are not campuses', () => {
+  assert.deepEqual(campusesOf([cls('A', 'Solbosch'), cls('B', 'Érasme'), cls('C', 'solbosch '), cls('D')]), ['Solbosch', 'Érasme']);
+  const rooms = ['S.UA2.114', 'S.UB1.1', 'H.1301', 'K.4.601', 'P.FORUM.A'].map((room, i) => ({ ...cls(`C${i}`, room), start: `${10 + i}:00`, end: `${10 + i}:45` }));
+  assert.deepEqual(campusesOf(rooms), []);
+  const day = (classes: BusyEvent[]) => computePersonalDay('2027-02-01', 'normal', { commuteMin: 20, dayStart: '08:00', dayEnd: '22:00', busyEvents: classes });
+  assert.equal(day(withoutRooms(rooms)).fixedBlocks.filter((b) => b.kind === 'commute').length, 2, 'there and back');
+  const two = [cls('A', 'Solbosch'), cls('B', 'Érasme')];
+  assert.deepEqual(withoutRooms(two), two);
+});
+test('the names of the courses are found', () => {
+  assert.deepEqual(courseNames([
+    cls('INFO-F101 Algorithmique - Cours'), cls('Algorithmique (TP)', undefined, 2), cls('ALGORITHMIQUE', undefined, 3), cls('Algorithmique TP2', undefined, 4),
+    cls('Labo de chimie', undefined, 5, '10:00'), cls('Cours : Bases de données - Groupe 3', undefined, 5, '12:30'), cls('Cours'), cls('Examen Algorithmique'), cls('TP'),
+  ]), ['Algorithmique', 'Bases de données', 'Labo de chimie']);
+  assert.deepEqual(courseNames([cls('Analyse 1'), cls('Analyse 2'), cls('C++')]), ['Analyse 1', 'Analyse 2', 'C++']);
+  assert.deepEqual(courseNames([]), []);
+});
+test('an ordinary week is counted', () => {
+  const period = { start: '2027-02-01', end: '2027-06-30' };
+  assert.equal(weeklyCount([cls('A'), cls('B', undefined, 2)], period), 2);
+  const dated = ['2027-02-01', '2027-02-02', '2027-02-08', '2027-02-09', '2027-02-15', '2027-07-05'].map((d) => cls('A', undefined, d));
+  assert.equal(weeklyCount(dated, period), 2);
+  assert.equal(weeklyCount([], period), 0);
 });
 
 console.log(`Setup: ${n} tests passed`);
