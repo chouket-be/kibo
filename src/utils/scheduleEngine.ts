@@ -575,7 +575,8 @@ export function computePersonalDay(
   const breakMin = Math.max(0, ps.breakMin ?? 15);
   const transitionMin = Math.max(0, Math.min(30, ps.transitionMin ?? 10));
   const minSlotMin = Math.min(45, blockMin);
-  const best = ps.bestMoment;
+  // Without a daily cap the whole day is used: the best moment has nothing to choose.
+  const best = ps.maxDailyStudyMin ? ps.bestMoment : undefined;
 
   // Build free intervals inside [winStart, winEnd], leaving `transitionMin` breathing room around every fixed block.
   const freeWindows: { startMin: number; endMin: number }[] = [];
@@ -590,7 +591,7 @@ export function computePersonalDay(
   if (cursor < winEnd) freeWindows.push({ startMin: cursor, endMin: winEnd });
 
   // With a daily cap, a session starts with the best moment instead of running across its start.
-  const bestStart = ps.maxDailyStudyMin && best ? { morning: 0, afternoon: 12 * 60, evening: 18 * 60 }[best] : 0;
+  const bestStart = best ? { morning: 0, afternoon: 12 * 60, evening: 18 * 60 }[best] : 0;
   const windows = freeWindows.flatMap((w) =>
     w.startMin < bestStart && bestStart < w.endMin
       ? [{ startMin: w.startMin, endMin: bestStart }, { startMin: bestStart, endMin: w.endMin }]
@@ -610,7 +611,7 @@ export function computePersonalDay(
         durationMin: dur,
         label: cur >= 19 * 60 + 30 ? tx.eveningRecall : tx.focusedStudy,
         // Evening slots only get light recall: not for a student who works best then.
-        ...(cur >= 19 * 60 + 30 && best !== 'evening' ? { isEvening: true } : {}),
+        ...(cur >= 19 * 60 + 30 && ps.bestMoment !== 'evening' ? { isEvening: true } : {}),
       });
       cur = end + breakMin;
     }

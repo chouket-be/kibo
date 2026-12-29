@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TERM_CONFIG, type PersonalScheduleConfig } from '../src/term.config';
-import { DEFAULT_PROFILE, loadProfile, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
+import { TERM_CONFIG, type PersonalScheduleConfig, type TermConfig } from '../src/term.config';
+import { applyProfile, DEFAULT_PROFILE, lighten, loadProfile, profileOf, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
 import { validateImportJson } from '../src/utils/importValidation';
+import { withCalendars } from '../src/utils/calendarLinks';
 import { personalScheduleFor } from '../src/utils/personalSchedule';
 import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
 
@@ -26,7 +27,7 @@ const test = (name: string, fn: () => void) => {
     fn();
     n++;
   } catch (err) {
-    console.error('FAIL', name, (err as Error).message);
+    console.error('FAIL', name, (err as Error).message.slice(0, 400));
     process.exitCode = 1;
   }
 };
@@ -79,8 +80,10 @@ test('an evening student learns in the evening: those sessions are not kept for 
   assert.ok(slots({ bestMoment: 'afternoon', maxDailyStudyMin: undefined }).some((s) => s.isEvening));
 });
 test('without a maximum the best moment moves nothing', () => {
-  const hours = (change: Partial<PersonalScheduleConfig>) => slots({ maxDailyStudyMin: undefined, ...change }).map((s) => [s.start, s.end]);
-  for (const bestMoment of MOMENTS) assert.deepEqual(hours({ bestMoment }), hours({}));
+  for (const mode of ['normal', 'light'] as const) {
+    const hours = (change: Partial<PersonalScheduleConfig>) => slots({ maxDailyStudyMin: undefined, ...change }, mode).map((s) => [s.start, s.end]);
+    for (const bestMoment of MOMENTS) assert.deepEqual(hours({ bestMoment }), hours({}));
+  }
 });
 test('30 minutes free are enough for a 30 minute session', () => {
   const free = { dayStart: '14:00', dayEnd: '14:30', meals: [] };
@@ -138,6 +141,82 @@ test('a browser that refuses to save says so', () => {
   full = true;
   assert.equal(saveProfile(PROFILE), false);
   full = false;
+});
+
+/* ---- From the profile to the term and back ---- */
+const LECTURE = { day: 1, start: '09:00', end: '11:00', title: 'Algebra', location: 'campus' as const };
+const LAB = { day: '2027-02-04', start: '14:00', end: '16:00', title: 'Lab', location: 'campus' as const };
+const termWith = (ps: PersonalScheduleConfig | undefined): TermConfig => ({ ...TERM_CONFIG, personalSchedule: ps });
+const TERM = termWith({ ...base, transitionMin: 5, breakMin: 20, campusTransfers: { 'A->B': 30 }, busyEvents: [LECTURE, LAB] });
+const titles = (term: TermConfig) => term.personalSchedule!.busyEvents.map((e) => e.title);
+
+test('classes stay, activities follow the profile without doubling', () => {
+  const once = applyProfile(TERM, PROFILE, null, 'fr');
+  assert.deepEqual(titles(once), ['Algebra', 'Lab', 'Football']);
+  assert.deepEqual(applyProfile(once, PROFILE, PROFILE, 'fr'), once);
+  assert.deepEqual(applyProfile(once, PROFILE, null, 'fr'), once);
+  const moved = { ...PROFILE, regular: [{ ...FOOTBALL, day: 5 }] };
+  assert.deepEqual(applyProfile(once, moved, PROFILE, 'fr').personalSchedule!.busyEvents, [LECTURE, LAB, { ...FOOTBALL, day: 5 }]);
+  assert.deepEqual(titles(applyProfile(once, { ...PROFILE, regular: [] }, PROFILE, 'fr')), ['Algebra', 'Lab']);
+});
+test('the answers reach the timetable, the rest of the term is untouched', () => {
+  const before = JSON.stringify(TERM);
+  const { personalSchedule, ...rest } = applyProfile(TERM, PROFILE, null, 'fr');
+  const { personalSchedule: _, ...restBefore } = TERM;
+  assert.deepEqual(rest, restBefore);
+  assert.equal(JSON.stringify(TERM), before);
+  assert.deepEqual(personalSchedule, {
+    commuteMin: 20, commuteByCampus: { Solbosch: 25 }, campusTransfers: { 'A->B': 30 }, transitionMin: 5, breakMin: 20,
+    dayStart: '08:30', dayEnd: '22:00', blockMin: 30, maxDailyStudyMin: 120, bestMoment: 'morning', restWeekdays: [7],
+    meals: [{ start: '12:30', end: '13:30', title: 'Déjeuner' }, { start: '19:00', end: '20:00', title: 'Dîner' }],
+    busyEvents: [LECTURE, LAB, FOOTBALL],
+  });
+  const read = validateImportJson(JSON.stringify({ kind: 'schedule-bundle', personalSchedule }));
+  assert.ok(read.ok, 'the result is a valid timetable');
+});
+test('a term without a timetable gets one', () => {
+  const ps = applyProfile(termWith(undefined), PROFILE, null, 'en').personalSchedule!;
+  assert.deepEqual(ps.busyEvents, [FOOTBALL]);
+  assert.deepEqual(ps.meals!.map((m) => m.title), ['Lunch', 'Dinner']);
+});
+test('meals of the student stay as they are', () => {
+  const breakfast = { start: '07:30', end: '08:00', title: 'Breakfast' };
+  const late = { start: '12:00', end: '12:45', title: 'Lunch' };
+  const term = termWith({ ...base, meals: [breakfast, late] });
+  const profile = profileOf(term, 1);
+  assert.deepEqual(profile.meals, { lunch: ['12:00', '12:45'], dinner: null });
+  assert.deepEqual(applyProfile(term, profile, null, 'en').personalSchedule!.meals, [breakfast, late]);
+});
+test('a first profile changes no day of a student without a maximum', () => {
+  const ps = fixture.schedules[0];
+  assert.equal(ps.maxDailyStudyMin, undefined);
+  const profile = profileOf(termWith(ps), 7);
+  assert.equal(profile.updatedAt, 7);
+  assert.equal(profile.maxDailyStudyMin, null);
+  assert.deepEqual(profile.regular, [], 'events of a term stay classes');
+  assert.deepEqual(days(applyProfile(termWith(ps), profile, null, 'en').personalSchedule!), fixture.results[0]);
+});
+test('a first profile keeps the settings of the student', () => {
+  const ps = { ...fixture.schedules[1], blockMin: 75, bestMoment: 'evening' as const };
+  const back = applyProfile(termWith(ps), profileOf(termWith(ps), 7), null, 'en').personalSchedule!;
+  assert.deepEqual(back, ps);
+  assert.deepEqual(profileOf(termWith(undefined), 7), { ...DEFAULT_PROFILE, updatedAt: 7 });
+});
+test('a followed calendar stays out of the profile and of the term', () => {
+  const link = { id: 'x', url: 'https://example.org/a.ics', name: 'Agenda', events: [{ day: 2, start: '10:00', end: '11:00', title: 'Secret' }], updatedAt: 1, failure: null };
+  assert.ok(titles(withCalendars(TERM, [link] as never, 'fr')).includes('Secret'), 'the link is read');
+  const after = applyProfile(TERM, profileOf(TERM, 1), null, 'fr');
+  assert.ok(!JSON.stringify([after, profileOf(TERM, 1)]).includes('Secret'));
+});
+test('a lighter week goes down one step at a time', () => {
+  const from = (maxDailyStudyMin: number | null) => lighten({ ...PROFILE, maxDailyStudyMin })?.maxDailyStudyMin;
+  assert.deepEqual([null, 720, 360, 300, 240, 180, 150, 120, 60, 45].map(from), [360, 360, 240, 240, 180, 120, 120, 60, undefined, undefined]);
+});
+test('a lighter week frees the evening, except for a student who works best then', () => {
+  assert.equal(lighten(PROFILE)!.dayEnd, '19:00');
+  assert.equal(lighten({ ...PROFILE, dayEnd: '18:00' })!.dayEnd, '18:00');
+  assert.equal(lighten({ ...PROFILE, bestMoment: 'evening' })!.dayEnd, '22:00');
+  assert.equal(lighten({ ...PROFILE, dayStart: '18:30' })!.dayEnd, '22:00');
 });
 
 console.log(`Profile: ${n} tests passed`);

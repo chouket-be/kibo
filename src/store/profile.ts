@@ -1,4 +1,4 @@
-import type { BestMoment, BusyEvent } from '../term.config';
+import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
 
 const LS_KEY = 'kibo:profile:v1';
 
@@ -114,4 +114,74 @@ export function saveProfile(profile: StudentProfile | null): boolean {
   } catch {
     return false;
   }
+}
+
+type Meal = NonNullable<PersonalScheduleConfig['meals']>[number];
+
+const MEAL_TITLES = { fr: { lunch: 'Déjeuner', dinner: 'Dîner' }, en: { lunch: 'Lunch', dinner: 'Dinner' } } as const;
+
+function mealsOf(term: TermConfig): { lunch?: Meal; dinner?: Meal; others: Meal[] } {
+  const all = term.personalSchedule?.meals ?? [];
+  const lunch = all.find((m) => m.start >= '11:00' && m.start < '16:00');
+  const dinner = all.find((m) => m.start >= '17:00');
+  return { lunch, dinner, others: all.filter((m) => m !== lunch && m !== dinner) };
+}
+
+/** The term with these answers. Classes stay; the activities of `previous` are replaced by those of `next`. */
+export function applyProfile(term: TermConfig, next: StudentProfile, previous: StudentProfile | null, lang: 'en' | 'fr'): TermConfig {
+  const old = term.personalSchedule;
+  const key = (e: BusyEvent) => `${e.day}|${e.start}|${e.end}|${e.title}`;
+  const activities = new Set([...(previous?.regular ?? []), ...next.regular].map(key));
+  const meals = mealsOf(term).others;
+  for (const name of ['lunch', 'dinner'] as const) {
+    const hours = next.meals[name];
+    if (hours) meals.push({ start: hours[0], end: hours[1], title: MEAL_TITLES[lang][name] });
+  }
+  return {
+    ...term,
+    personalSchedule: {
+      commuteMin: next.commuteMin,
+      ...(Object.keys(next.commuteByCampus).length ? { commuteByCampus: next.commuteByCampus } : {}),
+      ...(old?.campusTransfers ? { campusTransfers: old.campusTransfers } : {}),
+      ...(old?.transitionMin !== undefined ? { transitionMin: old.transitionMin } : {}),
+      dayStart: next.dayStart,
+      dayEnd: next.dayEnd,
+      meals: meals.sort((a, b) => a.start.localeCompare(b.start)),
+      blockMin: next.blockMin,
+      ...(old?.breakMin !== undefined ? { breakMin: old.breakMin } : {}),
+      ...(next.maxDailyStudyMin !== null ? { maxDailyStudyMin: next.maxDailyStudyMin } : {}),
+      bestMoment: next.bestMoment,
+      restWeekdays: next.restWeekdays,
+      busyEvents: [...(old?.busyEvents ?? []).filter((e) => !activities.has(key(e))), ...next.regular],
+    },
+  };
+}
+
+/** First profile of a student who already has a term. Its events all stay classes. */
+export function profileOf(term: TermConfig, now: number): StudentProfile {
+  const ps = term.personalSchedule;
+  if (!ps) return { ...DEFAULT_PROFILE, updatedAt: now };
+  const { lunch, dinner } = mealsOf(term);
+  return {
+    ...DEFAULT_PROFILE,
+    updatedAt: now,
+    commuteMin: ps.commuteMin,
+    commuteByCampus: ps.commuteByCampus ?? {},
+    restWeekdays: ps.restWeekdays ?? [],
+    meals: { lunch: lunch ? [lunch.start, lunch.end] : null, dinner: dinner ? [dinner.start, dinner.end] : null },
+    bestMoment: ps.bestMoment ?? DEFAULT_PROFILE.bestMoment,
+    blockMin: ps.blockMin ?? 90,
+    maxDailyStudyMin: ps.maxDailyStudyMin ?? null,
+    dayStart: ps.dayStart,
+    dayEnd: ps.dayEnd,
+  };
+}
+
+/** One step lighter, or null when the week cannot be lighter. */
+export function lighten(profile: StudentProfile): StudentProfile | null {
+  const now = profile.maxDailyStudyMin ?? Infinity;
+  const maxDailyStudyMin = [360, 240, 180, 120, 60].find((min) => min < now);
+  if (!maxDailyStudyMin) return null;
+  const freeEvening = profile.bestMoment !== 'evening' && profile.dayStart < '18:00' && profile.dayEnd > '19:00';
+  return { ...profile, maxDailyStudyMin, dayEnd: freeEvening ? '19:00' : profile.dayEnd };
 }
