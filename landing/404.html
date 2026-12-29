@@ -7,25 +7,20 @@
     <link rel="icon" href="/assets/kibo/k-pupitre.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/assets/tokens/fonts.css" />
     <link rel="stylesheet" href="/assets/tokens/tokens.css" />
-    <link rel="stylesheet" href="/assets/styles/carnet.css" />
-    <link rel="stylesheet" href="/assets/styles/kibo-app.css" />
-    <link rel="stylesheet" href="/landing.css" />
+    <!-- Package variables only: this page keeps its look when the classes of the public page change. -->
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: start; gap: var(--cq-space-5); padding: var(--cq-space-6); background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); }
+      h1, p { margin: 0; }
+      h1 { font-family: var(--cq-font-display); font-weight: 400; font-size: var(--cq-size-display); line-height: var(--cq-leading-display); letter-spacing: -0.02em; }
+      p { color: var(--cq-muted); }
+      a { display: inline-flex; align-items: center; min-height: var(--cq-space-12); padding-inline: var(--cq-space-6); border-radius: var(--cq-radius-soft); background: var(--cq-action); color: var(--cq-on-action); font-weight: 700; text-decoration: none; }
+      a:focus-visible { outline: var(--cq-border-focus) solid var(--cq-focus); outline-offset: var(--cq-border-focus); }
+    </style>
     <script src="/theme.js"></script>
   </head>
   <body>
-    <header class="kl-wrap kl-header">
-      <a class="kl-brand" href="/">
-        <img class="kl-mark kl-mark-light" src="/assets/kibo/k-pupitre.svg" alt="" width="108" height="112" />
-        <img class="kl-mark kl-mark-dark" src="/assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
-        <span class="kibo-wordmark">Kibo</span>
-      </a>
-    </header>
-    <main class="kl-wrap kl-hero">
-      <div class="kl-pitch">
-        <h1>Cette page n’existe pas</h1>
-        <p class="kl-lead" lang="en">This page does not exist.</p>
-        <a class="kb-btn kl-download" href="/">Revenir à l’accueil</a>
-      </div>
-    </main>
+    <h1>Cette page n’existe pas</h1>
+    <p lang="en">This page does not exist.</p>
+    <a href="/">Revenir à l’accueil</a>
   </body>
 </html>
