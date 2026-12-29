@@ -10,6 +10,8 @@ the web app under `app/`. When every check passes, it uploads that folder to the
 | Pull request of a fork | nothing: the checks run, without the secrets |
 
 - A preview keeps its own data: nothing typed there reaches the real site.
+- The protections (`public/_headers`, rule `/*`) cover the page and the app: no script written in a page, no file from
+  another site.
 - `functions/` is not sent. On an open site the calendar reader would be a public relay, and sync needs Cloudflare Access.
 - The desktop app is not concerned: it is released with a tag (`release-desktop.yml`).
 - Unfinished work can be merged as long as nothing leads to it.
