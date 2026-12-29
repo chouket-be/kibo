@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kibo : cette page n’existe pas</title>
+    <link rel="icon" href="/assets/kibo/k-pupitre.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/tokens/fonts.css" />
+    <link rel="stylesheet" href="/assets/tokens/tokens.css" />
+    <!-- Package variables only: this page keeps its look when the classes of the public page change. -->
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; justify-items: start; gap: var(--cq-space-5); padding: var(--cq-space-6); background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); }
+      h1, p { margin: 0; }
+      h1 { font-family: var(--cq-font-display); font-weight: 400; font-size: var(--cq-size-display); line-height: var(--cq-leading-display); letter-spacing: -0.02em; }
+      p { color: var(--cq-muted); }
+      a { display: inline-flex; align-items: center; min-height: var(--cq-space-12); padding-inline: var(--cq-space-6); border-radius: var(--cq-radius-soft); background: var(--cq-action); color: var(--cq-on-action); font-weight: 700; text-decoration: none; }
+      a:focus-visible { outline: var(--cq-border-focus) solid var(--cq-focus); outline-offset: var(--cq-border-focus); }
+    </style>
+    <script src="/theme.js"></script>
+  </head>
+  <body>
+    <h1>Cette page n’existe pas</h1>
+    <p lang="en">This page does not exist.</p>
+    <a href="/">Revenir à l’accueil</a>
+  </body>
+</html>

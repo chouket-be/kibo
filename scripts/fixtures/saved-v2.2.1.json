@@ -1,0 +1,307 @@
+{
+  "state": {
+    "version": 1,
+    "updatedAt": 1797760000000,
+    "readSections": {
+      "algo:ch01:s1": true
+    },
+    "quizResults": {
+      "algo:ch01:q1": {
+        "correct": false,
+        "attempts": 2,
+        "lastAnswered": 1797760000000,
+        "missedAt": 1797760000000
+      }
+    },
+    "exercisesDone": {
+      "nets:ch01:ex1": true
+    },
+    "sm2Cards": {
+      "algo:ch01:fc-01": {
+        "interval": 6,
+        "ease": 2.5,
+        "reps": 2,
+        "lapses": 1,
+        "due": 1798278400000,
+        "lastReviewed": 1797760000000
+      }
+    },
+    "dayFeedbacks": {
+      "2026-12-20": {
+        "date": "2026-12-20",
+        "dayFeeling": 70,
+        "lessons": {
+          "algo:ch01": {
+            "key": "algo:ch01",
+            "courseId": "algo",
+            "chapterId": "ch01",
+            "chapterTitle": "Start",
+            "score": 65
+          }
+        },
+        "note": "Good day",
+        "savedAt": 1797760000000
+      }
+    },
+    "dayModes": {
+      "2026-12-21": "light"
+    },
+    "exerciseGrades": {
+      "nets:ch01:ex1": {
+        "grade": "help",
+        "at": 1797760000000
+      }
+    },
+    "activity": {
+      "algo:ch01": {
+        "2026-12-20": 4
+      }
+    },
+    "dayPlans": {
+      "2026-12-20": {
+        "frozen": true,
+        "slots": [
+          {
+            "slot": 0,
+            "key": "algo:ch01",
+            "purpose": "learn",
+            "done": true
+          }
+        ]
+      }
+    },
+    "pins": {
+      "2026-12-22": {
+        "1": "nets:ch01"
+      }
+    },
+    "highlights": {
+      "algo:ch01:h1": {
+        "sectionId": "s1",
+        "start": 0,
+        "end": 8,
+        "quote": "Invented",
+        "note": "Remember",
+        "at": 1797760000000
+      }
+    },
+    "chapterNotes": {
+      "algo:ch01": {
+        "text": "My own note",
+        "at": 1797760000000
+      }
+    },
+    "stamps": {
+      "dayModes|2026-12-21": 1797760000000
+    },
+    "reading": {
+      "size": 110,
+      "width": "wide",
+      "spacing": "airy",
+      "stepped": false
+    },
+    "lastVisited": {
+      "courseId": "algo",
+      "chapterId": "ch01",
+      "tab": "study",
+      "label": "Start",
+      "timestamp": 1797760000000
+    },
+    "theme": "dark",
+    "focusMode": true,
+    "readingFont": "serif"
+  },
+  "catalog": {
+    "term": {
+      "appName": "Kibo",
+      "termBadge": "Spring 2027",
+      "sessionTitle": "Spring 2027",
+      "sessionSubtitle": "Invented term",
+      "storageKey": "kibo:spring-2027:v1",
+      "period": {
+        "start": "2027-02-01",
+        "end": "2027-06-30",
+        "label": "Study schedule"
+      },
+      "schedulePreset": "semester",
+      "personalSchedule": {
+        "commuteMin": 25,
+        "commuteByCampus": {
+          "North": 25
+        },
+        "dayStart": "08:30",
+        "dayEnd": "21:00",
+        "busyEvents": [
+          {
+            "day": 1,
+            "start": "09:00",
+            "end": "11:00",
+            "title": "Lecture",
+            "location": "campus",
+            "campus": "North"
+          }
+        ]
+      },
+      "chapterWeights": {}
+    },
+    "courses": [
+      {
+        "id": "algo",
+        "code": "ALGO101",
+        "title": "Algorithms",
+        "shortTitle": "ALGO101",
+        "professor": "TBA",
+        "colorVar": "var(--course-1)",
+        "softColorVar": "var(--course-1-soft)",
+        "exam": {
+          "dateIso": "2027-06-11T09:00:00",
+          "dateLabel": "11 Jun 2027",
+          "timeLabel": "09:00 – 11:00",
+          "durationLabel": "2h",
+          "format": "Written",
+          "room": "A1",
+          "conditions": "",
+          "weightSummary": "TBA"
+        },
+        "professorAdviceMarkdown": "",
+        "plannedChapters": [
+          {
+            "id": "ch01",
+            "num": 1,
+            "title": "Start",
+            "sourceLabel": "L1",
+            "description": ""
+          }
+        ],
+        "chapters": [
+          {
+            "id": "ch01",
+            "courseId": "algo",
+            "num": 1,
+            "title": "Start",
+            "sources": [
+              "Invented lecture"
+            ],
+            "summary": "Invented chapter.",
+            "estimatedMinutes": 30,
+            "sections": [
+              {
+                "id": "s1",
+                "title": "First section",
+                "markdown": "Invented text."
+              }
+            ],
+            "glossary": [],
+            "flashcards": [
+              {
+                "id": "fc-01",
+                "q": "Question?",
+                "a": "Answer.",
+                "tag": "Basics"
+              }
+            ],
+            "quiz": [
+              {
+                "id": "q1",
+                "type": "tf",
+                "q": "True?",
+                "answer": true,
+                "explain": "Invented."
+              }
+            ],
+            "exercises": [
+              {
+                "id": "ex1",
+                "title": "Exercise",
+                "statement": "Do it.",
+                "hints": [],
+                "solution": "Done.",
+                "source": "Invented sheet",
+                "difficulty": "easy"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "nets",
+        "code": "NETS101",
+        "title": "Networks",
+        "shortTitle": "NETS101",
+        "professor": "TBA",
+        "colorVar": "var(--course-2)",
+        "softColorVar": "var(--course-2-soft)",
+        "exam": {
+          "dateIso": "2027-06-12T09:00:00",
+          "dateLabel": "12 Jun 2027",
+          "timeLabel": "09:00 – 11:00",
+          "durationLabel": "2h",
+          "format": "Written",
+          "room": "A1",
+          "conditions": "",
+          "weightSummary": "TBA"
+        },
+        "professorAdviceMarkdown": "",
+        "plannedChapters": [
+          {
+            "id": "ch01",
+            "num": 1,
+            "title": "Start",
+            "sourceLabel": "L1",
+            "description": ""
+          }
+        ],
+        "chapters": [
+          {
+            "id": "ch01",
+            "courseId": "nets",
+            "num": 1,
+            "title": "Start",
+            "sources": [
+              "Invented lecture"
+            ],
+            "summary": "Invented chapter.",
+            "estimatedMinutes": 30,
+            "sections": [
+              {
+                "id": "s1",
+                "title": "First section",
+                "markdown": "Invented text."
+              }
+            ],
+            "glossary": [],
+            "flashcards": [
+              {
+                "id": "fc-01",
+                "q": "Question?",
+                "a": "Answer.",
+                "tag": "Basics"
+              }
+            ],
+            "quiz": [
+              {
+                "id": "q1",
+                "type": "tf",
+                "q": "True?",
+                "answer": true,
+                "explain": "Invented."
+              }
+            ],
+            "exercises": [
+              {
+                "id": "ex1",
+                "title": "Exercise",
+                "statement": "Do it.",
+                "hints": [],
+                "solution": "Done.",
+                "source": "Invented sheet",
+                "difficulty": "easy"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "updatedAt": 1797760000000
+  }
+}
