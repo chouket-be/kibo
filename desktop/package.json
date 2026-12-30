@@ -33,6 +33,7 @@
       "preprocess.cjs",
       "bundle-store.cjs",
       "exam-server.cjs",
+      "engine-proxy.cjs",
       "updates.cjs",
       "update-mac.cjs",
       "update-key.pub",

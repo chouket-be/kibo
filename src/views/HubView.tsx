@@ -23,7 +23,7 @@ interface HubViewProps {
 
 export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
   const { t } = useI18n();
-  const { courses, allChapters, termConfig, getCourse, isCustom } = useCourseCatalog();
+  const { courses, allChapters, termConfig, getCourse, isCustom, isSample } = useCourseCatalog();
   const { active, chapters: activeChapters } = useActiveCourses();
   const { state, getDueCardKeys, getNewCardKeys } = useStudyStore();
   const dueCount = getDueCardKeys(activeChapters).length;
@@ -101,7 +101,7 @@ export function HubView({ onOpenSearch, onOpenFormula }: HubViewProps) {
         actions={isCustom && <a className="kb-link" href="#/session">{t.hub.editSession}</a>}
       />
 
-      {!isCustom && (
+      {isSample && (
         <div className="kibo-sync-strip">
           <span>{t.hub.sampleNotice}</span>
           <a className="kb-link" href="#/import">{t.hub.sampleImport}</a>

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { importEngineProgress } from '../engine/progress';
 import { useI18n } from '../i18n';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
@@ -35,6 +36,7 @@ import {
 import { useCloudSync } from './useCloudSync';
 
 export type {
+  Attempt,
   ExerciseGrade,
   ExerciseGradeResult,
   Highlight,
@@ -107,7 +109,7 @@ const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
-  const { termConfig, isLoaded } = useCourseCatalog();
+  const { termConfig, isLoaded, engine } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
   const [activeKey, setActiveKey] = useState(storageKey);
@@ -138,6 +140,18 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     }
     saveState(state, storageKey);
   }, [state, storageKey]);
+
+  // What was done in the desktop engine joins the progress; the progress from before is copied aside once
+  useEffect(() => {
+    if (!isLoaded || activeKey !== storageKey || !engine.progress) return;
+    const ids = engine.courses.map((c) => c.id);
+    setRawState((prev) => {
+      const next = importEngineProgress(prev, engine.progress, ids);
+      const aside = `${storageKey}:before-engine`;
+      if (next !== prev && prev.updatedAt && !localStorage.getItem(aside)) saveState(prev, aside);
+      return next;
+    });
+  }, [engine, isLoaded, activeKey, storageKey]);
 
   // Apply theme & reading preferences on <html> (keep @chouket-be/tokens polarity aligned)
   useEffect(() => {

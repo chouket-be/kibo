@@ -51,6 +51,14 @@ export interface ExerciseGradeResult {
   at: number;
 }
 
+/** One marked answer to an exercise written by the assistant. */
+export interface Attempt {
+  score: number; // 0..1
+  help: boolean;
+  mistake: string;
+  at: number;
+}
+
 export interface LastVisited {
   courseId: CourseId;
   chapterId: string;
@@ -71,6 +79,7 @@ export interface StudyPersistedState {
   dayModes: Record<string, DayMode>; // `YYYY-MM-DD`
   exerciseGrades: Record<string, ExerciseGradeResult>; // same keys as exercisesDone
   activity: Record<string, Record<string, number>>; // `${courseId}:${chapterId}` -> date -> points
+  attempts: Record<string, Attempt>; // `${courseId}:${chapterId}:${attemptId}`
   dayPlans: Record<string, DayPlan>; // `YYYY-MM-DD`
   pins: Pins;
   highlights: Record<string, Highlight>; // `${courseId}:${chapterId}:${id}`
@@ -97,6 +106,7 @@ export const DEFAULT_STATE: StudyPersistedState = {
   dayModes: {},
   exerciseGrades: {},
   activity: {},
+  attempts: {},
   dayPlans: {},
   pins: {},
   highlights: {},
@@ -118,6 +128,7 @@ const MAP_FIELDS = [
   'dayModes',
   'exerciseGrades',
   'activity',
+  'attempts',
   'dayPlans',
   'pins',
   'highlights',

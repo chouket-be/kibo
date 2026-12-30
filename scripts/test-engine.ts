@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { isValidStatePayload } from '../functions/api/sync';
+import { addEngineCourses, engineTerm } from '../src/engine/courses';
+import { importEngineProgress } from '../src/engine/progress';
+import { mergeStates } from '../src/store/merge';
+import { DEFAULT_STATE, withDefaults, type StudyPersistedState } from '../src/store/state';
+import { TERM_CONFIG } from '../src/term.config';
+import type { Chapter, CourseMeta } from '../src/types/course';
+import { chapterMastery } from '../src/utils/mastery';
+
+let n = 0;
+const test = (name: string, fn: () => void) => {
+  try {
+    fn();
+    n++;
+  } catch (err) {
+    console.error('FAIL', name, (err as Error).message);
+    process.exitCode = 1;
+  }
+};
+
+const state = (patch: Partial<StudyPersistedState> = {}): StudyPersistedState => ({ ...DEFAULT_STATE, ...patch });
+const attempt = { score: 1, help: false, mistake: 'none', at: 1000 };
+const chapter = (courseId: string): Chapter => ({
+  id: 'ch1', courseId, num: 1, title: 'Graphs', sources: [], summary: '', sections: [], glossary: [], flashcards: [], quiz: [], exercises: [],
+});
+const course = (id: string, date: string, color = 'var(--accent)'): CourseMeta => ({
+  id, code: id, title: id, shortTitle: id, professor: '', colorVar: color, softColorVar: color,
+  exam: { dateIso: `${date}T09:00:00`, dateLabel: date, timeLabel: '09:00', durationLabel: '2 h', format: 'Written', room: '', conditions: '', weightSummary: '' },
+  professorAdviceMarkdown: '', plannedChapters: [{ id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' }], chapters: [chapter(id)],
+});
+
+test('the courses of the engine are added, each with a Kibo color', () => {
+  const list = addEngineCourses([course('mine', '2027-01-10', 'var(--course-1)')], [course('cabc', '2027-01-20')], true);
+  assert.deepEqual(list.map((c) => c.id), ['mine', 'cabc']);
+  assert.equal(list[1].colorVar, 'var(--course-2)');
+  assert.equal(list[1].softColorVar, 'var(--course-2-soft)');
+});
+
+test('a course of the student is never replaced by one of the engine', () => {
+  const mine = course('same', '2027-01-10', 'var(--course-1)');
+  assert.deepEqual(addEngineCourses([mine], [course('same', '2027-01-20')], true), [mine]);
+});
+
+test('the sample course gives way to the courses of the engine', () => {
+  assert.deepEqual(addEngineCourses([course('sample', '2027-01-10')], [course('cabc', '2027-01-20')], false).map((c) => c.id), ['cabc']);
+  assert.deepEqual(addEngineCourses([course('sample', '2027-01-10')], [], false).map((c) => c.id), ['sample']);
+});
+
+test('the period covers the exams of the engine', () => {
+  const term = { ...TERM_CONFIG, period: { start: '2027-01-05', end: '2027-01-14', label: 'x' } };
+  const own = engineTerm(term, [course('cabc', '2027-01-25')], '2027-01-02', true);
+  assert.equal(own.period.start, '2027-01-02');
+  assert.equal(own.period.end, '2027-01-25');
+  const sample = engineTerm(term, [course('cabc', '2027-01-12')], '2027-01-03', false);
+  assert.deepEqual([sample.period.start, sample.period.end], ['2027-01-03', '2027-01-12']);
+  assert.equal(engineTerm(term, [], '', true), term);
+});
+
+test('results of the engine courses come in, and only those', () => {
+  const engine = {
+    ...state({
+      attempts: { 'cabc:ch1:a': attempt },
+      readSections: { 'cabc:ch1:s1': true, 'other:ch1:s1': true },
+      dayPlans: { '2027-01-02': { frozen: true, slots: [] } },
+      updatedAt: 5000,
+    }),
+    theme: 'dark' as const,
+  };
+  const local = state({ readSections: { 'mine:ch1:s1': true } });
+  const merged = importEngineProgress(local, engine, ['cabc']);
+  assert.deepEqual(Object.keys(merged.readSections).sort(), ['cabc:ch1:s1', 'mine:ch1:s1']);
+  assert.deepEqual(Object.keys(merged.attempts), ['cabc:ch1:a']);
+  assert.deepEqual(merged.dayPlans, {});
+  assert.equal(merged.theme, local.theme);
+});
+
+test('a fresh start of the exam mode erases nothing in Kibo', () => {
+  const local = state({ readSections: { 'mine:ch1:s1': true }, updatedAt: 10 });
+  const engine = { ...state({ updatedAt: 9000 }), resetAt: 9000 };
+  assert.equal(importEngineProgress(local, engine, ['cabc']).readSections['mine:ch1:s1'], true);
+});
+
+test('importing twice changes nothing more', () => {
+  const engine = state({ attempts: { 'cabc:ch1:a': attempt }, updatedAt: 5000 });
+  const once = importEngineProgress(state(), engine, ['cabc']);
+  assert.equal(importEngineProgress(once, engine, ['cabc']), once);
+  assert.equal(importEngineProgress(once, null, ['cabc']), once);
+});
+
+test('corrected exercises are kept, merged and synchronised', () => {
+  const a = state({ attempts: { 'c:ch1:a': attempt } });
+  assert.deepEqual(withDefaults(a).attempts, a.attempts);
+  assert.deepEqual(mergeStates(state(), a).state.attempts, a.attempts);
+  assert.equal(isValidStatePayload(a), true);
+});
+
+test('corrected exercises count in the level of a chapter', () => {
+  const now = attempt.at + 1000;
+  const none = chapterMastery(chapter('c'), state(), now);
+  const one = chapterMastery(chapter('c'), state({ attempts: { 'c:ch1:a': attempt } }), now);
+  const three = chapterMastery(chapter('c'), state({ attempts: { 'c:ch1:a': attempt, 'c:ch1:b': attempt, 'c:ch1:d': attempt } }), now);
+  assert.equal(none.level, 0);
+  assert.equal(one.checked, true);
+  assert.ok(one.level > 0 && one.level < three.level, `${one.level} then ${three.level}`);
+  assert.equal(three.level, 100);
+  const helped = chapterMastery(chapter('c'), state({ attempts: { 'c:ch1:a': { ...attempt, help: true } } }), now);
+  assert.ok(helped.level < one.level);
+});
+
+console.log(`Engine: ${n} tests passed`);

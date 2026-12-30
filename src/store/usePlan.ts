@@ -15,17 +15,17 @@ export function usePlan(): StudyPlan {
     return () => window.clearInterval(id);
   }, []);
 
-  const { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins } = state;
+  const { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, attempts } = state;
   const plan = useMemo(
     () =>
       buildPlan(
         courses,
-        { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins },
+        { readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, attempts },
         Math.max(now, Date.now()),
         planTerm,
         lang
       ),
-    [courses, planTerm, readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, now, lang]
+    [courses, planTerm, readSections, quizResults, exercisesDone, exerciseGrades, sm2Cards, dayFeedbacks, activity, dayPlans, dayModes, pins, attempts, now, lang]
   );
 
   // Wait for the first synchronisation: the plan must use the newest results.

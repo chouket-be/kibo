@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { withDefaults, type StudyPersistedState } from '../store/state';
+import type { CourseMeta } from '../types/course';
+
+export interface Engine {
+  courses: CourseMeta[];
+  periodStart: string;
+  /** What was done in the engine, to add to Kibo's. */
+  progress: StudyPersistedState | null;
+}
+
+export const NO_ENGINE: Engine = { courses: [], periodStart: '', progress: null };
+
+const REFRESH_MS = 30_000;
+const STARTING_MS = 1000;
+
+/** Null while the engine starts; NO_ENGINE when this computer has none. */
+async function read(): Promise<Engine | null> {
+  const res = await fetch('/api/app', { cache: 'no-store' });
+  if (res.status === 503) return null;
+  if (!res.ok || !res.headers.get('content-type')?.includes('json')) return NO_ENGINE;
+  const app = (await res.json()) as { courses: CourseMeta[]; settings: { periodStart: string } };
+  const saved = await fetch('/api/engine/progress', { cache: 'no-store' });
+  const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
+  return { courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
+}
+
+/** The engine of the desktop app, read again now and then: chapters are written while the window is open. */
+export function useEngine(): Engine {
+  const [engine, setEngine] = useState(NO_ENGINE);
+  useEffect(() => {
+    // The web version has no engine: nothing to ask
+    if (!window.atelierInstaller) return;
+    let live = true;
+    let timer = 0;
+    let last = '';
+    const look = async () => {
+      window.clearTimeout(timer);
+      // A failed read keeps what is on screen
+      const found = await read().catch(() => undefined);
+      if (!live) return;
+      const text = found ? JSON.stringify(found) : '';
+      if (found && text !== last) {
+        last = text;
+        setEngine(found);
+      }
+      timer = window.setTimeout(() => void look(), found === null ? STARTING_MS : REFRESH_MS);
+    };
+    void look();
+    const back = () => void look();
+    window.addEventListener('focus', back);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', back);
+    };
+  }, []);
+  return engine;
+}
