@@ -83,6 +83,8 @@ export function ProfileView() {
             <button type="button" className="kb-link" onClick={undoProgressImport}>{t.sidebar.undoProgress}</button>
           </div>
         )}
+        <a className="kb-link kb-tap" href="https://kibo.chouket.be/nouveautes.html" target="_blank" rel="noreferrer">{t.about.news}</a>
+        <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         {/* Desktop app only: the main process takes this link (desktop/main.cjs). */}
         {window.atelierInstaller && (
           <a className="kb-link kb-tap" href="kibo://reset">

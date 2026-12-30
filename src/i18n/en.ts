@@ -293,6 +293,10 @@ export const en = {
     diagnostic: 'Copy the diagnostic',
     copied: 'Copied: send it by message.',
   },
+  about: {
+    news: 'What is new',
+    privacy: 'Your data and security',
+  },
   app: {
     opening: 'Opening your courses…',
     menu: 'Menu',

@@ -43,6 +43,7 @@ export function StartView() {
           <OtherComputer />
           {/* Leaving this page is enough: the app then opens here without an exam */}
           <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
+          <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
       )}
       {screen === 'courses' && (

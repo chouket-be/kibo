@@ -30,6 +30,8 @@ const EN = {
   by: 'Kibo, by',
   footLabel: 'Footer',
   licence: 'Licence (in French)',
+  news: 'What is new (in French)',
+  privacy: 'Privacy (in French)',
   helpDialog: 'Kibo is downloading',
   stuck: 'Stuck?',
   stuckLink: 'Open Kibo in the browser',
