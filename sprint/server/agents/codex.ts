@@ -1,10 +1,11 @@
 /** ChatGPT through Codex, the program the student installs and signs in to themselves. */
+import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from '../paths';
 import { connector, events, installer, locate, once, withoutKeys } from './cli';
 import { images } from './pages';
-import { type Ask, CoachError, gate, isLimit, type Model, type Provider, type Runner } from './types';
+import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner } from './types';
 
 const EFFORT: Record<Model, string> = { quick: 'low', normal: 'medium', strong: 'high' };
 /**
@@ -86,16 +87,58 @@ export function codexRunner(cwd: string, binary?: string): Runner {
     });
 }
 
+export interface CodexAccount { type?: string; planType?: string | null }
+export const codexPlan = (account: CodexAccount | undefined): Plan =>
+  account?.type === 'apiKey' ? 'api' : ['free', 'go'].includes(account?.planType ?? '') ? 'free' : null;
+
+/** Asked to Codex's own server, which answers only while its input stays open. */
+export function codexAccount(binary: string, cwd: string, timeoutMs = 15_000): Promise<CodexAccount | undefined> {
+  return new Promise((resolve) => {
+    const child = spawn(binary, ['app-server'], { cwd, env: env(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    let out = '';
+    const end = (account?: CodexAccount) => {
+      clearTimeout(timer);
+      child.kill();
+      resolve(account);
+    };
+    const timer = setTimeout(end, timeoutMs);
+    child.on('error', () => end());
+    child.on('close', () => end());
+    child.stdout.on('data', (d) => {
+      out += d;
+      // The last piece may be a line still being written
+      const answer = events<{ id?: number; result?: { account?: CodexAccount } }>(out.slice(0, out.lastIndexOf('\n') + 1)).find((e) => e.id === 2);
+      if (answer) end(answer.result?.account);
+    });
+    child.stdin.on('error', () => {});
+    const clientInfo = { name: 'kibo', title: 'Kibo', version: '1.0.0' };
+    child.stdin.write([{ id: 1, method: 'initialize', params: { clientInfo } }, { method: 'initialized' }, { id: 2, method: 'account/read', params: {} }].map((m) => `${JSON.stringify(m)}\n`).join(''));
+  });
+}
+
 export function createCodex(data: string): Provider {
   const setup = connector('ChatGPT');
   const signedIn = async () => (await once(program(), ['login', 'status'], { env: env(), timeoutMs: 30_000 }).catch(() => null))?.code === 0;
+  // The window asks every few seconds: the server of Codex is not started each time
+  let known: { at: number; plan: Plan } | null = null;
+  const plan = async () => {
+    if (!known || Date.now() - known.at > 60_000) known = { at: Date.now(), plan: codexPlan(await codexAccount(program(), join(data, 'work'))) };
+    return known.plan;
+  };
   return {
     id: 'chatgpt',
     listens: false,
     run: codexRunner(join(data, 'work')),
-    status: async () => ({ installed: existsSync(program()), signedIn: existsSync(program()) && (await signedIn()) }),
+    status: async () => {
+      const installed = existsSync(program());
+      const connected = installed && (await signedIn());
+      return { installed, signedIn: connected, plan: connected ? await plan() : null };
+    },
     install: () => setup.install(installer('curl -fsSL https://chatgpt.com/codex/install.sh | sh', 'irm https://chatgpt.com/codex/install.ps1 | iex'), { CODEX_NON_INTERACTIVE: '1' }),
-    signin: () => setup.signin(program(), ['login'], env()),
+    signin: () => {
+      known = null;
+      setup.signin(program(), ['login'], env());
+    },
     code: setup.code,
     state: setup.state,
     quota: async () => null,

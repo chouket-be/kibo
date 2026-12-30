@@ -9,6 +9,7 @@ import { type Guess, type Reading, withReadings } from '../utils/readings';
 import { Problem, useAction, useDrop, usePoll } from './parts';
 
 interface Received extends Reading { page: boolean; calendar: CalendarState; exams: Guess[] }
+type PageRead = Pick<Reading, 'exams' | 'found'>;
 
 /** Fills the cards as soon as a course is there, and offers what the calendar knows besides. */
 export function useCalendar(exams: ExamSetup[], onChange: (e: ExamSetup[]) => void) {
@@ -101,32 +102,48 @@ export function Calendar({ exams, calendar, blank, onChange }: {
     });
   const drop = useDrop((files) => void take(files));
 
+  const openSite = async () => {
+    await post('/api/discover/open', { link: link.trim() });
+    setPage(true);
+  };
   const read = () =>
     action.run(async () => {
       setMessage('');
       setPage(false);
       const r = await post<Partial<Received> & { page: boolean }>('/api/calendar/link', { link: link.trim(), titles });
       if (!r.page) return received(r as Received);
-      if (!named.length) throw new Error('Cette adresse montre une page, pas un calendrier. Ajoute d’abord tes cours, puis redonne-la.');
-      await post('/api/discover/open', { link: link.trim() });
-      setPage(true);
+      await openSite();
+    });
+  const readPage = () =>
+    action.run(async () => {
+      setMessage('');
+      apply([await post<PageRead>('/api/discover/timetable-page', { titles })], 'sur cette page');
     });
 
   return (
     <details {...drop.props}>
-      <summary>J’ai mon horaire d’examens (lien, PDF ou capture d’écran)</summary>
+      <summary>J’ai mon horaire (lien, site, PDF ou capture d’écran)</summary>
       <section className={drop.over ? 'card over' : 'card'}>
-      <p>Le plus simple : le lien de ton calendrier d’étudiant (il finit souvent par .ics, ou commence par webcal). Sinon un fichier : calendrier, PDF ou capture d’écran.</p>
+      <p>Le plus simple : le lien de ton calendrier d’étudiant (il finit souvent par .ics, ou commence par webcal). Sinon ton horaire sur le site de ton école, ou un fichier : calendrier, PDF ou capture d’écran. Ton horaire de cours suffit : Kibo n’en garde que les examens.</p>
       <div className="row">
         <input className="grow" type="url" aria-label="Lien de ton calendrier ou de ton horaire" placeholder="https://… ou webcal://…" value={link} onChange={(e) => setLink(e.target.value)} />
         <button type="button" className="btn btn-sm" disabled={!link.trim() || action.busy} onClick={read}>Lire mon calendrier</button>
+        <button type="button" className="btn btn-sm btn-secondary" disabled={!link.trim() || action.busy} onClick={() => action.run(async () => { setMessage(''); await openSite(); })}>Mon horaire est sur un site</button>
       </div>
       <input type="file" multiple accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" aria-label="Calendrier ou horaire d’examens" disabled={action.busy} onChange={(e) => {
         void take([...(e.target.files ?? [])]);
         e.target.value = '';
       }} />
       <p className="muted">Tu peux en choisir plusieurs à la fois, ou les glisser ici (une page par semaine, par exemple).</p>
-      {page && <button type="button" className="btn" disabled={action.busy} onClick={() => action.run(async () => { apply([await post<{ exams: Guess[] }>('/api/discover/timetable-page', { titles })], 'sur la page'); await post('/api/scan/cancel', {}); setPage(false); })}>Mon horaire est affiché, lis-le</button>}
+      {page && (
+        <>
+          <p>Dans la fenêtre : connecte-toi et affiche ton horaire. Lis la page, passe à la semaine de tes examens suivante, puis lis-la aussi.</p>
+          <div className="row">
+            <button type="button" className="btn" disabled={action.busy} onClick={readPage}>Lis cette page</button>
+            <button type="button" className="btn btn-secondary" disabled={action.busy} onClick={() => action.run(async () => { await post('/api/scan/cancel', {}); setPage(false); })}>J’ai fini</button>
+          </div>
+        </>
+      )}
       {action.busy && <Busy label={at && at.of > 1 ? `Lecture de « ${at.name} », ${at.n} sur ${at.of}` : 'Lecture de ton horaire'} value={at && at.of > 1 ? at.n - 1 : undefined} max={at && at.of > 1 ? at.of : undefined} usual="moins d’une minute par fichier" />}
       {message && <p>{message}</p>}
       {named.length > 0 && calendar.others.map((g) => (

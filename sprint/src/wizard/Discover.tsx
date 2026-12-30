@@ -34,7 +34,7 @@ export function Discover({ onFound }: { onFound: (found: (Read & Pick<ExamSetup,
       {open && state?.stage !== 'working' && (
         <button type="button" className="btn" onClick={() => action.run(async () => { await post('/api/discover/start', {}); asked.current = true; setOpen(false); refresh(); })}>Je suis sur « Mes cours », cherche-les</button>
       )}
-      {state?.stage === 'working' && <Busy label={`${state.doing}. Laisse la fenêtre ouverte.`} value={state.step?.value} max={state.step?.max} usual="1 à 3 minutes" />}
+      {state?.stage === 'working' && <Busy label={`${state.doing}. Kibo travaille en arrière-plan.`} value={state.step?.value} max={state.step?.max} usual="1 à 3 minutes" />}
       {state?.stage === 'error' && <Problem error={state.error ?? 'La recherche s’est arrêtée.'} />}
       <Problem error={action.error} />
     </section>

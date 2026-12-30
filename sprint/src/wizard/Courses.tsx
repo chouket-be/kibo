@@ -78,11 +78,11 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
           <h2>Téléchargement de tes documents</h2>
           {toStart && (
             <>
-              <p>Connecte-toi dans la fenêtre qui s’est ouverte, puis :</p>
+              <p>Si une fenêtre te demande de te connecter, fais-le, puis :</p>
               <button type="button" className="btn" disabled={action.busy} onClick={download}>Je suis connecté, télécharge</button>
             </>
           )}
-          {scanning && <Busy label={`${scan.doing}. Laisse la fenêtre ouverte.`} value={scan.step?.value} max={scan.step?.max} usual="quelques minutes" />}
+          {scanning && <Busy label={`${scan.doing}. Kibo travaille en arrière-plan.`} value={scan.step?.value} max={scan.step?.max} usual="quelques minutes" />}
           {scan?.stage === 'error' && <Problem error={`La lecture du site s’est arrêtée. ${scan.error ?? ''}`} />}
           {!scanning && !!scan?.gestures?.length && (
             <div className="card">

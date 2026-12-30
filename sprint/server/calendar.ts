@@ -120,7 +120,7 @@ async function download(link: string, get: Fetch): Promise<string> {
       url = new URL(next, url).href;
       continue;
     }
-    if (res.status === 401 || res.status === 403) throw new CoachError('invalid', 'Ce lien demande une connexion : télécharge le fichier et dépose-le ici.');
+    if (res.status === 401 || res.status === 403) throw new CoachError('invalid', 'Ce lien demande une connexion. Si c’est une page, clique sur « Mon horaire est sur un site » ; sinon télécharge le fichier et dépose-le ici.');
     if (!res.ok || !res.body) throw new CoachError('invalid', `Le site a refusé le calendrier (${res.status}).`);
     const chunks: Uint8Array[] = [];
     let size = 0;

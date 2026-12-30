@@ -35,3 +35,27 @@ test('a written timetable gives the courses when none has been typed yet', async
   listed = 40;
   assert.match((await send()).error, /Ajoute d’abord tes cours/);
 });
+
+test('a page of a weekly timetable gives its exams, matched to the courses or new', async () => {
+  const { createDiscovery } = await import('../server/discover');
+  const page = 'Lundi 11/01\nCM LDROI1220 Droit des contrats\nExamen LDROI1220 Droit des contrats 09:00\nExamen LECON1101 Économie 14:00';
+  const scanner = { look: async () => ({ current: { title: 'Horaire', text: page, links: [] }, shot: async () => {} }) };
+  let asked: { files?: unknown[]; system: string } | undefined;
+  const discovery = createDiscovery(async (ask) => {
+    asked = ask;
+    return {
+      exams: [
+        { course: 0, title: 'Droit', date: '2027-01-11', time: '09:00', quote: 'Examen LDROI1220 Droit des contrats' },
+        { title: 'Économie', code: 'LECON1101', date: '2027-01-12', time: '14:00', quote: 'Examen LECON1101 Économie' },
+        { title: 'Inventé', date: '2027-01-13', quote: 'rien de tel sur la page' },
+      ],
+    };
+  }, scanner as never, dir);
+
+  const read = await discovery.timetablePage(['Droit des contrats']);
+  assert.deepEqual(read.exams.map((e) => [e.course, e.date]), [[0, '2027-01-11']]);
+  assert.deepEqual(read.found.map((e) => [e.title, e.code, e.date]), [['Économie', 'LECON1101', '2027-01-12']]);
+  // The picture of the page goes too: in a grid, the text alone does not say which day
+  assert.equal(asked!.files!.length, 1);
+  assert.match(asked!.system, /weekly class timetable/);
+});
