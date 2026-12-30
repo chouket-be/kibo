@@ -3,6 +3,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
@@ -57,6 +58,7 @@ export function ProfileView() {
       <PageHeader title={t.nav.profile} />
       {engine.present && <Knowledge />}
       <Rhythm />
+      {engine.present && <Connections />}
       <details className="kibo-disclosure">
         <summary>{t.nav.settings}</summary>
         <div className="kb-stack">
