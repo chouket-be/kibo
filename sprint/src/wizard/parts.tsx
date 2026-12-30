@@ -76,7 +76,7 @@ export function Quota() {
   if (!q || q.window === null) return null;
   return (
     <p className="muted">
-      Il te reste {q.window} % de ta limite Gemini sur 5 heures{q.week !== null && ` et ${q.week} % sur la semaine`}.
+      Il te reste {q.window} % de ta limite sur 5 heures{q.week !== null && ` et ${q.week} % sur la semaine`}.
       Un chapitre en demande quelques pourcents, une heure d’enregistrement aussi. Si la limite est atteinte, la préparation attend puis reprend seule.
       {q.missing && ' Ton abonnement ne propose pas tous les modèles habituels : Sprint prendra celui par défaut.'}
     </p>
@@ -91,7 +91,7 @@ export function Line({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-export interface SetupStatus { running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; agy: boolean; signedIn: boolean }
+export interface SetupStatus { running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean }
 
 export function Gemini({ onReady }: { onReady?: () => void }) {
   const [s, refresh] = usePoll<SetupStatus>('/api/setup', 3000);
@@ -102,17 +102,17 @@ export function Gemini({ onReady }: { onReady?: () => void }) {
   return (
     <>
       <ul className="checks">
-        <Line ok={s.agy}>Gemini est installé sur cet ordinateur</Line>
+        <Line ok={s.installed}>Gemini est installé sur cet ordinateur</Line>
         <Line ok={s.signedIn}>Tu es connecté avec ton compte Google</Line>
       </ul>
-      {!s.agy && (
+      {!s.installed && (
         <button type="button" className="btn" disabled={s.running === 'install'} onClick={() => call('/api/setup/install')}>
           Installer Gemini
         </button>
       )}
       {s.running === 'install' && <Busy label="Installation de Gemini" usual="2 à 5 minutes" />}
       {s.running === 'signin' && <Busy label="En attente de ta connexion dans la page Google" />}
-      {s.agy && !s.signedIn && (
+      {s.installed && !s.signedIn && (
         <>
           <p>Une page Google va s’ouvrir. Choisis le compte qui a ton abonnement Gemini Pro, puis accepte. Sprint ne voit jamais ton mot de passe.</p>
           <button type="button" className="btn" onClick={() => call('/api/setup/signin')}>

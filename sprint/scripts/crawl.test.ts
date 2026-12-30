@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { createScanner } from '../server/browser';
-import type { Ask } from '../server/gemini';
+import type { Ask } from '../server/agents/types';
 import { createLibrary } from '../server/library';
 import { moodleLinks } from '../server/links';
 

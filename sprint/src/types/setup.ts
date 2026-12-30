@@ -36,7 +36,7 @@ export interface CalendarChange { id: string; courseId: string; title: string; f
 /** What the window knows of the calendar. The link itself stays on the server. */
 export interface CalendarState { following: boolean; exams: CalendarExam[]; changes: CalendarChange[]; failing: boolean }
 
-export type WizardStep = 'welcome' | 'gemini' | 'drive' | 'exams' | 'sources' | 'review' | 'done';
+export type WizardStep = 'welcome' | 'agent' | 'drive' | 'exams' | 'sources' | 'review' | 'done';
 
 export interface Settings {
   step: WizardStep;
@@ -44,6 +44,8 @@ export interface Settings {
   day: { start: string; end: string };
   periodStart: string;
   drive: string | null;
+  /** The provider of agents the student chose. */
+  agent?: string;
 }
 
 export interface SourceFile { id: string; name: string; from: 'upload' | 'drive' | 'web'; size: number; pages?: number }

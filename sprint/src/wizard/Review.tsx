@@ -77,7 +77,7 @@ export function Prepare() {
   };
   return (
     <>
-      <p>Gemini écrit tes chapitres, celui de l’examen le plus proche d’abord. Compte quelques minutes par chapitre. Tu peux commencer dès que le premier est prêt.</p>
+      <p>Tes agents écrivent tes chapitres, celui de l’examen le plus proche d’abord. Compte quelques minutes par chapitre. Tu peux commencer dès que le premier est prêt.</p>
       <p><strong>{s.done} chapitre{s.done > 1 ? 's' : ''} sur {s.total}</strong></p>
       <div className="busy-bar" role="progressbar" aria-label="Chapitres prêts" aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.done}>
         <i style={{ width: `${(s.done / (s.total || 1)) * 100}%` }} />

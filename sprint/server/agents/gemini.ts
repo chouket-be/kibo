@@ -1,30 +1,19 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { platform } from 'node:os';
 import { join } from 'node:path';
-import { HOME } from './paths';
+import { promisify } from 'node:util';
+import { HOME } from '../paths';
+import { type Ask, type AskFile, CoachError, gate, isLimit, type Model, type Provider, type Quota, type Runner, type SetupState } from './types';
 
-export type Model = 'quick' | 'normal' | 'strong';
-export interface Ask {
-  model: Model;
-  system: string;
-  prompt: string;
-  /** JSON schema of the answer; without it the answer is plain text. */
-  schema?: object;
-  timeoutMs?: number;
-}
-export class CoachError extends Error {
-  constructor(public code: 'limit' | 'timeout' | 'invalid' | 'unavailable' | 'signin', message: string) {
-    super(message);
-  }
-}
-export type Runner = (ask: Ask) => Promise<unknown>;
+const exec = promisify(execFile);
 
 const MODEL_IDS: Record<Model, string> = {
   quick: 'gemini-4-hydrogen-low',
   normal: 'gemini-4-hydrogen-medium',
   strong: 'gemini-4-carbon-medium',
 };
-export const modelIds = (): string[] => Object.values(MODEL_IDS);
+const modelIds = (): string[] => Object.values(MODEL_IDS);
 
 /** Nothing but reading a file of the work folder is allowed; the guard enforces it, these rules back it up. */
 const SETTINGS = JSON.stringify({
@@ -49,10 +38,9 @@ process.stdout.write(JSON.stringify(out));
 `;
 
 // Where Google's installer puts it on each system
-export const agyPath = (): string =>
+const agyPath = (): string =>
   process.env.SPRINT_AGY ??
   (process.platform === 'win32' ? join(process.env.LOCALAPPDATA ?? join(HOME, 'AppData/Local'), 'agy/bin/agy.exe') : join(HOME, '.local/bin/agy'));
-export const hasAgy = (): boolean => existsSync(agyPath());
 
 /** The folder Gemini works in, with its guard. */
 export function workDir(data: string): string {
@@ -69,32 +57,16 @@ export function workDir(data: string): string {
   return real;
 }
 
-export const isLimit = (text: string): boolean => /quota|usage limit|rate.?limit|RESOURCE_EXHAUSTED|\b429\b|limit (reached|exceeded)|out of .*credits/i.test(text);
-
 interface Result { status?: string; response?: string; structured_output?: unknown; error?: string }
 
-/** A few calls at a time: more would only reach the limit sooner. */
-export function gate(size: number) {
-  let free = size;
-  const waiting: (() => void)[] = [];
-  return async <T>(job: () => Promise<T>): Promise<T> => {
-    if (free > 0) free--;
-    else await new Promise<void>((go) => waiting.push(go));
-    try {
-      return await job();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else free++;
-    }
-  };
-}
+/** Gemini opens a file by its own tool: it only needs to be told which one. */
+const readFile = ({ path, pages }: AskFile): string => `Read the file ${path} once${pages ? `: pages ${pages[0]} to ${pages[1]} only, as page images with their text` : ''}.`;
 
 export function geminiRunner(cwd: string, binary = agyPath()): Runner {
   const limit = gate(2);
   const once = (ask: Ask, model: string | null) =>
     new Promise<unknown>((resolve, reject) => {
-      const { system, prompt, schema, timeoutMs = 180_000 } = ask;
+      const { system, prompt, files, schema, timeoutMs = 180_000 } = ask;
       const args = [
         '--input-format', 'stream-json', '--output-format', 'stream-json', '--settings', SETTINGS,
         '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`,
@@ -128,7 +100,7 @@ export function geminiRunner(cwd: string, binary = agyPath()): Runner {
         if (res.structured_output !== undefined) return resolve(res.structured_output);
         reject(new CoachError('invalid', 'Gemini a répondu dans un format inattendu. Réessaie.'));
       });
-      const content = `${system}\n\nAnswer directly. Do not use any tool unless this message asks you to read a file.\n\n${prompt}`;
+      const content = [system, 'Answer directly. Do not use any tool unless this message asks you to read a file.', ...(files ?? []).map(readFile), prompt].join('\n\n');
       child.stdin.on('error', () => {});
       child.stdin.end(`${JSON.stringify({ event: 'user', message: { content } })}\n`);
     });
@@ -143,4 +115,76 @@ export function geminiRunner(cwd: string, binary = agyPath()): Runner {
         throw e;
       }
     });
+}
+
+export function readQuota(usage: string, models: string): Quota {
+  const left = (label: string) => {
+    const found = usage.split('\n').find((l) => l.startsWith('Gemini') && l.includes(label))?.match(/(\d+)%/);
+    return found ? Number(found[1]) : null;
+  };
+  const offered = models.split('\n').map((l) => l.split(/\s+/)[0]);
+  return { window: left('Five Hour'), week: left('Weekly'), missing: offered.length > 1 && modelIds().some((m) => !offered.includes(m)) };
+}
+
+/** When the quota window opens again, as Gemini reports it. */
+export async function resetTime(now = Date.now(), read = async () => (await exec(agyPath(), ['usage'], { timeout: 60_000 })).stdout): Promise<number> {
+  try {
+    const spent = (await read()).split('\n').filter((l) => /Gemini/.test(l) && /\b0%/.test(l)).map((l) => Date.parse(l.trim().split(/\s+/).pop()!));
+    const at = Math.max(...spent.filter((t) => t > now));
+    if (Number.isFinite(at)) return at;
+  } catch { /* fall through */ }
+  return now + 30 * 60_000;
+}
+
+export function createGemini(data: string): Provider {
+  const state: SetupState = { running: null, url: null, needsCode: false, error: null };
+  let child: ChildProcess | null = null;
+
+  function follow(c: ChildProcess, kind: 'install' | 'signin', failure: string) {
+    child = c;
+    Object.assign(state, { running: kind, url: null, needsCode: false, error: null });
+    let out = '';
+    const watch = (d: Buffer) => {
+      out = (out + d.toString()).slice(-4000);
+      if (kind !== 'signin') return;
+      state.url = out.match(/https:\/\/accounts\.google\.com\/\S+/)?.[0] ?? state.url;
+      state.needsCode = /authorization code|paste|enter the code/i.test(out);
+    };
+    c.stdout?.on('data', watch);
+    c.stderr?.on('data', watch);
+    c.on('error', (e) => Object.assign(state, { running: null, error: `${failure} ${e.message}` }));
+    c.on('close', (code) => {
+      child = null;
+      Object.assign(state, { running: null, needsCode: false, error: code === 0 ? null : failure });
+    });
+  }
+
+  /** Google's own installer, the one its documentation gives. */
+  function install() {
+    if (state.running) return;
+    const [shell, args] =
+      platform() === 'win32'
+        ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'irm https://antigravity.google/cli/install.ps1 | iex']]
+        : ['/bin/bash', ['-c', 'set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash']];
+    follow(spawn(shell, args as string[], { stdio: 'pipe', windowsHide: true }), 'install', 'L’installation de Gemini a échoué.');
+  }
+  /** Google's own sign-in page. Sprint never sees the password or the token. */
+  function signin() {
+    child?.kill();
+    follow(spawn(agyPath(), ['login'], { stdio: 'pipe' }), 'signin', 'La connexion n’a pas abouti.');
+  }
+  const signedIn = async (): Promise<boolean> => existsSync(agyPath()) && (await exec(agyPath(), ['login', '--status'], { timeout: 30_000 }).then(() => true, () => false));
+  const tell = async (command: string) => (await exec(agyPath(), [command], { timeout: 60_000 }).catch(() => ({ stdout: '' }))).stdout;
+
+  return {
+    id: 'gemini',
+    run: geminiRunner(workDir(data)),
+    status: async () => ({ installed: existsSync(agyPath()), signedIn: await signedIn() }),
+    install,
+    signin,
+    code: (value) => void child?.stdin?.write(`${value.trim()}\n`),
+    state: () => ({ ...state }),
+    quota: async () => (existsSync(agyPath()) ? readQuota(await tell('usage'), await tell('models')) : null),
+    resetTime: () => resetTime(),
+  };
 }

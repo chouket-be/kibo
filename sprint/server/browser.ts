@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { createFetcher, type Need, recognised, transcript, LARGE } from './external';
 import { stream } from './stream';
-import { gate, type Runner } from './gemini';
+import { gate, type Runner } from './agents/types';
 import type { Library, MapEntry } from './library';
 import { BLOCKED, isPublic, type Link, MOODLE_PAGE, moodleLinks } from './links';
 import type { SourceFile } from '../src/types/setup';

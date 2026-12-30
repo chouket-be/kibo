@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { getChapter, getCourse } from '../src/data';
 import { withDefaults } from '../src/store/state';
 import type { CourseId } from '../src/types/course';
-import { CoachError, type Runner } from './gemini';
+import { CoachError, type Runner } from './agents/types';
 import type { Ref } from './coach';
 import { type LogLine, learnerProfile, type Profile, type Rating, RATINGS } from './learner';
 import * as P from './prompts';
