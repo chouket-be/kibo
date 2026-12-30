@@ -591,6 +591,12 @@ function ensureMainWindow(mode) {
     }
   });
 
+  // Leaving the setup page ends it
+  win.webContents.on('did-navigate-in-page', (_event, url) => {
+    if (mode !== 'app' || !readSavedConfig().setupPending || url.includes('#/start')) return;
+    writeSavedConfig({ ...readSavedConfig(), setupPending: false });
+  });
+
   win.on('closed', () => {
     if (mainWindow === win) {
       mainWindow = null;
@@ -666,7 +672,7 @@ async function resetKibo() {
   examServer = null;
   setAside(path.join(app.getPath('userData'), 'exam'));
   writeSavedConfig(afterReset(readSavedConfig()));
-  await openExam();
+  await openSetup();
 }
 
 /** Where the app keeps the courses of a student without an exam to prepare, and Moodle's documents. */
@@ -700,17 +706,24 @@ async function askToKeep() {
     return loadApp();
   }
   writeSavedConfig(afterReset(saved));
-  return openExam();
+  return openSetup();
 }
 
-async function loadApp() {
-  writeSavedConfig({ ...readSavedConfig(), mode: 'app', setupPending: false });
+async function loadApp(page = '') {
+  writeSavedConfig({ ...readSavedConfig(), mode: 'app', setupPending: page === '#/start' });
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
   // Not waited for: Kibo opens at once, the courses of the engine follow
   if (hasEngineData()) ensureEngine().catch((error) => console.error(error.message));
   const win = ensureMainWindow('app');
-  await win.loadURL(`${url}?lang=${getDesktopLang()}`);
+  await win.loadURL(`${url}?lang=${getDesktopLang()}${page}`);
+}
+
+/** The first setup, inside Kibo. It comes back at the next launch until the student leaves it. */
+async function openSetup() {
+  ensureWorkspace();
+  await ensureEngine();
+  await loadApp('#/start');
 }
 
 function openCaptureWindow() {
@@ -812,7 +825,8 @@ function createWindow() {
   const screen = startScreen(readSavedConfig());
   if (screen === 'app') loadApp().catch(() => openExam());
   else if (screen === 'ask') askToKeep().catch(() => openExam());
-  else openExam();
+  else if (screen === 'exam') openExam();
+  else openSetup().catch(() => openExam());
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {

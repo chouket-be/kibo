@@ -5,6 +5,7 @@ import { Glyph, HeaderSlot } from './components/Kibo';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar, useEntries } from './components/Sidebar';
+import { StartView } from './views/StartView';
 import { Assistant } from './assistant/Assistant';
 import { assistantFor } from './assistant/context';
 import { setOnScreen, useOnScreen } from './assistant/screen';
@@ -137,6 +138,7 @@ export function App() {
       case 'courses':
       case 'review':
       case 'errors':
+      case 'start':
       case 'profile':
         return [];
     }
@@ -167,6 +169,7 @@ export function App() {
       case 'course-setup':
         // Only where the engine runs
         return engine.present ? <CourseSetupView key={route.setupId} setupId={route.setupId} /> : <CoursesView />;
+      case 'start':
       case 'profile':
         return <ProfileView />;
       case 'review':
@@ -226,7 +229,9 @@ export function App() {
 
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
-  if (isSample && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
+  if ((isSample || route.name === 'start') && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
+  // The first setup takes the whole window: the rest of Kibo has nothing to show yet
+  if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>

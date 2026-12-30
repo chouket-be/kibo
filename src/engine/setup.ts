@@ -25,7 +25,7 @@ export interface Preparing {
 }
 
 export interface AppState {
-  settings: { exams: ExamSetup[] };
+  settings: { exams: ExamSetup[]; step: string };
   prepare: Preparing;
 }
 
@@ -42,3 +42,9 @@ export const newCourse = (language: ExamSetup['language']): ExamSetup => ({
   links: [],
   folders: [],
 });
+
+export type StartScreen = 'agent' | 'courses' | 'done';
+
+/** The setup screen for a step saved by the engine, former screens included. */
+export const startScreenOf = (step: string): StartScreen =>
+  step === 'done' ? 'done' : ['exams', 'sources', 'review', 'courses'].includes(step) ? 'courses' : 'agent';

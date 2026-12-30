@@ -1,0 +1,205 @@
+import { useEffect, useState } from 'react';
+import { fmt, useI18n } from '../i18n';
+import { Agent } from '../engine/Agent';
+import { post } from '../engine/api';
+import { engineChanged } from '../engine/client';
+import { Find } from '../engine/Find';
+import { type AppState, type ExamSetup, newCourse, startScreenOf, type StartScreen } from '../engine/setup';
+import { useAction } from '../engine/useAction';
+import { usePoll } from '../engine/usePoll';
+import { writeExams } from '../engine/write';
+import { Documents } from './CourseSetupView';
+
+interface Checks { disk: boolean; internet: boolean; chrome: boolean }
+
+/** The first setup of the desktop app, in three screens: the assistant, the courses, the preparation. */
+export function StartView() {
+  const { t } = useI18n();
+  const [app, reread] = usePoll<AppState>('/api/app', 2000);
+  // Kept here once chosen, so that a slow read does not bring the last screen back
+  const [chosen, setChosen] = useState<StartScreen | null>(null);
+  const action = useAction();
+  // Which courses have documents: without any, nothing can be prepared
+  const [filled, setFilled] = useState<Record<string, boolean>>({});
+  if (!app) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
+  const screen = chosen ?? startScreenOf(app.settings.step);
+  const named = app.settings.exams.filter((e) => e.title.trim());
+  const ready = named.length > 0 && named.every((e) => e.date && (filled[e.id] || e.folders.length > 0));
+  const go = (next: StartScreen) =>
+    void action.run(async () => {
+      if (next === 'done') await post('/api/start', {});
+      else await post('/api/settings', { step: next });
+      setChosen(next);
+      reread();
+    });
+
+  return (
+    <div className="kb-stack">
+      <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
+      {screen === 'agent' && (
+        <>
+          <Computer />
+          <Agent onReady={() => go('courses')} />
+          <OtherComputer />
+          {/* Leaving this page is enough: the app then opens here without an exam */}
+          <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
+        </>
+      )}
+      {screen === 'courses' && (
+        <>
+          <Courses app={app} onWritten={reread} onFilled={(id, has) => setFilled((now) => (now[id] === has ? now : { ...now, [id]: has }))} />
+          <Find />
+          <div className="kb-row kb-split">
+            <button type="button" className="kb-link kb-tap" onClick={() => go('agent')}>{t.start.back}</button>
+            <button
+              type="button"
+              className="kibo-btn kibo-btn-primary"
+              disabled={action.busy || !ready}
+              onClick={() => go('done')}
+            >
+              {t.start.start}
+            </button>
+          </div>
+        </>
+      )}
+      {screen === 'done' && <Prepare app={app} />}
+      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </div>
+  );
+}
+
+/** Said only when something is in the way. */
+function Computer() {
+  const { t } = useI18n();
+  const [c] = usePoll<Checks>('/api/checks', 5000);
+  if (!c || (c.internet && c.disk && c.chrome)) return null;
+  return (
+    <ul className="kibo-error" role="alert">
+      {!c.internet && <li>{t.start.internet}</li>}
+      {!c.disk && <li>{t.start.disk}</li>}
+      {!c.chrome && <li><a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer">{t.start.chrome}</a></li>}
+    </ul>
+  );
+}
+
+/** A session saved in the Drive by another of the student's computers. */
+function OtherComputer() {
+  const { t } = useI18n();
+  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null }>('/api/drive', 3000);
+  const [found] = usePoll<{ session: { courses: string[] } | null }>('/api/drive/session', 5000);
+  const action = useAction();
+  if (!drive?.detected && !drive?.connected) return null;
+  return (
+    <details className="kibo-disclosure">
+      <summary>{t.start.otherComputer}</summary>
+      <div className="kb-stack kb-tight">
+        {!drive.connected && (
+          <div>
+            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>{t.start.useDrive}</button>
+          </div>
+        )}
+        {drive.connected && found?.session && (
+          <>
+            <p>{found.session.courses.join(', ')}</p>
+            <div>
+              <button
+                type="button"
+                className="kibo-btn kibo-btn-primary"
+                disabled={action.busy}
+                onClick={() => void action.run(async () => { await post('/api/drive/restore', {}); window.location.hash = '#/'; window.location.reload(); })}
+              >
+                {t.start.resume}
+              </button>
+            </div>
+          </>
+        )}
+        {drive.connected && found && !found.session && <p className="kb-caption">{t.start.noSession}</p>}
+        {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      </div>
+    </details>
+  );
+}
+
+/** The student's courses: a name and a date are enough to start, documents go on the course page. */
+function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () => void; onFilled: (id: string, has: boolean) => void }) {
+  const { t, lang } = useI18n();
+  const action = useAction();
+  const [title, setTitle] = useState('');
+  const save = (change: Parameters<typeof writeExams>[0]) => void action.run(async () => { await writeExams(change); onWritten(); });
+
+  return (
+    <section className="kb-stack kb-tight">
+      {app.settings.exams.filter((e) => e.title.trim()).map((e) => (
+        <Course key={e.id} exam={e} onFilled={onFilled} onDate={(date) => save((all) => all.map((x) => (x.id === e.id ? { ...x, date } : x)))} />
+      ))}
+      <form
+        className="kb-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save((all) => [...all, { ...newCourse(lang), title: title.trim() }]);
+          setTitle('');
+        }}
+      >
+        <input className="kibo-input kb-grow" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.start.courseName} aria-label={t.start.courseName} />
+        <button type="submit" className="kibo-btn" disabled={action.busy}>{t.hub.addCourse}</button>
+      </form>
+      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </section>
+  );
+}
+
+function Course({ exam, onDate, onFilled }: { exam: ExamSetup; onDate: (date: string) => void; onFilled: (id: string, has: boolean) => void }) {
+  const { t } = useI18n();
+  const [list] = usePoll<{ files: unknown[] }>(`/api/sources?course=${exam.id}`, 3000);
+  const count = list?.files.length ?? 0;
+  useEffect(() => {
+    onFilled(exam.id, count > 0);
+  }, [count]);
+
+  return (
+    <div className="kibo-card kb-stack kb-tight">
+      <div className="kb-row kb-split">
+        <strong>{exam.title}</strong>
+        <input className="kibo-input" type="date" value={exam.date} aria-label={`${exam.title} · ${t.start.examDate}`} onChange={(e) => onDate(e.target.value)} />
+      </div>
+      <details className="kibo-disclosure" open={!count && !exam.folders.length}>
+        <summary>{t.setup.documents}{count > 0 && ` · ${count}`}</summary>
+        <Documents exam={exam} />
+      </details>
+    </div>
+  );
+}
+
+function Prepare({ app }: { app: AppState }) {
+  const { t } = useI18n();
+  const action = useAction();
+  const s = app.prepare;
+  const ready = s.done > 0;
+  // The first chapter is enough to start: the others are written behind
+  useEffect(() => {
+    if (!ready) return;
+    engineChanged();
+    window.location.hash = '#/';
+  }, [ready]);
+
+  return (
+    <div className="kb-stack" role="status">
+      <p>{t.start.wait}</p>
+      {s.total > 0 && <p><strong>{fmt(t.start.chapters, { done: s.done, total: s.total })}</strong></p>}
+      {s.running && s.pausedUntil && (
+        <div className="kb-row">
+          <span>{t.start.limit}</span>
+          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare/retry', {}))}>{t.start.retry}</button>
+        </div>
+      )}
+      {s.running && !s.pausedUntil && <p className="kb-caption">{s.doing}</p>}
+      {s.errors.map((e) => <div key={e.title} className="kibo-error">{e.title} : {e.message}</div>)}
+      {!s.running && !ready && (
+        <div>
+          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>{t.start.retry}</button>
+        </div>
+      )}
+      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </div>
+  );
+}
