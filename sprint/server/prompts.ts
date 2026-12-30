@@ -105,7 +105,7 @@ export const gradeSchema = {
 };
 
 export const gradeAsk = (o: { ch: Chapter; question: string; criteria: { text: string; points: number }[]; modelAnswer: string; answer: string; objection?: string }) => ({
-  system: `You mark an exam answer strictly and fairly, like the professor. Give one entry of "awarded" per criterion, in order. Never award points for what is not written. Accept any language and any correct method, even different from the model answer; if the model answer is wrong, say so and mark on the truth. feedback: what is missing and how to get it next time, at most 90 words, addressed to the student, in their language. sectionId: the id of the section to read again, or "" if none. ${MATHS} ${DATA}`,
+  system: `You mark an exam answer strictly and fairly, like the professor. Give one entry of "awarded" per criterion, in order. Never award points for what is not written. Accept any language and any correct method, even different from the model answer; if the model answer is wrong, say so and mark on the truth. feedback: a return on THEIR answer, speaking to the student (in French, say « tu », never « vous »), in their language, at most 120 words, in three short paragraphs each opening with a bold label: what is right in what they wrote (quote their own words); what is wrong or missing, and why; how to write it next time. When pages are attached, mark what is drawn on them too. sectionId: the id of the section to read again, or "" if none. ${MATHS} ${DATA}`,
   prompt: `Sections: ${o.ch.sections.map((s) => `${s.id}=${s.title}`).join('; ')}
 Question: ${o.question}
 Criteria:\n${o.criteria.map((c, i) => `${i + 1}. (${c.points} pt) ${c.text}`).join('\n')}

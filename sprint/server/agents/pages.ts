@@ -4,12 +4,12 @@ import { extname, join } from 'node:path';
 import { getDocumentProxy, renderPageAsImage } from 'unpdf';
 import type { AskFile } from './types';
 
-export async function renderPages(path: string, from: number, to: number, dir: string): Promise<string[]> {
+export async function renderPages(path: string, from: number, to: number, dir: string, scale = 1.6): Promise<string[]> {
   const out = mkdtempSync(join(dir, 'pages-'));
   const pdf = await getDocumentProxy(new Uint8Array(readFileSync(path)));
   const images: string[] = [];
   for (let page = from; page <= Math.min(to, pdf.numPages); page++) {
-    const image = await renderPageAsImage(pdf, page, { canvasImport: () => import('@napi-rs/canvas'), scale: 1.6 });
+    const image = await renderPageAsImage(pdf, page, { canvasImport: () => import('@napi-rs/canvas'), scale });
     const file = join(out, `page-${page}.png`);
     writeFileSync(file, new Uint8Array(image));
     images.push(file);
