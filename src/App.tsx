@@ -4,11 +4,18 @@ import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot } from './components/Kibo';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, useEntries } from './components/Sidebar';
+import { Assistant } from './assistant/Assistant';
+import { assistantFor } from './assistant/context';
+import { setSession } from './session/current';
+import { SessionBar, SessionNext } from './session/SessionBar';
+import type { StepId } from './session/steps';
+import { useSteps } from './session/useSteps';
+import { CoursesView } from './views/CoursesView';
+import { ProfileView } from './views/ProfileView';
 import { UndoToast } from './components/UndoToast';
 import { fmt, useI18n } from './i18n';
 import { useCourseCatalog } from './store/courseStore';
-import { useActiveCourses } from './store/useActiveCourses';
 import { useStudyStore } from './store/useStudyStore';
 import { CourseId } from './types/course';
 import { parseHash, Route, routeToHash } from './utils/router';
@@ -25,20 +32,21 @@ import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
-  const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { state, toggleFocusMode } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
   const route: Route =
     'courseId' in requestedRoute && !validIds.has(requestedRoute.courseId) ? { name: 'hub' } : requestedRoute;
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [removed, setRemoved] = useState<string | null>(null);
   const closeToast = useCallback(() => setRemoved(null), []);
-  const dueTotal = getDueCardKeys(useActiveCourses().chapters).length;
+  const entries = useEntries(route);
+  const running = useSteps(route);
 
   useEffect(() => {
     const ids = new Set(courses.map((c) => c.id));
@@ -88,31 +96,44 @@ export function App() {
     if (!activeCourse?.formulaSheetMarkdown) setFormulaOpen(false);
   }, [activeCourse]);
 
-  /** Path to this screen. The home needs none, and the last entry has no link. */
+  const assistant = engine.present
+    ? assistantFor(route, {
+        engine: 'courseId' in route && isEngineCourse(route.courseId),
+        title: route.name === 'chapter' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
+        step: running?.current?.id,
+      })
+    : null;
+
+  /** Picking a step keeps it, and opens the assistant when the step is a talk with it. */
+  const pickStep = (step: StepId) => {
+    if (running) setSession({ ...running.session, step, passed: step === running.session.step ? running.session.passed : [...running.session.passed, ...(running.current && running.current.id !== step ? [running.current.id] : [])] });
+    if (step === 'recall' || step === 'oral') setAssistantOpen(true);
+  };
+
+  /** Path to this screen. The main entries need none, and the last one has no link. */
   const crumbs = (): { label: string; href?: string }[] => {
-    const home = { label: t.common.hub, href: '#/' };
+    const courses = { label: t.nav.courses, href: '#/courses' };
     switch (route.name) {
-      case 'hub':
-        return [];
-      case 'review':
-        return [home, { label: t.app.dailyReview }];
-      case 'errors':
-        return [home, { label: t.app.errorNotebook }];
       case 'import':
-        return [home, { label: t.app.importPrompts }];
-      case 'schedule':
-        return [home, { label: t.app.blocusSchedule }];
+        return [courses, { label: t.app.importPrompts }];
       case 'session':
-        return [home, { label: t.sessionForm.title }];
+        return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
       case 'course-new':
-        return [home, { label: t.courseForm.addTitle }];
+        return [courses, { label: t.courseForm.addTitle }];
+      case 'hub':
+      case 'schedule':
+      case 'courses':
+      case 'review':
+      case 'errors':
+      case 'profile':
+        return [];
     }
-    if (!activeCourse) return [home];
-    if (route.name === 'course') return [home, { label: activeCourse.code }];
+    if (!activeCourse) return [courses];
+    if (route.name === 'course') return [courses, { label: activeCourse.code }];
     const course = { label: activeCourse.code, href: routeToHash({ name: 'course', courseId: activeCourse.id }) };
     if (route.name === 'chapter') {
       const ch = getChapter(route.courseId, route.chapterId);
-      return [home, course, { label: ch ? `${ch.num}. ${ch.title}` : route.chapterId }];
+      return [courses, course, { label: ch ? `${ch.num}. ${ch.title}` : route.chapterId }];
     }
     const labels = {
       'course-edit': t.courseForm.edit,
@@ -120,18 +141,19 @@ export function App() {
       'course-flashcards': t.app.flashcards,
       'course-glossary': t.app.glossary,
     };
-    return [home, course, { label: labels[route.name] }];
+    return [courses, course, { label: labels[route.name] }];
   };
 
   const renderMain = () => {
     switch (route.name) {
       case 'hub':
         return (
-          <HubView
-            onOpenSearch={() => setPaletteOpen(true)}
-            onOpenFormula={() => setFormulaOpen(true)}
-          />
+          <HubView />
         );
+      case 'courses':
+        return <CoursesView />;
+      case 'profile':
+        return <ProfileView />;
       case 'review':
         return <GlobalReviewView />;
       case 'errors':
@@ -187,18 +209,12 @@ export function App() {
   if (!isLoaded) return null;
 
   return (
-    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-nav={mobileOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
-      <Sidebar
-        route={route}
-        activeCourseId={activeCourseId}
-        open={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
-        onOpenSearch={() => setPaletteOpen(true)}
-      />
+    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
+      <Sidebar route={route} onOpenSearch={() => setPaletteOpen(true)} />
 
       <div className="kibo-workspace">
         <header className="kibo-header">
-          <div className={`kibo-header-top ${route.name === 'hub' ? 'kb-phone-row' : ''}`}>
+          <div className="kibo-header-top">
             <nav className="kibo-crumbs" aria-label={t.app.breadcrumb}>
               <ol>
                 {crumbs().map((c, i) =>
@@ -215,10 +231,15 @@ export function App() {
               </ol>
             </nav>
             <div className="kibo-header-actions">
-              <button type="button" className="kibo-btn kibo-btn-quiet kb-phone-only" onClick={() => setMobileOpen(true)} aria-label={t.app.openNavMenu}>
-                <Glyph name="menu" />
-                <span>{t.app.menu}</span>
+              <button type="button" className="kibo-btn kibo-btn-quiet kb-phone-only" onClick={() => setPaletteOpen(true)} aria-label={t.common.search}>
+                <Glyph name="search" />
               </button>
+              {assistant && (
+                <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => setAssistantOpen((o) => !o)} aria-pressed={assistantOpen}>
+                  <Glyph name="assistant" />
+                  <span>{t.assistant.ask}</span>
+                </button>
+              )}
               {route.name === 'chapter' && <ReadingMenu />}
               {activeCourse?.formulaSheetMarkdown && (
                 <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
@@ -274,10 +295,21 @@ export function App() {
               </div>
             </div>
           )}
+          {running && <SessionBar running={running} onPick={pickStep} />}
           {!(workspaceErrors.length > 0 && !courses.length && route.name === 'hub') && renderMain()}
+          {running && <SessionNext running={running} onPick={pickStep} />}
           </HeaderSlot.Provider>
         </main>
       </div>
+
+      {assistant && (
+        <Assistant
+          key={assistant.ref ? `${assistant.ref.courseId}:${assistant.ref.chapterId}` : ''}
+          context={assistant}
+          open={assistantOpen}
+          onClose={() => setAssistantOpen(false)}
+        />
+      )}
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />
@@ -289,22 +321,12 @@ export function App() {
       </div>
 
       <nav className="kibo-tabbar" aria-label={t.app.mobileQuickNav}>
-        <a href="#/" aria-current={route.name === 'hub' ? 'page' : undefined}>
-          <Glyph name="home" />
-          <span>{t.common.today}</span>
-        </a>
-        <a href="#/schedule" aria-current={route.name === 'schedule' ? 'page' : undefined}>
-          <Glyph name="planning" />
-          <span>{t.common.schedule}</span>
-        </a>
-        <a href="#/review" aria-current={route.name === 'review' ? 'page' : undefined}>
-          <Glyph name="review" />
-          <span>{dueTotal > 0 ? fmt(t.sidebar.dueCount, { n: dueTotal > 99 ? '99+' : dueTotal }) : t.common.cards}</span>
-        </a>
-        <a href="#/import" aria-current={route.name === 'import' ? 'page' : undefined}>
-          <Glyph name="assistant" />
-          <span>{t.common.import}</span>
-        </a>
+        {entries.map((e) => (
+          <a key={e.id} href={e.href} aria-current={e.current}>
+            <Glyph name={e.glyph} />
+            <span>{e.label}</span>
+          </a>
+        ))}
       </nav>
     </div>
   );

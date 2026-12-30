@@ -3,13 +3,15 @@ import { withDefaults, type StudyPersistedState } from '../store/state';
 import type { CourseMeta } from '../types/course';
 
 export interface Engine {
+  /** This computer has the engine: the assistant can answer. */
+  present: boolean;
   courses: CourseMeta[];
   periodStart: string;
   /** What was done in the engine, to add to Kibo's. */
   progress: StudyPersistedState | null;
 }
 
-export const NO_ENGINE: Engine = { courses: [], periodStart: '', progress: null };
+export const NO_ENGINE: Engine = { present: false, courses: [], periodStart: '', progress: null };
 
 const REFRESH_MS = 30_000;
 const STARTING_MS = 1000;
@@ -22,7 +24,7 @@ async function read(): Promise<Engine | null> {
   const app = (await res.json()) as { courses: CourseMeta[]; settings: { periodStart: string } };
   const saved = await fetch('/api/engine/progress', { cache: 'no-store' });
   const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
-  return { courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
+  return { present: true, courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
 }
 
 /** The engine of the desktop app, read again now and then: chapters are written while the window is open. */

@@ -1,0 +1,96 @@
+import { useRef, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Glyph, PageHeader } from '../components/Kibo';
+import { fmt, useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
+import { useStudyStore } from '../store/useStudyStore';
+
+export function ProfileView() {
+  const { lang, setLang, t } = useI18n();
+  const { isCustom } = useCourseCatalog();
+  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport } = useStudyStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [pendingProgress, setPendingProgress] = useState<string | null>(null);
+
+  const handleExport = () => {
+    const blob = new Blob([exportProgressJSON()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `atelier-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    file.text().then((txt) => {
+      // Nothing to lose on a device that has no progress yet.
+      if (state.updatedAt > 0) setPendingProgress(txt);
+      else applyProgress(txt);
+    });
+    e.target.value = '';
+  };
+
+  const applyProgress = (txt: string) => {
+    setPendingProgress(null);
+    const res = importProgressJSON(txt);
+    if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
+  };
+
+  const themeLabel = t.themes[state.theme];
+
+  const syncText = syncStatus === 'synced' ? t.sidebar.synced : syncStatus === 'syncing' ? t.sidebar.syncing : t.sidebar.localOnly;
+
+  const row = (label: string, action: string, onClick: () => void, aria?: string) => (
+    <div className="kb-row kb-split">
+      <span>{label}</span>
+      <button type="button" className="kb-link kb-tap" onClick={onClick} aria-label={aria}>{action}</button>
+    </div>
+  );
+
+  return (
+    <>
+      <PageHeader title={t.nav.profile} />
+      <section className="kibo-card">
+        <h2 className="kb-heading">{t.nav.settings}</h2>
+        {isCustom && (
+          <div className="kb-row kb-split">
+            <span>{t.sessionForm.title}</span>
+            <a className="kb-link kb-tap" href="#/session">{t.hub.editSession}</a>
+          </div>
+        )}
+        {row(t.sidebar.theme, themeLabel, cycleTheme, fmt(t.sidebar.switchThemeAria, { theme: themeLabel }))}
+        {row(t.common.language, lang.toUpperCase(), () => setLang(lang === 'en' ? 'fr' : 'en'))}
+        {row(t.readingMenu.font, state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans, toggleReadingFont, t.sidebar.toggleFontAria)}
+        {!syncOff && row(syncUser ? `Cloudflare (${syncUser})` : 'Cloudflare', syncText, () => void syncNow())}
+        {row(t.sidebar.exportAria, t.common.save, handleExport)}
+        {row(t.sidebar.importAria, t.common.import, () => fileRef.current?.click())}
+        <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
+        {undoProgressImport && (
+          <div role="status" className="kb-row kb-caption">
+            <span>{t.sidebar.progressReplaced}</span>
+            <button type="button" className="kb-link" onClick={undoProgressImport}>{t.sidebar.undoProgress}</button>
+          </div>
+        )}
+        {/* Desktop app only: the main process takes this link (desktop/main.cjs). */}
+        {window.atelierInstaller && (
+          <a className="kb-link kb-tap" href="kibo://reset">
+            <Glyph name="refresh" /> {t.sidebar.restartSetup}
+          </a>
+        )}
+      </section>
+      {pendingProgress !== null && (
+        <ConfirmDialog
+          title={t.sidebar.replaceProgressTitle}
+          confirmLabel={t.sidebar.replaceProgress}
+          onCancel={() => setPendingProgress(null)}
+          onConfirm={() => applyProgress(pendingProgress)}
+        >
+          <p>{t.sidebar.replaceProgressBody}</p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}

@@ -9,7 +9,7 @@ import { routeToHash } from '../utils/router';
 import { isTbaExamDate } from '../utils/scheduleEngine';
 
 /** Courses of the home: those still to pass first, the past exams folded away. */
-export function HubCourses() {
+export function HubCourses({ titled = true }: { titled?: boolean }) {
   const { t } = useI18n();
   const { termConfig } = useCourseCatalog();
   const { active, past } = useActiveCourses();
@@ -52,7 +52,7 @@ export function HubCourses() {
 
   return (
     <section className="kb-stack">
-      <h2 className="kb-heading">{t.hub.courses}</h2>
+      {titled && <h2 className="kb-heading">{t.hub.courses}</h2>}
       {active.length > 0 && <ul className="kibo-course-list">{active.map((c) => row(c, false))}</ul>}
       {past.length > 0 && (
         <details className="kibo-disclosure">
