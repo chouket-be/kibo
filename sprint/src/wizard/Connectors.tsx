@@ -1,5 +1,6 @@
 import { useConfirm } from './Confirm';
 import { useState } from 'react';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { post } from '../sprint/api';
 import { Agent, Drive, Line, Problem, Quota, useAction, usePoll } from './parts';
 
@@ -22,7 +23,7 @@ export function Connectors() {
         <Quota />
       </section>
       <section className="card">
-        <h2>Google Drive</h2>
+        <h2><ServiceLogo name="drive" /> Google Drive</h2>
         <Drive />
         <p>Pour retrouver tes résumés dans Gemini sur le web : ouvre gemini.google.com, crée un notebook, puis « Ajouter des sources » → « Drive » et choisis le dossier « Kibo ».</p>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => action.run(() => post('/api/drive/export', {}))}>Sauvegarder dans le Drive maintenant</button>
@@ -32,7 +33,7 @@ export function Connectors() {
         <p>Pour lire ton site de cours, Kibo ouvre une fenêtre Chrome à part. Tu t’y connectes toi-même. Kibo n’y tape rien et n’envoie aucun formulaire.</p>
       </section>
       <section className="card">
-        <h2>ElevenLabs (facultatif)</h2>
+        <h2><ServiceLogo name="elevenlabs" /> ElevenLabs (facultatif)</h2>
         <ul className="checks">
           <Line ok={!!status?.voice}>Voix : écouter les chapitres et dicter tes réponses</Line>
         </ul>

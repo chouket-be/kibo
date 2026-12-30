@@ -1,5 +1,6 @@
 import { serial } from '../utils/queue';
 import { Busy } from '../components/Busy';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { get, post } from '../sprint/api';
 
@@ -120,7 +121,7 @@ export function Line({ ok, children }: { ok: boolean; children: ReactNode }) {
 export interface SetupStatus { id: string; running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean; plan?: 'free' | 'api' | null }
 
 /** What the student reads about each provider of agents. */
-const AGENTS = [
+const AGENTS: { id: 'gemini' | 'chatgpt' | 'claude'; name: string; company: string; needs: string; warning: string }[] = [
   { id: 'gemini', name: 'Gemini', company: 'Google', needs: 'Un compte Google, même gratuit. Il sait aussi écouter les cours enregistrés. En gratuit, beaucoup de chapitres demandent plusieurs pauses.', warning: '' },
   { id: 'chatgpt', name: 'ChatGPT', company: 'OpenAI', needs: 'Un abonnement ChatGPT Plus ou Pro.', warning: '' },
   {
@@ -153,7 +154,7 @@ export function Agent({ onReady }: { onReady?: () => void }) {
         {AGENTS.map((a) => (
           <label key={a.id} className={a.id === s.id ? 'choice chosen' : 'choice'}>
             <input type="radio" name="agent" checked={a.id === s.id} disabled={action.busy || !!s.running} onChange={() => { wanted.current = false; void call('/api/settings', { agent: a.id }); }} />
-            <span><strong>{a.name}</strong> <small>{a.needs}</small></span>
+            <span><ServiceLogo name={a.id} /> <strong>{a.name}</strong> <small>{a.needs}</small></span>
           </label>
         ))}
       </div>

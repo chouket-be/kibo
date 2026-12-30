@@ -1,5 +1,9 @@
 export type Lang = 'fr' | 'en' | 'nl';
 
+/** Less, as usual or more. */
+export type Level = -1 | 0 | 1;
+export interface CourseStyle { density?: Level; complexity?: Level; figures?: Level; interactivity?: Level }
+
 export interface ExamSetup {
   id: string;
   code: string;
@@ -15,6 +19,8 @@ export interface ExamSetup {
   links: string[];
   /** Folders followed for this course: a full path is on the computer, otherwise inside the Drive. */
   folders: string[];
+  /** How the student wants this course written. Absent: as usual. */
+  style?: CourseStyle;
 }
 
 /** One exam read in the student's calendar, in local time. */
