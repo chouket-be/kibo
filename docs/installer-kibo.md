@@ -45,15 +45,16 @@ lancement. C'est normal pour ce fichier-là, téléchargé depuis ce lien-là.
 
 ## Premier démarrage
 
-1. Choisis **Passer en mode examen**.
-2. Choisis qui prépare tes cours, puis **Installer** et **Me connecter** : la page de connexion est
-   celle de Google, d'OpenAI ou d'Anthropic. Kibo ne voit jamais ton mot de passe.
-3. Indique tes cours et tes examens, puis connecte-toi à ton site de cours dans la fenêtre Chrome qui
-   s'ouvre.
-4. La préparation prend du temps. Laisse Kibo ouvert ; si la limite de ton compte est atteinte, il
-   reprend tout seul plus tard.
+1. **Ton assistant** : choisis qui prépare tes cours, puis **Connecter**. La page de connexion est celle
+   de Google, d'OpenAI ou d'Anthropic. Kibo ne voit jamais ton mot de passe.
+2. **Tes cours** : ajoute chaque cours avec sa date d'examen et au moins un document, ou utilise
+   **Trouver mes cours et mes dates** pour les prendre sur ton site de cours ou dans ton horaire.
+3. **Commencer** : Kibo écrit tes chapitres et s'ouvre dès que le premier est prêt. Laisse-le ouvert ;
+   si la limite de ton compte est atteinte, il reprend tout seul plus tard.
 
-Le mode examen est en français.
+Sans examen à préparer, choisis **Je n'ai pas d'examen à préparer** au premier écran.
+
+Tes connexions (assistant, Google Drive, voix) se changent ensuite dans **Profil**.
 
 ## Mises à jour
 

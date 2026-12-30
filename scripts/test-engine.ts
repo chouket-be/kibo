@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { isValidStatePayload } from '../functions/api/sync';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
 import { importEngineProgress } from '../src/engine/progress';
@@ -29,6 +30,12 @@ const course = (id: string, date: string, color = 'var(--accent)'): CourseMeta =
   id, code: id, title: id, shortTitle: id, professor: '', colorVar: color, softColorVar: color,
   exam: { dateIso: `${date}T09:00:00`, dateLabel: date, timeLabel: '09:00', durationLabel: '2 h', format: 'Written', room: '', conditions: '', weightSummary: '' },
   professorAdviceMarkdown: '', plannedChapters: [{ id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' }], chapters: [chapter(id)],
+});
+
+test('text coming from a course can neither run a script nor a link', () => {
+  const html = renderRichHtml('<img src=x onerror=alert(1)>\n\n[a](javascript:alert(1))\n\n<script>alert(1)</script>');
+  assert.doesNotMatch(html, /<img|<script|javascript:/);
+  assert.doesNotMatch(renderInlineHtml('[a](javascript:alert(1)) <b onclick=x>'), /javascript:|<b /);
 });
 
 test('a student comes back to the setup screen they left', () => {
@@ -84,7 +91,7 @@ test('results of the engine courses come in, and only those', () => {
   assert.equal(merged.theme, local.theme);
 });
 
-test('a fresh start of the exam mode erases nothing in Kibo', () => {
+test('a fresh start of the engine erases nothing in Kibo', () => {
   const local = state({ readSections: { 'mine:ch1:s1': true }, updatedAt: 10 });
   const engine = { ...state({ updatedAt: 9000 }), resetAt: 9000 };
   assert.equal(importEngineProgress(local, engine, ['cabc']).readSections['mine:ch1:s1'], true);

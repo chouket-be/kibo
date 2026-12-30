@@ -31,7 +31,6 @@ function verifyResources(resourcesDir, label) {
     path.join(resourcesDir, 'template', 'package.json'),
     path.join(resourcesDir, 'template', 'skills', 'kibo', 'SKILL.md'),
     path.join(resourcesDir, 'exam', 'server.mjs'),
-    path.join(resourcesDir, 'exam', 'web', 'index.html'),
     path.join(resourcesDir, 'exam', 'node_modules', 'playwright-core', 'package.json'),
   ];
   for (const file of required) {

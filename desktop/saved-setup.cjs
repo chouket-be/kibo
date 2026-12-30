@@ -18,10 +18,10 @@ function freshFolder(base) {
 /**
  * The one setup (`setup`) is offered until it is done. `app`: a study folder, or no exam to prepare.
  * `ask`: a folder left by an older version, which the student decides about.
+ * `prepared`: the engine already has the student's courses.
  */
-function startScreen(saved) {
-  if (saved.mode === 'exam') return 'exam';
-  if (saved.setupPending) return 'setup';
+function startScreen(saved, prepared = false) {
+  if (saved.mode === 'exam' || saved.setupPending) return prepared ? 'app' : 'setup';
   if (saved.workspacePath && fs.existsSync(saved.workspacePath)) return mustAskToKeep(saved) ? 'ask' : 'app';
   return saved.mode === 'app' ? 'app' : 'setup';
 }

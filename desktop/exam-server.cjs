@@ -1,4 +1,4 @@
-/** Exam mode: the engine that downloads and prepares the courses, run beside the window. */
+/** The engine that downloads and prepares the courses, run beside the window. */
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
@@ -49,7 +49,7 @@ async function startExamServer({ execPath, serverFile, dataDir, logFile, port = 
     await new Promise((r) => setTimeout(r, 200));
   }
   stop();
-  throw new Error(`Le moteur du mode examen ne répond pas. Journal : ${logFile}`);
+  throw new Error(`Le moteur de Kibo ne répond pas. Journal : ${logFile}`);
 }
 
 module.exports = { startExamServer };

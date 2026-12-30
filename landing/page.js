@@ -10,7 +10,7 @@ const EN = {
   open: 'Open Kibo',
   browser: 'or open it in the browser',
   facts: 'Free, open source, no account.',
-  weekAlt: 'The page of the day in Kibo: the next session and the courses',
+  weekAlt: 'The page of the day in Kibo: the next session and the ones after',
   planTitle: 'Demanding, but doable',
   planText: 'Kibo starts from your timetable, your commute and your days off. Missed a session? It finds it a new place.',
   planAlt: 'The schedule: missed sessions are placed again on the following days',

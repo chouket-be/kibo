@@ -1,7 +1,7 @@
 import { TERM_CONFIG } from '../term.config';
 import { Chapter, CourseId } from '../types/course';
 import { DayFeedback, DayPlan } from '../types/schedule';
-import type { Attempt, ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
+import type { Attempt, ExerciseGradeResult, QuizResult, Sm2State } from '../store/state';
 
 /** Everything the student did, as stored. The level of a chapter depends on nothing else. */
 export interface Evidence {

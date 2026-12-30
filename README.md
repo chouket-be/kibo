@@ -10,7 +10,7 @@ A standalone landing page lives in [`landing/index.html`](./landing/index.html).
 
 ## Desktop App (macOS / Windows / Linux)
 
-A cross-platform Electron desktop app lives in [`desktop/`](./desktop/). Its setup is three screens (your assistant, your courses, Kibo prepares), served by [`sprint/`](./sprint/):
+A cross-platform Electron desktop app lives in [`desktop/`](./desktop/). It opens Kibo itself, with a first setup in three screens (your assistant, your courses, Kibo prepares); the courses are prepared by the engine in [`sprint/`](./sprint/), which runs beside the window:
 
 - Installs and signs in the assistant you choose (Gemini through Antigravity, ChatGPT or Claude), which writes your chapters without any prompt to copy.
 - Includes an ephemeral **Moodle / LMS Capture** window (memory-only login session, never stores passwords) that downloads selected files and generates `COURSE-INDEX.md` + `PREPARED-FOR-AI.md`.

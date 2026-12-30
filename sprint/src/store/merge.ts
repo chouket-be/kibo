@@ -1,4 +1,4 @@
-import type { StudyPersistedState } from './useStudyStore';
+import type { StudyPersistedState } from './state';
 
 /** Fields merged entry by entry between two devices. */
 const MAPS = [

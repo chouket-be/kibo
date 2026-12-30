@@ -14,9 +14,8 @@ const { startExamServer } = require('./exam-server.cjs');
 const { relayToEngine } = require('./engine-proxy.cjs');
 const { startUpdates } = require('./updates.cjs');
 
-/** Links of the app and of the setup pages: their windows cannot do these themselves. */
+/** A link of the app: its window cannot do this itself. */
 const RESET_URL = 'kibo://reset';
-const APP_URL = 'kibo://app';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -44,20 +43,19 @@ const DESKTOP_I18N = {
     lmsLoginTitle: 'Sign in to your Course Platform (Ephemeral Session)',
     menuReset: 'Restart the setup…',
     resetMsg: 'Restart the setup from the beginning?',
-    resetDetail: 'Kibo goes back to its first screen. Your study folders and files are not erased; the exam mode setup is put aside.',
+    resetDetail: 'Kibo goes back to its first screen. Your study folders and files are not erased; the courses the assistant prepared are put aside.',
     resetBtn: 'Restart the setup',
     menuCapture: 'Capture Course Materials (Moodle / LMS)…',
     menuOpenFolder: 'Open Workspace Folder',
     menuReload: 'Reload',
     menuDevTools: 'Toggle Developer Tools',
     menuQuit: 'Quit',
-    menuExam: 'Prepare my exams',
-    examLoading: 'Opening Kibo…',
+    loading: 'Opening Kibo…',
     keepMsg: 'Keep your courses from the previous installation?',
     keepBtn: 'Keep them',
     startOverBtn: 'Start over',
     keepDetail: 'Keep them: Kibo opens with these courses. Start over: the setup begins again. Nothing is erased either way.',
-    examFailed: 'Exam mode cannot start',
+    engineFailed: 'Kibo cannot prepare courses on this computer',
     updateReady: 'ready to install.',
     updateNow: 'Restart now',
     updateLater: 'Later',
@@ -83,20 +81,19 @@ const DESKTOP_I18N = {
     lmsLoginTitle: 'Connexion à ta plateforme de cours (session temporaire)',
     menuReset: 'Recommencer la configuration…',
     resetMsg: 'Recommencer la configuration depuis le début\u00a0?',
-    resetDetail: 'Kibo revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; la configuration du mode examen est mise de côté.',
+    resetDetail: 'Kibo revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; les cours préparés par l’assistant sont mis de côté.',
     resetBtn: 'Recommencer',
     menuCapture: 'Capturer les supports de cours (Moodle / LMS)…',
     menuOpenFolder: 'Ouvrir le dossier d’étude',
     menuReload: 'Recharger',
     menuDevTools: 'Outils de développement',
     menuQuit: 'Quitter',
-    menuExam: 'Préparer mes examens',
-    examLoading: 'Ouverture de Kibo…',
+    loading: 'Ouverture de Kibo…',
     keepMsg: 'Garder les cours de ta précédente installation ?',
     keepBtn: 'Les garder',
     startOverBtn: 'Recommencer',
     keepDetail: 'Les garder : Kibo s’ouvre avec ces cours. Recommencer : la configuration repart du début. Dans les deux cas, rien n’est effacé.',
-    examFailed: 'Le mode examen ne démarre pas',
+    engineFailed: 'Kibo ne peut pas préparer de cours sur cet ordinateur',
     updateReady: 'prêt à être installé.',
     updateNow: 'Redémarrer',
     updateLater: 'Plus tard',
@@ -141,7 +138,6 @@ function dt(key) {
 }
 
 let mainWindow = null;
-let mainWindowMode = null;
 let captureWindow = null;
 let lmsWindow = null;
 let lmsInitialOrigin = null;
@@ -359,9 +355,18 @@ function getResourcePath(name) {
   return path.join(__dirname, 'resources', name);
 }
 
-/** The exam mode was set up on this computer: its engine runs beside Kibo. */
+/** Courses were set up with the assistant on this computer: the engine runs beside Kibo. */
 function hasEngineData() {
   return fs.existsSync(path.join(app.getPath('userData'), 'exam', 'settings.json'));
+}
+
+/** The engine's setup was finished: there are courses to show. */
+function isPrepared() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'exam', 'settings.json'), 'utf8')).step === 'done';
+  } catch {
+    return false;
+  }
 }
 
 function resolveAppDistDir() {
@@ -533,13 +538,8 @@ function slugifyCourseId(input) {
   return slug;
 }
 
-function ensureMainWindow(mode) {
-  if (mainWindow && !mainWindow.isDestroyed() && mainWindowMode === mode) {
-    return mainWindow;
-  }
-  const old = mainWindow;
-  // The exam pages are served by the engine and get no bridge to the computer
-  const preloadFile = mode === 'app' ? 'preload-app.cjs' : null;
+function ensureMainWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
   const win = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -548,7 +548,7 @@ function ensureMainWindow(mode) {
     title: 'Kibo',
     backgroundColor: '#FCF5E7',
     webPreferences: {
-      ...(preloadFile && { preload: path.join(__dirname, preloadFile) }),
+      preload: path.join(__dirname, 'preload-app.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -566,22 +566,10 @@ function ensureMainWindow(mode) {
       resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message));
       return;
     }
-    if (url === APP_URL && mode === 'exam') {
-      event.preventDefault();
-      openWithoutExam().catch((error) => dialog.showErrorBox('Kibo', error.message));
-      return;
-    }
     let allowed = false;
     try {
       const parsed = new URL(url);
-      if (mode === 'exam') {
-        allowed = parsed.origin === examServer?.origin;
-      } else {
-        allowed =
-          Boolean(serverPort) &&
-          parsed.protocol === 'http:' &&
-          parsed.origin === `http://127.0.0.1:${serverPort}`;
-      }
+      allowed = Boolean(serverPort) && parsed.protocol === 'http:' && parsed.origin === `http://127.0.0.1:${serverPort}`;
     } catch {
       allowed = false;
     }
@@ -593,22 +581,17 @@ function ensureMainWindow(mode) {
 
   // Leaving the setup page ends it
   win.webContents.on('did-navigate-in-page', (_event, url) => {
-    if (mode !== 'app' || !readSavedConfig().setupPending || url.includes('#/start')) return;
+    if (!readSavedConfig().setupPending || url.includes('#/start')) return;
     writeSavedConfig({ ...readSavedConfig(), setupPending: false });
   });
 
   win.on('closed', () => {
     if (mainWindow === win) {
       mainWindow = null;
-      mainWindowMode = null;
     }
   });
 
   mainWindow = win;
-  mainWindowMode = mode;
-  if (old && !old.isDestroyed()) {
-    old.destroy();
-  }
   return win;
 }
 
@@ -623,36 +606,13 @@ function startExam(dataDir, logFile, onExit) {
 /** Asked twice in a row, the engine is still started once. */
 function ensureEngine() {
   if (examServer) return Promise.resolve(examServer);
-  examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), (code) => {
+  examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), () => {
+    // Kibo goes on without its engine, and starts it again when it is next asked for
     examServer = null;
-    if (quitting) return;
-    // "Quit" in the menu of the page stops the engine
-    if (code === 0) return app.quit();
-    // Kibo goes on without its engine; the exam page cannot
-    if (mainWindowMode !== 'exam') return;
-    dialog.showErrorBox(dt('examFailed'), path.join(app.getPath('logs'), 'exam.log'));
-    loadApp().catch(() => app.quit());
   })
     .then((server) => (examServer = server))
     .finally(() => (examStarting = null));
   return examStarting;
-}
-
-async function loadExam() {
-  const win = ensureMainWindow('exam');
-  if (!examServer) {
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('examLoading')}`)}`);
-    await ensureEngine();
-  }
-  writeSavedConfig({ ...readSavedConfig(), mode: 'exam', setupPending: false });
-  if (!win.isDestroyed()) await win.loadURL(examServer.origin);
-}
-
-function openExam() {
-  return loadExam().catch((error) => {
-    dialog.showErrorBox(dt('examFailed'), error.message);
-    loadApp().catch(() => app.quit());
-  });
 }
 
 async function resetKibo() {
@@ -685,11 +645,6 @@ function ensureWorkspace() {
   return folder;
 }
 
-async function openWithoutExam() {
-  ensureWorkspace();
-  await loadApp();
-}
-
 /** A folder left by an older version would open the app without a word: asked once. */
 async function askToKeep() {
   const saved = readSavedConfig();
@@ -715,14 +670,19 @@ async function loadApp(page = '') {
   const url = await startStaticServer(distDir);
   // Not waited for: Kibo opens at once, the courses of the engine follow
   if (hasEngineData()) ensureEngine().catch((error) => console.error(error.message));
-  const win = ensureMainWindow('app');
+  const win = ensureMainWindow();
   await win.loadURL(`${url}?lang=${getDesktopLang()}${page}`);
 }
 
 /** The first setup, inside Kibo. It comes back at the next launch until the student leaves it. */
 async function openSetup() {
   ensureWorkspace();
-  await ensureEngine();
+  if (!examServer) {
+    const loading = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('loading')}`;
+    await ensureMainWindow().loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`);
+  }
+  // Without its engine Kibo still opens, and says why nothing can be prepared
+  await ensureEngine().catch((error) => dialog.showErrorBox(dt('engineFailed'), error.message));
   await loadApp('#/start');
 }
 
@@ -781,10 +741,6 @@ function buildMenu() {
       label: 'Kibo',
       submenu: [
         {
-          label: dt('menuExam'),
-          click: () => openExam(),
-        },
-        {
           label: dt('menuReset'),
           click: () => resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message)),
         },
@@ -822,11 +778,9 @@ function buildMenu() {
 }
 
 function createWindow() {
-  const screen = startScreen(readSavedConfig());
-  if (screen === 'app') loadApp().catch(() => openExam());
-  else if (screen === 'ask') askToKeep().catch(() => openExam());
-  else if (screen === 'exam') openExam();
-  else openSetup().catch(() => openExam());
+  const screen = startScreen(readSavedConfig(), isPrepared());
+  const open = screen === 'app' ? loadApp : screen === 'ask' ? askToKeep : openSetup;
+  open().catch((error) => dialog.showErrorBox('Kibo', error.message));
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
@@ -852,15 +806,15 @@ function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
   });
 }
 
-/** The packaged engine answers, serves its pages and can load the one part that is compiled. */
+/** The packaged engine answers and can load the one part that is compiled. */
 async function smokeTestExam() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-smoke-'));
   const canvas = path.join(getResourcePath('exam'), 'node_modules/@napi-rs/canvas');
   execFileSync(process.execPath, ['-e', `require(${JSON.stringify(canvas)}).createCanvas(2, 2)`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 20_000 });
   const server = await startExam(data, path.join(data, 'exam.log'));
   try {
-    const html = await (await fetch(server.origin)).text();
-    if (!html.includes('<div id="root">')) throw new Error('Exam page missing <div id="root">');
+    const status = await fetch(`${server.origin}/api/status`);
+    if (!status.ok) throw new Error(`The engine answered HTTP ${status.status}`);
   } finally {
     await server.stop();
     // Windows holds the folder a moment after the engine has ended

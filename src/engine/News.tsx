@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
+import type { Preparing } from './setup';
 import { usePoll } from './usePoll';
 
 interface Watch {
@@ -23,6 +24,7 @@ export function News() {
   const { t } = useI18n();
   const [watch, rewatch] = usePoll<Watch>('/api/watch', 10_000);
   const [calendar, recalendar] = usePoll<Calendar>('/api/calendar', 60_000);
+  const [prepare, reprepare] = usePoll<Preparing>('/api/prepare', 10_000);
   const [opened, setOpened] = useState('');
   const [missed, setMissed] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -53,7 +55,10 @@ export function News() {
   const files = watch && (watch.news.length || watch.left.length || watch.waiting);
   const google = watch?.google ?? [];
   const changes = calendar?.changes ?? [];
-  if (!files && !google.length && !changes.length && !calendar?.failing) return null;
+  // The chapters written behind, once the setup page is left
+  const paused = prepare?.running && prepare.pausedUntil;
+  const warnings = prepare?.warnings ?? [];
+  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length) return null;
 
   return (
     <section className="kibo-card">
@@ -72,6 +77,15 @@ export function News() {
           </span>
         </div>
       ))}
+      {paused && (
+        <div className="kb-row kb-split">
+          <span>{t.start.limit}</span>
+          <button type="button" className="kibo-btn" disabled={busy} onClick={() => void run(async () => { await post('/api/prepare/retry', {}); reprepare(); })}>
+            {t.start.retry}
+          </button>
+        </div>
+      )}
+      {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       {calendar?.failing && <p className="kb-caption">{t.news.calendarFailing}</p>}
       {watch?.news.map((n) => (
         <div key={`${n.at}-${n.name}`}>
