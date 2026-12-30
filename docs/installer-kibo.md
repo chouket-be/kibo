@@ -22,8 +22,7 @@ lancement. C'est normal pour ce fichier-là, téléchargé depuis ce lien-là.
 
 ### Mac
 
-1. Prends le `.dmg` : celui qui finit par `arm64.dmg` pour un Mac Apple Silicon (M1 et suivants),
-   l'autre pour un Mac Intel.
+1. Prends `Kibo.dmg` : il convient à tous les Mac.
 2. Glisse **Kibo** dans **Applications**. Sans cela, il ne se mettra pas à jour.
 3. Ouvre Kibo. Si le Mac refuse : **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
 4. S'il dit que l'application est « endommagée », colle ceci dans l'application **Terminal**, puis

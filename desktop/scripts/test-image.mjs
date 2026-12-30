@@ -133,10 +133,7 @@ function testLinux() {
 function testMac() {
   const dmgs = listFilesByExt(releaseDir, '.dmg');
   assert(dmgs.length > 0, `No .dmg found in ${releaseDir}`);
-  const hasArm64 = dmgs.some((f) => f.includes('arm64'));
-  const hasX64 = dmgs.some((f) => f.includes('x64') || (!f.includes('arm64') && !f.includes('universal')));
-  assert(hasArm64, `Expected an arm64 .dmg in ${releaseDir}, found: ${dmgs.map((d) => path.basename(d)).join(', ')}`);
-  assert(hasX64, `Expected an x64 .dmg in ${releaseDir}, found: ${dmgs.map((d) => path.basename(d)).join(', ')}`);
+  assert(dmgs.length === 1, `Expected one universal .dmg in ${releaseDir}, found: ${dmgs.map((d) => path.basename(d)).join(', ')}`);
 
   for (const dmg of dmgs) {
     const label = path.basename(dmg);
@@ -169,20 +166,9 @@ function testMac() {
       const lipoOut = execFileSync('lipo', ['-info', binPath], { encoding: 'utf8' }).trim();
       console.log(`[test-image] ${label}: ${lipoOut}`);
 
-      if (label.includes('arm64')) {
-        assert(lipoOut.includes('arm64'), `[${label}] Expected arm64 binary, got: ${lipoOut}`);
-      } else {
-        assert(lipoOut.includes('x86_64'), `[${label}] Expected x86_64 binary, got: ${lipoOut}`);
-      }
+      assert(lipoOut.includes('arm64') && lipoOut.includes('x86_64'), `[${label}] Expected both processors, got: ${lipoOut}`);
 
-      const binMatchesHost =
-        (process.arch === 'arm64' && lipoOut.includes('arm64')) ||
-        (process.arch === 'x64' && lipoOut.includes('x86_64'));
-      if (binMatchesHost) {
-        runSmokeTest(binPath, [], label, false);
-      } else {
-        console.log(`[test-image] ${label}: skipping live launch on host arch=${process.arch}`);
-      }
+      runSmokeTest(binPath, [], label, false);
     } finally {
       if (attached) {
         try {

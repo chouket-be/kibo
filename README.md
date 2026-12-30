@@ -27,7 +27,7 @@ npm run desktop:build
 ```
 
 Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to build, **smoke-test**, checksum, and publish installers via [`.github/workflows/release-desktop.yml`](./.github/workflows/release-desktop.yml):
-- **macOS (`arm64` Apple Silicon & `x64` Intel `.dmg`)**: ad-hoc signed and strictly verified with `codesign --verify --deep --strict`. On first launch if macOS Gatekeeper blocks an unnotarized download, drag **Kibo.app** to `/Applications` and run:
+- **macOS (one universal `.dmg` for Apple Silicon and Intel)**: ad-hoc signed and strictly verified with `codesign --verify --deep --strict`. On first launch if macOS Gatekeeper blocks an unnotarized download, drag **Kibo.app** to `/Applications` and run:
   ```bash
   xattr -cr "/Applications/Kibo.app"
   ```
