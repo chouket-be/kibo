@@ -495,8 +495,16 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     const context = browser.contexts()[0];
     const current = context.pages().filter((p) => isPublic(p.url())).pop();
     if (!current) throw new Error('Aucune page à lire dans la fenêtre.');
+    const seen = await read(current);
+    // Some timetables are drawn in a frame, whose words the page itself does not hold
+    const framed = await Promise.all(current.frames().slice(1).map((f) => f.evaluate(() => document.body?.innerText ?? '').catch(() => '')));
     return {
-      current: await read(current),
+      current: { ...seen, text: [seen.text, ...framed].filter(Boolean).join('\n').slice(0, 60_000) },
+      /** A picture of the whole page, cut where an agent would refuse it. */
+      async shot(file: string) {
+        const size = await current.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
+        await current.screenshot({ path: file, type: 'jpeg', quality: 80, fullPage: true, clip: { x: 0, y: 0, width: Math.min(size.width, 4000), height: Math.min(size.height, 6000) } });
+      },
       url: current.url(),
       courses: () => moodleCourses(current),
       async visit(url: string) {

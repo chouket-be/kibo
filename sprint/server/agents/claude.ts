@@ -4,7 +4,7 @@ import { extname, join } from 'node:path';
 import { HOME } from '../paths';
 import { connector, events, installer, locate, once, withoutKeys } from './cli';
 import { images } from './pages';
-import { type Ask, CoachError, gate, isLimit, type Model, type Provider, type Runner } from './types';
+import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner } from './types';
 
 const MODELS: Record<Model, string> = { quick: 'haiku', normal: 'sonnet', strong: 'opus' };
 const program = () => locate('claude', process.env.SPRINT_CLAUDE, [join(HOME, '.local/bin')]);
@@ -60,17 +60,29 @@ export function claudeRunner(cwd: string, binary?: string): Runner {
     });
 }
 
+export interface ClaudeAuth { loggedIn?: boolean; authMethod?: string; subscriptionType?: string | null }
+export const claudePlan = (auth: ClaudeAuth): Plan =>
+  auth.authMethod && !['claude.ai', 'oauth_token', 'none'].includes(auth.authMethod) ? 'api' : auth.subscriptionType === 'free' ? 'free' : null;
+
 export function createClaude(data: string): Provider {
   const setup = connector('Claude');
-  const signedIn = async () => {
+  const auth = async (): Promise<ClaudeAuth> => {
     const done = await once(program(), ['auth', 'status'], { env: env(), timeoutMs: 30_000 }).catch(() => null);
-    return !!done && /"loggedIn":\s*true/.test(done.out);
+    try {
+      return JSON.parse(done?.out ?? '') as ClaudeAuth;
+    } catch {
+      return {};
+    }
   };
   return {
     id: 'claude',
     listens: false,
     run: claudeRunner(join(data, 'work')),
-    status: async () => ({ installed: existsSync(program()), signedIn: existsSync(program()) && (await signedIn()) }),
+    status: async () => {
+      const installed = existsSync(program());
+      const found = installed ? await auth() : {};
+      return { installed, signedIn: !!found.loggedIn, plan: found.loggedIn ? claudePlan(found) : null };
+    },
     install: () => setup.install(installer('curl -fsSL https://claude.ai/install.sh | bash', 'irm https://claude.ai/install.ps1 | iex')),
     signin: () => setup.signin(program(), ['auth', 'login'], env()),
     code: setup.code,

@@ -112,7 +112,7 @@ export function Line({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-export interface SetupStatus { id: string; running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean }
+export interface SetupStatus { id: string; running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean; plan?: 'free' | 'api' | null }
 
 /** What the student reads about each provider of agents. */
 const AGENTS = [
@@ -122,7 +122,7 @@ const AGENTS = [
     id: 'claude',
     name: 'Claude',
     company: 'Anthropic',
-    needs: 'Un abonnement Claude Pro ou Max.',
+    needs: 'Un abonnement Claude Pro ou Max. Un compte gratuit ne suffit pas.',
     warning: 'Kibo lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
   },
 ];
@@ -180,6 +180,16 @@ export function Agent({ onReady }: { onReady?: () => void }) {
             </div>
           )}
         </>
+      )}
+      {s.signedIn && s.plan && (
+        <div className="card">
+          <p>
+            {s.plan === 'free'
+              ? `Ce compte ${name} est gratuit ou d’entrée de gamme : la préparation de tes cours risque de s’arrêter souvent.`
+              : `Ce compte ${company} n’a pas d’abonnement : chaque utilisation de Kibo sera facturée.`}
+          </p>
+          <button type="button" className="btn btn-secondary" onClick={() => call('/api/settings', { agent: 'gemini' })}>Utiliser Gemini, qui marche avec un compte gratuit</button>
+        </div>
       )}
       {s.signedIn && onReady && <button type="button" className="btn" onClick={onReady}>Continuer</button>}
       <Problem error={s.error ?? action.error} />

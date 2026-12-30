@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { createProvider } from '../server/agents';
-import { claudeRunner } from '../server/agents/claude';
-import { codexRunner, strict } from '../server/agents/codex';
+import { claudePlan, claudeRunner } from '../server/agents/claude';
+import { codexAccount, codexPlan, codexRunner, strict } from '../server/agents/codex';
 import { geminiRunner } from '../server/agents/gemini';
 import { renderPages } from '../server/agents/pages';
 
@@ -135,4 +135,25 @@ test('an answer of ChatGPT that used a tool is refused, and its limit is recogni
 
 test('each provider is found by its name', () => {
   assert.deepEqual(['claude', 'chatgpt', 'gemini'].map((id) => createProvider(id, dir).id), ['claude', 'chatgpt', 'gemini']);
+});
+
+test('a free account and a paid-per-use one are told from a subscription', async () => {
+  assert.equal(claudePlan({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro' }), null);
+  assert.equal(claudePlan({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'free' }), 'free');
+  assert.equal(claudePlan({ loggedIn: true, authMethod: 'api_key', subscriptionType: null }), 'api');
+  assert.equal(codexPlan({ type: 'chatgpt', planType: 'plus' }), null);
+  assert.equal(codexPlan({ type: 'chatgpt', planType: 'free' }), 'free');
+  assert.equal(codexPlan({ type: 'chatgpt', planType: 'go' }), 'free');
+  assert.equal(codexPlan({ type: 'apiKey' }), 'api');
+  assert.equal(codexPlan(undefined), null);
+
+  // The server answers on its output while its input stays open
+  const binary = join(dir, 'codex-account.cjs');
+  writeFileSync(binary, `#!${process.execPath}
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  if (JSON.parse(line).id === 2) console.log(JSON.stringify({ id: 2, result: { account: { type: 'chatgpt', planType: 'free' } } }));
+});
+`);
+  chmodSync(binary, 0o755);
+  assert.deepEqual(await codexAccount(binary, dir), { type: 'chatgpt', planType: 'free' });
 });

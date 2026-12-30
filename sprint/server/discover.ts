@@ -28,6 +28,8 @@ interface Exam { language?: string; date?: string; time?: string; minutes?: numb
 const language = { type: 'string', enum: ['fr', 'en', 'nl'] };
 const exam = { date: { type: 'string' }, time: { type: 'string' }, minutes: { type: 'integer' }, oral: { type: 'boolean' }, conditions: { type: 'string' }, quote: { type: 'string' } };
 
+const WEEKLY = 'It may be a weekly class timetable: keep only the exams, never a lecture, a tutorial, a lab or a consultation.';
+
 const flat = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** A date is kept only with the words it was read in: nothing is guessed. */
@@ -96,7 +98,7 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
     const out = (await run({
       model: 'normal',
       schema: { type: 'object', properties: { exams: { type: 'array', items: { type: 'object', properties: { course: { type: 'integer' }, ...exam }, required: ['course'] } } }, required: ['exams'] },
-      system: `Today is ${today()}. Below is an exam timetable and the numbered courses of one student. For each of these courses found in the timetable, give its exam. ${RULES}`,
+      system: `Today is ${today()}. Below is a timetable and the numbered courses of one student. For each of these courses found in the timetable, give its exam. ${WEEKLY} ${RULES}`,
       prompt: `Courses:\n${titles.map((t, i) => `${i}. ${t}`).join('\n')}\n<timetable>\n${text.slice(0, 60_000)}\n</timetable>`,
     })) as { exams: (Exam & { course: number })[] };
     return out.exams.filter((e) => titles[e.course]).map((e) => ({ course: e.course, ...checked(e, verifiable ? text : null) })).filter((e) => e.date);
@@ -107,11 +109,39 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
     const out = (await run({
       model: 'normal',
       schema: { type: 'object', properties: { exams: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, code: { type: 'string' }, ...exam }, required: ['title'] } } }, required: ['exams'] },
-      system: `Today is ${today()}. Below is a student's exam timetable. List each exam in it, with the name of the course as written and its code if there is one. ${RULES}`,
+      system: `Today is ${today()}. Below is a student's timetable. List each exam in it, with the name of the course as written and its code if there is one. ${WEEKLY} ${RULES}`,
       prompt: `<timetable>\n${text.slice(0, 60_000)}\n</timetable>`,
     })) as { exams: (Exam & { title: string; code?: string })[] };
     if (out.exams.length > MAX_COURSES) throw new CoachError('invalid', 'Ce document liste trop d’examens pour être le tien. Ajoute d’abord tes cours, puis redonne-le.');
     return out.exams.filter((e) => e.title?.trim()).map((e) => ({ title: e.title.trim(), code: e.code ?? '', ...checked(e, text) }));
+  }
+
+  /**
+   * The timetable the student shows in the window, one week or one page at a time: the exams of the
+   * courses typed, and those of courses not typed yet.
+   */
+  async function page(titles: string[]) {
+    const { current, shot } = await scanner.look();
+    const picture = join(work, 'timetable-page.jpg');
+    try {
+      await shot(picture);
+      const out = (await run({
+        model: 'normal',
+        schema: { type: 'object', properties: { exams: { type: 'array', items: { type: 'object', properties: { course: { type: 'integer' }, title: { type: 'string' }, code: { type: 'string' }, ...exam }, required: ['title'] } } }, required: ['exams'] },
+        system: `Today is ${today()}. Below are a picture and the text of the timetable page a student is looking at. List each exam on it, with the name of the course as written and its code if there is one; "course" is the number of the student's course when it is one of them. In a grid, the picture says which day each entry is on, and "quote" holds the words of the exam's entry. ${WEEKLY} ${RULES}`,
+        files: [{ path: picture }],
+        prompt: `Courses:\n${titles.map((t, i) => `${i}. ${t}`).join('\n')}\n<page>\n${current.text.slice(0, 60_000)}\n</page>`,
+      })) as { exams: (Exam & { course?: number; title: string; code?: string })[] };
+      if (out.exams.length > MAX_COURSES) throw new CoachError('invalid', 'Cette page liste trop d’examens pour être la tienne.');
+      const read = out.exams.map((e) => ({ course: e.course, title: e.title?.trim() ?? '', code: e.code ?? '', ...checked(e, current.text) })).filter((e) => e.date);
+      const mine = (course?: number) => course !== undefined && !!titles[course];
+      return {
+        exams: read.filter((e) => mine(e.course)).map((e) => ({ ...e, course: e.course! })),
+        found: read.filter((e) => !mine(e.course) && e.title),
+      };
+    } finally {
+      rmSync(picture, { force: true });
+    }
   }
 
   async function read(name: string, bytes: Buffer): Promise<string> {
@@ -145,6 +175,6 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
     timetableFile: async (name: string, bytes: Buffer, titles: string[]) => match(await read(name, bytes), true, titles),
     timetableCourses: async (name: string, bytes: Buffer) => list(await read(name, bytes)),
     timetableText: (text: string, titles: string[]) => match(text, true, titles),
-    timetablePage: async (titles: string[]) => match((await scanner.look()).current.text, true, titles),
+    timetablePage: page,
   };
 }

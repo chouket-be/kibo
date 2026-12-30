@@ -26,12 +26,15 @@ export interface SetupState { running: 'install' | 'signin' | null; url: string 
 /** What is left of a subscription, in percent. Null where the provider does not tell. */
 export interface Quota { window: number | null; week: number | null; missing: boolean }
 
+/** What the account lacks: a subscription, or it is billed at each use. Null when it is in order or unknown. */
+export type Plan = 'free' | 'api' | null;
+
 export interface Provider {
   id: string;
   /** True when the provider can listen to a recording. */
   listens: boolean;
   run: Runner;
-  status(): Promise<{ installed: boolean; signedIn: boolean }>;
+  status(): Promise<{ installed: boolean; signedIn: boolean; plan?: Plan }>;
   install(): void;
   signin(): void;
   /** The code some sign-in pages give back. */

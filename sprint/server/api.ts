@@ -299,7 +299,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       syncSoon();
       return calendar.view();
     },
-    'POST /api/discover/timetable-page': async (b) => ({ exams: await discovery.timetablePage(b.titles as string[]) }),
+    'POST /api/discover/timetable-page': async (b) => discovery.timetablePage((b.titles ?? []) as string[]),
     'POST /api/outline': async (b) => outline(String(b.courseId), !!b.redo),
     'POST /api/outline/save': (b) => {
       const id = examOf(String(b.courseId)).id;
