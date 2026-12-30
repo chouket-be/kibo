@@ -19,6 +19,7 @@ export function Prepare() {
   return (
     <>
       <p>Kibo écrit tes chapitres, l’examen le plus proche d’abord. L’application s’ouvre toute seule dès que le premier est prêt, dans quelques minutes.</p>
+      {s.total > 0 && <p><strong>{s.done} chapitre{s.done > 1 ? 's' : ''} prêt{s.done > 1 ? 's' : ''} sur {s.total}</strong></p>}
       {s.running && s.pausedUntil && <p><Pause state={s} /></p>}
       {s.running && !s.pausedUntil && <Busy key={s.doing} label={s.doing || 'Préparation'} value={s.step?.value} max={s.step?.max} usual="1 à 2 minutes par étape" />}
       {s.warnings.map((w) => <p key={w} className="muted">{w}</p>)}

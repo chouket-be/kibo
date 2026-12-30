@@ -190,8 +190,6 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     if (known !== null) return known;
     const to = Math.min(pages.length, from + BATCH - 1);
     const pdf = extensionOf(file.name) === 'pdf';
-    state.doing = `Lecture de « ${file.name} », pages ${from} à ${to} sur ${pages.length}`;
-    state.step = { value: from - 1, max: pages.length };
     const ask = async () =>
       (await run({
         model: 'normal',
@@ -239,6 +237,9 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       const starts = Array.from({ length: Math.ceil(pages.length / BATCH) }, (_, i) => i * BATCH + 1);
       const parts: string[] = [];
       for (let i = 0; i < starts.length; i += together) {
+        const [from, to] = [starts[i], Math.min(pages.length, starts[i] + together * BATCH - 1)];
+        state.doing = `Lecture de « ${file.name} », pages ${from} à ${to} sur ${pages.length}`;
+        state.step = { value: from - 1, max: pages.length };
         // Each one is let finish, so that what it read is kept even when its neighbour fails
         const done = await Promise.allSettled(starts.slice(i, i + together).map((from) => batch(courseId, file, copy, pages, from)));
         for (const d of done) {
