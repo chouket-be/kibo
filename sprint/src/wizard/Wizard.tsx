@@ -37,7 +37,13 @@ export function Wizard({ initial, from }: { initial: Settings; from?: WizardStep
   const setExams = (next: ExamSetup[]) => {
     const cards = next.map(withLanguage);
     store(cards);
-    write(() => post('/api/settings', { exams: cards }));
+    // The caller learns that its cards were not saved; the writes that follow go on
+    const saved = queue.current.then(async () => {
+      setError('');
+      await post('/api/settings', { exams: cards });
+    });
+    queue.current = saved.catch((e: Error) => setError(e.message));
+    return saved;
   };
   const go = (next: Screen) =>
     write(async () => {

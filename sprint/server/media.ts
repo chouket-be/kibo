@@ -4,8 +4,9 @@
  */
 import { closeSync, fstatSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MEDIA } from '../src/utils/formats';
 
-export const MEDIA = ['mp4', 'm4a', 'mov', 'mp3'];
+export { MEDIA };
 export interface Piece { path: string; start: number; seconds: number }
 
 const unreadable = () => new Error('Cet enregistrement n’a pas pu être lu (format non pris en charge).');

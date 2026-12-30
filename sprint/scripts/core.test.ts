@@ -143,13 +143,17 @@ test('courses are listed from the dashboard, then read one by one', async () => 
   const scanner = {
     look: async () => ({ current: home, url: 'https://m.example/my/', courses: async () => [], visit: async () => ({ title: 'Droit', text: 'Examen le 12 janvier 2027.', links: [] }) }),
     close: async () => void (closed = true),
+    hold: () => () => {},
   } as never;
   const answers: unknown[] = [{ courses: [{ link: 0, title: 'Droit' }, { link: 7, title: 'Inventé' }] }, { date: '2027-01-12', quote: 'Examen le 12 janvier 2027', oral: true }];
   const d = createDiscovery(async () => answers.shift(), scanner, dir);
   d.start();
   while (d.state().stage === 'working') await new Promise((r) => setTimeout(r, 5));
   assert.equal(d.state().stage, 'done', d.state().error);
-  assert.deepEqual(d.state().courses.map((c) => [c.title, c.date, c.oral, c.link]), [['Droit', '2027-01-12', true, 'https://m.example/course/view.php?id=1']]);
+  assert.deepEqual(d.state().courses, [{ title: 'Droit', code: '', link: 'https://m.example/course/view.php?id=1' }]);
+  d.dates([d.state().courses[0].link]);
+  while (d.state().dating) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(d.state().dates.map((c) => [c.date, c.oral]), [['2027-01-12', true]]);
   assert.ok(!closed, 'the window stays signed in for the downloads');
 });
 

@@ -18,12 +18,12 @@ export const sendFile = <T>(path: string, file: Blob) =>
   call<T>(path, { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file });
 
 /** A big file, with how much of it has been sent. */
-export const upload = (path: string, file: File, onShare: (share: number) => void) =>
-  new Promise<void>((done, fail) => {
+export const upload = <T>(path: string, file: File, onShare: (share: number) => void) =>
+  new Promise<T>((done, fail) => {
     const x = new XMLHttpRequest();
     x.open('POST', path);
     x.upload.onprogress = (e) => e.lengthComputable && onShare(e.loaded / e.total);
-    x.onload = () => (x.status < 300 ? done() : fail(new Error((JSON.parse(x.responseText || '{}') as { error?: string }).error ?? `Erreur ${x.status}`)));
+    x.onload = () => (x.status < 300 ? done(JSON.parse(x.responseText || '{}') as T) : fail(new Error((JSON.parse(x.responseText || '{}') as { error?: string }).error ?? `Erreur ${x.status}`)));
     x.onerror = () => fail(new Error('Kibo ne répond plus. Ferme la fenêtre et rouvre l’application.'));
     x.send(file);
   });

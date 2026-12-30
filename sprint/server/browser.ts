@@ -90,6 +90,8 @@ export function chromeWindows(profile: string): Windows {
 const grabWithSession = async (context: BrowserContext, url: string, file: string) =>
   stream(url, (await context.cookies(url)).map((c) => `${c.name}=${c.value}`).join('; '), file);
 
+const BAD_LINK = 'Colle l’adresse complète de ton cours (elle commence par https://).';
+
 export function createScanner(library: Library, run: Runner, windows: Windows = chromeWindows(join(library.data, 'browser')), { grab = grabWithSession, every = 3000 }: Options = {}) {
   let state: ScanState = { stage: 'idle', courses: [], doing: '' };
   /** The window the student sees, open only while something is asked of them. */
@@ -117,7 +119,25 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     await b.newBrowserCDPSession().then((s) => s.send('Browser.close')).catch(() => {});
   }
 
+  /** While the pages of the courses are read, the end of a download leaves the window open. */
+  let holds = 0, over = false;
+  function hold() {
+    holds++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (--holds === 0 && over) void close();
+    };
+  }
+  /** Closes once nothing else reads from the window. */
+  const finished = async () => {
+    over = true;
+    if (!holds) await close();
+  };
+
   async function close() {
+    over = false;
     const b = behind;
     behind = null;
     await Promise.all([shut(), b?.close().catch(() => {})]);
@@ -126,7 +146,9 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
   const session = () => (behind ?? browser)!.contexts()[0];
 
   /** The student's sign-in goes to the window nobody sees, and theirs is closed. */
-  async function hide(): Promise<BrowserContext> {
+  let hiding: Promise<BrowserContext> | null = null;
+  const hide = () => (hiding ??= moveAway().finally(() => (hiding = null)));
+  async function moveAway(): Promise<BrowserContext> {
     if (!windows.hidden || !browser?.isConnected()) return session();
     try {
       const context = browser.contexts()[0];
@@ -153,12 +175,19 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
 
   async function open(courses: { courseId: string; link: string }[]) {
     if (state.stage === 'scanning') throw new Error('Un téléchargement est déjà en cours.');
-    if (!courses.length || !courses.every((c) => isPublic(c.link))) throw new Error('Colle l’adresse complète de ton cours (elle commence par https://).');
-    const first = courses[0].link;
+    const valid = courses.filter((c) => isPublic(c.link));
+    // One wrong address does not hold back the others: it is said on its own course
+    if (!valid.length) throw new Error(BAD_LINK);
+    const first = valid[0].link;
+    // A window being moved out of sight is not the one to open a tab in
+    await hiding;
     held.clear();
     visited.clear();
-    const waiting = () => ({ stage: 'signin' as const, courses: courses.map((c) => ({ ...c, stage: 'waiting' as const, added: [], missed: [] })) });
-    if (behind && courses.every((c) => c.courseId && signed.has(new URL(c.link).hostname))) {
+    const waiting = () => ({
+      stage: 'signin' as const,
+      courses: courses.map((c): CourseScan => ({ ...c, added: [], missed: [], ...(isPublic(c.link) ? { stage: 'waiting' } : { stage: 'error', error: BAD_LINK }) })),
+    });
+    if (behind && valid.every((c) => c.courseId && signed.has(new URL(c.link).hostname))) {
       state = { ...waiting(), doing: 'Tu es déjà connecté.' };
       return;
     }
@@ -283,7 +312,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       }
       await Promise.all([...step.items].map(again));
       if (!step.items.length) held.delete(site);
-      if (allTaken()) await close();
+      if (allTaken()) await finished();
       else if (behind && !step.items.length) await shut();
       return step.items.length < before;
     } finally {
@@ -303,7 +332,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
         item.course.missed.push({ title: item.title, url: item.url });
       }
       held.delete(site);
-      if (allTaken()) await close();
+      if (allTaken()) await finished();
       else if (behind) await shut();
       return;
     }
@@ -527,7 +556,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       await Promise.all(
         state.courses.map((course) =>
           turn(async () => {
-            if (course.stage === 'done') return;
+            if (course.stage === 'done' || !isPublic(course.link)) return;
             Object.assign(course, { stage: 'scanning', error: undefined, missed: [], doing: 'Lecture de la page du cours' });
             // One course that fails does not stop the others
             await crawl(context, course).catch((e: Error) => Object.assign(course, { stage: 'error', error: e.message }));
@@ -535,7 +564,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
         )
       );
       // A course that asks to sign in again needs the window back
-      for (const c of state.courses) {
+      for (const c of state.courses.filter((x) => isPublic(x.link))) {
         if (c.stage === 'signin') signed.delete(new URL(c.link).hostname);
         else signed.add(new URL(c.link).hostname);
       }
@@ -544,7 +573,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       state.stage = 'done';
       state.doing = '';
       // Left open while something is still to be taken from it
-      if (allTaken()) await close();
+      if (allTaken()) await finished();
     })().catch((e: Error) => Object.assign(state, { stage: 'error', error: e.message }));
   }
 
@@ -610,5 +639,5 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     await close();
   };
 
-  return { open, scan, gesture, look, close: cancel, fetch: fetchDocuments, state: progress };
+  return { open, scan, gesture, look, hold, close: cancel, fetch: fetchDocuments, state: progress };
 }

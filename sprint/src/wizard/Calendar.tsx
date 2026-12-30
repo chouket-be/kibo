@@ -1,4 +1,5 @@
 /** The student's calendar: a link or a file, and the cards of the exams fill themselves. */
+import { useConfirm } from './Confirm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Busy } from '../components/Busy';
 import { post, sendFile } from '../sprint/api';
@@ -101,6 +102,7 @@ export function Calendar({ exams, calendar, blank, onChange }: {
       if (refused.length) throw new Error(refused.join(' '));
     });
   const drop = useDrop((files) => void take(files));
+  const [confirm, dialog] = useConfirm();
 
   const openSite = async () => {
     await post('/api/discover/open', { link: link.trim() });
@@ -122,6 +124,7 @@ export function Calendar({ exams, calendar, blank, onChange }: {
 
   return (
     <details {...drop.props}>
+      {dialog}
       <summary>J’ai mon horaire (lien, site, PDF ou capture d’écran)</summary>
       <section className={drop.over ? 'card over' : 'card'}>
       <p>Le plus simple : le lien de ton calendrier d’étudiant (il finit souvent par .ics, ou commence par webcal). Sinon ton horaire sur le site de ton école, ou un fichier : calendrier, PDF ou capture d’écran. Ton horaire de cours suffit : Kibo n’en garde que les examens.</p>
@@ -155,7 +158,7 @@ export function Calendar({ exams, calendar, blank, onChange }: {
       {calendar.state?.following && (
         <p className="muted">
           Kibo relit ce calendrier chaque jour et te prévient si un examen bouge.{' '}
-          <button type="button" className="link-btn" onClick={() => void post('/api/calendar/forget', {}).then(calendar.refresh)}>Ne plus suivre ce calendrier</button>
+          <button type="button" className="link-btn" onClick={() => confirm({ title: 'Ne plus suivre ce calendrier ?', detail: 'Kibo ne le relira plus. Les dates déjà sur tes cours restent.', yes: 'Ne plus suivre', act: () => void post('/api/calendar/forget', {}).then(calendar.refresh) })}>Ne plus suivre ce calendrier</button>
         </p>
       )}
       <Problem error={action.error} />
