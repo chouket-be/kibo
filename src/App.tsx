@@ -35,7 +35,7 @@ import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -226,6 +226,7 @@ export function App() {
 
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
+  if (isSample && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>

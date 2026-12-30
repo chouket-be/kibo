@@ -178,6 +178,7 @@ export const en = {
     removeBody: 'Its date and its documents will no longer be used.',
   },
   app: {
+    opening: 'Opening your courses…',
     menu: 'Menu',
     workspaceConflict: 'Two versions of your courses',
     workspaceConflictBody: 'Your assistant changed the workspace file, and Kibo holds changes that are not in it. Which version do you keep?',
@@ -701,6 +702,7 @@ export const en = {
     markNotDone: 'Mark as not done',
     markDone: 'Mark as done',
     change: 'Change',
+    restore: 'Put back the session of {start}–{end}',
     anotherChapter: 'Another chapter',
     swapWith: 'Swap with',
     chooseSession: 'Choose a session…',

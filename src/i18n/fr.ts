@@ -180,6 +180,7 @@ export const fr: TranslationDict = {
     removeBody: 'Sa date et ses documents ne seront plus utilisés.',
   },
   app: {
+    opening: 'Ouverture de tes cours…',
     menu: 'Menu',
     workspaceConflict: 'Deux versions de tes cours',
     workspaceConflictBody: 'Ton assistant a modifié le fichier de l’espace, et Kibo contient des changements qui n’y sont pas. Quelle version gardes-tu\u00a0?',
@@ -703,6 +704,7 @@ export const fr: TranslationDict = {
     markNotDone: 'Marquer non fait',
     markDone: 'Marquer fait',
     change: 'Modifier',
+    restore: 'Remettre la séance de {start}–{end}',
     anotherChapter: 'Autre chapitre',
     swapWith: 'Échanger avec',
     chooseSession: 'Choisir une session…',
