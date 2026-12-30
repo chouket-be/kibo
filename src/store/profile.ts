@@ -106,11 +106,14 @@ export function loadProfile(): StudentProfile | null {
   }
 }
 
+export const PROFILE_CHANGED = 'kibo:profile-changed';
+
 /** Null removes the profile. False when the browser refused. */
 export function saveProfile(profile: StudentProfile | null): boolean {
   try {
     if (profile) localStorage.setItem(LS_KEY, JSON.stringify(profile));
     else localStorage.removeItem(LS_KEY);
+    globalThis.dispatchEvent?.(new Event(PROFILE_CHANGED));
     return true;
   } catch {
     return false;
@@ -178,6 +181,16 @@ export function profileOf(term: TermConfig, now: number): StudentProfile {
     dayEnd: ps.dayEnd,
   };
 }
+
+/** What the rhythm form starts from, for a student who never saved it. */
+export function rhythmOf(term: TermConfig, now: number): StudentProfile {
+  const first = profileOf(term, now);
+  return term.personalSchedule ? first : { ...first, maxDailyStudyMin: null };
+}
+
+/** The term the plan is built on: the student's rhythm once they saved one. */
+export const withRhythm = (term: TermConfig, profile: StudentProfile | null, lang: 'en' | 'fr'): TermConfig =>
+  profile ? applyProfile(term, profile, null, lang) : term;
 
 /** One step lighter, or null when the week cannot be lighter. */
 export function lighten(profile: StudentProfile): StudentProfile | null {

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { loadProfile, PROFILE_CHANGED, withRhythm } from './profile';
 import { useEngine, type Engine } from '../engine/client';
 import { addEngineCourses, engineTerm } from '../engine/courses';
 import { useI18n } from '../i18n';
@@ -179,7 +180,13 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const courses = useMemo(() => addEngineCourses(ownCourses, engine.courses, isCustom), [ownCourses, engine.courses, isCustom]);
   const termConfig = useMemo(() => engineTerm(ownTerm, engine.courses, engine.periodStart, isCustom), [ownTerm, engine, isCustom]);
   const calendars = useCalendarLinks(termConfig.period, isLoaded);
-  const planTerm = useMemo(() => withCalendars(termConfig, calendars.links, lang), [termConfig, calendars.links, lang]);
+  const [rhythm, setRhythm] = useState(loadProfile);
+  useEffect(() => {
+    const read = () => setRhythm(loadProfile());
+    window.addEventListener(PROFILE_CHANGED, read);
+    return () => window.removeEventListener(PROFILE_CHANGED, read);
+  }, []);
+  const planTerm = useMemo(() => withRhythm(withCalendars(termConfig, calendars.links, lang), rhythm, lang), [termConfig, calendars.links, rhythm, lang]);
   const isSample = !isCustom && !engine.courses.length;
   const isEngineCourse = useCallback(
     (id: CourseId) => engine.courses.some((c) => c.id === id) && !(isCustom && ownCourses.some((c) => c.id === id)),

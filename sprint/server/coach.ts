@@ -1,3 +1,4 @@
+import { guidance } from './knowledge';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,7 +56,7 @@ const pub = (e: Exercise): PublicExercise => ({
 export const stampOf = (ch: Pick<Chapter, 'sections'>) => createHash('sha1').update(ch.sections.map((s) => `${s.title}\n${s.markdown}`).join('\n')).digest('hex').slice(0, 16);
 
 /** `styleNote` says how the student wants a course written; nothing when they asked for nothing. */
-export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId) => string = () => '') {
+export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId) => string = () => '', wish: () => string = () => '') {
   const bank = () => store.readJson<Record<string, Exercise>>('exercises.json', {});
   const put = (e: Exercise) => store.writeJson('exercises.json', { ...bank(), [e.id]: e });
   const get = (id: string): Exercise => {
@@ -113,7 +114,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
         model: P.MODELS.exercise,
         schema: P.exerciseSchema,
         ...P.exerciseAsk({
-          course, ch, kind, section, note: store.note(keyOf(r)), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
+          course, ch, kind, section, note: store.asked(keyOf(r)), wish: mock ? '' : wish(), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
           previous: mine.slice(-8).map((e) => e.question.slice(0, 100)),
         }),
       })) as Exo;
@@ -206,7 +207,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     put({ ...get(id), answer, served: true });
     store.log(objection ? 'contest' : 'answer', { id, key: keyOf(e), question: e.question, answer, objection, got, points: e.points, help: e.helped, mistake: g.mistake, feedback: g.feedback });
     const event = `Question: ${e.question.slice(0, 300)}\nAnswer: ${answer.slice(0, 600)}\nMark ${got}/${e.points} (${g.mistake}${e.helped ? ', with help' : ''}). ${g.feedback}`;
-    void (run({ model: P.MODELS.note, ...P.noteAsk(store.note(keyOf(e)), event) }) as Promise<string>)
+    void (run({ model: P.MODELS.note, ...P.noteAsk(store.asked(keyOf(e)), event) }) as Promise<string>)
       .then((n) => store.setNote(keyOf(e), n))
       .catch((err) => store.log('error', { where: 'note', message: String(err) }));
     return mark;
@@ -220,13 +221,15 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     if (o.ref) {
       const [course, ch] = chapterOf(o.ref);
       head = P.chapterHead(course, ch);
-      context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.note(keyOf(o.ref)) || 'nothing recorded'}`;
+      context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.asked(keyOf(o.ref)) || 'nothing recorded'}`;
     }
     if (o.exerciseId) {
       const e = bank()[o.exerciseId];
       if (e) context += `\n\nExercise on screen: ${e.question}${e.answer !== undefined ? `\nStudent answer: ${e.answer}\nModel answer: ${e.modelAnswer}` : ''}`;
       if (o.mode === 'hints-only') markHelped(o.exerciseId);
     }
+    // Outside a chapter, what the student corrected still holds
+    if (!o.ref) context += Object.values(store.fixes()).map((f) => `\n\n${guidance('', f)}`).join('');
     if (o.screen) context += `\n\nStudent situation: ${o.screen}`;
     const history = o.history.slice(-8).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
     const reply = (await run({
