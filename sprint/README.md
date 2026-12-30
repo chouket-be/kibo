@@ -1,6 +1,8 @@
-# Sprint
+# Engine
 
-The desktop application that will become Kibo's. It runs on the student's computer: a small local server, a setup wizard, and agents (Gemini today) that prepare the courses.
+What the desktop application runs beside its window to prepare courses: a small local server and the agents (Gemini,
+ChatGPT, Claude) that read documents, write chapters and mark answers. It only answers `/api`; Kibo shows everything
+(`../src`).
 
 ```bash
 npm ci
@@ -10,7 +12,9 @@ npm start          # http://127.0.0.1:5620
 
 ## What it downloads
 
-Courses of a Moodle platform, several at a time, and what they point to: GitHub and GitLab repositories, SharePoint files, folders and recordings, Colab notebooks, Google Docs and Drive files, arXiv papers, YouTube transcripts. Where a site is closed, the student gets one step: sign in, or ask for access.
+Courses of a Moodle platform, several at a time, and what they point to: GitHub and GitLab repositories, SharePoint files,
+folders and recordings, Colab notebooks, Google Docs and Drive files, arXiv papers, YouTube transcripts. Where a site is
+closed, the student gets one step: sign in, or ask for access.
 
 The sign-in is kept on the student's disk, in a browser profile of the application's own.
 

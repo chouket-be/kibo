@@ -14,7 +14,11 @@ try {
     assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true }), 'app');
     // Left by an older version, without a word from the student: asked once
     assert.strictEqual(startScreen({ workspacePath: made }), 'ask');
-    assert.strictEqual(startScreen({ mode: 'exam' }), 'exam');
+    // Left on the former exam mode: the setup of Kibo takes over, and goes straight on when it was finished
+    assert.strictEqual(startScreen({ mode: 'exam' }), 'setup');
+    // Their courses were already set up: straight to Kibo, never to a setup they finished
+    assert.strictEqual(startScreen({ mode: 'exam' }, true), 'app');
+    assert.strictEqual(startScreen({ setupPending: true }, true), 'app');
     // No exam to prepare: the app, even without a study folder
     assert.strictEqual(startScreen({ mode: 'app' }), 'app');
   }

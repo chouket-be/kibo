@@ -22,6 +22,7 @@ export interface Preparing {
   done: number;
   total: number;
   errors: { courseId: string; title: string; message: string }[];
+  warnings: string[];
 }
 
 export interface AppState {

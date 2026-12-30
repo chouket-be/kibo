@@ -23,7 +23,7 @@ const AGENTS = [
 ] as const;
 
 /** The choice of an assistant and the connection to its provider. */
-export function Agent({ onReady }: { onReady: () => void }) {
+export function Agent({ onReady }: { onReady?: () => void }) {
   const { t } = useI18n();
   const [s, refresh] = usePoll<Status>('/api/setup', 3000);
   const action = useAction();
@@ -93,7 +93,7 @@ export function Agent({ onReady }: { onReady: () => void }) {
           )}
         </>
       )}
-      {s.signedIn && (
+      {s.signedIn && onReady && (
         <div>
           <button type="button" className="kibo-btn kibo-btn-primary" onClick={onReady}>{t.start.next}</button>
         </div>

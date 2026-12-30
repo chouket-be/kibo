@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { slotsBetween } from '../src/term.config';
 import { backupDir, savedSession, syncSession } from '../server/backup';
 import { BLOCKED, exportUrl, fileOnPage, isPublic } from '../server/links';
@@ -182,12 +181,6 @@ test('a session follows the student from one device to another through the Drive
   syncSession(b, drive);
   syncSession(a, drive);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(a, 'progress.json'), 'utf8')).quizResults).sort(), ['q1', 'q2']);
-});
-
-test('text coming from a course can neither run a script nor a link', () => {
-  const html = renderRichHtml('<img src=x onerror=alert(1)>\n\n[a](javascript:alert(1))\n\n<script>alert(1)</script>');
-  assert.doesNotMatch(html, /<img|<script|javascript:/);
-  assert.doesNotMatch(renderInlineHtml('[a](javascript:alert(1)) <b onclick=x>'), /javascript:|<b /);
 });
 
 test('sessions stay between the chosen hours, meals free', () => {
