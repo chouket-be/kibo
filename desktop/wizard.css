@@ -16,6 +16,8 @@ code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); over
 .wz-mark-dark, [data-cq-theme="dark"] .wz-mark-light { display: none; }
 [data-cq-theme="dark"] .wz-mark-dark { display: block; }
 .wz-badge { justify-self: start; }
+/* A sentence, not a row of items. */
+#course-mode-note { display: block; }
 
 .wz-grid-2, .wz-grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-3); }
 .wz-choice-desc { font-size: var(--cq-size-caption); color: var(--cq-muted); }
