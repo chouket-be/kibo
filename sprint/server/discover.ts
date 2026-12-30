@@ -91,10 +91,22 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
     return out.exams.filter((e) => titles[e.course]).map((e) => ({ course: e.course, ...checked(e, verifiable ? text : null) })).filter((e) => e.date);
   }
 
-  async function timetableFile(name: string, bytes: Buffer, titles: string[]) {
+  /** The exams of a timetable when no course is known yet: the document gives the courses too. */
+  async function list(text: string) {
+    const out = (await run({
+      model: 'normal',
+      schema: { type: 'object', properties: { exams: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, code: { type: 'string' }, ...exam }, required: ['title'] } } }, required: ['exams'] },
+      system: `Today is ${today()}. Below is a student's exam timetable. List each exam in it, with the name of the course as written and its code if there is one. ${RULES}`,
+      prompt: `<timetable>\n${text.slice(0, 60_000)}\n</timetable>`,
+    })) as { exams: (Exam & { title: string; code?: string })[] };
+    if (out.exams.length > MAX_COURSES) throw new CoachError('invalid', 'Ce document liste trop d’examens pour être le tien. Ajoute d’abord tes cours, puis redonne-le.');
+    return out.exams.filter((e) => e.title?.trim()).map((e) => ({ title: e.title.trim(), code: e.code ?? '', ...checked(e, text) }));
+  }
+
+  async function read(name: string, bytes: Buffer): Promise<string> {
     const { pages, look } = await extract(name, bytes);
     let text = pages.join('\n');
-    if (!look) return match(text, true, titles);
+    if (!look) return text;
     const copy = join(work, `timetable.${extensionOf(name)}`);
     writeFileSync(copy, bytes);
     try {
@@ -102,7 +114,7 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
     } finally {
       rmSync(copy, { force: true });
     }
-    return match(text, true, titles);
+    return text;
   }
 
   function start() {
@@ -119,7 +131,8 @@ export function createDiscovery(run: Runner, scanner: ReturnType<typeof createSc
   return {
     start,
     state: () => state,
-    timetableFile,
+    timetableFile: async (name: string, bytes: Buffer, titles: string[]) => match(await read(name, bytes), true, titles),
+    timetableCourses: async (name: string, bytes: Buffer) => list(await read(name, bytes)),
     timetableText: (text: string, titles: string[]) => match(text, true, titles),
     timetablePage: async (titles: string[]) => match((await scanner.look()).current.text, true, titles),
   };
