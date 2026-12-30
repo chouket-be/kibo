@@ -9,6 +9,7 @@ const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
 const { startExamServer } = require('./exam-server.cjs');
+const { startUpdates } = require('./updates.cjs');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -75,6 +76,10 @@ const DESKTOP_I18N = {
     menuExam: 'Exam mode',
     examLoading: 'Opening exam mode…',
     examFailed: 'Exam mode cannot start',
+    updateReady: 'ready to install.',
+    updateNow: 'Restart now',
+    updateLater: 'Later',
+    updateMove: 'is available. Move Kibo to your Applications folder to receive updates.',
     menuEdit: 'Edit',
     pickFolderTitle: 'Choose folder for your Kibo workspace',
     overwriteTitle: 'Workspace Already Exists',
@@ -103,6 +108,10 @@ const DESKTOP_I18N = {
     menuExam: 'Mode examen',
     examLoading: 'Ouverture du mode examen…',
     examFailed: 'Le mode examen ne démarre pas',
+    updateReady: 'prêt à être installé.',
+    updateNow: 'Redémarrer',
+    updateLater: 'Plus tard',
+    updateMove: 'est disponible. Glisse Kibo dans le dossier Applications pour recevoir les mises à jour.',
     menuEdit: 'Édition',
     pickFolderTitle: 'Choisir le dossier de ton espace Kibo',
     overwriteTitle: 'Espace déjà existant',
@@ -1718,6 +1727,7 @@ app.whenReady().then(async () => {
 
   buildMenu();
   createWindow();
+  startUpdates({ app, dialog, dt });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
