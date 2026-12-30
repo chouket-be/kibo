@@ -10,7 +10,7 @@ interface Discovery { stage: 'idle' | 'working' | 'done' | 'error'; doing: strin
 type Read = Omit<ExamSetup, 'id' | 'language' | 'folders'> & Partial<Pick<ExamSetup, 'language'>>;
 
 /** The courses read on the platform, added as they are: the student corrects or removes them below. */
-export function Discover({ onFound }: { onFound: (found: (Read & Pick<ExamSetup, 'language'>)[]) => void }) {
+export function Discover({ onFound, missing }: { onFound: (found: (Read & Pick<ExamSetup, 'language'>)[]) => void; missing: number }) {
   const action = useAction();
   const [state, refresh] = usePoll<Discovery>('/api/discover', 2000);
   const [link, setLink] = useState('');
@@ -27,6 +27,7 @@ export function Discover({ onFound }: { onFound: (found: (Read & Pick<ExamSetup,
     <section className="card">
       <h2>Depuis ton site de cours</h2>
       <p>Colle l’adresse de ton site (Moodle). Une fenêtre s’ouvre : connecte-toi, va sur « Mes cours ». Kibo trouve tes cours, leurs dates et leurs documents.</p>
+      {missing > 0 && <p><strong>{missing > 1 ? `${missing} cours n’ont pas encore de documents` : 'Un cours n’a pas encore de documents'}.</strong> Ouvre ton Moodle ici : Kibo reconnaît tes cours et les télécharge.</p>}
       <div className="row">
         <input className="grow" type="url" aria-label="Adresse de Moodle" placeholder="https://moodle.…" value={link} onChange={(e) => setLink(e.target.value)} />
         <button type="button" className="btn btn-sm btn-secondary" disabled={!link.trim() || action.busy || state?.stage === 'working'} onClick={() => action.run(async () => { await post('/api/discover/open', { link: link.trim() }); setOpen(true); })}>Ouvrir Moodle</button>

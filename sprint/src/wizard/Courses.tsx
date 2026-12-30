@@ -4,6 +4,7 @@ import { get, post, upload } from '../sprint/api';
 import type { ExamSetup, Lang, SourceFile } from '../types/setup';
 import { Calendar, CalendarHint, useCalendar } from './Calendar';
 import { Discover } from './Discover';
+import { withPlatform } from '../utils/platform';
 import { Problem, useAction, useDrop, usePoll } from './parts';
 
 interface Gesture { site: string; need: 'signin' | 'access'; count: number; courses: number }
@@ -27,7 +28,7 @@ const blank = (): ExamSetup => ({
 });
 
 /** Every course on one screen: where it comes from, its exam date and its documents. */
-export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onChange: (e: ExamSetup[]) => void; onStart: () => void }) {
+export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onChange: (e: ExamSetup[]) => Promise<void>; onStart: () => void }) {
   const [empty] = useState(blank);
   const list = exams.length ? exams : [empty];
   // The first card is saved at once: a file may be dropped on it before anything is typed
@@ -55,24 +56,22 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
 
   const open = (chosen: ExamSetup[], all: ExamSetup[] = list) =>
     action.run(async () => {
-      // Saved first: the documents are filed under the course
-      onChange(all.map((e) => (chosen.some((c) => c.id === e.id) ? { ...e, links: [linkOf(e).trim()] } : e)));
+      // Saved first: the server refuses a course it does not know, and the documents are filed under it
+      await onChange(all.map((e) => (chosen.some((c) => c.id === e.id) ? { ...e, links: [linkOf(e).trim()] } : e)));
       await post('/api/scan/open', { courses: chosen.map((e) => ({ courseId: e.id, link: linkOf(e).trim() })) });
       refreshScan();
     });
 
   /** The window the courses were found in is still signed in: their documents are taken at once. */
-  const found = (courses: Omit<ExamSetup, 'id' | 'language' | 'folders'>[]) => {
-    const known = new Set(list.flatMap((e) => e.links));
-    const added = courses.filter((f) => !known.has(f.links[0])).map((f) => ({ ...blank(), ...f }));
-    if (!added.length) return;
-    const all = [...list.filter((e) => e.title.trim()), ...added];
-    void open(added, all).then(download);
+  const found = (courses: (Omit<ExamSetup, 'id' | 'language' | 'folders'> & Partial<Pick<ExamSetup, 'language'>>)[]) => {
+    const { all, fetch } = withPlatform(list, courses.map((c) => ({ ...c, language: c.language ?? 'fr' })), blank);
+    if (!fetch.length) return;
+    void open(fetch, all).then((opened) => opened && download());
   };
 
   return (
     <>
-      <Discover onFound={found} />
+      <Discover onFound={found} missing={list.filter((e) => e.title.trim() && !e.links.length && !e.folders.length && counts[e.id] === 0).length} />
       {(scanning || toStart || !!scan?.gestures?.length || scan?.stage === 'error') && (
         <section className="card">
           <h2>Téléchargement de tes documents</h2>

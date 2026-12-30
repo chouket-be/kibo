@@ -38,6 +38,7 @@ export function Wizard({ initial, from }: { initial: Settings; from?: WizardStep
     const cards = next.map(withLanguage);
     store(cards);
     write(() => post('/api/settings', { exams: cards }));
+    return queue.current;
   };
   const go = (next: Screen) =>
     write(async () => {
