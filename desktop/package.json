@@ -1,7 +1,7 @@
 {
   "name": "kibo-desktop",
   "desktopName": "be.chouket.kibo.desktop",
-  "version": "1.0.0",
+  "version": "2.3.0",
   "private": true,
   "author": "Chouket",
   "license": "Apache-2.0",
@@ -11,7 +11,7 @@
     "start": "electron .",
     "dist": "electron-builder --publish never",
     "dist:linux": "electron-builder --linux AppImage --publish never",
-    "dist:mac": "electron-builder --mac dmg --arm64 --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg zip --arm64 --x64 --publish never",
     "dist:win": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
@@ -33,6 +33,9 @@
       "preprocess.cjs",
       "bundle-store.cjs",
       "exam-server.cjs",
+      "updates.cjs",
+      "update-mac.cjs",
+      "update-key.pub",
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
       "wizard.html",
@@ -81,6 +84,13 @@
             "arm64",
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ],
       "category": "public.app-category.education",
@@ -103,6 +113,14 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "chouket-be",
+      "repo": "kibo"
     }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }
