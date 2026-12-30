@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm run validate
       - run: npm run desktop:test
+      # The release script runs on a Linux computer: the Mac and Windows builds need not test it.
+      - run: bash scripts/test-release.sh
       # The desktop application that is taking over: its own dependencies and checks.
       - run: npm ci && npm run validate
         working-directory: sprint
