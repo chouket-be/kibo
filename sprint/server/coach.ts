@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COURSES, getChapter, getCourse } from '../src/data';
 import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
-import { CoachError, type Runner } from './agents/types';
+import { type AskFile, CoachError, type Runner } from './agents/types';
 import * as P from './prompts';
 import type { Store } from './store';
 
@@ -54,7 +54,8 @@ const pub = (e: Exercise): PublicExercise => ({
 
 export const stampOf = (ch: Pick<Chapter, 'sections'>) => createHash('sha1').update(ch.sections.map((s) => `${s.title}\n${s.markdown}`).join('\n')).digest('hex').slice(0, 16);
 
-export function createCoach(store: Store, run: Runner, summaryDir: string) {
+/** `styleNote` says how the student wants a course written; nothing when they asked for nothing. */
+export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId) => string = () => '') {
   const bank = () => store.readJson<Record<string, Exercise>>('exercises.json', {});
   const put = (e: Exercise) => store.writeJson('exercises.json', { ...bank(), [e.id]: e });
   const get = (id: string): Exercise => {
@@ -82,13 +83,14 @@ export function createCoach(store: Store, run: Runner, summaryDir: string) {
   const writing = new Map<string, Promise<string>>();
   async function summary(r: Ref): Promise<string> {
     const [course, ch] = chapterOf(r);
-    const f = summaryFile(r), stamp = stampOf(ch);
+    const note = styleNote(r.courseId), ask = P.summaryAsk(course, ch);
+    const f = summaryFile(r), stamp = note ? `${stampOf(ch)}:${createHash('sha1').update(note).digest('hex').slice(0, 8)}` : stampOf(ch);
     if (existsSync(f) && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') === stamp) return readFileSync(f, 'utf8');
     const key = keyOf(r);
     if (!writing.has(key))
       writing.set(
         key,
-        (run({ model: P.MODELS.summary, ...P.summaryAsk(course, ch), timeoutMs: 400_000 }) as Promise<string>)
+        (run({ model: P.MODELS.summary, ...ask, system: note ? `${ask.system}\n\n${note}` : ask.system, timeoutMs: 400_000 }) as Promise<string>)
           .then((text) => {
             writeFileSync(f, text);
             writeFileSync(`${f}.from`, stamp);
@@ -185,12 +187,13 @@ export function createCoach(store: Store, run: Runner, summaryDir: string) {
     if (e && e.answer === undefined && !e.helped) put({ ...e, helped: true });
   }
 
-  async function grade(id: string, answer: string, objection?: string): Promise<Mark> {
+  async function grade(id: string, answer: string, objection?: string, files?: AskFile[]): Promise<Mark> {
     const e = get(id);
     const [, ch] = chapterOf(e);
     const g = (await run({
       model: objection ? P.MODELS.contest : P.MODELS.grade,
       schema: P.gradeSchema,
+      ...(files && { files }),
       ...P.gradeAsk({ ch, question: e.question, criteria: e.criteria, modelAnswer: e.modelAnswer, answer, objection }),
     })) as Grade;
     if (!Array.isArray(g.awarded) || g.awarded.length !== e.criteria.length) throw new CoachError('invalid', 'The marking was incomplete. Submit again.');

@@ -3,6 +3,7 @@ import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
 import { Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
@@ -110,6 +111,13 @@ export function ImportView() {
   return (
     <>
       <PageHeader title={t.importView.title} lead={t.importView.lead} />
+      <div className="kb-row">
+        {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini']] as const).map(([id, name]) => (
+          <span key={id} className="kb-caption">
+            <ServiceLogo name={id} /> {name}
+          </span>
+        ))}
+      </div>
       <div className="kibo-callout kibo-tip">
         <span className="kibo-callout-label">
           <StatusIcon name="tip" />
