@@ -1,0 +1,37 @@
+{
+  "name": "sprint",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
+    "test": "tsx --test scripts/*.test.ts",
+    "build": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --target=node22 --external:playwright-core --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" --outfile=build/server.mjs",
+    "validate": "npm run typecheck && npm test && npm run build",
+    "start": "node build/server.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "ical.js": "^2.2.1",
+    "katex": "^0.16.21",
+    "lucide-react": "^0.475.0",
+    "marked": "^15.0.7",
+    "playwright-core": "^1.66.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "unpdf": "^3.1.1"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}

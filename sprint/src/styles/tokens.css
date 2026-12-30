@@ -1,0 +1,188 @@
+/* ==========================================================================
+   Atelier Design System — Tokens
+   "Swiss Technical Monograph / Modern Academic Atelier"
+   ========================================================================== */
+
+:root {
+  /* Palette: Atelier Paper (Light) */
+  --bg-canvas: #F7F8FA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF1F5;
+  --bg-elevated: #FFFFFF;
+  --ink-primary: #121926;
+  --ink-secondary: #344054;
+  --ink-muted: #526074;
+  --border: #DCE2EB;
+  --border-strong: #C2CCD9;
+  --code-bg: #F1F4F8;
+
+  /* Default Platform Accent (neutral slate-indigo when no course is active) */
+  --accent: #1D4ED8;
+  --accent-soft: #EFF6FF;
+  --accent-border: #BFDBFE;
+  --accent-ink: #1E40AF;
+
+  /* Semantic Status */
+  --ok: #15803D;
+  --ok-soft: #ECFDF3;
+  --ok-border: #ABEFC6;
+  --bad: #B91C1C;
+  --bad-soft: #FEF2F2;
+  --bad-border: #FECACA;
+  --warn: #B45309;
+  --warn-soft: #FFFBEB;
+  --warn-border: #FDE68A;
+  --purple: #6D28D9;
+  --purple-soft: #F5F3FF;
+  --purple-border: #DDD6FE;
+
+  /* Course Identity Tokens (used globally on Hub / Switcher) */
+  --c-2241: #1D4ED8;
+  --c-2241-soft: #EFF6FF;
+  --c-2145: #047857;
+  --c-2145-soft: #ECFDF5;
+  --c-2142: #5B21B6;
+  --c-2142-soft: #F5F3FF;
+
+  /* Typography */
+  --font-serif: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-body: var(--font-sans);
+
+  /* Layout Metrics */
+  --sidebar-w: 264px;
+  --measure: 68ch;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-overlay: 0 12px 36px rgba(18, 25, 38, 0.14), 0 0 0 1px var(--border);
+  --shadow-drawer: -8px 0 32px rgba(18, 25, 38, 0.12);
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Optional serif reading mode */
+:root[data-font="serif"] {
+  --font-body: var(--font-serif);
+}
+
+/* Scoped Course Accents */
+
+
+
+/* Dark Theme: Midnight Desk */
+:root[data-theme="dark"] {
+  --bg-canvas: #0E131B;
+  --bg-surface: #141B26;
+  --bg-subtle: #1C2534;
+  --bg-elevated: #18202E;
+  --ink-primary: #E8EEF5;
+  --ink-secondary: #C5D0DF;
+  --ink-muted: #8E9DB2;
+  --border: #263244;
+  --border-strong: #34435A;
+  --code-bg: #0B1017;
+
+  --accent: #60A5FA;
+  --accent-soft: #172554;
+  --accent-border: #1E3A8A;
+  --accent-ink: #93C5FD;
+
+  --ok: #4ADE80;
+  --ok-soft: #0C2B19;
+  --ok-border: #166534;
+  --bad: #F87171;
+  --bad-soft: #2E1315;
+  --bad-border: #7F1D1D;
+  --warn: #FBBF24;
+  --warn-soft: #2C200B;
+  --warn-border: #78350F;
+  --purple: #A78BFA;
+  --purple-soft: #241447;
+  --purple-border: #4C1D95;
+
+  --c-2241: #60A5FA;
+  --c-2241-soft: #172554;
+  --c-2145: #34D399;
+  --c-2145-soft: #064E3B;
+  --c-2142: #A78BFA;
+  --c-2142-soft: #2E1065;
+
+  --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
+  --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
+}
+
+
+
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="sepia"]) {
+    --bg-canvas: #0E131B;
+    --bg-surface: #141B26;
+    --bg-subtle: #1C2534;
+    --bg-elevated: #18202E;
+    --ink-primary: #E8EEF5;
+    --ink-secondary: #C5D0DF;
+    --ink-muted: #8E9DB2;
+    --border: #263244;
+    --border-strong: #34435A;
+    --code-bg: #0B1017;
+
+    --accent: #60A5FA;
+    --accent-soft: #172554;
+    --accent-border: #1E3A8A;
+    --accent-ink: #93C5FD;
+
+    --ok: #4ADE80;
+    --ok-soft: #0C2B19;
+    --ok-border: #166534;
+    --bad: #F87171;
+    --bad-soft: #2E1315;
+    --bad-border: #7F1D1D;
+    --warn: #FBBF24;
+    --warn-soft: #2C200B;
+    --warn-border: #78350F;
+    --purple: #A78BFA;
+    --purple-soft: #241447;
+    --purple-border: #4C1D95;
+
+    --c-2241: #60A5FA;
+    --c-2241-soft: #172554;
+    --c-2145: #34D399;
+    --c-2145-soft: #064E3B;
+    --c-2142: #A78BFA;
+    --c-2142-soft: #2E1065;
+
+    --shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border-strong);
+    --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Sepia Theme: warm paper for long reading */
+:root[data-theme="sepia"] {
+  --bg-canvas: #F4ECDC;
+  --bg-surface: #FBF5E8;
+  --bg-subtle: #EBE1CC;
+  --bg-elevated: #FDF8EE;
+  --ink-primary: #2E2618;
+  --ink-secondary: #4A3F2C;
+  --ink-muted: #655840;
+  --border: #DDCFB4;
+  --border-strong: #C7B695;
+  --code-bg: #F0E6D1;
+  --ok-soft: #E9EDD3;
+  --ok-border: #B9CC9B;
+  --bad-soft: #F7E1D3;
+  --bad-border: #E4B7A3;
+  --warn-soft: #F8E8C2;
+  --warn-border: #E3C687;
+  --purple-soft: #EDE1E4;
+  --purple-border: #CFBBD0;
+}
+:root[data-theme="sepia"],
+:root[data-theme="sepia"] [data-course] {
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, #FBF5E8);
+  --accent-border: color-mix(in srgb, var(--accent) 32%, #FBF5E8);
+}
