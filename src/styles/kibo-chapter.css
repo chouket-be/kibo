@@ -29,12 +29,12 @@
 .kb-table { min-width: 0; overflow-x: auto; }
 .rich-content pre.kibo-code { display: block; }
 .rich-content .katex-display { margin-block: 0; }
-.kb-lesson-text.rich-content.kibo-syllabus { gap: var(--cq-space-5); font-size: calc(var(--cq-size-reading) * var(--read-scale, 1)); line-height: var(--read-leading, 1.65); }
+.kb-lesson-text.rich-content.kibo-syllabus { gap: var(--cq-space-5); font-size: var(--cq-size-reading); line-height: var(--read-leading, 1.65); }
 .kb-lesson-text.rich-content :is(h3, h4) { font-size: 1.2em; }
 .kb-callout-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-3); }
 .kibo-callout-label .katex { text-transform: none; }
 :root[data-font="serif"] :is(.kibo-syllabus, .kibo-lesson, .kibo-takeaway, .kibo-sheet) { font-family: var(--cq-font-display); }
-.kb-takeaway { font-size: calc(var(--cq-size-body) * var(--read-scale, 1)); line-height: var(--read-leading, 1.65); }
+.kb-takeaway { font-size: var(--cq-size-body); line-height: var(--read-leading, 1.65); }
 .kb-takeaway > summary { display: flex; align-items: center; min-height: var(--cq-control-min); font-weight: 700; cursor: pointer; }
 .kibo-takeaway ul, .kibo-sheet ul { margin: 0; padding-left: var(--cq-space-5); }
 .kb-glossary { max-width: none; }

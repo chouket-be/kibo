@@ -173,7 +173,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const css = document.documentElement.style;
-    css.setProperty('--read-scale', String(state.reading.size / 100));
+    // Every size is in rem: the root size scales the whole application
+    css.fontSize = `${state.reading.size}%`;
     css.setProperty('--read-leading', { compact: '1.5', normal: '1.68', airy: '1.9' }[state.reading.spacing]);
     css.setProperty('--read-measure', { narrow: '56ch', normal: '68ch', wide: '86ch' }[state.reading.width]);
   }, [state.reading]);
