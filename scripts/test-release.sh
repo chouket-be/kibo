@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# The release script against a repository of its own and a GitHub that only writes down what it is asked.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+mkdir "$tmp/bin" "$tmp/state"
+cat > "$tmp/bin/gh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "release view") [ -f "$GH_STATE/$3" ] && cat "$GH_STATE/$3" || exit 1 ;;
+  "run list") echo 42 ;;
+  "run watch") [ -z "${BUILD_FAILS:-}" ] || exit 1
+    echo true > "$GH_STATE/$(git -C "$REMOTE" tag --sort=-v:refname | head -1)" ;;
+  "release edit") echo false > "$GH_STATE/$3" ;;
+esac
+GH
+chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH" GH_LOG="$tmp/gh.log" GH_STATE="$tmp/state" REMOTE="$tmp/remote.git" RELEASE_WAIT=0
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
+
+git init -q --bare -b main "$REMOTE"
+# A commit made straight in the remote, as a merged pull request would leave it
+commit() {
+  local tree parent=()
+  tree=$(git -C "$REMOTE" mktree < /dev/null)
+  if git -C "$REMOTE" rev-parse -q --verify main > /dev/null; then parent=(-p main); fi
+  git -C "$REMOTE" update-ref refs/heads/main "$(git -C "$REMOTE" commit-tree "$tree" "${parent[@]}" -m "$1")"
+}
+commit one
+git -C "$REMOTE" tag v2.3.9
+echo false > "$GH_STATE/v2.3.9"
+git clone -q "$REMOTE" "$tmp/repo"
+
+release() { (cd "$tmp/repo" && bash "$here/release.sh" "$@"); }
+tags() { git -C "$REMOTE" tag --sort=v:refname | tr '\n' ' '; }
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+release <<< "" | grep -q "rien de nouveau" || fail "nothing new is said"
+[ "$(tags)" = "v2.3.9 " ] || fail "no tag without a new commit"
+
+commit two
+release <<< "n" > /dev/null
+[ "$(tags)" = "v2.3.9 " ] || fail "a refusal sends nothing"
+
+# The build fails: the tag is there, and running again takes it up where it was
+if printf 'o\n' | BUILD_FAILS=1 release > /dev/null 2>&1; then fail "a failed build is an error"; fi
+[ "$(tags)" = "v2.3.9 v2.3.10 " ] || fail "the next number follows the highest one: $(tags)"
+if grep -q "release edit" "$GH_LOG"; then fail "nothing is published after a failed build"; fi
+
+release <<< "n" > /dev/null
+[ "$(cat "$GH_STATE/v2.3.10")" = true ] || fail "the draft is kept when not confirmed"
+release <<< "o" > /dev/null
+[ "$(cat "$GH_STATE/v2.3.10")" = false ] || fail "the draft is published once confirmed"
+[ "$(tags)" = "v2.3.9 v2.3.10 " ] || fail "running again makes no new number"
+
+commit three
+printf 'o\no\n' | release minor > /dev/null
+[ "$(tags)" = "v2.3.9 v2.3.10 v2.4.0 " ] || fail "minor: $(tags)"
+# A draft is not forgotten because something was merged since
+commit four
+printf 'o\nn\n' | release > /dev/null
+commit five
+printf 'o\n' | release > /dev/null
+[ "$(cat "$GH_STATE/v2.4.1")" = false ] || fail "the waiting draft is published first"
+[ "$(tags)" = "v2.3.9 v2.3.10 v2.4.0 v2.4.1 " ] || fail "no new number while publishing it: $(tags)"
+echo "release script: ok"

@@ -16,6 +16,13 @@ the web app under `app/`. When every check passes, it uploads that folder to the
 - The desktop app is not concerned: it is released with a tag (`release-desktop.yml`).
 - Unfinished work can be merged as long as nothing leads to it.
 
+## Release the desktop application
+
+    npm run release
+
+It takes what is on `main`, proposes the next number, waits for the build, then asks before publishing the draft.
+`npm run release -- minor` (or `major`, or `vX.Y.Z`) chooses another number. Run it again after an interruption.
+
 ## Try it locally
 
     npm run site:build
