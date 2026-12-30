@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { post } from '../sprint/api';
-import { Drive, Gemini, Line, Problem, Quota, useAction, usePoll } from './parts';
+import { Agent, Drive, Line, Problem, Quota, useAction, usePoll } from './parts';
 
 export function Connectors() {
   const [status, refresh] = usePoll<{ voice: boolean }>('/api/status', 5000);
@@ -14,8 +14,8 @@ export function Connectors() {
     <main className="wizard">
       <h1>Connexions</h1>
       <section className="card">
-        <h2>Gemini</h2>
-        <Gemini />
+        <h2>Tes agents</h2>
+        <Agent />
         <Quota />
       </section>
       <section className="card">

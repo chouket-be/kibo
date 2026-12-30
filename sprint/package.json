@@ -6,11 +6,12 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
     "test": "tsx --test scripts/*.test.ts",
-    "build": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --target=node22 --external:playwright-core --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" --outfile=build/server.mjs",
+    "build": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --target=node22 --external:playwright-core --external:@napi-rs/canvas --banner:js=\"import { createRequire as nodeRequire } from 'node:module'; const require = nodeRequire(import.meta.url);\" --outfile=build/server.mjs",
     "validate": "npm run typecheck && npm test && npm run build",
     "start": "node build/server.mjs"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "fflate": "^0.8.4",
     "ical.js": "^2.2.1",
     "katex": "^0.16.21",

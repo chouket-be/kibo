@@ -13,6 +13,9 @@ import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
 import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
+import type { Provider } from './agents/types';
+import { extensionOf } from './extract';
+import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
@@ -63,8 +66,14 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   mkdirSync(summaries, { recursive: true });
   mkdirSync(join(data, 'work'), { recursive: true });
   const work = realpathSync(join(data, 'work'));
-  const agent = createProvider(library.settings().agent, data);
-  const runner = options.run ?? agent.run;
+  // The provider the student chose, built once: it can change at any time from the window
+  const providers = new Map<string, Provider>();
+  const provider = (id = library.settings().agent ?? 'gemini') => providers.get(id) ?? providers.set(id, createProvider(id, data)).get(id)!;
+  /** A recording goes to Gemini when the chosen provider cannot listen. */
+  const hears = async () => provider().listens || (await provider('gemini').status()).signedIn;
+  const runner: Runner =
+    options.run ??
+    ((ask) => (ask.files?.some((f) => MEDIA.includes(extensionOf(f.path))) && !provider().listens ? provider('gemini') : provider()).run(ask));
   const reload = () => applyCourses(library.courses(), library.settings());
   reload();
   const coach = createCoach(store, runner, summaries);
@@ -76,9 +85,9 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     }
     reload();
     sync();
-  }, () => agent.resetTime());
+  }, () => provider().resetTime(), options.run ? undefined : hears);
   const scanner = createScanner(library, runner);
-  const watcher = createWatcher({ library, preparer, quota: async () => (await agent.quota())?.window ?? null, before: sync, onChange: reload });
+  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, onChange: reload });
   const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
   const watch = () => void watcher.scan().catch(failed);
   /** Two looks a moment apart: a file still being copied moves between them. */
@@ -151,7 +160,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     const c = await checks();
     const log = existsSync(store.file('log.jsonl')) ? readFileSync(store.file('log.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"type":"error"')).slice(-15) : [];
     const p = preparer.state();
-    return [JSON.stringify({ ...c, drive: !!c.drive, quota: await agent.quota() }), JSON.stringify({ step: library.settings().step, done: p.done, total: p.total, errors: p.errors }), ...log]
+    return [JSON.stringify({ ...c, drive: !!c.drive, quota: await provider().quota() }), JSON.stringify({ step: library.settings().step, done: p.done, total: p.total, errors: p.errors }), ...log]
       .join('\n')
       .replace(/[\w.+-]+@[\w.-]+/g, '<adresse>')
       .replace(/\/(Users|home)\/[^/"\s]+/g, '~');
@@ -176,6 +185,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         const had = new Set(library.settings().exams.flatMap((e) => e.folders));
         for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
       }
+      if (b.agent) patch.agent = String(b.agent);
       if (b.day) patch.day = b.day as Settings['day'];
       if (b.drive !== undefined) patch.drive = b.drive ? detectDrive() : null;
       // Without Google's app (Linux has none), the student points to a folder kept in sync by other means
@@ -189,11 +199,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return next;
     },
     'GET /api/checks': () => checks(),
-    'GET /api/quota': async () => (await agent.quota()) ?? { window: null, week: null, missing: false },
-    'GET /api/setup': async () => ({ ...agent.state(), ...(await agent.status()) }),
-    'POST /api/setup/install': () => (agent.install(), { ok: true }),
-    'POST /api/setup/signin': () => (agent.signin(), { ok: true }),
-    'POST /api/setup/code': (b) => (agent.code(String(b.code)), { ok: true }),
+    'GET /api/quota': async () => (await provider().quota()) ?? { window: null, week: null, missing: false },
+    'GET /api/setup': async () => ({ id: provider().id, ...provider().state(), ...(await provider().status()) }),
+    'POST /api/setup/install': () => (provider().install(), { ok: true }),
+    'POST /api/setup/signin': () => (provider().signin(), { ok: true }),
+    'POST /api/setup/code': (b) => (provider().code(String(b.code)), { ok: true }),
     'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform }),
     'GET /api/watch': () => watcher.state(),
     'POST /api/watch/check': () => (check(), watcher.state()),

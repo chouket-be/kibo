@@ -12,6 +12,10 @@
 .wizard .checks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .wizard .checks .ok > span { color: light-dark(#2e7d32, #a4ce78); }
 .wizard .problem { border-color: light-dark(#c62828, #ffaca9); }
+.wizard .choices { display: flex; flex-direction: column; gap: 8px; }
+.wizard label.choice { flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line, #8884); border-radius: 10px; font-size: 0.95rem; cursor: pointer; }
+.wizard label.choice.chosen { border-color: var(--accent); }
+.wizard label.choice small { display: block; opacity: 0.75; }
 .wizard .steps { display: flex; gap: 6px; }
 .wizard .steps i { height: 4px; flex: 1; border-radius: 2px; background: #8884; }
 .wizard .steps i.done { background: var(--accent); }

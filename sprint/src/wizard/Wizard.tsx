@@ -5,7 +5,7 @@ import type { ExamSetup, Settings, WizardStep } from '../types/setup';
 import { withLanguage } from '../utils/language';
 import { Exams } from './Exams';
 import { Prepare, Review } from './Review';
-import { Drive, Gemini, Line, Problem, useAction, usePoll } from './parts';
+import { Agent, Drive, Line, Problem, useAction, usePoll } from './parts';
 import { Sources } from './Sources';
 
 const ORDER: WizardStep[] = ['welcome', 'agent', 'drive', 'exams', 'sources', 'review'];
@@ -49,7 +49,7 @@ export function Wizard({ initial, from }: { initial: Settings; from?: WizardStep
       </div>
       <h1>{TITLES[step]}</h1>
       {step === 'welcome' && <Welcome onNext={() => go('agent')} />}
-      {step === 'agent' && <Gemini onReady={() => go('drive')} />}
+      {step === 'agent' && <Agent onReady={() => go('drive')} />}
       {step === 'drive' && <Drive onDone={() => go('exams')} />}
       {step === 'exams' && <Exams exams={exams} day={day} onChange={setExams} onDay={setDay} onNext={() => go('sources', { exams, day })} />}
       {step === 'sources' && <Sources exams={exams} onChange={(next) => { setExams(next); void post('/api/settings', { exams: next }); }} onNext={() => go('review')} />}
