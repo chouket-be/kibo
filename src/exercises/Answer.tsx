@@ -4,6 +4,7 @@ import { Mic } from '../engine/Mic';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { Transcript } from './Transcript';
+import { useNotebook } from './useNotebook';
 import { Writing } from './Writing';
 
 const ACCEPT = 'image/png,image/jpeg,.pdf,.docx,.pptx,.txt,.md,.ipynb,.csv,.html';
@@ -56,7 +57,19 @@ export function Answer({ busy, action, onSubmit }: { busy: boolean; action: stri
       setRead((old) => ({ ...old, ...Object.fromEntries(ids.map((id, i) => [id, { seen: got.pages[i], text: got.pages[i] }])) }));
     });
 
-  const remove = (id: string) => setPages((now) => now.filter((x) => x !== id));
+  // A page removed here does not come back from the notebook
+  const removed = useRef(new Set<string>());
+  const remove = (id: string) => {
+    removed.current.add(id);
+    setPages((now) => now.filter((x) => x !== id));
+  };
+  // A page written further takes the place of its earlier picture, and is read again
+  const notebook = useNotebook((arrived, replaced) =>
+    setPages((now) => {
+      const next = [...new Set([...now.map((id) => replaced[id] ?? id), ...arrived])].filter((id) => !removed.current.has(id));
+      return next.join() === now.join() ? now : next;
+    })
+  );
 
   const submit = () => {
     // What was corrected teaches the next reading
@@ -109,6 +122,13 @@ export function Answer({ busy, action, onSubmit }: { busy: boolean; action: stri
         <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { add(e.target.files ?? []); e.target.value = ''; }} />
       </div>
       <p className="kb-caption">{t.pages.sent}</p>
+      {notebook.state === 'found' && (
+        <p className="kb-caption">
+          {t.pages.followed}{' '}
+          <button type="button" className="kb-link kb-tap" disabled={!!working} onClick={() => void during(t.pages.looking, notebook.look)}>{t.pages.lookNow}</button>
+        </p>
+      )}
+      {notebook.state === 'missing' && <p className="kb-caption">{t.pages.noNotebook}</p>}
       <Writing />
     </div>
   );

@@ -115,6 +115,10 @@ export const fr: TranslationDict = {
   },
   pages: {
     add: 'Ajouter une page',
+    followed: 'Ton carnet « Kibo » est suivi : ce que tu y écris arrive ici.',
+    lookNow: 'Chercher ma page',
+    looking: 'Recherche dans ton carnet…',
+    noNotebook: 'Avec Goodnotes ou Notability : nomme un carnet « Kibo » et active sa sauvegarde automatique en PDF vers Drive, OneDrive ou Dropbox. Ses nouvelles pages arriveront ici.',
     adding: 'Ajout…',
     read: 'Lire ma page',
     reading: 'Lecture de ta page (20 à 60 secondes)…',
