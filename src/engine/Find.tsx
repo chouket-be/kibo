@@ -1,0 +1,258 @@
+import { useEffect, useRef, useState } from 'react';
+import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
+import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
+import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
+import { fmt, useI18n } from '../i18n';
+import { get, post, sendFile } from './api';
+import { Downloads } from './Downloads';
+import { type AppState, type ExamSetup, newCourse } from './setup';
+import { useAction } from './useAction';
+import { usePoll } from './usePoll';
+import { writeExams } from './write';
+
+interface Found { title: string; code: string; link: string }
+interface Discovery {
+  stage: 'idle' | 'working' | 'done' | 'error';
+  doing: string;
+  courses: Found[];
+  error?: string;
+  dating: boolean;
+  dates: Parameters<typeof withDates>[1];
+  dateError?: string;
+}
+type CalendarState = NonNullable<Reading['calendar']> & { following: boolean; failing: boolean };
+
+/** Courses found on the school's site, and exam dates read from a calendar. */
+export function Find() {
+  const { t } = useI18n();
+  return (
+    <details className="kibo-disclosure">
+      <summary>{t.find.title}</summary>
+      <div className="kb-stack">
+        <Site />
+        <Timetable />
+      </div>
+    </details>
+  );
+}
+
+function Site() {
+  const { t, lang } = useI18n();
+  const [state, refresh] = usePoll<Discovery>('/api/discover', 2000);
+  const [link, setLink] = useState('');
+  const [opened, setOpened] = useState(false);
+  const [doubts, setDoubts] = useState<{ card: string; link: string; title: string; mine: string }[]>([]);
+  const [others, setOthers] = useState<PlatformCourse[]>([]);
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const found = useRef<PlatformCourse[]>([]);
+  // Only a search started here adds its courses: an old result would bring back removed ones
+  const asked = useRef(false);
+  const dating = useRef(false);
+  const action = useAction();
+
+  const download = async (courses: ExamSetup[]) => {
+    if (!courses.length) return;
+    await post('/api/scan/open', { courses: courses.map((e) => ({ courseId: e.id, link: e.links[0] })) });
+    await post('/api/scan/start', {});
+  };
+
+  /** The courses of the site go on the student's courses; what is not sure waits for a tick. */
+  const listed = async (courses: Found[]) => {
+    found.current = courses.map((c) => ({ title: c.title, code: c.code, links: [c.link], date: '', time: '09:00', minutes: 120, oral: false, conditions: '', language: lang }));
+    const before = (await get<AppState>('/api/app')).settings.exams;
+    const counts = await Promise.all(before.map((e) => get<{ files: unknown[] }>(`/api/sources?course=${e.id}`).then((s) => s.files.length)));
+    const result = withPlatform(before, found.current, () => newCourse(lang), (e) => !!counts[before.findIndex((x) => x.id === e.id)]);
+    await writeExams(() => result.all);
+    setDoubts(result.doubts.map((d) => ({ ...d, mine: result.all.find((e) => e.id === d.card)!.title, title: found.current.find((c) => c.links[0] === d.link)!.title })));
+    setOthers(result.others.filter((c) => !result.doubts.some((d) => d.link === c.links[0])));
+    await download(result.fetch);
+    // Asked even for none, so that the window is let go
+    await post('/api/discover/dates', { links: [...new Set([...result.all.filter((e) => !e.date).flatMap((e) => e.links), ...result.doubts.map((d) => d.link)])] });
+    dating.current = true;
+    refresh();
+  };
+
+  useEffect(() => {
+    if (asked.current && state?.stage === 'done') {
+      asked.current = false;
+      void action.run(() => listed(state.courses));
+    } else if (dating.current && state && !state.dating) {
+      dating.current = false;
+      void action.run(() => writeExams((all) => withDates(all, state.dates)));
+    }
+  }, [state]);
+
+  const take = () =>
+    void action.run(async () => {
+      const chosen = [
+        ...doubts.filter((d) => ticked[d.link]).map((d) => ({ card: d.card, link: d.link })),
+        ...others.filter((c) => ticked[c.links[0]]).map((c) => ({ card: null, link: c.links[0] })),
+      ];
+      let fetch: ExamSetup[] = [];
+      await writeExams((all) => {
+        const result = accept(all, found.current, chosen, () => newCourse(lang));
+        fetch = result.fetch;
+        return withDates(result.all, state?.dates ?? []);
+      });
+      setDoubts([]);
+      setOthers([]);
+      await download(fetch);
+    });
+
+  const tick = (key: string, label: string) => (
+    <label key={key} className="kb-row">
+      <input type="checkbox" checked={!!ticked[key]} onChange={(e) => setTicked((now) => ({ ...now, [key]: e.target.checked }))} />
+      {label}
+    </label>
+  );
+
+  return (
+    <section className="kb-stack kb-tight">
+      <h2 className="kb-heading">{t.find.site}</h2>
+      <form
+        className="kb-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void action.run(async () => {
+            await post('/api/discover/open', { link: link.trim() });
+            setOpened(true);
+          });
+        }}
+      >
+        <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://moodle.…" aria-label={t.find.siteAddress} />
+        <button type="submit" className="kibo-btn" disabled={action.busy || state?.stage === 'working'}>{t.find.open}</button>
+      </form>
+      {opened && state?.stage !== 'working' && (
+        <>
+          <p>{t.find.goToCourses}</p>
+          <div>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); asked.current = true; setOpened(false); refresh(); })}>
+              {t.find.search}
+            </button>
+          </div>
+        </>
+      )}
+      {(state?.stage === 'working' || state?.dating) && <p className="kb-caption" role="status">{state.doing || t.assistant.thinking}</p>}
+      {state?.dateError && <p className="kb-caption">{t.find.datesMissing}</p>}
+      {(doubts.length > 0 || others.length > 0) && (
+        <>
+          {doubts.map((d) => tick(d.link, `${d.mine} → ${d.title}`))}
+          {others.map((c) => tick(c.links[0], c.title))}
+          <div>
+            <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy || !Object.values(ticked).some(Boolean)} onClick={take}>{t.find.take}</button>
+          </div>
+        </>
+      )}
+      <Downloads />
+      {(action.error || state?.error) && <div className="kibo-error" role="alert">{action.error || state?.error}</div>}
+    </section>
+  );
+}
+
+function Timetable() {
+  const { t, lang } = useI18n();
+  const [calendar, refresh] = usePoll<CalendarState>('/api/calendar', 5000);
+  const [app, reread] = usePoll<AppState>('/api/app', 5000);
+  const [link, setLink] = useState('');
+  const [page, setPage] = useState(false);
+  const [message, setMessage] = useState('');
+  const action = useAction();
+  const exams = app?.settings.exams ?? [];
+  const titles = exams.map((e) => e.title).filter(Boolean);
+  const blank = () => newCourse(lang);
+
+  const groups = groupExams(calendar?.exams ?? []);
+  const { choices, others } = fillExams(exams, groups);
+
+  /** Puts what was read on the courses and says how many dates it gave. */
+  const apply = async (readings: Reading[]) => {
+    let dated = 0;
+    await writeExams((all) => {
+      const next = withReadings(all, readings, blank);
+      dated = next.filter((e) => e.date && !all.some((x) => x.id === e.id && x.date)).length;
+      return next;
+    });
+    reread();
+    refresh();
+    setMessage(fmt(t.find.dated, { n: dated }));
+  };
+  const openSite = async () => {
+    await post('/api/discover/open', { link: link.trim() });
+    setPage(true);
+  };
+  const readLink = () =>
+    void action.run(async () => {
+      setMessage('');
+      const r = await post<Reading & { page: boolean; exams: Guess[] }>('/api/calendar/link', { link: link.trim(), titles });
+      if (r.page) return openSite();
+      await apply([r]);
+    });
+  const readFiles = (files: File[]) =>
+    void action.run(async () => {
+      setMessage('');
+      const readings: Reading[] = [];
+      const refused: string[] = [];
+      for (const file of files) {
+        const query = new URLSearchParams([['name', file.name], ...titles.map((title) => ['title', title])]);
+        await sendFile<Reading>(`/api/discover/timetable?${query}`, file).then((r) => readings.push(r), (e: Error) => refused.push(`${file.name} : ${e.message}`));
+      }
+      if (readings.length) await apply(readings);
+      if (refused.length) throw new Error(refused.join(' '));
+    });
+  const save = (change: (all: ExamSetup[]) => ExamSetup[]) => void action.run(async () => { await writeExams(change); reread(); });
+  const day = (date: string) => new Intl.DateTimeFormat(t.locale, { weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00`));
+
+  return (
+    <section className="kb-stack kb-tight">
+      <h2 className="kb-heading">{t.find.timetable}</h2>
+      <form
+        className="kb-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          readLink();
+        }}
+      >
+        <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… / webcal://…" aria-label={t.find.calendarLink} />
+        <button type="submit" className="kibo-btn" disabled={action.busy}>{t.find.read}</button>
+      </form>
+      <label className="kibo-drop">
+        {t.find.file}
+        <input type="file" multiple hidden accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" onChange={(e) => { readFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      </label>
+      {page && (
+        <>
+          <p>{t.find.showTimetable}</p>
+          <div className="kb-row">
+            <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy} onClick={() => void action.run(async () => apply([await post<Reading>('/api/discover/timetable-page', { titles })]))}>{t.find.readPage}</button>
+            <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/scan/cancel', {}); setPage(false); })}>{t.setup.gesture.done}</button>
+          </div>
+        </>
+      )}
+      {action.busy && <p className="kb-caption" role="status">{t.find.reading}</p>}
+      {message && <p>{message}</p>}
+      {/* Several dates for one course: only the student knows theirs */}
+      {exams.filter((e) => !e.date && choices[e.id]).map((exam) => (
+        <div key={exam.id} className="kb-row">
+          <span>{fmt(t.find.whichDate, { title: exam.title })}</span>
+          {choices[exam.id].map((c) => (
+            <button key={`${c.date}${c.time}`} type="button" className="kibo-btn" onClick={() => save((all) => all.map((e) => (e.id === exam.id ? fillExams([{ ...e, date: c.date }], groups).exams[0] : e)))}>
+              {day(c.date)}
+            </button>
+          ))}
+        </div>
+      ))}
+      {titles.length > 0 && others.map((g) => (
+        <div key={g.key} className="kb-row kb-split">
+          <span>{g.title} <span className="kb-caption">· {g.dates.map((d) => day(d.date)).join(' / ')}</span></span>
+          <button type="button" className="kb-link kb-tap" onClick={() => save((all) => [...all, cardFor(g, blank())])}>{t.hub.addCourse}</button>
+        </div>
+      ))}
+      {calendar?.following && (
+        <div>
+          <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/calendar/forget', {}); refresh(); })}>{t.find.unfollow}</button>
+        </div>
+      )}
+      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </section>
+  );
+}
