@@ -11,6 +11,7 @@ import { labsFor, profSimsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
 import { ForYou } from '../engine/ForYou';
+import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
 import { useCourseCatalog } from '../store/courseStore';
@@ -404,16 +405,33 @@ function StudyTab({
   const safeCurrent = Math.min(current, Math.max(0, last));
   const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
+  const { engine, isEngineCourse } = useCourseCatalog();
+  const style = useTextStyle(course.id, chapter.id, engine.present && isEngineCourse(course.id));
+  const [styling, setStyling] = useState(false);
+  const job = style.view?.job;
+
   return (
     <div className="kibo-study">
       <div ref={top} className="kb-study-main">
         {chapter.sections.length > 0 && (
           <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
             <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
-            <button type="button" className="kb-link kb-touch" onClick={() => setReading({ stepped: !stepped })}>
-              {stepped ? t.chapter.continuous : t.chapter.stepped}
-            </button>
+            <span className="kb-row">
+              {style.view && (
+                <button type="button" className="kb-link kb-touch" aria-expanded={styling} onClick={() => setStyling((o) => !o)}>{t.style.open}</button>
+              )}
+              <button type="button" className="kb-link kb-touch" onClick={() => setReading({ stepped: !stepped })}>
+                {stepped ? t.chapter.continuous : t.chapter.stepped}
+              </button>
+            </span>
           </nav>
+        )}
+        {styling && style.view && <TextStyle style={style} onClose={() => setStyling(false)} />}
+        {job && <p className={job.error ? 'kibo-error' : 'kb-caption'} role="status">{job.error ? fmt(t.style.failed, { error: job.error }) : fmt(t.style.writing, { done: job.done, total: job.total })}</p>}
+        {style.view?.sections && !styling && (
+          <p className="kb-caption">
+            {t.style.applied} <button type="button" className="kb-link kb-tap" onClick={() => void style.restore()}>{t.style.original}</button>
+          </p>
         )}
 
         {shown.map((sec, i) => {
@@ -427,7 +445,7 @@ function StudyTab({
               </div>
 
               <HighlightArea courseId={course.id} chapterId={chapter.id} sectionId={sec.id}>
-                <RichContent className="kb-lesson-text" markdown={sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
+                <RichContent className="kb-lesson-text" markdown={style.view?.sections?.[sec.id] ?? sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
 
                 {sec.keyPoints && sec.keyPoints.length > 0 && (
                   <details className="kibo-takeaway kb-takeaway" open>
