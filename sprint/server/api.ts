@@ -11,6 +11,7 @@ import { createScanner } from './browser';
 import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
+import { pageFiles } from './extra-routes';
 import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
 import type { Provider } from './agents/types';
@@ -386,7 +387,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/exercise/skip': async (b) => (await coach.skip(b.id), { ok: true }),
     'POST /api/exercise/hint': async (b) => ({ hint: await coach.hint(b.id) }),
     'POST /api/exercise/submit': async (b) => {
-      const mark = await coach.grade(b.id, String(b.answer), b.objection);
+      const mark = await coach.grade(b.id, String(b.answer), b.objection, pageFiles(store, b.pages));
       sync();
       return mark;
     },
