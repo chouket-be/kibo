@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Chapter } from '../src/types/course';
 import type { ExamSetup, OutlineChapter, PrepareState, SourceFile } from '../src/types/setup';
 import { extensionOf, extract } from './extract';
-import { CoachError, type Runner } from './agents/types';
+import { CoachError, type Reset, type Runner, unknownReset } from './agents/types';
 import type { Library, Outline } from './library';
 import { MEDIA, splitAudio } from './media';
 import { LANGUAGE } from './prompts';
@@ -129,10 +129,10 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
   };
 }
 
-export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime = async () => Date.now() + 30 * 60_000, canHear = async () => true) {
+export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime: () => Promise<Reset> = async () => unknownReset(), canHear = async () => true, tick = 15_000) {
   /** False while nobody connected can listen: recordings then wait, and chapters are written without them. */
   let hearing = true;
-  const state: PrepareState = { running: false, doing: '', pausedUntil: null, done: 0, total: 0, errors: [], warnings: [] };
+  const state: PrepareState = { running: false, doing: '', pausedUntil: null, pauseKnown: false, done: 0, total: 0, errors: [], warnings: [] };
 
   /** What is said in a recording, ten minutes at a time. Each piece is kept: a pause loses nothing. */
   async function listen(courseId: string, file: SourceFile, path: string): Promise<string> {
@@ -358,7 +358,34 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       // Chapters not written at all come before those to complete
       .sort((a, b) => Number(library.hasChapter(a.exam.id, a.plan.id)) - Number(library.hasChapter(b.exam.id, b.plan.id)));
 
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let paused: Promise<void> | null = null;
+  let wake = () => {};
+  /** Waits for the limit of the account to open again. One wait, however many asked for it. */
+  function pause(): Promise<void> {
+    return (paused ??= (async () => {
+      const reset = await resetTime();
+      // A moment past the announced time, so as not to be refused again
+      const until = reset.at + (reset.known ? 60_000 : 0);
+      state.pausedUntil = new Date(reset.at).toISOString();
+      state.pauseKnown = reset.known;
+      let woken = false;
+      // The clock is looked at again and again: a single long wait would not count the time asleep
+      while (!woken && Date.now() < until) {
+        await new Promise<void>((go) => {
+          const timer = setTimeout(go, Math.min(tick, until - Date.now()));
+          wake = () => {
+            woken = true;
+            clearTimeout(timer);
+            go();
+          };
+        });
+      }
+    })().finally(() => {
+      wake = () => {};
+      state.pausedUntil = null;
+      paused = null;
+    }));
+  }
 
   async function loop() {
     const failed = new Set<string>();
@@ -378,10 +405,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       } catch (e) {
         const error = e as CoachError;
         if (error.code === 'limit') {
-          const until = await resetTime();
-          state.pausedUntil = new Date(until).toISOString();
-          await sleep(until - Date.now() + 60_000);
-          state.pausedUntil = null;
+          await pause();
           continue;
         }
         const n = (tries.get(key) ?? 0) + 1;
@@ -408,5 +432,5 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       });
   }
 
-  return { outline, start, missing, state: () => ({ ...state, errors: [...state.errors], warnings: [...state.warnings] }) };
+  return { outline, start, missing, pause, wake: () => wake(), state: () => ({ ...state, errors: [...state.errors], warnings: [...state.warnings] }) };
 }

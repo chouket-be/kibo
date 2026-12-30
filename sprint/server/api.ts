@@ -158,7 +158,16 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
-          await outline(exam.id, false);
+          // A spent account is waited for: it would refuse the next courses too
+          for (;;) {
+            try {
+              await outline(exam.id, false);
+              break;
+            } catch (e) {
+              if (!(e instanceof CoachError && e.code === 'limit')) throw e;
+              await preparer.pause();
+            }
+          }
           reload();
           // Written as soon as there is one plan: the student waits for one chapter, not for every course
           preparer.start();
@@ -214,6 +223,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
       }
       if (b.agent) patch.agent = String(b.agent);
+      const changed = !!patch.agent && patch.agent !== library.settings().agent;
       if (b.day) patch.day = b.day as Settings['day'];
       if (b.drive !== undefined) patch.drive = b.drive ? detectDrive() : null;
       // Without Google's app (Linux has none), the student points to a folder kept in sync by other means
@@ -224,6 +234,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       }
       const next = library.saveSettings(patch);
       reload();
+      // The limit was the former agent's
+      if (changed) preparer.wake();
       return next;
     },
     'GET /api/checks': () => checks(),
@@ -318,6 +330,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return preparing();
     },
     'POST /api/prepare': () => (begin(), preparing()),
+    'POST /api/prepare/retry': () => (preparer.wake(), preparing()),
     'GET /api/prepare': () => preparing(),
     'POST /api/connectors/voice': async (b) => (await connectVoice(String(b.key)), { ok: true }),
     'POST /api/connectors/voice/remove': () => (rmSync(voiceKey, { force: true }), { ok: true }),

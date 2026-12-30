@@ -5,6 +5,7 @@ import { usePlan } from '../store/usePlan';
 import type { CourseId } from '../types/course';
 import type { ScheduleBlock } from '../types/schedule';
 import type { PrepareState } from '../types/setup';
+import { Pause } from '../wizard/Pause';
 import { ResetLink } from './ResetLink';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { get, post, type Ref } from './api';
@@ -229,11 +230,9 @@ export function SprintApp({ dayEnd }: { dayEnd: string }) {
             <div hidden={tab !== 'now'}>
               {prepare && (fresh > 0 || prepare.running) && (
                 <div className="card row">
-                  <span>
-                    {prepare.pausedUntil
-                      ? `Limite de ton abonnement atteinte : la préparation reprend toute seule à ${new Date(prepare.pausedUntil).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.`
-                      : prepare.running ? `Préparation des chapitres : ${prepare.done} sur ${prepare.total}.` : 'La préparation est terminée.'}
-                  </span>
+                  {prepare.pausedUntil
+                    ? <Pause state={prepare} />
+                    : <span>{prepare.running ? `Préparation des chapitres : ${prepare.done} sur ${prepare.total}.` : 'La préparation est terminée.'}</span>}
                   <span className="grow" />
                   {fresh > 0 && <button type="button" className="btn btn-sm" onClick={() => window.location.reload()}>Afficher {fresh} nouveau{fresh > 1 ? 'x' : ''}</button>}
                 </div>
