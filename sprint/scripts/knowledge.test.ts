@@ -66,3 +66,8 @@ test('the student reads what the assistant knows and corrects it, and the next r
   await call('/api/chat', { mode: 'coach', ref: { courseId: 'c1', chapterId: 'ch1' }, message: 'Help', history: [] });
   assert.match(asked.at(-1)!.system!, /do not bring it back:\n- Mixes up BFS and DFS/);
 });
+
+test('the note is asked for in the language of the student, who reads it', async () => {
+  const { noteAsk } = await import('../server/prompts');
+  assert.match(noteAsk('', 'Question: Qu’est-ce qu’un graphe ?').system, /language of the question/);
+});

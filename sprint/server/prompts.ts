@@ -119,7 +119,7 @@ export const hintAsk = (question: string, modelAnswer: string, given: string[]) 
 });
 
 export const noteAsk = (previous: string, event: string) => ({
-  system: 'You keep a short memory note about a student on one chapter: what is mastered, and the recurring mistakes. Under 200 words, plain bullet points. Rewrite the whole note, merging the new result. Output only the note. ' + DATA,
+  system: 'You keep a short memory note about a student on one chapter: what is mastered, and the recurring mistakes. Under 200 words, plain bullet points, written in the language of the question: the student reads them. Rewrite the whole note, merging the new result. Output only the note. ' + DATA,
   prompt: `Current note:\n${previous || '(empty)'}\n\n<history>\n${event}\n</history>`,
 });
 
