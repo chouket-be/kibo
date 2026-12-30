@@ -103,6 +103,10 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
         </section>
       )}
       <Problem error={action.error} />
+      <details>
+        <summary>J’ai mon horaire d’examens (lien, PDF ou capture d’écran)</summary>
+        <Calendar exams={list} calendar={calendar} blank={blank} onChange={onChange} />
+      </details>
       {list.map((e) => (
         <Course
           key={e.id}
@@ -119,10 +123,6 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
         />
       ))}
       <button type="button" className="btn btn-secondary" onClick={() => onChange([...list, blank()])}>Ajouter un cours</button>
-      <details>
-        <summary>Mes dates sont dans un calendrier</summary>
-        <Calendar exams={list} calendar={calendar} blank={blank} onChange={onChange} />
-      </details>
       <button
         type="button"
         className="btn"

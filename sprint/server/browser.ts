@@ -270,6 +270,27 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
         .filter((l) => l.href.startsWith('https') && l.text),
     }));
 
+  /**
+   * The courses in progress, asked as Moodle's own page asks them: what is on screen is one page of
+   * cards, drawn little by little. Empty on any other site.
+   */
+  const moodleCourses = (page: Page) =>
+    page.evaluate(async () => {
+      const cfg = (window as unknown as { M?: { cfg?: { wwwroot: string; sesskey: string } } }).M?.cfg;
+      if (!cfg?.sesskey) return [];
+      const list = async (classification: string) => {
+        const methodname = 'core_course_get_enrolled_courses_by_timeline_classification';
+        const res = await fetch(`${cfg.wwwroot}/lib/ajax/service.php?sesskey=${cfg.sesskey}`, { method: 'POST', body: JSON.stringify([{ index: 0, methodname, args: { classification, limit: 0, offset: 0, sort: 'fullname' } }]) });
+        const [answer] = (await res.json()) as { error: boolean; data?: { courses: { fullname: string; shortname: string; viewurl: string }[] } }[];
+        return answer.error ? [] : answer.data!.courses;
+      };
+      // Names come with the entities of a web page
+      const plain = (s: string) => new DOMParser().parseFromString(s, 'text/html').documentElement.textContent ?? s;
+      let courses = await list('inprogress');
+      if (!courses.length) courses = await list('all');
+      return courses.map((c) => ({ title: plain(c.fullname), code: plain(c.shortname), link: c.viewurl }));
+    }).catch(() => [] as { title: string; code: string; link: string }[]);
+
   /** The sources of a notebook, opened one by one and kept as text. */
   async function notebook(page: Page, course: CourseScan) {
     const items = page.locator('.single-source-container');
@@ -477,6 +498,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     return {
       current: await read(current),
       url: current.url(),
+      courses: () => moodleCourses(current),
       async visit(url: string) {
         const page = await context.newPage();
         try {

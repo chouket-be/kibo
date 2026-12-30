@@ -389,8 +389,9 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         const titles = url.searchParams.getAll('title');
         const text = bytes.toString('utf8');
         if (isCalendar(text)) return json(res, 200, await received(calendar.file(text), titles));
-        if (!titles.length) throw new CoachError('invalid', 'Ce n’est pas un calendrier. Ajoute d’abord tes cours, puis redonne ton horaire.');
-        return json(res, 200, { exams: await discovery.timetableFile(url.searchParams.get('name') ?? '', bytes, titles) });
+        const name = url.searchParams.get('name') ?? '';
+        if (!titles.length) return json(res, 200, { found: await discovery.timetableCourses(name, bytes) });
+        return json(res, 200, { exams: await discovery.timetableFile(name, bytes, titles) });
       }
       if (req.method === 'POST' && url.pathname === '/api/voice/stt')
         return json(res, 200, { text: await speechToText(store, await body(req), req.headers['content-type'] ?? 'audio/webm') });

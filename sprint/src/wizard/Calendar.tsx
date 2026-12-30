@@ -8,6 +8,8 @@ import { dayLabel, hourLabel } from '../utils/calendarText';
 import { Problem, useAction, usePoll } from './parts';
 
 interface Guess { course: number; date: string; time: string; minutes: number | null }
+/** An exam read in a document when no course was typed yet. */
+interface Listed { title: string; code: string; date: string; time: string; minutes: number | null; oral: boolean | null }
 interface Received { page: boolean; calendar: CalendarState; exams: Guess[] }
 
 /** Fills the cards as soon as a course is there, and offers what the calendar knows besides. */
@@ -75,6 +77,12 @@ export function Calendar({ exams, calendar, blank, onChange }: {
     setMessage(found.length ? `${found.length} date${found.length > 1 ? 's' : ''} remplie${found.length > 1 ? 's' : ''}. Vérifie-les.` : 'Aucune date de tes cours trouvée dans ce document.');
   };
 
+  const listed = (found: Listed[]) => {
+    if (!found.length) return setMessage('Aucun examen lu dans ce document. Ajoute tes cours à la main.');
+    onChange(found.map((f) => ({ ...blank(), title: f.title, code: f.code, date: f.date, time: f.time || '09:00', minutes: f.minutes ?? 120, oral: !!f.oral })));
+    setMessage(`${found.length} examen${found.length > 1 ? 's' : ''} lu${found.length > 1 ? 's' : ''} dans ton document. Vérifie les cartes ci-dessous.`);
+  };
+
   const received = (r: Received) => {
     const groups = groupExams(r.calendar.exams);
     calendar.refresh();
@@ -110,8 +118,9 @@ export function Calendar({ exams, calendar, blank, onChange }: {
         const query = new URLSearchParams([['name', file.name], ...titles.map((t) => ['title', t])]);
         setMessage('');
         void action.run(async () => {
-          const r = await sendFile<Partial<Received> & { exams: Guess[] }>(`/api/discover/timetable?${query}`, file);
-          if (r.calendar) received(r as Received);
+          const r = await sendFile<Partial<Received> & { exams: Guess[]; found?: Listed[] }>(`/api/discover/timetable?${query}`, file);
+          if (r.found) listed(r.found);
+          else if (r.calendar) received(r as Received);
           else guessed(r.exams);
         });
         e.target.value = '';
