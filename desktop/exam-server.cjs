@@ -35,9 +35,14 @@ async function startExamServer({ execPath, serverFile, dataDir, logFile, port = 
     exit = code ?? -1;
     if (!stopped) onExit(exit);
   });
+  /** Resolves once the engine is gone: its files can then be moved. */
   const stop = () => {
     stopped = true;
-    child.kill();
+    if (exit !== null) return Promise.resolve();
+    return new Promise((done) => {
+      child.once('exit', done);
+      child.kill();
+    });
   };
   for (let i = 0; i < 150 && exit === null; i++) {
     if (await fetch(`${origin}/api/status`).then((r) => r.ok, () => false)) return { origin, stop };

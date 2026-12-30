@@ -5,6 +5,7 @@ import { usePlan } from '../store/usePlan';
 import type { CourseId } from '../types/course';
 import type { ScheduleBlock } from '../types/schedule';
 import type { PrepareState } from '../types/setup';
+import { ResetLink } from './ResetLink';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { get, post, type Ref } from './api';
 import { CheckIn } from './CheckIn';
@@ -210,6 +211,7 @@ export function SprintApp({ dayEnd }: { dayEnd: string }) {
               <button type="button" onClick={() => setTheme(state.theme === 'light' ? 'dark' : state.theme === 'dark' ? 'system' : 'light')}>
                 Thème : {state.theme === 'light' ? 'jour' : state.theme === 'dark' ? 'nuit' : 'automatique'}
               </button>
+              <ResetLink />
               <button type="button" onClick={() => post('/api/quit', {}).then(() => window.close())}>Quitter Kibo</button>
             </div>
           </details>

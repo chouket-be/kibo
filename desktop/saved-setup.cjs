@@ -15,4 +15,21 @@ function freshFolder(base) {
   return folder;
 }
 
-module.exports = { mustAskToKeep, freshFolder };
+/** A setup left before its last button (`setupPending`) is offered again, not the app. */
+function startScreen(saved) {
+  if (saved.mode === 'exam') return 'exam';
+  const ready = saved.workspacePath && !saved.setupPending && fs.existsSync(saved.workspacePath) && !mustAskToKeep(saved);
+  return ready ? 'app' : 'wizard';
+}
+
+/** What a reset keeps. The port: the progress the window remembers is tied to the address. */
+function afterReset({ lang, theme, serverPort }) {
+  return { ...(lang && { lang }), ...(theme && { theme }), ...(serverPort && { serverPort }) };
+}
+
+/** Renames `folder` out of the way; nothing is erased. */
+function setAside(folder) {
+  if (fs.existsSync(folder)) fs.renameSync(folder, freshFolder(`${folder}.ancien`));
+}
+
+module.exports = { mustAskToKeep, freshFolder, startScreen, afterReset, setAside };

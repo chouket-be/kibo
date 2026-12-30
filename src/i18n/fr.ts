@@ -117,6 +117,7 @@ export const fr: TranslationDict = {
     mockExam: 'Examen blanc',
     synced: 'Synchronisé',
     syncing: 'Synchronisation…',
+    restartSetup: 'Recommencer la configuration',
     localOnly: 'Local uniquement',
     syncedTitle: 'Synchronisé avec Cloudflare KV{user} — cliquer pour actualiser',
     syncingTitle: 'Synchronisation en cours…',
