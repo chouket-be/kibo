@@ -3,6 +3,8 @@ import { ChapterTab, CourseId } from '../types/course';
 
 export type Route =
   | { name: 'hub' }
+  | { name: 'courses' }
+  | { name: 'profile' }
   | { name: 'review' }
   | { name: 'errors' }
   | { name: 'import' }
@@ -24,6 +26,8 @@ export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
   if (!clean) return { name: 'hub' };
 
   const parts = clean.split('/');
+  if (parts[0] === 'courses') return { name: 'courses' };
+  if (parts[0] === 'profile') return { name: 'profile' };
   if (parts[0] === 'review') return { name: 'review' };
   if (parts[0] === 'errors') return { name: 'errors' };
   if (parts[0] === 'import') return { name: 'import' };
@@ -54,6 +58,10 @@ export function routeToHash(route: Route): string {
   switch (route.name) {
     case 'hub':
       return '#/';
+    case 'courses':
+      return '#/courses';
+    case 'profile':
+      return '#/profile';
     case 'review':
       return '#/review';
     case 'errors':

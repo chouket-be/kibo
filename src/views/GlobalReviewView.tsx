@@ -9,14 +9,12 @@ import { routeToHash } from '../utils/router';
 import { questionsBySection } from '../utils/sectionQuestions';
 import { CourseMeta } from '../types/course';
 import { GlossaryTab } from './ChapterView';
-import { collectErrors } from './ErrorsView';
+import { ReviewTabs } from './ReviewTabs';
 
 export function GlobalReviewView() {
   const { t } = useI18n();
   const { active: courses, past, chapters: allChapters } = useActiveCourses();
   const { state } = useStudyStore();
-  const errors = collectErrors(state, Date.now(), undefined, allChapters);
-  const toRedo = errors.questions.length + errors.exercises.length;
   const weakSections = useMemo(() => allChapters.flatMap((ch) => {
     const failed = ch.quiz.filter((q) => isOpenError(state.quizResults[quizKey(ch.courseId, ch.id, q.id)]));
     const questions = failed.length ? questionsBySection(ch) : null;
@@ -54,14 +52,7 @@ export function GlobalReviewView() {
 
   return (
     <>
-      <PageHeader
-        title={t.review.globalTitle}
-        actions={
-          <a href="#/errors" className="kibo-btn">
-            {toRedo ? fmt(t.review.errorNotebookLink, { n: toRedo }) : t.app.errorNotebook}
-          </a>
-        }
-      />
+      <PageHeader title={t.nav.review} tabs={<ReviewTabs current="review" />} />
 
       {weakCourses.length > 0 && (
         <section className="kb-stack kb-measure">

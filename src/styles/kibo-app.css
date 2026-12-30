@@ -46,3 +46,14 @@
 .kibo-course-list > li { position: relative; }
 .kb-course-name { color: var(--cq-text); font-weight: 700; text-decoration: none; }
 .kb-course-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+
+/* Assistant: the package hides the column on narrower screens, so it lies over the page there. */
+.kibo-shell .kibo-assistant[hidden] { display: none; }
+.kb-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--cq-space-3); }
+.kb-message[data-who="me"] { align-self: flex-end; padding: var(--cq-space-2) var(--cq-space-3); border-radius: var(--cq-radius-soft); background: var(--cq-selected); color: var(--cq-on-selected); }
+@media (max-width: 1120px) {
+  .kibo-shell .kibo-assistant { position: fixed; inset: 0 0 0 auto; z-index: 40; width: min(360px, 100%); height: auto; }
+}
+
+/* Steps of a session are links. */
+a.kibo-step { text-decoration: none; }

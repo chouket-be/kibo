@@ -10,6 +10,7 @@ import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
 import { QuizCard } from './ChapterView';
+import { ReviewTabs } from './ReviewTabs';
 
 const PAGE = 10;
 
@@ -64,7 +65,7 @@ export function ErrorsView() {
 
   return (
     <>
-      <PageHeader title={t.errors.title} lead={t.errors.lead} />
+      <PageHeader title={t.nav.review} tabs={<ReviewTabs current="errors" />} />
 
       <div className="kb-row kb-split kb-measure">
         <div className="kibo-filters" role="group" aria-label={t.errors.courseAria}>
