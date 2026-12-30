@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
+const { mustAskToKeep, freshFolder } = require('./saved-setup.cjs');
 const { startExamServer } = require('./exam-server.cjs');
 const { startUpdates } = require('./updates.cjs');
 
@@ -1113,7 +1114,7 @@ function createWindow() {
   const saved = readSavedConfig();
   if (saved.mode === 'exam') {
     openExam();
-  } else if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
+  } else if (saved.workspacePath && fs.existsSync(saved.workspacePath) && !mustAskToKeep(saved)) {
     loadApp().catch(() => loadWizard());
   } else {
     loadWizard();
@@ -1233,6 +1234,9 @@ ipcMain.handle('atelier:get-status', (event) => {
     platform: process.platform,
     workspacePath: saved.workspacePath || null,
     defaultWorkspaceDir: path.join(os.homedir(), 'Documents', 'Kibo'),
+    askToKeep: mustAskToKeep(saved),
+    lang: getDesktopLang(),
+    freshWorkspaceDir: freshFolder(path.join(home, 'Documents', 'Kibo')),
     theme: VALID_WIZARD_THEMES.has(saved.theme) ? saved.theme : 'light',
     skillOptions,
   };
@@ -1275,6 +1279,13 @@ ipcMain.handle('atelier:open-folder', async (event, dir) => {
   });
   if (!allowed) return false;
   await shell.openPath(realDir);
+  return true;
+});
+
+ipcMain.handle('atelier:keep-save', async (event) => {
+  assertSender(event, isWizardSender);
+  writeSavedConfig({ ...readSavedConfig(), saveConfirmed: true });
+  await loadApp();
   return true;
 });
 
@@ -1682,6 +1693,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
   writeSavedConfig({
     ...saved,
     workspacePath: cfg.workspaceDir,
+    saveConfirmed: true,
     theme: cfg.theme,
     entryMode: cfg.entryMode,
     ...(nextLang ? { lang: nextLang } : {}),

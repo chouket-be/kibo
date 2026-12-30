@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('atelierInstaller', {
   pickFolder: () => ipcRenderer.invoke('atelier:pick-folder'),
   prepareWorkspace: (config) => ipcRenderer.invoke('atelier:prepare-workspace', config),
   openWorkspaceFolder: (dir) => ipcRenderer.invoke('atelier:open-folder', dir),
+  keepSave: () => ipcRenderer.invoke('atelier:keep-save'),
   launchApp: () => ipcRenderer.invoke('atelier:launch-app'),
   openExam: () => ipcRenderer.invoke('atelier:open-exam'),
   saveCatalogBundle: (jsonText, expectedText) =>
