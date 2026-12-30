@@ -11,6 +11,7 @@ const { saveBundle } = require('./bundle-store.cjs');
 const { freshFolder, startScreen, afterReset, setAside } = require('./saved-setup.cjs');
 
 const { startExamServer } = require('./exam-server.cjs');
+const { relayToEngine } = require('./engine-proxy.cjs');
 const { startUpdates } = require('./updates.cjs');
 
 /** Links of the app and of the setup pages: their windows cannot do these themselves. */
@@ -358,9 +359,15 @@ function getResourcePath(name) {
   return path.join(__dirname, 'resources', name);
 }
 
+/** The exam mode was set up on this computer: its engine runs beside Kibo. */
+function hasEngineData() {
+  return fs.existsSync(path.join(app.getPath('userData'), 'exam', 'settings.json'));
+}
+
 function resolveAppDistDir() {
   const saved = readSavedConfig();
-  if (saved.workspacePath && typeof saved.workspacePath === 'string') {
+  // A copy of the app built in the study folder is older than the engine: it would not know it
+  if (!hasEngineData() && saved.workspacePath && typeof saved.workspacePath === 'string') {
     const customDist = path.join(saved.workspacePath, 'dist');
     if (fs.existsSync(path.join(customDist, 'index.html'))) {
       return customDist;
@@ -405,6 +412,12 @@ function startStaticServer(rootDir, options = {}) {
           return;
         }
         if (pathname === '/') pathname = '/index.html';
+
+        if (reqUrl.pathname.startsWith('/api/')) {
+          const state = examServer ? 'ready' : examStarting ? 'starting' : 'absent';
+          relayToEngine(req, res, { state, origin: examServer?.origin }, `http://${expectedHost}`);
+          return;
+        }
 
         // Serve the study folder's bundle live, so a preview needs no build
         if (pathname === '/workspace-bundle.json') {
@@ -601,20 +614,29 @@ function startExam(dataDir, logFile, onExit) {
   return startExamServer({ execPath: process.execPath, serverFile: examFiles(), dataDir, logFile, onExit });
 }
 
+/** Asked twice in a row, the engine is still started once. */
+function ensureEngine() {
+  if (examServer) return Promise.resolve(examServer);
+  examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), (code) => {
+    examServer = null;
+    if (quitting) return;
+    // "Quit" in the menu of the page stops the engine
+    if (code === 0) return app.quit();
+    // Kibo goes on without its engine; the exam page cannot
+    if (mainWindowMode !== 'exam') return;
+    dialog.showErrorBox(dt('examFailed'), path.join(app.getPath('logs'), 'exam.log'));
+    loadApp().catch(() => app.quit());
+  })
+    .then((server) => (examServer = server))
+    .finally(() => (examStarting = null));
+  return examStarting;
+}
+
 async function loadExam() {
   const win = ensureMainWindow('exam');
   if (!examServer) {
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('examLoading')}`)}`);
-    // Asked twice in a row, the engine is still started once
-    examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), (code) => {
-      examServer = null;
-      if (quitting) return;
-      // "Quit" in the menu of the page stops the engine
-      if (code === 0) return app.quit();
-      dialog.showErrorBox(dt('examFailed'), path.join(app.getPath('logs'), 'exam.log'));
-      loadApp().catch(() => app.quit());
-    }).finally(() => (examStarting = null));
-    examServer = await examStarting;
+    await ensureEngine();
   }
   writeSavedConfig({ ...readSavedConfig(), mode: 'exam', setupPending: false });
   if (!win.isDestroyed()) await win.loadURL(examServer.origin);
@@ -685,6 +707,8 @@ async function loadApp() {
   writeSavedConfig({ ...readSavedConfig(), mode: 'app', setupPending: false });
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
+  // Not waited for: Kibo opens at once, the courses of the engine follow
+  if (hasEngineData()) ensureEngine().catch((error) => console.error(error.message));
   const win = ensureMainWindow('app');
   await win.loadURL(`${url}?lang=${getDesktopLang()}`);
 }

@@ -30,7 +30,7 @@ interface CourseViewProps {
 export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const { t } = useI18n();
   const { state, getCourseStats, getChapterStats } = useStudyStore();
-  const { isCustom } = useCourseCatalog();
+  const { isCustom, isEngineCourse } = useCourseCatalog();
   const plan = usePlan();
   const stats = getCourseStats(course);
   const { exam } = course;
@@ -71,7 +71,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       <PageHeader
         title={course.title}
         lead={[course.code !== course.title && course.code, isExamPast(course, new Date()) ? t.common.done : formatCountdown(course.exam.dateIso, new Date(), countdownLabels), examLine].filter(Boolean).join(' · ')}
-        actions={isCustom && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
+        actions={isCustom && !isEngineCourse(course.id) && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>}
       />
 
       <section className="kibo-card">

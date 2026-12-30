@@ -25,7 +25,7 @@ import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, getCourse, getChapter, isLoaded, isCustom, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode, getDueCardKeys } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -146,7 +146,7 @@ export function App() {
         return <CourseFormView key="new" onRemoved={setRemoved} />;
       case 'course-edit':
         // The sample is not the student's to edit.
-        if (isCustom) return <CourseFormView key={route.courseId} course={getCourse(route.courseId)} onRemoved={setRemoved} />;
+        if (isCustom && !isEngineCourse(route.courseId)) return <CourseFormView key={route.courseId} course={getCourse(route.courseId)} onRemoved={setRemoved} />;
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course':
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;

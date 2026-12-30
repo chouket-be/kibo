@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useEngine, type Engine } from '../engine/client';
+import { addEngineCourses, engineTerm } from '../engine/courses';
 import { useI18n } from '../i18n';
 import type { TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
@@ -119,7 +121,14 @@ export type ImportResult =
 type Change = { next: Catalog; message: string } | { errors: string[] };
 
 export interface CourseCatalogValue {
+  /** The student's courses, then those of the desktop engine. */
   courses: CourseMeta[];
+  /** Without those of the engine: what is saved, exported and edited. */
+  ownCourses: CourseMeta[];
+  isEngineCourse: (id: CourseId) => boolean;
+  /** The sample course is on screen. */
+  isSample: boolean;
+  engine: Engine;
   allChapters: Chapter[];
   termConfig: TermConfig;
   /** `termConfig` with the events of the followed calendars: to plan and show, never to save or export. */
@@ -165,9 +174,17 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   /** True while the browser copy holds changes the workspace file does not have. */
   const pendingRef = useRef(false);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const { term: termConfig, courses, isCustom } = active;
+  const { term: ownTerm, courses: ownCourses, isCustom } = active;
+  const engine = useEngine();
+  const courses = useMemo(() => addEngineCourses(ownCourses, engine.courses, isCustom), [ownCourses, engine.courses, isCustom]);
+  const termConfig = useMemo(() => engineTerm(ownTerm, engine.courses, engine.periodStart, isCustom), [ownTerm, engine, isCustom]);
   const calendars = useCalendarLinks(termConfig.period, isLoaded);
   const planTerm = useMemo(() => withCalendars(termConfig, calendars.links, lang), [termConfig, calendars.links, lang]);
+  const isSample = !isCustom && !engine.courses.length;
+  const isEngineCourse = useCallback(
+    (id: CourseId) => engine.courses.some((c) => c.id === id) && !(isCustom && ownCourses.some((c) => c.id === id)),
+    [engine.courses, ownCourses, isCustom]
+  );
 
   const show = useCallback((next: Shown) => {
     activeRef.current = next;
@@ -493,7 +510,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     [inTurn, setPrevious, show]
   );
 
-  const exportCatalogJson = useCallback(() => serializeCatalog({ term: termConfig, courses }), [courses, termConfig]);
+  const exportCatalogJson = useCallback(() => serializeCatalog({ term: ownTerm, courses: ownCourses }), [ownCourses, ownTerm]);
 
   const allChapters = useMemo(() => courses.flatMap((c) => c.chapters), [courses]);
 
@@ -511,6 +528,10 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CourseCatalogValue>(
     () => ({
       courses,
+      ownCourses,
+      isEngineCourse,
+      isSample,
+      engine,
       allChapters,
       termConfig,
       planTerm,
@@ -530,7 +551,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       exportCatalogJson,
       editCatalog,
     }),
-    [active, courses, allChapters, termConfig, planTerm, calendars, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
+    [active, courses, ownCourses, isEngineCourse, isSample, engine, allChapters, termConfig, planTerm, calendars, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
       importJsonText, importIcsText, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
   );
 

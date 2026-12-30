@@ -2,7 +2,7 @@ import { TERM_CONFIG, type TermConfig } from '../term.config';
 import { Chapter, CourseId } from '../types/course';
 import { isSelfStudy } from './selfStudy';
 import { DayFeedback, DayPlan } from '../types/schedule';
-import type { ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
+import type { Attempt, ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
 
 /** Everything the student did, as stored. Only answers and solutions prove knowledge; the rest is effort. */
 export interface Evidence {
@@ -15,6 +15,7 @@ export interface Evidence {
   /** `${courseId}:${chapterId}` -> `YYYY-MM-DD` -> points (card or question 1, section 2, exercise 3) */
   activity: Record<string, Record<string, number>>;
   dayPlans: Record<string, DayPlan>;
+  attempts?: Record<string, Attempt>;
 }
 
 const HOUR = 3600_000;
@@ -88,6 +89,7 @@ export interface Mastery {
   difficult: boolean;
 }
 
+const RECENT = 5;
 const EX_SCORE = { alone: 1, help: 0.6, failed: 0 } as const;
 
 export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
@@ -148,6 +150,19 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     }
   }
 
+  // Exercises written and corrected by the assistant: the last five results count, with those above
+  let exTotal = ch.exercises.length;
+  const marked = Object.entries(e.attempts ?? {}).filter(([k]) => k.startsWith(`${base}:`)).map(([, a]) => a);
+  if (marked.length) {
+    for (const a of marked) prove(a.at);
+    const recent = marked.sort((a, b) => b.at - a.at).slice(0, RECENT).map((a) => (a.help ? a.score * 0.6 : a.score));
+    ex += recent.reduce((sum, s) => sum + s, 0);
+    tried += recent.length;
+    failedExercises += recent.filter((s) => s < 0.4).length;
+    // One good answer alone does not complete a chapter
+    exTotal = Math.max(3, tried, Math.min(RECENT, exTotal));
+  }
+
   // Sessions marked as done, and the student's own rating
   const sessionDays: string[] = [];
   for (const [d, plan] of Object.entries(e.dayPlans))
@@ -162,7 +177,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   const parts: [weight: number, total: number, score: number, touched: number, forgets: boolean][] = [
     [0.3, ch.quiz.length, quiz, answered, true],
     [0.25, ch.flashcards.length, cards, seen, false],
-    [0.3, ch.exercises.length, ex, tried, true],
+    [0.3, exTotal, ex, tried, true],
   ];
   const past = [...days].filter((d) => d <= today).sort();
   const lastStudied = past[past.length - 1];
@@ -186,7 +201,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     level = Math.min(knowledge, (1 - w) * knowledge + w * rating * keep);
   }
   // Nothing to answer in the chapter: the check-in gives the level, and each later session adds a little.
-  const own = isSelfStudy(ch);
+  const own = isSelfStudy(ch) && !marked.length;
   if (own) {
     const later = sessionDays.filter((d) => d > ratedOn).length;
     level = rating === undefined ? Math.min(60, 40 * later) : Math.max(rating, Math.min(60, rating + 20 * later));

@@ -3,7 +3,7 @@ import type { StudyPersistedState } from './useStudyStore';
 /** Fields merged entry by entry between two devices. */
 const MAPS = [
   'readSections', 'quizResults', 'exercisesDone', 'exerciseGrades', 'sm2Cards', 'dayFeedbacks', 'dayModes', 'dayPlans', 'pins',
-  'highlights', 'chapterNotes',
+  'highlights', 'chapterNotes', 'attempts',
 ] as const;
 type AnyMap = Record<string, unknown>;
 
@@ -21,7 +21,7 @@ export function stampChanges(prev: StudyPersistedState, next: StudyPersistedStat
   if (next === prev || next.updatedAt === prev.updatedAt) return next;
   const stamps = { ...prev.stamps };
   for (const f of MAPS) {
-    const a = prev[f] as AnyMap, b = next[f] as AnyMap;
+    const a = (prev[f] ?? {}) as AnyMap, b = (next[f] ?? {}) as AnyMap;
     if (a === b) continue;
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
       if (a[k] !== b[k] && !(k in b && ownTime(b[k]) >= now - 1000)) stamps[`${f}|${k}`] = now;
@@ -39,7 +39,7 @@ export function mergeStates(local: StudyPersistedState, remote: StudyPersistedSt
   const recent = remote.updatedAt > local.updatedAt ? remote : local;
 
   for (const f of MAPS) {
-    const a = local[f] as AnyMap, b = remote[f] as AnyMap, m: AnyMap = {};
+    const a = (local[f] ?? {}) as AnyMap, b = (remote[f] ?? {}) as AnyMap, m: AnyMap = {};
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const id = `${f}|${k}`, inA = k in a, inB = k in b;
       if (inA && inB && same(a[k], b[k])) { m[k] = a[k]; continue; }
