@@ -141,7 +141,7 @@ test('courses are listed from the dashboard, then read one by one', async () => 
   const home = { title: 'Mes cours', text: '', links: [link('https://m.example/course/view.php?id=1', 'Droit'), link('https://m.example/login/logout.php', 'Sortir')] };
   let closed = false;
   const scanner = {
-    look: async () => ({ current: home, url: 'https://m.example/my/', visit: async () => ({ title: 'Droit', text: 'Examen le 12 janvier 2027.', links: [] }) }),
+    look: async () => ({ current: home, url: 'https://m.example/my/', courses: async () => [], visit: async () => ({ title: 'Droit', text: 'Examen le 12 janvier 2027.', links: [] }) }),
     close: async () => void (closed = true),
   } as never;
   const answers: unknown[] = [{ courses: [{ link: 0, title: 'Droit' }, { link: 7, title: 'Inventé' }] }, { date: '2027-01-12', quote: 'Examen le 12 janvier 2027', oral: true }];
