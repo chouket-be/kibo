@@ -38,6 +38,7 @@
       "update-key.pub",
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
+      "saved-setup.cjs",
       "wizard.html",
       "wizard.css",
       "wizard.js",

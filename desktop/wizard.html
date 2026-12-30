@@ -44,6 +44,21 @@
         <span class="kibo-step" data-step-indicator="4" data-state="upcoming"><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-todo" /></svg><span class="kb-num">4</span><span data-i18n="step4Nav">Ready</span></span>
       </nav>
 
+      <!-- A study folder left by an earlier version -->
+      <section id="keep-save" class="kb-stack" hidden>
+        <h1 class="kibo-page-title" data-i18n="keepTitle">Keep this saved work?</h1>
+        <p class="kibo-page-lead" data-i18n="keepLead">Kibo found a study folder from an earlier installation.</p>
+        <div class="kibo-card kb-stack">
+          <code id="keep-save-path"></code>
+          <span class="wz-choice-desc" data-i18n="keepNote">If you start over, this folder stays on your computer, untouched.</span>
+        </div>
+        <div id="error-keep" class="kibo-error wz-alert" role="alert" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-error" /></svg><span></span></div>
+        <footer class="kb-row kb-split wz-nav">
+          <button id="start-over-btn" type="button" class="kibo-btn" data-i18n="startOverBtn">Start over</button>
+          <button id="keep-save-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="keepBtn">Keep my work</button>
+        </footer>
+      </section>
+
       <!-- STEP 1: Entry moment + folder -->
       <section class="step-panel kb-stack" data-step="1">
         <h1 class="kibo-page-title" data-i18n="step1Title">When are you starting?</h1>

@@ -19,6 +19,11 @@ const I18N = {
     themeDark: 'Dark',
     langGroupAria: 'Language',
     openExisting: 'Open existing app',
+    keepTitle: 'Keep this saved work?',
+    keepLead: 'Kibo found a study folder from an earlier installation.',
+    keepNote: 'If you start over, this folder stays on your computer, untouched.',
+    keepBtn: 'Keep my work',
+    startOverBtn: 'Start over',
     examModeTitle: 'Prepare your exams from your courses',
     examModeDesc: 'Kibo downloads your courses and your agents write chapters, cards and exercises. In French for now.',
     examModeBtn: 'Start exam mode',
@@ -240,6 +245,11 @@ const I18N = {
     themeDark: 'Nuit',
     langGroupAria: 'Langue',
     openExisting: 'Ouvrir l’app existante',
+    keepTitle: 'Voulez-vous garder cette sauvegarde\u00a0?',
+    keepLead: 'Kibo a trouvé un dossier d’étude issu d’une installation précédente.',
+    keepNote: 'Si vous recommencez, ce dossier reste sur votre ordinateur, intact.',
+    keepBtn: 'Garder ma sauvegarde',
+    startOverBtn: 'Recommencer à zéro',
     examModeTitle: 'Préparez vos examens à partir de vos cours',
     examModeDesc: 'Kibo télécharge vos cours, et vos agents écrivent les chapitres, les cartes et les exercices.',
     examModeBtn: 'Passer en mode examen',
@@ -552,6 +562,33 @@ function applyTheme(theme) {
   document.documentElement.setAttribute('data-cq-theme', theme);
   document.querySelectorAll('[data-set-theme]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-theme') === theme));
+  });
+}
+
+// The steps stay out of the way until the student answers.
+function askToKeep(status) {
+  const panel = document.getElementById('keep-save');
+  const steps = document.querySelector('.kibo-steps');
+  const first = document.querySelector('.step-panel[data-step="1"]');
+  document.getElementById('keep-save-path').textContent = status.workspacePath;
+  panel.hidden = false;
+  steps.hidden = true;
+  first.hidden = true;
+
+  document.getElementById('keep-save-btn').addEventListener('click', async () => {
+    try {
+      await window.atelierInstaller.keepSave();
+    } catch (err) {
+      const box = document.getElementById('error-keep');
+      box.querySelector('span').textContent = err && err.message ? err.message : t().errLaunch;
+      box.hidden = false;
+    }
+  });
+  document.getElementById('start-over-btn').addEventListener('click', () => {
+    document.getElementById('workspaceDir').value = status.freshWorkspaceDir;
+    panel.hidden = true;
+    steps.hidden = false;
+    goToStep(1);
   });
 }
 
@@ -1060,7 +1097,10 @@ async function init() {
     const status = await window.atelierInstaller.getStatus();
     state.skillOptions = status.skillOptions || [];
     if (status.theme) applyTheme(status.theme);
-    if (status.workspacePath) {
+    if (status.askToKeep) {
+      applyLang(status.lang, false);
+      askToKeep(status);
+    } else if (status.workspacePath) {
       workspaceInput.value = status.workspacePath;
       launchExistingBtn.hidden = false;
     } else if (status.defaultWorkspaceDir) {
