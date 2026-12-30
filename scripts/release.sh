@@ -49,7 +49,8 @@ if [ "$draft" != true ]; then
   done
   [ -n "$run" ] || { echo "La construction de $version n'a pas démarré. Regarde : gh run list" >&2; exit 1; }
   if ! gh run watch "$run" --exit-status; then
-    echo "La construction a échoué. Pour la relancer : gh run rerun $run --failed, puis npm run release." >&2
+    echo "La construction a échoué. Panne passagère : gh run rerun $run --failed, puis npm run release." >&2
+    echo "Erreur dans le code : corrige, fusionne, puis npm run release proposera le numéro suivant." >&2
     exit 1
   fi
 fi
