@@ -13,6 +13,7 @@ import { setSession } from './session/current';
 import { SessionBar, SessionNext } from './session/SessionBar';
 import type { StepId } from './session/steps';
 import { useSteps } from './session/useSteps';
+import { CourseSetupView } from './views/CourseSetupView';
 import { CoursesView } from './views/CoursesView';
 import { ProfileView } from './views/ProfileView';
 import { UndoToast } from './components/UndoToast';
@@ -129,6 +130,8 @@ export function App() {
         return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
       case 'course-new':
         return [courses, { label: t.courseForm.addTitle }];
+      case 'course-setup':
+        return [courses, { label: t.setup.manage }];
       case 'hub':
       case 'schedule':
       case 'courses':
@@ -161,6 +164,9 @@ export function App() {
         );
       case 'courses':
         return <CoursesView />;
+      case 'course-setup':
+        // Only where the engine runs
+        return engine.present ? <CourseSetupView key={route.setupId} setupId={route.setupId} /> : <CoursesView />;
       case 'profile':
         return <ProfileView />;
       case 'review':

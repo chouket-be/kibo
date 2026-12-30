@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
@@ -9,9 +10,9 @@ import { routeToHash } from '../utils/router';
 import { isTbaExamDate } from '../utils/scheduleEngine';
 
 /** Courses of the home: those still to pass first, the past exams folded away. */
-export function HubCourses({ titled = true }: { titled?: boolean }) {
+export function HubCourses({ titled = true, children }: { titled?: boolean; children?: ReactNode }) {
   const { t } = useI18n();
-  const { termConfig } = useCourseCatalog();
+  const { termConfig, engine } = useCourseCatalog();
   const { active, past } = useActiveCourses();
   const studyPlan = usePlan();
   const countdownLabels = {
@@ -60,8 +61,9 @@ export function HubCourses({ titled = true }: { titled?: boolean }) {
           <ul className="kibo-course-list">{past.map((c) => row(c, true))}</ul>
         </details>
       )}
+      {children}
       <div>
-        <a href="#/add-course" className="kb-link">+ {t.hub.addCourse}</a>
+        <a href={engine.present ? '#/setup/new' : '#/add-course'} className="kb-link">+ {t.hub.addCourse}</a>
       </div>
     </section>
   );

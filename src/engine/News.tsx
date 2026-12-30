@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { fmt, useI18n } from '../i18n';
+import { post } from './api';
+import { usePoll } from './usePoll';
 
 interface Watch {
   news: { at: number; name: string; course: string; kind: string; where: string }[];
@@ -14,26 +16,6 @@ interface Moment {
 interface Calendar {
   changes: { id: string; title: string; from: Moment | null; to: Moment | null }[];
   failing: boolean;
-}
-
-async function call<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error);
-  return data;
-}
-
-function usePoll<T>(path: string, every: number): [T | null, () => void] {
-  const [data, setData] = useState<T | null>(null);
-  const read = useCallback(() => {
-    call<T>(path).then(setData).catch(() => {});
-  }, [path]);
-  useEffect(() => {
-    read();
-    const timer = window.setInterval(read, every);
-    return () => window.clearInterval(timer);
-  }, [read, every]);
-  return [data, read];
 }
 
 /** What arrived in the followed folders and the calendar. Nothing is shown when nothing is new. */
@@ -62,7 +44,7 @@ export function News() {
 
   const answer = (id: string, apply: boolean) =>
     run(async () => {
-      await call('/api/calendar/change', { id, apply });
+      await post('/api/calendar/change', { id, apply });
       // The dates of the courses come from the engine
       if (apply) window.location.reload();
       recalendar();
@@ -115,10 +97,10 @@ export function News() {
             onClick={() =>
               void run(async () => {
                 if (opened !== g.courseId) {
-                  await call('/api/google/open', { courseId: g.courseId });
+                  await post('/api/google/open', { courseId: g.courseId });
                   return setOpened(g.courseId);
                 }
-                setMissed((await call<{ missed: number }>('/api/google/fetch', { courseId: g.courseId })).missed);
+                setMissed((await post<{ missed: number }>('/api/google/fetch', { courseId: g.courseId })).missed);
                 setOpened('');
                 rewatch();
               })
@@ -132,7 +114,7 @@ export function News() {
       {error && <div className="kibo-error" role="alert">{error}</div>}
       {watch && watch.news.length > 0 && (
         <div>
-          <button type="button" className="kb-link kb-tap" onClick={() => void run(async () => { await call('/api/watch/seen', {}); rewatch(); })}>
+          <button type="button" className="kb-link kb-tap" onClick={() => void run(async () => { await post('/api/watch/seen', {}); rewatch(); })}>
             {t.news.seen}
           </button>
         </div>

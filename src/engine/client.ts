@@ -16,6 +16,10 @@ export interface Engine {
 export const NO_ENGINE: Engine = { present: false, voice: false, courses: [], periodStart: '', progress: null };
 
 const REFRESH_MS = 30_000;
+const CHANGED = 'kibo:engine-changed';
+
+/** Read the engine again at once, after the student changed something in it. */
+export const engineChanged = () => window.dispatchEvent(new Event(CHANGED));
 const STARTING_MS = 1000;
 
 /** Null while the engine starts; NO_ENGINE when this computer has none. */
@@ -55,10 +59,12 @@ export function useEngine(): Engine {
     void look();
     const back = () => void look();
     window.addEventListener('focus', back);
+    window.addEventListener(CHANGED, back);
     return () => {
       live = false;
       window.clearTimeout(timer);
       window.removeEventListener('focus', back);
+      window.removeEventListener(CHANGED, back);
     };
   }, []);
   return engine;

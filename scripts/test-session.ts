@@ -60,6 +60,10 @@ test('after a step comes the next one not done; after the last one, nothing', ()
   assert.equal(stepAfter(steps, 'quiz'), undefined);
 });
 
+test('each course of the engine has its setup address, and so has a new one', () => {
+  for (const setupId of ['new', 'calgo001']) assert.deepEqual(parseHash(routeToHash({ name: 'course-setup', setupId }), new Set(['other'])), { name: 'course-setup', setupId });
+});
+
 const chapterRoute = (tab: 'study' | 'exercises') => ({ name: 'chapter', courseId: 'c', chapterId: 'ch1', tab }) as const;
 
 test('the assistant only hints during an exercise, and is off during a mock exam', () => {
