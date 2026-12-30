@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
@@ -6,7 +6,7 @@ import { fmt, useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
 import { formatTimerMMSS } from '../utils/examTime';
-import { Answer } from './Answer';
+import { Answer, type Draft } from './Answer';
 import { drawn } from './drawn';
 import { MarkView } from './MarkView';
 import type { Mark, PublicExercise } from './types';
@@ -28,6 +28,9 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [sheets, setSheets] = useState<Record<string, string[]>>({});
   const [marks, setMarks] = useState<Mark[] | null>(null);
+  // Kept while the student moves between questions, and marked even when never saved
+  const drafts = useRef<Record<string, Draft>>({});
+  const [visited, setVisited] = useState<number[]>([0]);
   const [at, setAt] = useState(0);
   const [left, setLeft] = useState(minutes * 60);
   const [busy, setBusy] = useState('');
@@ -55,13 +58,28 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     setBusy('');
   };
 
+  const go = (i: number) => {
+    setAt(i);
+    setVisited((v) => (v.includes(i) ? v : [...v, i]));
+  };
+
+  const answerOf = (id: string) => answers[id] ?? drafts.current[id]?.text ?? '';
+
+  /** Marks every question not marked yet: the first time all of them, then those that failed. */
   const finish = async () => {
-    const done: Mark[] = [];
+    const unread = questions!.findIndex((q) => !answers[q.id] && drafts.current[q.id]?.unread);
+    if (!marks && unread >= 0) {
+      go(unread);
+      return setError(fmt(t.exercise.mockUnread, { n: unread + 1 }));
+    }
+    const done: Mark[] = [...(marks ?? [])];
     setError('');
     for (const [i, q] of questions!.entries()) {
+      if (done.some((m) => m.id === q.id)) continue;
       setBusy(fmt(t.exercise.mockMarking, { i: i + 1, n: questions!.length }));
+      const text = answerOf(q.id);
       try {
-        const m = await post<Mark>('/api/exercise/submit', { id: q.id, answer: answers[q.id] ?? '-', pages: drawn(answers[q.id] ?? '', sheets[q.id] ?? []) });
+        const m = await post<Mark>('/api/exercise/submit', { id: q.id, answer: text || '-', pages: drawn(text, answers[q.id] ? sheets[q.id] ?? [] : drafts.current[q.id]?.pages ?? []) });
         done.push(m);
         recordAttempt(q.courseId, q.chapterId, m.id, { score: m.score, help: false, mistake: m.mistake, at: Date.now() });
       } catch (e) {
@@ -98,7 +116,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         <section className="kibo-card">
           <div className="kibo-filters">
             {questions.map((x, i) => (
-              <button key={x.id} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>
+              <button key={x.id} type="button" aria-pressed={i === at} onClick={() => go(i)}>
                 {i + 1}
                 {answers[x.id] ? ' ✓' : ''}
               </button>
@@ -106,25 +124,36 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
           </div>
           <span className="kb-caption">{fmt(t.exercise.worth, { n: q.points })}</span>
           <RichContent markdown={q.question} />
-          {answers[q.id] ? (
+          {answers[q.id] && (
             <>
               <p className="kibo-callout kibo-note">{answers[q.id]}</p>
               <div>
                 <button type="button" className="kibo-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>{t.exercise.redo}</button>
               </div>
             </>
-          ) : (
-            <Answer
-              key={q.id}
-              busy={!!busy}
-              action={t.common.save}
-              onSubmit={(text, pages) => {
-                setAnswers((a) => ({ ...a, [q.id]: text }));
-                setSheets((s) => ({ ...s, [q.id]: pages }));
-                setAt(Math.min(at + 1, questions.length - 1));
-              }}
-            />
           )}
+          {/* Every question opened stays in place, hidden: what is typed or added there is not lost */}
+          {visited.map((i) => {
+            const x = questions[i];
+            const shown = i === at && !answers[x.id];
+            return (
+              <div key={x.id} hidden={!shown}>
+                <Answer
+                  busy={!!busy}
+                  active={shown}
+                  action={t.common.save}
+                  onDraft={(draft) => {
+                    drafts.current[x.id] = draft;
+                  }}
+                  onSubmit={(text, pages) => {
+                    setAnswers((a) => ({ ...a, [x.id]: text }));
+                    setSheets((s) => ({ ...s, [x.id]: pages }));
+                    go(Math.min(i + 1, questions.length - 1));
+                  }}
+                />
+              </div>
+            );
+          })}
           <div>
             <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
           </div>
@@ -133,13 +162,19 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       {marks && (
         <section className="kibo-card">
           <h2 className="kb-heading">{fmt(t.exercise.points, { got, points: max })}</h2>
+          {marks.length < questions!.length && (
+            <div className="kb-row">
+              <span>{fmt(t.exercise.mockUnmarked, { n: questions!.length - marks.length })}</span>
+              <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>{t.app.workspaceRetry}</button>
+            </div>
+          )}
           {marks.map((m) => {
             const i = questions!.findIndex((x) => x.id === m.id);
             return (
               <details key={m.id} className="kibo-disclosure">
                 <summary>{i + 1}. {fmt(t.exercise.points, { got: m.got, points: m.points })}</summary>
                 <RichContent markdown={questions![i].question} />
-                <MarkView mark={m} answer={answers[m.id]} />
+                <MarkView mark={m} answer={answerOf(m.id)} />
               </details>
             );
           })}

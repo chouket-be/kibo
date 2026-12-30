@@ -24,7 +24,8 @@ function setup(name: string) {
     const { readFileSync } = await import('node:fs');
     const text = readFileSync(path, 'utf8');
     if (text.endsWith('…')) throw new Error('not finished');
-    return text.split(',').map((page) => Buffer.from([...PNG, ...Buffer.from(page)]));
+    const all = text.split(',').map((page) => Buffer.from([...PNG, ...Buffer.from(page)]));
+    return { first: Math.max(0, all.length - 3), pages: all.slice(-3) };
   };
   const notebook = createNotebook(store, { roots: () => [join(root, 'drive')], rclone: join(root, 'no-rclone'), render });
   const words = (ids: string[]) => ids.map((id) => store.image(id)!.bytes.subarray(4).toString());
@@ -53,6 +54,19 @@ test('only what is new arrives, and a page written further takes the place of it
   assert.equal(got.replaced[first], got.pages[0]);
 
   assert.deepEqual((await notebook.pull(Date.now() + 1000)).pages, [], 'a later question does not get it again');
+});
+
+test('a long notebook: the pages looked at move on, a page written further is still recognised', async () => {
+  const { write, notebook, words } = setup('long');
+  const since = Date.now();
+  write('a,b,c,d', since - 5000);
+  await notebook.pull(since);
+  write('a,b,c,d,e', since + 1000);
+  const first = (await notebook.pull(since)).pages[0];
+  write('a,b,c,d,e more,f', since + 2000);
+  const got = await notebook.pull(since);
+  assert.deepEqual(words(got.pages).sort(), ['e more', 'f']);
+  assert.ok(got.replaced[first], 'the earlier picture of the page is gone');
 });
 
 test('the first look takes the last page only when it was just written', async () => {
@@ -86,7 +100,7 @@ case "$1" in
 esac
 `);
   chmodSync(binary, 0o755);
-  const notebook = createNotebook(store, { roots: () => [], rclone: binary, render: async (path) => [Buffer.from([...PNG, ...(await import('node:fs')).readFileSync(path)])] });
+  const notebook = createNotebook(store, { roots: () => [], rclone: binary, render: async (path) => ({ first: 0, pages: [Buffer.from([...PNG, ...(await import('node:fs')).readFileSync(path)])] }) });
   const got = await notebook.pull(Date.now());
   assert.equal(got.state, 'found');
   assert.equal(got.pages.length, 1);

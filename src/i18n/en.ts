@@ -172,6 +172,8 @@ export const en = {
     rating: { clear: 'Clear', dense: 'Too dense', basic: 'Too simple', analogies: 'More examples' },
     mockIntro: '{n} questions, {min} minutes, without assistant or notes.',
     mockWriting: 'Writing {n} new questions. This takes a few minutes.',
+    mockUnread: 'Question {n} has a page not read yet: read it or remove it.',
+    mockUnmarked: '{n} question(s) not marked yet: they are not in this total.',
     mockMarking: 'Marking question {i} of {n}…',
     mockFinish: 'Finish and mark everything',
     worth: '{n} pt',

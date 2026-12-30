@@ -44,12 +44,16 @@ function inFolder(dir: string, depth: number): string[] {
   });
 }
 
-async function lastPages(path: string): Promise<Buffer[]> {
+/** `first`: the number, from 0, of the first page given. */
+export interface Rendered { first: number; pages: Buffer[] }
+
+async function lastPages(path: string): Promise<Rendered> {
   const count = (await getDocumentProxy(new Uint8Array(readFileSync(path)))).numPages;
-  return (await renderPages(path, Math.max(1, count - LOOKED_AT + 1), count, dirname(path), 2.5)).map((f) => readFileSync(f));
+  const first = Math.max(0, count - LOOKED_AT);
+  return { first, pages: (await renderPages(path, first + 1, count, dirname(path), 2.5)).map((f) => readFileSync(f)) };
 }
 
-export function createNotebook(store: Store, o: { roots?: () => string[]; rclone?: string; render?: (path: string) => Promise<Buffer[]> } = {}) {
+export function createNotebook(store: Store, o: { roots?: () => string[]; rclone?: string; render?: (path: string) => Promise<Rendered> } = {}) {
   const roots = o.roots ?? (() => cloudRoots(store.readJson<{ drive?: string | null }>('settings.json', {}).drive ?? null));
   const binary = o.rclone ?? 'rclone';
   const render = o.render ?? lastPages;
@@ -94,7 +98,7 @@ export function createNotebook(store: Store, o: { roots?: () => string[]; rclone
     try {
       // A copy, so that nothing is read from a file the service is rewriting
       const path = await found.get(join(dir, 'in.pdf'));
-      const pages = await render(path);
+      const { first, pages } = await render(path);
       const hashes = pages.map((p) => createHash('sha1').update(p).digest('hex'));
       const fresh = seen
         ? hashes.flatMap((h, i) => (seen.known.includes(h) ? [] : [i])).slice(-4)
@@ -102,17 +106,17 @@ export function createNotebook(store: Store, o: { roots?: () => string[]; rclone
       const next: Seen = {
         stamp: found.stamp,
         known: [...new Set([...(seen?.known ?? []), ...hashes])].slice(-500),
-        pages: Object.fromEntries(hashes.map((hash, i) => [i, seen?.pages[i]?.hash === hash ? seen.pages[i] : { hash }])),
+        pages: Object.fromEntries(hashes.map((hash, i) => [first + i, seen?.pages[first + i]?.hash === hash ? seen.pages[first + i] : { hash }])),
         arrived: (seen?.arrived ?? []).slice(-40),
         replaced: { ...seen?.replaced },
       };
       for (const i of fresh) {
         const id = store.saveImage(pages[i])?.id;
         if (!id) continue;
-        next.pages[i] = { hash: hashes[i], id };
+        next.pages[first + i] = { hash: hashes[i], id };
         next.arrived.push({ id, at: Date.now() });
         // Same place, and what was there is nowhere else: the same page, written further
-        const before = seen?.pages[i];
+        const before = seen?.pages[first + i];
         if (!before?.id || hashes.includes(before.hash)) continue;
         for (const [from, to] of Object.entries(next.replaced)) if (to === before.id) next.replaced[from] = id;
         next.replaced[before.id] = id;
