@@ -79,3 +79,6 @@ a.kibo-step { text-decoration: none; }
 .kb-pen-grey, .kb-pen-gray { color: var(--cq-muted); }
 .kb-sheet { white-space: pre-line; }
 @media (min-width: 900px) { .kb-reading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* The first setup: one column, no navigation around it */
+.kibo-start { max-width: 44rem; margin: 0 auto; padding-block: var(--cq-space-6, 2rem); }

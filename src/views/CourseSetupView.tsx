@@ -111,7 +111,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
   );
 }
 
-function Documents({ exam }: { exam: ExamSetup }) {
+export function Documents({ exam }: { exam: ExamSetup }) {
   const { t } = useI18n();
   const [list, refresh] = usePoll<Sources>(`/api/sources?course=${exam.id}`, 3000);
   const [sending, setSending] = useState('');

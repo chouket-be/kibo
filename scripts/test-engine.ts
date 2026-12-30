@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { isValidStatePayload } from '../functions/api/sync';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
 import { importEngineProgress } from '../src/engine/progress';
+import { startScreenOf } from '../src/engine/setup';
 import { mergeStates } from '../src/store/merge';
 import { DEFAULT_STATE, withDefaults, type StudyPersistedState } from '../src/store/state';
 import { TERM_CONFIG } from '../src/term.config';
@@ -28,6 +29,14 @@ const course = (id: string, date: string, color = 'var(--accent)'): CourseMeta =
   id, code: id, title: id, shortTitle: id, professor: '', colorVar: color, softColorVar: color,
   exam: { dateIso: `${date}T09:00:00`, dateLabel: date, timeLabel: '09:00', durationLabel: '2 h', format: 'Written', room: '', conditions: '', weightSummary: '' },
   professorAdviceMarkdown: '', plannedChapters: [{ id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' }], chapters: [chapter(id)],
+});
+
+test('a student comes back to the setup screen they left', () => {
+  assert.equal(startScreenOf('welcome'), 'agent');
+  assert.equal(startScreenOf('drive'), 'agent');
+  assert.equal(startScreenOf('courses'), 'courses');
+  assert.equal(startScreenOf('review'), 'courses');
+  assert.equal(startScreenOf('done'), 'done');
 });
 
 test('the courses of the engine are added, each with a Kibo color', () => {
