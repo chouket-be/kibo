@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { applyCourses } from '../src/setup-courses';
+import type { Ask } from '../server/agents/types';
+import { createAudio } from '../server/audio';
+import { createCoach, stampOf } from '../server/coach';
+import { readSent } from '../server/learner';
+import { createStore } from '../server/store';
+
+const dir = mkdtempSync(join(tmpdir(), 'sprint-records-'));
+after(() => rmSync(dir, { recursive: true, force: true }));
+const ref = { courseId: 'c1', chapterId: 'ch1' };
+const chapter = {
+  id: 'ch1', courseId: 'c1', num: 1, title: 'Un', sections: [{ id: 's1', title: 'a', markdown: 'm', keyPoints: [] }], exercises: [],
+  quiz: [{ id: 'q1', type: 'mcq', q: 'Which port does DNS use?', options: ['53', '80'], answer: 0, explain: '' }],
+  flashcards: [], glossary: [],
+};
+applyCourses(
+  [{ id: 'c1', code: 'C1', title: 'Réseaux', shortTitle: 'Réseaux', language: 'fr', exam: { dateIso: '2027-01-10T09:00', format: 'Written', durationLabel: '2 h' }, chapters: [chapter] }] as never,
+  { day: { start: '09:30', end: '21:30' }, periodStart: '2026-12-30' },
+);
+
+const missed = { level: 12, started: true, state: { quizResults: { 'c1:ch1:q1': { correct: false, attempts: 1, lastAnswered: 1, missedAt: 1 } } } };
+const untouched = { level: 0, started: false, state: {} };
+
+function setup(name: string) {
+  const summaries = join(dir, name, 'summaries');
+  mkdirSync(summaries, { recursive: true });
+  const store = createStore(join(dir, name, 'data'));
+  const asks: Ask[] = [];
+  const script = 'Une phrase dite à voix haute. '.repeat(30);
+  const run = async (ask: Ask) => (asks.push(ask), ask.schema ? { script } : `Résumé ${asks.length}`);
+  const coach = createCoach(store, run, summaries, () => '');
+  const audio = createAudio(store, { run, narrate: async () => Buffer.alloc(1), credits: async () => null });
+  return { store, summaries, asks, coach, audio };
+}
+
+test('a question missed in the window is in the request for the summary', async () => {
+  const { coach, asks } = setup('summary');
+  await coach.summary(ref, missed);
+  assert.match(asks[0].prompt, /<records>[\s\S]*Which port does DNS use\?[\s\S]*<\/records>/);
+  assert.match(asks[0].prompt, /Level on this chapter: 12\/100/);
+});
+
+test('a chapter never worked on asks and stamps as before', async () => {
+  const { coach, asks, summaries } = setup('untouched');
+  await coach.summary(ref, untouched);
+  assert.doesNotMatch(asks[0].prompt, /<records>/);
+  assert.equal(readFileSync(join(summaries, 'c1-ch1.md.from'), 'utf8'), stampOf(chapter as never));
+  await coach.summary(ref);
+  assert.equal(asks.length, 1);
+});
+
+test('the summary is written again when the level changes band, not before', async () => {
+  const { coach, asks } = setup('band');
+  await coach.summary(ref, missed);
+  await coach.summary(ref, { ...missed, level: 20 });
+  assert.equal(asks.length, 1);
+  await coach.summary(ref, { ...missed, level: 70 });
+  assert.equal(asks.length, 2);
+});
+
+test('the audio is written from the records of the window', async () => {
+  const { audio, asks } = setup('audio');
+  assert.equal((await audio.status(ref, missed)).level, 12);
+  await audio.start(ref, missed);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(asks[0].prompt, /Which port does DNS use\?/);
+});
+
+test('what the student asked to forget reaches neither of them', async () => {
+  const { store, coach, audio, asks } = setup('forget');
+  store.setNote('c1:ch1', '- Confuses TCP and UDP');
+  store.saveFixes('c1:ch1', [{ was: 'Confuses TCP and UDP', now: 'Knows TCP well' }]);
+  await coach.summary(ref, missed);
+  await audio.start(ref, missed);
+  await new Promise((r) => setTimeout(r, 20));
+  for (const ask of asks) {
+    assert.match(ask.prompt, /Knows TCP well/);
+    assert.doesNotMatch(ask.prompt, /Confuses TCP/);
+  }
+});
+
+test('a damaged field is ignored', () => {
+  for (const raw of [undefined, null, 'x', 4, [], {}, { level: 'high', started: true, state: {} }, { level: 3, started: true, state: null }])
+    assert.equal(readSent(raw), undefined, JSON.stringify(raw));
+  assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
+});

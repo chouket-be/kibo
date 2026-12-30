@@ -20,6 +20,7 @@ import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
 import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
+import { readSent } from './learner';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
 import { createPreparer } from './prepare';
@@ -41,7 +42,7 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
       const f = join(summaries, `${c.id}-${id}.md`);
       if (!existsSync(f)) return [];
       const ch = c.chapters.find((x) => x.id === id);
-      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') !== stampOf(ch);
+      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8').split(':')[0] !== stampOf(ch);
       return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```kibo-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
@@ -406,10 +407,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return { ok: true };
     },
     'GET /api/audio': (_b, url) => audio.status({ courseId: url.searchParams.get('courseId') as CourseId, chapterId: url.searchParams.get('chapterId') ?? '' }),
-    'POST /api/audio': (b) => audio.start(b.ref),
+    'POST /api/audio/status': (b) => audio.status(b.ref, readSent(b.learner)),
+    'POST /api/audio': (b) => audio.start(b.ref, readSent(b.learner)),
     'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
     'POST /api/summary': async (b) => {
-      const markdown = await coach.summary(b.ref);
+      const markdown = await coach.summary(b.ref, readSent(b.learner));
       sync();
       return { markdown };
     },
