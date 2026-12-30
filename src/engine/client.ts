@@ -5,6 +5,8 @@ import type { CourseMeta } from '../types/course';
 export interface Engine {
   /** This computer has the engine: the assistant can answer. */
   present: boolean;
+  /** False until the desktop app has said whether it has an engine. */
+  known: boolean;
   /** A voice service is connected: dictating and listening are possible. */
   voice: boolean;
   courses: CourseMeta[];
@@ -13,9 +15,13 @@ export interface Engine {
   progress: StudyPersistedState | null;
 }
 
-export const NO_ENGINE: Engine = { present: false, voice: false, courses: [], periodStart: '', progress: null };
+export const NO_ENGINE: Engine = { present: false, known: true, voice: false, courses: [], periodStart: '', progress: null };
 
 const REFRESH_MS = 30_000;
+const CHANGED = 'kibo:engine-changed';
+
+/** Read the engine again at once, after the student changed something in it. */
+export const engineChanged = () => window.dispatchEvent(new Event(CHANGED));
 const STARTING_MS = 1000;
 
 /** Null while the engine starts; NO_ENGINE when this computer has none. */
@@ -28,12 +34,12 @@ async function read(): Promise<Engine | null> {
   const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
   const status = await fetch('/api/status', { cache: 'no-store' });
   const voice = status.ok && !!((await status.json()) as { voice?: boolean }).voice;
-  return { present: true, voice, courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
+  return { present: true, known: true, voice, courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
 }
 
 /** The engine of the desktop app, read again now and then: chapters are written while the window is open. */
 export function useEngine(): Engine {
-  const [engine, setEngine] = useState(NO_ENGINE);
+  const [engine, setEngine] = useState<Engine>(() => (window.atelierInstaller ? { ...NO_ENGINE, known: false } : NO_ENGINE));
   useEffect(() => {
     // The web version has no engine: nothing to ask
     if (!window.atelierInstaller) return;
@@ -45,6 +51,8 @@ export function useEngine(): Engine {
       // A failed read keeps what is on screen
       const found = await read().catch(() => undefined);
       if (!live) return;
+      // A desktop app that cannot answer must not stay blank
+      if (found === undefined) setEngine((now) => (now.known ? now : NO_ENGINE));
       const text = found ? JSON.stringify(found) : '';
       if (found && text !== last) {
         last = text;
@@ -55,10 +63,12 @@ export function useEngine(): Engine {
     void look();
     const back = () => void look();
     window.addEventListener('focus', back);
+    window.addEventListener(CHANGED, back);
     return () => {
       live = false;
       window.clearTimeout(timer);
       window.removeEventListener('focus', back);
+      window.removeEventListener(CHANGED, back);
     };
   }, []);
   return engine;

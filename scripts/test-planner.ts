@@ -3,7 +3,7 @@ import { COURSES } from '../src/data';
 import { TERM_CONFIG } from '../src/term.config';
 import type { CourseMeta } from '../src/types/course';
 import { chapterMastery, levelLabel, nextQuizResult } from '../src/utils/mastery';
-import { buildPlan, PlannerState } from '../src/utils/planner';
+import { buildPlan, FREE_SLOT, PlannerState } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
 import { checkinLessons, studyTarget } from '../src/utils/studyDay';
 
@@ -87,6 +87,19 @@ test('marks exam days and never schedules study after exam', () => {
       }
     }
   }
+});
+
+test('a session the student removed stays out, and can be put back', () => {
+  const day = TERM_CONFIG.period.start;
+  const studied = (s: PlannerState) => buildPlan(COURSES, s, beforeStart).days[0].blocks.filter((b) => b.kind === 'study');
+  const before = studied(empty());
+  const gone = before[0];
+  const s = empty();
+  s.pins[day] = { [gone.slot!]: FREE_SLOT };
+  const after = studied(s);
+  assert.deepEqual(after.map((b) => b.slot), before.slice(1).map((b) => b.slot));
+  assert.deepEqual(buildPlan(COURSES, s, beforeStart).days[0].freed, [{ slot: gone.slot, start: gone.start, end: gone.end }]);
+  assert.equal(buildPlan(COURSES, empty(), beforeStart).days[0].freed, undefined);
 });
 
 test('rest day removes study blocks', () => {

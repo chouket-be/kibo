@@ -71,5 +71,7 @@ export interface DailySchedule {
   recoveryMode: boolean;
   adaptiveNote?: string;
   blocks: ScheduleBlock[];
+  /** Session slots the student emptied, to put back. */
+  freed?: { slot: number; start: string; end: string }[];
   feedback?: DayFeedback;
 }

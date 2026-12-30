@@ -161,6 +161,9 @@ const PLAN_TEXT = {
 
 const levelOn = (s: Sim, date: string) => (s.last ? s.peak * retention(daysBetween(s.last, date), s.studyDays) : s.level);
 
+/** A pin that keeps a session slot empty: the student removed that session. */
+export const FREE_SLOT = '-';
+
 export function buildPlan(
   courses: CourseMeta[],
   state: PlannerState,
@@ -268,12 +271,14 @@ export function buildPlan(
   };
 
   const credit = new Map<CourseId, number>();
+  /** Chapters of the sessions removed from the day being planned. */
+  const skipped = new Set<string>();
   const pick = (date: string, slot: StudySlotTemplate, used: Set<string>, recallOnly: boolean): Sim | null => {
     const byCredit = order.filter((id) => date < examDateOf(id)).sort((a, b) => (credit.get(b) ?? 0) - (credit.get(a) ?? 0));
     for (const id of byCredit) {
       let best: Sim | null = null, bestScore = -1, newSeen = false;
       for (const s of sims.values()) {
-        if (s.courseId !== id) continue;
+        if (s.courseId !== id || skipped.has(s.key)) continue;
         const isNew = s.planned === 0 && !s.real.started;
         if (isNew && newSeen) continue;
         if (isNew) newSeen = true;
@@ -395,8 +400,15 @@ export function buildPlan(
       for (const [id, x] of share) credit.set(id, (credit.get(id) ?? 0) + x * dayMin);
       const pinned = Object.entries(state.pins[date] ?? {}).filter(([, key]) => sims.has(key) && date < examDateOf(sims.get(key)!.courseId));
       const used = new Set([...sessions.map((s) => s.key), ...pinned.map(([, key]) => key)]);
+      skipped.clear();
       slots.forEach((slot, i) => {
         if (isOver(date, slot)) return;
+        if (state.pins[date]?.[i] === FREE_SLOT) {
+          // What would have gone there does not move to another slot
+          const dropped = pick(date, slot, used, false);
+          if (dropped) skipped.add(dropped.key);
+          return;
+        }
         let s = sessions.find((x) => x.slot === i);
         if (!s && !frozen) {
           const recallOnly = recoveryMode && (!!slot.isEvening || i === slots.length - 1);
@@ -428,8 +440,12 @@ export function buildPlan(
       : date < today && missed ? tx.missedNote(missed)
       : recoveryMode ? tx.recoveryNote
       : undefined;
+    const freed = date >= today
+      ? slots.flatMap((slot, i) => (state.pins[date]?.[i] === FREE_SLOT ? [{ slot: i, start: slot.start, end: slot.end }] : []))
+      : [];
     return {
       ...base,
+      ...(freed.length ? { freed } : {}),
       isExamDay: false,
       blocks: personal
         ? assemblePersonalBlocks(date, computePersonalDay(date, mode, personal, lang).fixedBlocks, blocks, personal.dayEnd, lang)

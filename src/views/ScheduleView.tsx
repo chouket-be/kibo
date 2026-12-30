@@ -8,7 +8,7 @@ import { studyChapters } from '../utils/selfStudy';
 import { checkinLessons, studyTarget } from '../utils/studyDay';
 import { DailySchedule, DayFeedback, DayMode, LessonFeedback, ScheduleBlock, StudyPurpose } from '../types/schedule';
 import { Mastery } from '../utils/mastery';
-import { StudyPlan } from '../utils/planner';
+import { StudyPlan , FREE_SLOT } from '../utils/planner';
 import { routeToHash } from '../utils/router';
 import {
   buildExamDayMap,
@@ -340,6 +340,11 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                             </button>
                           )}
                           {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
+                            <button type="button" className="kb-link kb-tap" onClick={() => pinSession(day.date, block.slot!, FREE_SLOT)}>
+                              {t.common.remove}
+                            </button>
+                          )}
+                          {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
                             <button type="button" className="kb-link kb-tap" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>
                               {t.schedule.change}
                             </button>
@@ -360,6 +365,13 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                 );
               })}
             </ol>
+            {day.freed?.map((free) => (
+              <div key={free.slot}>
+                <button type="button" className="kibo-btn" onClick={() => pinSession(day.date, free.slot, null)}>
+                  {fmt(t.schedule.restore, { start: free.start, end: free.end })}
+                </button>
+              </div>
+            ))}
 
             {/* End-of-day check-in card */}
             <DayCheckinPanel

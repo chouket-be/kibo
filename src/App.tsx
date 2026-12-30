@@ -13,6 +13,7 @@ import { setSession } from './session/current';
 import { SessionBar, SessionNext } from './session/SessionBar';
 import type { StepId } from './session/steps';
 import { useSteps } from './session/useSteps';
+import { CourseSetupView } from './views/CourseSetupView';
 import { CoursesView } from './views/CoursesView';
 import { ProfileView } from './views/ProfileView';
 import { UndoToast } from './components/UndoToast';
@@ -34,7 +35,7 @@ import { SessionFormView } from './views/SessionFormView';
 
 export function App() {
   const { t } = useI18n();
-  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
+  const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, toggleFocusMode } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
@@ -129,6 +130,8 @@ export function App() {
         return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
       case 'course-new':
         return [courses, { label: t.courseForm.addTitle }];
+      case 'course-setup':
+        return [courses, { label: t.setup.manage }];
       case 'hub':
       case 'schedule':
       case 'courses':
@@ -161,6 +164,9 @@ export function App() {
         );
       case 'courses':
         return <CoursesView />;
+      case 'course-setup':
+        // Only where the engine runs
+        return engine.present ? <CourseSetupView key={route.setupId} setupId={route.setupId} /> : <CoursesView />;
       case 'profile':
         return <ProfileView />;
       case 'review':
@@ -220,6 +226,7 @@ export function App() {
 
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
+  if (isSample && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>

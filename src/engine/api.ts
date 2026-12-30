@@ -16,3 +16,18 @@ export async function speak(text: string): Promise<void> {
   const res = await fetch('/api/voice/tts', { method: 'POST', body: JSON.stringify({ text }) });
   if (res.ok) await new Audio(URL.createObjectURL(await res.blob())).play();
 }
+
+/** A big file, with how much of it has been sent. */
+export const upload = <T>(path: string, file: File, onShare: (share: number) => void) =>
+  new Promise<T>((done, fail) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', path);
+    x.upload.onprogress = (e) => e.lengthComputable && onShare(e.loaded / e.total);
+    x.onload = () => {
+      const data = JSON.parse(x.responseText || '{}') as T & { error?: string };
+      if (x.status < 300) done(data);
+      else fail(new Error(data.error ?? `${x.status}`));
+    };
+    x.onerror = () => fail(new Error(file.name));
+    x.send(file);
+  });
