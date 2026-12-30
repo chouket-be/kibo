@@ -41,6 +41,17 @@ function verifyResources(resourcesDir, label) {
   console.log(`[test-image] ${label}: bundled resources OK`);
 }
 
+/** What an installed application will ask for must be what was built, under a name GitHub keeps. */
+function verifyUpdateList(name) {
+  const list = fs.readFileSync(path.join(releaseDir, name), 'utf8');
+  const urls = [...list.matchAll(/url: (.+)/g)].map((m) => m[1].trim());
+  assert(urls.length > 0, `${name} names no file`);
+  for (const url of urls) {
+    assert(!url.includes(' ') && fs.existsSync(path.join(releaseDir, url)), `${name} asks for ${url}, which was not built under that name`);
+  }
+  console.log(`[test-image] ${name}: OK`);
+}
+
 function hasCommand(cmd) {
   const res = spawnSync('which', [cmd], { stdio: 'ignore' });
   return res.status === 0;
@@ -84,6 +95,7 @@ function runSmokeTest(binaryPath, extraArgs, label, useXvfb = false) {
 }
 
 function testLinux() {
+  verifyUpdateList('latest-linux.yml');
   const appImages = listFilesByExt(releaseDir, '.AppImage');
   assert(appImages.length > 0, `No .AppImage found in ${releaseDir}`);
 
@@ -185,6 +197,7 @@ function testMac() {
 }
 
 function testWindows() {
+  verifyUpdateList('latest.yml');
   const exes = listFilesByExt(releaseDir, '.exe');
   assert(exes.length > 0, `No .exe found in ${releaseDir}`);
   for (const exe of exes) {
