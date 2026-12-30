@@ -28,6 +28,8 @@ export interface Quota { window: number | null; week: number | null; missing: bo
 
 export interface Provider {
   id: string;
+  /** True when the provider can listen to a recording. */
+  listens: boolean;
   run: Runner;
   status(): Promise<{ installed: boolean; signedIn: boolean }>;
   install(): void;

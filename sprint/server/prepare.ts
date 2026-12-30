@@ -129,7 +129,9 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
   };
 }
 
-export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime = async () => Date.now() + 30 * 60_000) {
+export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime = async () => Date.now() + 30 * 60_000, canHear = async () => true) {
+  /** False while nobody connected can listen: recordings then wait, and chapters are written without them. */
+  let hearing = true;
   const state: PrepareState = { running: false, doing: '', pausedUntil: null, done: 0, total: 0, errors: [], warnings: [] };
 
   /** What is said in a recording, ten minutes at a time. Each piece is kept: a pause loses nothing. */
@@ -169,12 +171,18 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     }
   }
 
+  function unheard(name: string): string {
+    const warning = `« ${name} » n’a pas été écouté : connecte aussi un compte Gemini, même gratuit.`;
+    if (!state.warnings.includes(warning)) state.warnings.push(warning);
+    return '';
+  }
+
   /** The text of one file; pages that have to be looked at are transcribed once, ten at a time. */
   async function read(courseId: string, file: SourceFile): Promise<string> {
     const known = library.text(courseId, file.id);
     if (known !== null) return known;
     const path = library.sourcePath(courseId, file);
-    if (MEDIA.includes(extensionOf(file.name))) return listen(courseId, file, path);
+    if (MEDIA.includes(extensionOf(file.name))) return hearing ? listen(courseId, file, path) : unheard(file.name);
     const { pages, look } = await extract(file.name, readFileSync(path));
     const plain = pages.map((p, i) => `--- page ${i + 1} ---\n${p.replace(/[ \t]{2,}/g, ' ').trim()}`).join('\n');
     const ext = extensionOf(file.name);
@@ -213,6 +221,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
    * what is already written keeps its id, so that the student's results stay with it.
    */
   async function outline(exam: ExamSetup, redo = false): Promise<Outline> {
+    hearing = await canHear();
     const all = library.sources(exam.id);
     if (!all.length) throw new CoachError('invalid', 'Aucun fichier pour ce cours.');
     const old = library.outline(exam.id);
@@ -271,7 +280,9 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     // A new chapter is written from the documents first, so that studying can start; the recordings follow
     const isRecording = (id: string) => MEDIA.includes(extensionOf(files.find((f) => f.id === id)?.name ?? ''));
     const documents = plan.files.filter((id) => !isRecording(id));
-    const used = !library.hasChapter(exam.id, plan.id) && documents.length ? documents : plan.files;
+    if (!hearing) for (const id of plan.files.filter(isRecording)) unheard(files.find((f) => f.id === id)!.name);
+    if (!hearing && !documents.length) throw new CoachError('invalid', 'Ce chapitre n’a que des enregistrements, et personne ne peut les écouter.');
+    const used = !hearing || (!library.hasChapter(exam.id, plan.id) && documents.length) ? documents : plan.files;
     const texts: string[] = [];
     // In the order the files arrived: the latest is last
     for (const id of files.map((f) => f.id).filter((id) => used.includes(id))) {
@@ -332,12 +343,18 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     onChapter(exam.id, plan.id, revised);
   }
 
+  /** The chapter as it can be written while recordings wait. */
+  const written = (courseId: string, plan: OutlineChapter): OutlineChapter => {
+    const media = new Set(library.sources(courseId).filter((f) => MEDIA.includes(extensionOf(f.name))).map((f) => f.id));
+    return { ...plan, files: plan.files.filter((id) => !media.has(id)) };
+  };
+
   /** Every chosen chapter not written yet, nearest exam first. */
   const missing = () =>
     [...library.settings().exams]
       .sort((a, b) => a.date.localeCompare(b.date))
       .flatMap((exam) => library.outline(exam.id).chapters.filter((c) => c.include).map((plan, i) => ({ exam, plan, num: i + 1 })))
-      .filter((x) => !library.isCurrent(x.exam.id, x.plan))
+      .filter((x) => !library.isCurrent(x.exam.id, x.plan) && !(!hearing && library.isCurrent(x.exam.id, written(x.exam.id, x.plan))))
       // Chapters not written at all come before those to complete
       .sort((a, b) => Number(library.hasChapter(a.exam.id, a.plan.id)) - Number(library.hasChapter(b.exam.id, b.plan.id)));
 
@@ -347,6 +364,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     const failed = new Set<string>();
     const tries = new Map<string, number>();
     for (;;) {
+      hearing = await canHear();
       const todo = missing().filter((x) => !failed.has(`${x.exam.id}/${x.plan.id}`));
       const total = library.settings().exams.reduce((a, e) => a + library.outline(e.id).chapters.filter((c) => c.include).length, 0);
       state.total = total;

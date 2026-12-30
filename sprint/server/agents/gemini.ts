@@ -1,10 +1,10 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { platform } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { HOME } from '../paths';
-import { type Ask, type AskFile, CoachError, gate, isLimit, type Model, type Provider, type Quota, type Runner, type SetupState } from './types';
+import { connector, installer } from './cli';
+import { type Ask, type AskFile, CoachError, gate, isLimit, type Model, type Provider, type Quota, type Runner } from './types';
 
 const exec = promisify(execFile);
 
@@ -137,53 +137,20 @@ export async function resetTime(now = Date.now(), read = async () => (await exec
 }
 
 export function createGemini(data: string): Provider {
-  const state: SetupState = { running: null, url: null, needsCode: false, error: null };
-  let child: ChildProcess | null = null;
-
-  function follow(c: ChildProcess, kind: 'install' | 'signin', failure: string) {
-    child = c;
-    Object.assign(state, { running: kind, url: null, needsCode: false, error: null });
-    let out = '';
-    const watch = (d: Buffer) => {
-      out = (out + d.toString()).slice(-4000);
-      if (kind !== 'signin') return;
-      state.url = out.match(/https:\/\/accounts\.google\.com\/\S+/)?.[0] ?? state.url;
-      state.needsCode = /authorization code|paste|enter the code/i.test(out);
-    };
-    c.stdout?.on('data', watch);
-    c.stderr?.on('data', watch);
-    c.on('error', (e) => Object.assign(state, { running: null, error: `${failure} ${e.message}` }));
-    c.on('close', (code) => {
-      child = null;
-      Object.assign(state, { running: null, needsCode: false, error: code === 0 ? null : failure });
-    });
-  }
-
-  /** Google's own installer, the one its documentation gives. */
-  function install() {
-    if (state.running) return;
-    const [shell, args] =
-      platform() === 'win32'
-        ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'irm https://antigravity.google/cli/install.ps1 | iex']]
-        : ['/bin/bash', ['-c', 'set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash']];
-    follow(spawn(shell, args as string[], { stdio: 'pipe', windowsHide: true }), 'install', 'L’installation de Gemini a échoué.');
-  }
-  /** Google's own sign-in page. Sprint never sees the password or the token. */
-  function signin() {
-    child?.kill();
-    follow(spawn(agyPath(), ['login'], { stdio: 'pipe' }), 'signin', 'La connexion n’a pas abouti.');
-  }
+  const setup = connector('Gemini');
   const signedIn = async (): Promise<boolean> => existsSync(agyPath()) && (await exec(agyPath(), ['login', '--status'], { timeout: 30_000 }).then(() => true, () => false));
   const tell = async (command: string) => (await exec(agyPath(), [command], { timeout: 60_000 }).catch(() => ({ stdout: '' }))).stdout;
 
   return {
     id: 'gemini',
+    listens: true,
     run: geminiRunner(workDir(data)),
     status: async () => ({ installed: existsSync(agyPath()), signedIn: await signedIn() }),
-    install,
-    signin,
-    code: (value) => void child?.stdin?.write(`${value.trim()}\n`),
-    state: () => ({ ...state }),
+    // Google's own installer and sign-in page: the password and the token are never seen
+    install: () => setup.install(installer('curl -fsSL https://antigravity.google/cli/install.sh | bash', 'irm https://antigravity.google/cli/install.ps1 | iex')),
+    signin: () => setup.signin(agyPath(), ['login']),
+    code: setup.code,
+    state: setup.state,
     quota: async () => (existsSync(agyPath()) ? readQuota(await tell('usage'), await tell('models')) : null),
     resetTime: () => resetTime(),
   };
