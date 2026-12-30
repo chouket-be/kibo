@@ -86,7 +86,8 @@ export function useCloudSync(
       const res = await fetch(endpoint, { credentials: 'same-origin', cache: 'no-store' });
       if (isStale()) return;
 
-      if (isSyncUnavailable(res.status)) {
+      // The desktop app and some static hosts answer an unknown path with their page.
+      if (isSyncUnavailable(res.status) || (res.ok && !res.headers.get('content-type')?.includes('json'))) {
         permanentErrorRef.current = true;
         setSyncStatus('local');
         return;

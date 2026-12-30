@@ -35,8 +35,11 @@ async function ask(url: string): Promise<CalendarResult> {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ url }),
     });
-    // Without the function, static hosts answer with an error or with index.html.
-    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return { ok: false, reason: 'unavailable' };
+    // Without the function, static hosts answer with an error or with index.html; a function that is not set up
+    // refuses. Any other error may pass.
+    if ([401, 403, 404, 405, 501].includes(res.status)) return { ok: false, reason: 'unavailable' };
+    if (!res.ok) return { ok: false, reason: 'no-answer' };
+    if (!res.headers.get('content-type')?.includes('json')) return { ok: false, reason: 'unavailable' };
     return (await res.json()) as CalendarAnswer;
   } catch {
     return { ok: false, reason: 'no-answer' };

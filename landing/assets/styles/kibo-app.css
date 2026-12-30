@@ -28,6 +28,8 @@
 .kb-sidebar-foot .kibo-nav-item { width: 100%; cursor: pointer; }
 /* The package lays out every child of a group as a grid, menu entries included. */
 .kibo-nav-group > .kibo-nav-item:not(summary) { display: flex; }
+/* The sync line of a host without sync: said, not offered. */
+.kb-sidebar-foot > div.kibo-nav-item { cursor: default; background: none; }
 .kb-sidebar-foot { margin-top: auto; padding-top: var(--cq-space-4); display: grid; gap: var(--cq-space-1); }
 
 /* ---- Phone helpers ---- */
