@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { HOME } from '../paths';
 import { connector, installer } from './cli';
@@ -66,7 +66,7 @@ export function geminiRunner(cwd: string, binary = agyPath()): Runner {
   const limit = gate(2);
   const once = (ask: Ask, model: string | null) =>
     new Promise<unknown>((resolve, reject) => {
-      const { system, prompt, files, schema, timeoutMs = 180_000 } = ask;
+      const { system, prompt, files: own = [], schema, timeoutMs = 180_000 } = ask;
       const args = [
         '--input-format', 'stream-json', '--output-format', 'stream-json', '--settings', SETTINGS,
         '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`,
@@ -100,19 +100,37 @@ export function geminiRunner(cwd: string, binary = agyPath()): Runner {
         if (res.structured_output !== undefined) return resolve(res.structured_output);
         reject(new CoachError('invalid', 'Gemini a répondu dans un format inattendu. Réessaie.'));
       });
-      const content = [system, 'Answer directly. Do not use any tool unless this message asks you to read a file.', ...(files ?? []).map(readFile), prompt].join('\n\n');
+      const content = [system, 'Answer directly. Do not use any tool unless this message asks you to read a file.', ...own.map(readFile), prompt].join('\n\n');
       child.stdin.on('error', () => {});
       child.stdin.end(`${JSON.stringify({ event: 'user', message: { content } })}\n`);
     });
 
+  const answer = async (ask: Ask) => {
+    try {
+      return await once(ask, MODEL_IDS[ask.model]);
+    } catch (e) {
+      // A plan without this model still answers with its default one
+      if (e instanceof Error && /not recognized|unavailable for your|invalid model/i.test(e.message)) return once(ask, null);
+      throw e;
+    }
+  };
+
   return (ask) =>
     limit(async () => {
+      // Its guard refuses any file outside its folder: the others are lent to it as copies
+      let lent = '';
       try {
-        return await once(ask, MODEL_IDS[ask.model]);
-      } catch (e) {
-        // A plan without this model still answers with its default one
-        if (e instanceof Error && /not recognized|unavailable for your|invalid model/i.test(e.message)) return once(ask, null);
-        throw e;
+        const files = ask.files?.map((f, i) => {
+          // A file that is not there is named as asked: Gemini says it cannot read it
+          if (!existsSync(f.path) || realpathSync(f.path).startsWith(cwd + sep)) return f;
+          lent ||= mkdtempSync(join(cwd, 'lent-'));
+          const path = join(lent, `${i}-${basename(f.path)}`);
+          copyFileSync(f.path, path);
+          return { ...f, path };
+        });
+        return await answer({ ...ask, files });
+      } finally {
+        if (lent) rmSync(lent, { recursive: true, force: true });
       }
     });
 }

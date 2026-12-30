@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { after, test } from 'node:test';
 import { createProvider } from '../server/agents';
 import { claudePlan, claudeRunner } from '../server/agents/claude';
@@ -36,6 +36,17 @@ test('the files of a request are named to Gemini, which opens them itself', asyn
   assert.match(agy.told(), /Read the file \/w\/b\.wav once\.\n\nTranscribe\./);
   await run({ model: 'normal', system: 'S', prompt: 'Just this.' });
   assert.doesNotMatch(agy.told(), /Read the file/);
+});
+
+test('a file outside the folder of Gemini is lent to it as a copy, taken back afterwards', async () => {
+  const agy = fakeAgy();
+  const work = realpathSync(mkdtempSync(join(dir, 'work-')));
+  const outside = join(dir, 'page.png');
+  writeFileSync(outside, 'ink');
+  await geminiRunner(work, agy.binary)({ model: 'normal', system: 'S', prompt: 'Transcribe.', files: [{ path: outside }] });
+  const named = agy.told().match(/Read the file (.+?page\.png) once/)![1];
+  assert.ok(named.startsWith(work + sep), 'its guard only lets it read there');
+  assert.deepEqual(readdirSync(work), [], 'nothing is left behind');
 });
 
 test('the chosen provider is Gemini unless another one is known', () => {

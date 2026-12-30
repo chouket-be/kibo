@@ -174,6 +174,8 @@ export const fr: TranslationDict = {
     rating: { clear: 'Clair', dense: 'Trop dense', basic: 'Trop simple', analogies: 'Plus d’exemples' },
     mockIntro: '{n} questions, {min} minutes, sans assistant ni notes.',
     mockWriting: 'Écriture de {n} nouvelles questions. Cela prend quelques minutes.',
+    mockUnread: 'La question {n} a une page pas encore lue : lis-la ou retire-la.',
+    mockUnmarked: '{n} question(s) pas encore corrigée(s) : elles ne comptent pas dans ce total.',
     mockMarking: 'Correction de la question {i} sur {n}…',
     mockFinish: 'Terminer et tout corriger',
     worth: '{n} pt',

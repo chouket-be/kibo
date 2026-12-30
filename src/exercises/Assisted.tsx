@@ -73,9 +73,12 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
       {error && (
         <div className="kibo-error" role="alert">
           <span>{error}</span>
-          <div>
-            <button type="button" className="kibo-btn" onClick={load}>{t.app.workspaceRetry}</button>
-          </div>
+          {/* With a question on screen, its own buttons try again: reloading would erase the answer */}
+          {!ex && (
+            <div>
+              <button type="button" className="kibo-btn" onClick={load}>{t.app.workspaceRetry}</button>
+            </div>
+          )}
         </div>
       )}
       {busy && <p className="kb-caption" role="status">{busy}</p>}

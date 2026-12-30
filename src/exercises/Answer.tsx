@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type DragEvent, useRef, useState } from 'react';
+import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { post, sendFile } from '../engine/api';
 import { Mic } from '../engine/Mic';
 import { fmt, useI18n } from '../i18n';
@@ -13,7 +13,17 @@ const ACCEPT = 'image/png,image/jpeg,.pdf,.docx,.pptx,.txt,.md,.ipynb,.csv,.html
  * An answer by keyboard, dictated, or on pages. A page is first read back as text, so that the student can correct
  * what was seen before it is marked.
  */
-export function Answer({ busy, action, onSubmit }: { busy: boolean; action: string; onSubmit: (text: string, pages: string[]) => void }) {
+export interface Draft { text: string; pages: string[]; unread: number }
+
+export function Answer({ busy, action, onSubmit, onDraft, active = true }: {
+  busy: boolean;
+  action: string;
+  onSubmit: (text: string, pages: string[]) => void;
+  /** What is written but not sent yet. */
+  onDraft?: (draft: Draft) => void;
+  /** False while the answer is kept but not on screen. */
+  active?: boolean;
+}) {
   const { t } = useI18n();
   const { engine } = useCourseCatalog();
   const [text, setText] = useState('');
@@ -68,8 +78,13 @@ export function Answer({ busy, action, onSubmit }: { busy: boolean; action: stri
     setPages((now) => {
       const next = [...new Set([...now.map((id) => replaced[id] ?? id), ...arrived])].filter((id) => !removed.current.has(id));
       return next.join() === now.join() ? now : next;
-    })
+    }),
+    active
   );
+  // In braces: what onDraft gives back must not be taken by React for a cleanup
+  useEffect(() => {
+    onDraft?.({ text: answer, pages: done, unread: fresh.length });
+  }, [answer, done.join(), fresh.length]);
 
   const submit = () => {
     // What was corrected teaches the next reading
