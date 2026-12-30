@@ -121,7 +121,7 @@ export interface SetupStatus { id: string; running: 'install' | 'signin' | null;
 
 /** What the student reads about each provider of agents. */
 const AGENTS = [
-  { id: 'gemini', name: 'Gemini', company: 'Google', needs: 'Un compte Google, même gratuit. Il sait aussi écouter les cours enregistrés.', warning: '' },
+  { id: 'gemini', name: 'Gemini', company: 'Google', needs: 'Un compte Google, même gratuit. Il sait aussi écouter les cours enregistrés. En gratuit, beaucoup de chapitres demandent plusieurs pauses.', warning: '' },
   { id: 'chatgpt', name: 'ChatGPT', company: 'OpenAI', needs: 'Un abonnement ChatGPT Plus ou Pro.', warning: '' },
   {
     id: 'claude',

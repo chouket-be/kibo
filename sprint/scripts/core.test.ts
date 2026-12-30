@@ -48,7 +48,7 @@ test('quota messages are recognised, and the reset time read', async () => {
   assert.ok(isLimit('RESOURCE_EXHAUSTED: quota exceeded'));
   const now = Date.parse('2027-01-01T10:00:00Z');
   const at = await resetTime(now, async () => 'Gemini Models\tFive Hour Limit Remaining\t0%\t2027-01-01T12:00:00Z');
-  assert.equal(at, Date.parse('2027-01-01T12:00:00Z'));
+  assert.deepEqual(at, { at: Date.parse('2027-01-01T12:00:00Z'), known: true });
 });
 
 test('the scan never follows a link that acts, nor leaves the public web', () => {

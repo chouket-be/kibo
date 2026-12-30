@@ -4,7 +4,7 @@ import { extname, join } from 'node:path';
 import { HOME } from '../paths';
 import { connector, events, installer, locate, once, withoutKeys } from './cli';
 import { images } from './pages';
-import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner } from './types';
+import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner, unknownReset } from './types';
 
 const MODELS: Record<Model, string> = { quick: 'haiku', normal: 'sonnet', strong: 'opus' };
 const program = () => locate('claude', process.env.SPRINT_CLAUDE, [join(HOME, '.local/bin')]);
@@ -30,7 +30,7 @@ export function claudeRunner(cwd: string, binary?: string): Runner {
     if (!result || result.is_error) {
       const text = `${result?.result ?? ''} ${done.err}`.trim();
       if (/not logged in|\/login|authentication|\b401\b|invalid api key/i.test(text)) throw new CoachError('signin', 'La connexion à Claude est perdue. Reconnecte-toi depuis la page Connecteurs.');
-      if (isLimit(text) || /hit your .{0,20}limit/i.test(text)) throw new CoachError('limit', 'La limite de ton abonnement Claude est atteinte.');
+      if (isLimit(text) || /hit your .{0,20}limit/i.test(text)) throw new CoachError('limit', 'La limite de ton compte Claude est atteinte.');
       throw new CoachError(done.code === null ? 'timeout' : 'unavailable', text.slice(0, 300) || 'Claude n’a pas répondu.');
     }
     if (!schema) return (result.result ?? '').trim();
@@ -88,6 +88,6 @@ export function createClaude(data: string): Provider {
     code: setup.code,
     state: setup.state,
     quota: async () => null,
-    resetTime: async () => Date.now() + 30 * 60_000,
+    resetTime: async () => unknownReset(),
   };
 }

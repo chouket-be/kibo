@@ -57,6 +57,8 @@ export interface PrepareState {
   /** What is being done right now, in words the student reads. */
   doing: string;
   pausedUntil: string | null;
+  /** False when the provider does not say when: `pausedUntil` is then only the next try. */
+  pauseKnown: boolean;
   done: number;
   total: number;
   errors: { courseId: string; title: string; message: string }[];

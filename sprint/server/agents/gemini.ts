@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { HOME } from '../paths';
 import { connector, installer } from './cli';
-import { type Ask, type AskFile, CoachError, gate, isLimit, type Model, type Provider, type Quota, type Runner } from './types';
+import { type Ask, type AskFile, CoachError, gate, isLimit, type Model, type Provider, type Quota, type Reset, type Runner, unknownReset } from './types';
 
 const exec = promisify(execFile);
 
@@ -92,7 +92,7 @@ export function geminiRunner(cwd: string, binary = agyPath()): Runner {
         const text = `${res.error ?? ''} ${err}`.trim();
         if (res.status !== 'SUCCESS') {
           if (/authentication|not signed in|agy login/i.test(text)) return reject(new CoachError('signin', 'La connexion à Gemini est perdue. Reconnecte-toi depuis la page Connecteurs.'));
-          if (isLimit(text)) return reject(new CoachError('limit', 'La limite de ton abonnement Gemini est atteinte.'));
+          if (isLimit(text)) return reject(new CoachError('limit', 'La limite de ton compte Gemini est atteinte.'));
           if (/print timeout|DEADLINE/i.test(text)) return reject(new CoachError('timeout', 'Gemini a mis trop de temps. Réessaie.'));
           return reject(new CoachError('unavailable', text.slice(0, 300) || 'Gemini n’a pas répondu.'));
         }
@@ -126,14 +126,29 @@ export function readQuota(usage: string, models: string): Quota {
   return { window: left('Five Hour'), week: left('Weekly'), missing: offered.length > 1 && modelIds().some((m) => !offered.includes(m)) };
 }
 
-/** When the quota window opens again, as Gemini reports it. */
-export async function resetTime(now = Date.now(), read = async () => (await exec(agyPath(), ['usage'], { timeout: 60_000 })).stdout): Promise<number> {
+interface Bucket { remaining_fraction?: number; reset_time?: string }
+interface Usage { command?: { data?: { groups?: { name?: string; buckets?: Bucket[] }[] } } }
+
+/** At or under this part, a window is spent: Gemini is refused before it says zero. */
+const SPENT = 0.01;
+
+/** When each spent window of Gemini opens again, as Gemini reports it. */
+function spent(out: string): number[] {
+  if (out.trim().startsWith('{')) {
+    const groups = (JSON.parse(out) as Usage).command?.data?.groups ?? [];
+    return groups.filter((g) => g.name?.startsWith('Gemini')).flatMap((g) => g.buckets ?? []).filter((b) => (b.remaining_fraction ?? 1) <= SPENT).map((b) => Date.parse(b.reset_time ?? ''));
+  }
+  // The text of a version without --json
+  return out.split('\n').filter((l) => /^Gemini/.test(l) && /\b[01]%/.test(l)).map((l) => Date.parse(l.trim().split(/\s+/).pop()!));
+}
+
+/** Every spent window has to be open again: the latest one decides. Unknown is said, never made up. */
+export async function resetTime(now = Date.now(), read = async () => (await exec(agyPath(), ['usage', '--json'], { timeout: 60_000 })).stdout): Promise<Reset> {
   try {
-    const spent = (await read()).split('\n').filter((l) => /Gemini/.test(l) && /\b0%/.test(l)).map((l) => Date.parse(l.trim().split(/\s+/).pop()!));
-    const at = Math.max(...spent.filter((t) => t > now));
-    if (Number.isFinite(at)) return at;
+    const at = spent(await read());
+    if (at.length && at.every((t) => t > now)) return { at: Math.max(...at), known: true };
   } catch { /* fall through */ }
-  return now + 30 * 60_000;
+  return unknownReset(now);
 }
 
 export function createGemini(data: string): Provider {

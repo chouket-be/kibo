@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { HOME } from '../paths';
 import { connector, events, installer, locate, once, withoutKeys } from './cli';
 import { images } from './pages';
-import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner } from './types';
+import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner, unknownReset } from './types';
 
 const EFFORT: Record<Model, string> = { quick: 'low', normal: 'medium', strong: 'high' };
 /**
@@ -72,7 +72,7 @@ export function codexRunner(cwd: string, binary?: string): Runner {
           const failure = seenEvents.filter((e) => e.type === 'turn.failed' || e.type === 'error').map((e) => e.error?.message ?? e.message).join(' ');
           const text = `${failure} ${done.err}`.trim();
           if (/not logged in|codex login|\b401\b|unauthorized/i.test(text)) throw new CoachError('signin', 'La connexion à ChatGPT est perdue. Reconnecte-toi depuis la page Connecteurs.');
-          if (isLimit(text)) throw new CoachError('limit', 'La limite de ton abonnement ChatGPT est atteinte.');
+          if (isLimit(text)) throw new CoachError('limit', 'La limite de ton compte ChatGPT est atteinte.');
           throw new CoachError(done.code === null ? 'timeout' : 'unavailable', text.slice(0, 300) || 'ChatGPT n’a pas répondu.');
         }
         if (!schema) return answer.trim();
@@ -142,6 +142,6 @@ export function createCodex(data: string): Provider {
     code: setup.code,
     state: setup.state,
     quota: async () => null,
-    resetTime: async () => Date.now() + 30 * 60_000,
+    resetTime: async () => unknownReset(),
   };
 }
