@@ -229,7 +229,7 @@ export function SprintApp({ dayEnd }: { dayEnd: string }) {
                 <div className="card row">
                   <span>
                     {prepare.pausedUntil
-                      ? `Limite Gemini atteinte : la préparation reprend toute seule à ${new Date(prepare.pausedUntil).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.`
+                      ? `Limite de ton abonnement atteinte : la préparation reprend toute seule à ${new Date(prepare.pausedUntil).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.`
                       : prepare.running ? `Préparation des chapitres : ${prepare.done} sur ${prepare.total}.` : 'La préparation est terminée.'}
                   </span>
                   <span className="grow" />

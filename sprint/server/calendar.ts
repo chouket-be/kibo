@@ -5,7 +5,7 @@ import ICAL from 'ical.js';
 import { groupExams, matchCourses } from '../src/utils/calendarFill';
 import type { CalendarChange, CalendarExam, CalendarState, ExamSetup } from '../src/types/setup';
 import { isPublic } from './links';
-import { CoachError } from './gemini';
+import { CoachError } from './agents/types';
 import { readJson } from './json';
 import type { Library } from './library';
 

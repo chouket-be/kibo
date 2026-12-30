@@ -10,7 +10,7 @@ export function News({ asked, warnings, onManage }: { asked: number; warnings: P
   const [closed, setClosed] = useState(0);
   if (!w) return null;
   const notes = [...w.left, ...warnings];
-  const waiting = w.waiting === 'quota' ? 'Ton quota Gemini est presque épuisé : les nouveaux fichiers seront étudiés plus tard.' : w.waiting === 'error' ? `Les nouveaux fichiers n’ont pas pu être étudiés (${w.error}). Sprint réessaiera.` : '';
+  const waiting = w.waiting === 'quota' ? 'Ton quota est presque épuisé : les nouveaux fichiers seront étudiés plus tard.' : w.waiting === 'error' ? `Les nouveaux fichiers n’ont pas pu être étudiés (${w.error}). Sprint réessaiera.` : '';
   const something = w.news.length || w.google.length || notes.length || waiting;
   if (!something && asked <= closed) return null;
   return (

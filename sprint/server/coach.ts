@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { COURSES, getChapter, getCourse } from '../src/data';
 import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
-import { CoachError, type Runner } from './gemini';
+import { CoachError, type Runner } from './agents/types';
 import * as P from './prompts';
 import type { Store } from './store';
 

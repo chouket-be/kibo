@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import type { Runner } from '../server/gemini';
+import type { Runner } from '../server/agents/types';
 import { createLibrary } from '../server/library';
 import { createPreparer } from '../server/prepare';
 

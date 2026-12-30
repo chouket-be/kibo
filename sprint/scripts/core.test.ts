@@ -11,10 +11,11 @@ import { backupDir, savedSession, syncSession } from '../server/backup';
 import { BLOCKED, exportUrl, fileOnPage, isPublic } from '../server/links';
 import { checked, createDiscovery } from '../server/discover';
 import { collect, exportToDrive, inside } from '../server/drive';
-import { isLimit } from '../server/gemini';
-import { readQuota } from '../server/setup';
+import { resetTime } from '../server/agents/gemini';
+import { isLimit } from '../server/agents/types';
+import { readQuota } from '../server/agents/gemini';
 import { createLibrary } from '../server/library';
-import { createPreparer, lastMoment, resetTime, shift, toChapter } from '../server/prepare';
+import { createPreparer, lastMoment, shift, toChapter } from '../server/prepare';
 
 const dir = mkdtempSync(join(tmpdir(), 'sprint-test-'));
 after(() => rmSync(dir, { recursive: true, force: true }));

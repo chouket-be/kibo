@@ -8,7 +8,7 @@ import type { CourseMeta } from '../src/types/course';
 import { driveFiles } from '../server/api';
 import { createAudio } from '../server/audio';
 import { createCoach } from '../server/coach';
-import type { Runner } from '../server/gemini';
+import type { Runner } from '../server/agents/types';
 import { createStore } from '../server/store';
 
 const dir = mkdtempSync(join(tmpdir(), 'sprint-stale-'));
