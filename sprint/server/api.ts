@@ -4,7 +4,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { applyCourses } from '../src/setup-courses';
 import type { CourseId } from '../src/types/course';
-import type { ExamSetup, OutlineChapter, Settings, WizardStep } from '../src/types/setup';
+import type { ExamSetup, OutlineChapter, Settings, WizardStep, PrepareState } from '../src/types/setup';
 import { createAudio, type Voice } from './audio';
 import { savedSession, syncSession } from './backup';
 import { createScanner } from './browser';
@@ -147,6 +147,33 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     return { ...result, chapters: result.chapters.map((c) => ({ ...c, state: library.isCurrent(courseId, c) ? 'ready' : 'todo' })) };
   }
 
+  /** From the list of courses to the first chapters, without another question: nearest exam first. */
+  let beginning: Promise<void> | null = null;
+  let unplanned: PrepareState['errors'] = [];
+  function begin() {
+    beginning ??= (async () => {
+      unplanned = [];
+      for (const exam of [...library.settings().exams].sort((a, b) => a.date.localeCompare(b.date))) {
+        // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
+        if (!(library.sources(exam.id).length || exam.folders.length)) continue;
+        try {
+          await outline(exam.id, false);
+          reload();
+          // Written as soon as there is one plan: the student waits for one chapter, not for every course
+          preparer.start();
+        } catch (e) {
+          store.log('error', { where: 'start', message: (e as Error).message });
+          unplanned.push({ courseId: exam.id, title: exam.title, message: (e as Error).message });
+        }
+      }
+      if (preparer.missing().length) preparer.start();
+    })().finally(() => (beginning = null));
+  }
+  const preparing = (): PrepareState => {
+    const p = preparer.state();
+    return { ...p, running: p.running || !!beginning, errors: [...unplanned, ...p.errors] };
+  };
+
   const voiceKey = store.file('elevenlabs.key');
   async function connectVoice(key: string) {
     const res = await fetch('https://api.elevenlabs.io/v1/user', { headers: { 'xi-api-key': key.trim() }, signal: AbortSignal.timeout(15_000) });
@@ -282,8 +309,14 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       reload();
       return { ok: true };
     },
-    'POST /api/prepare': () => (preparer.start(), preparer.state()),
-    'GET /api/prepare': () => preparer.state(),
+    'POST /api/start': () => {
+      library.saveSettings({ step: 'done' });
+      reload();
+      begin();
+      return preparing();
+    },
+    'POST /api/prepare': () => (begin(), preparing()),
+    'GET /api/prepare': () => preparing(),
     'POST /api/connectors/voice': async (b) => (await connectVoice(String(b.key)), { ok: true }),
     'POST /api/connectors/voice/remove': () => (rmSync(voiceKey, { force: true }), { ok: true }),
     'GET /api/diagnostic': async () => ({ text: await diagnostic() }),
@@ -382,7 +415,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   setInterval(watch, 5 * 60_000).unref();
   void calendar.refresh();
   setInterval(() => void calendar.refresh(), 3_600_000).unref();
-  if (library.settings().step === 'done' && preparer.missing().length) preparer.start();
+  if (library.settings().step === 'done') begin();
 
   return { handle, store, library, scanner };
 }

@@ -112,14 +112,21 @@ export function Agent({ onReady }: { onReady?: () => void }) {
   const action = useAction();
   const [code, setCode] = useState('');
   const call = (path: string, body: unknown = {}) => action.run(async () => { await post(path, body); refresh(); });
-  if (!s) return <Busy label="Vérification de ton agent" />;
+  // One click: the sign-in follows the installation by itself
+  const wanted = useRef(false);
+  useEffect(() => {
+    if (!wanted.current || !s?.installed || s.signedIn || s.running) return;
+    wanted.current = false;
+    void call('/api/setup/signin');
+  }, [s]);
+  if (!s) return <Busy label="Vérification de ton assistant" />;
   const { name, company, warning } = AGENTS.find((a) => a.id === s.id) ?? AGENTS[0];
   return (
     <>
-      <div className="choices" role="radiogroup" aria-label="Qui prépare tes cours">
+      <div className="choices" role="radiogroup" aria-label="Ton assistant">
         {AGENTS.map((a) => (
           <label key={a.id} className={a.id === s.id ? 'choice chosen' : 'choice'}>
-            <input type="radio" name="agent" checked={a.id === s.id} disabled={action.busy || !!s.running} onChange={() => call('/api/settings', { agent: a.id })} />
+            <input type="radio" name="agent" checked={a.id === s.id} disabled={action.busy || !!s.running} onChange={() => { wanted.current = false; void call('/api/settings', { agent: a.id }); }} />
             <span><strong>{a.name}</strong> <small>{a.needs}</small></span>
           </label>
         ))}
@@ -130,8 +137,8 @@ export function Agent({ onReady }: { onReady?: () => void }) {
         <Line ok={s.signedIn}>Tu es connecté avec ton compte {company}</Line>
       </ul>
       {!s.installed && (
-        <button type="button" className="btn" disabled={s.running === 'install'} onClick={() => call('/api/setup/install')}>
-          Installer {name}
+        <button type="button" className="btn" disabled={s.running === 'install'} onClick={() => { wanted.current = true; void call('/api/setup/install'); }}>
+          Installer {name} et me connecter
         </button>
       )}
       {s.running === 'install' && <Busy label={`Installation de ${name}`} usual="2 à 5 minutes" />}

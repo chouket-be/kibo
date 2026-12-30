@@ -15,11 +15,15 @@ function freshFolder(base) {
   return folder;
 }
 
-/** A setup left before its last button (`setupPending`) is offered again, not the app. */
+/**
+ * The one setup (`setup`) is offered until it is done. `app`: a study folder, or no exam to prepare.
+ * `ask`: a folder left by an older version, which the student decides about.
+ */
 function startScreen(saved) {
   if (saved.mode === 'exam') return 'exam';
-  const ready = saved.workspacePath && !saved.setupPending && fs.existsSync(saved.workspacePath) && !mustAskToKeep(saved);
-  return ready ? 'app' : 'wizard';
+  if (saved.setupPending) return 'setup';
+  if (saved.workspacePath && fs.existsSync(saved.workspacePath)) return mustAskToKeep(saved) ? 'ask' : 'app';
+  return saved.mode === 'app' ? 'app' : 'setup';
 }
 
 /** What a reset keeps. The port: the progress the window remembers is tied to the address. */
