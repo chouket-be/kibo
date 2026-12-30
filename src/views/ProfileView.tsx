@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
@@ -66,6 +67,7 @@ export function ProfileView() {
             <a className="kb-link kb-tap" href="#/session">{t.hub.editSession}</a>
           </div>
         )}
+        <TextSize />
         {row(t.sidebar.theme, themeLabel, cycleTheme, fmt(t.sidebar.switchThemeAria, { theme: themeLabel }))}
         {row(t.common.language, lang.toUpperCase(), () => setLang(lang === 'en' ? 'fr' : 'en'))}
         {row(t.readingMenu.font, state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans, toggleReadingFont, t.sidebar.toggleFontAria)}

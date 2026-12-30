@@ -17,6 +17,23 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
   );
 }
 
+/** The size of all the text of the application, here and in the profile. */
+export function TextSize() {
+  const { t } = useI18n();
+  const { state, setReading } = useStudyStore();
+  const { size } = state.reading;
+  return (
+    <div className="kb-row kb-split">
+      <span>{t.readingMenu.textSize}</span>
+      <div className="kb-row">
+        <button type="button" className="kibo-btn" aria-label={t.readingMenu.smallerText} disabled={size <= 85} onClick={() => setReading({ size: Math.max(85, size - 5) })}>A−</button>
+        <span className="kb-num">{size}%</span>
+        <button type="button" className="kibo-btn" aria-label={t.readingMenu.largerText} disabled={size >= 160} onClick={() => setReading({ size: Math.min(160, size + 5) })}>A+</button>
+      </div>
+    </div>
+  );
+}
+
 export function ReadingMenu() {
   const { lang, setLang, t } = useI18n();
   const { state, setReading, setTheme, toggleReadingFont } = useStudyStore();
@@ -44,14 +61,7 @@ export function ReadingMenu() {
       {open && (
         <div className="kibo-menu kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
           <Choice<Lang> label={t.common.language} value={lang} options={[['en', 'EN'], ['fr', 'FR']]} onPick={setLang} />
-          <div className="kb-row kb-split">
-            <span className="kb-caption">{t.readingMenu.textSize}</span>
-            <div className="kb-row">
-              <button type="button" className="kibo-btn" aria-label={t.readingMenu.smallerText} disabled={r.size <= 85} onClick={() => setReading({ size: r.size - 5 })}>A−</button>
-              <span className="kb-num">{r.size}%</span>
-              <button type="button" className="kibo-btn" aria-label={t.readingMenu.largerText} disabled={r.size >= 140} onClick={() => setReading({ size: r.size + 5 })}>A+</button>
-            </div>
-          </div>
+          <TextSize />
           <Choice<ReadingSettings['width']> label={t.readingMenu.lineWidth} value={r.width} options={[['narrow', t.readingMenu.narrow], ['normal', t.readingMenu.normal], ['wide', t.readingMenu.wide]]} onPick={(width) => setReading({ width })} />
           <Choice<ReadingSettings['spacing']> label={t.readingMenu.spacing} value={r.spacing} options={[['compact', t.readingMenu.compact], ['normal', t.readingMenu.normal], ['airy', t.readingMenu.airy]]} onPick={(spacing) => setReading({ spacing })} />
           <Choice label={t.readingMenu.font} value={state.readingFont} options={[['sans', t.readingMenu.sans], ['serif', t.readingMenu.serif]]} onPick={(f) => f !== state.readingFont && toggleReadingFont()} />
