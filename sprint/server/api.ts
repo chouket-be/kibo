@@ -257,7 +257,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const app = () => ({
     settings: library.settings(),
     courses: library.courses(),
-    prepare: preparer.state(),
+    prepare: preparing(),
     voice: hasVoice(store),
   });
 

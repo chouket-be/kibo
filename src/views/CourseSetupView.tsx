@@ -265,7 +265,7 @@ function Prepare({ exam, prepare }: { exam: ExamSetup; prepare: AppState['prepar
   );
 }
 
-function Remove({ title, only, onRemove }: { title: string; only: boolean; onRemove: () => void }) {
+export function Remove({ title, only, onRemove }: { title: string; only: boolean; onRemove: () => void }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
   // The engine keeps at least one course

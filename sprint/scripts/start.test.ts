@@ -47,6 +47,8 @@ test('one start plans every course and writes its chapters, and a course that fa
   }
   assert.deepEqual([state.done, state.total, state.errors.map((e: { title: string }) => e.title)], [1, 1, ['Cassé']]);
   const app = await call('/api/app');
+  // The setup screen reads this one: a course that could not be planned is said there too
+  assert.deepEqual(app.prepare.errors.map((e: { title: string }) => e.title), ['Cassé']);
   assert.equal(app.settings.step, 'done');
   assert.deepEqual(app.courses.map((c: { title: string }) => c.title), ['Droit']);
 
@@ -59,4 +61,10 @@ test('one start plans every course and writes its chapters, and a course that fa
     await new Promise((r) => setTimeout(r, 20));
   }
   assert.equal(state.total, 2);
+});
+
+test('a course without an exam date says TBA, not an hour without a day', async () => {
+  const { createLibrary } = await import('../server/library');
+  const { exam: sent } = createLibrary(join(dir, 'undated')).courseMeta(exam('c3', 'Sans date', ''));
+  assert.deepEqual([sent.dateIso, sent.dateLabel, sent.timeLabel], ['TBA', 'TBA', 'TBA']);
 });

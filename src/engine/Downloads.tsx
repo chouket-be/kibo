@@ -1,15 +1,8 @@
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
+import { needsSignIn, type Scan } from './scan';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
-
-interface Scan {
-  stage: 'idle' | 'signin' | 'scanning' | 'done' | 'error';
-  courses: { courseId: string; stage: string; added: string[]; error?: string }[];
-  doing: string;
-  error?: string;
-  gestures?: { site: string; need: 'signin' | 'access'; count: number }[];
-}
 
 /** The download of documents from a site, with what only the student can do. Silent when nothing runs. */
 export function Downloads({ courseId }: { courseId?: string }) {
@@ -24,7 +17,7 @@ export function Downloads({ courseId }: { courseId?: string }) {
 
   return (
     <div className="kb-stack kb-tight">
-      {scan?.stage === 'signin' && (
+      {scan && needsSignIn(scan) && (
         <>
           <p>{t.setup.signIn}</p>
           <div>

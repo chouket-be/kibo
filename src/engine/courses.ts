@@ -1,5 +1,6 @@
 import type { TermConfig } from '../term.config';
 import type { CourseMeta } from '../types/course';
+import { isTbaExamDate } from '../utils/scheduleEngine';
 
 const COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--course-${n})`);
 
@@ -24,7 +25,7 @@ export function addEngineCourses(mine: CourseMeta[], engine: CourseMeta[], isCus
 
 /** The study period must reach the exams of the engine. The progress key stays. */
 export function engineTerm(term: TermConfig, engine: CourseMeta[], periodStart: string, isCustom: boolean): TermConfig {
-  const exams = engine.map((c) => c.exam.dateIso.slice(0, 10)).sort();
+  const exams = engine.filter((c) => !isTbaExamDate(c.exam.dateIso)).map((c) => c.exam.dateIso.slice(0, 10)).sort();
   const last = exams[exams.length - 1];
   if (!last) return term;
   const from = periodStart || term.period.start;

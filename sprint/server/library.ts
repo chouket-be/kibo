@@ -175,9 +175,10 @@ export function createLibrary(data: string) {
       softColorVar: 'var(--accent-soft)',
       language: e.language,
       exam: {
-        dateIso: `${e.date}T${e.time}:00`,
-        dateLabel: new Date(`${e.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }),
-        timeLabel: `${e.time} – ${clock}`,
+        // Without a date, Kibo's own word for it: an hour without a day would sort after every exam
+        dateIso: e.date ? `${e.date}T${e.time}:00` : 'TBA',
+        dateLabel: e.date ? new Date(`${e.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }) : 'TBA',
+        timeLabel: e.date ? `${e.time} – ${clock}` : 'TBA',
         durationLabel: e.minutes >= 60 ? `${Math.floor(e.minutes / 60)} h${e.minutes % 60 ? ` ${e.minutes % 60}` : ''}` : `${e.minutes} min`,
         format: e.oral ? 'Oral' : 'Written',
         room: '',
