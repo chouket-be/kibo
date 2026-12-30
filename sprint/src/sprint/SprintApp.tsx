@@ -210,7 +210,7 @@ export function SprintApp({ dayEnd }: { dayEnd: string }) {
               <button type="button" onClick={() => setTheme(state.theme === 'light' ? 'dark' : state.theme === 'dark' ? 'system' : 'light')}>
                 Thème : {state.theme === 'light' ? 'jour' : state.theme === 'dark' ? 'nuit' : 'automatique'}
               </button>
-              <button type="button" onClick={() => post('/api/quit', {}).then(() => window.close())}>Quitter Sprint</button>
+              <button type="button" onClick={() => post('/api/quit', {}).then(() => window.close())}>Quitter Kibo</button>
             </div>
           </details>
         </header>

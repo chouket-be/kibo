@@ -4,9 +4,11 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
+const { startExamServer } = require('./exam-server.cjs');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -70,6 +72,9 @@ const DESKTOP_I18N = {
     menuReload: 'Reload',
     menuDevTools: 'Toggle Developer Tools',
     menuQuit: 'Quit',
+    menuExam: 'Exam mode',
+    examLoading: 'Opening exam mode…',
+    examFailed: 'Exam mode cannot start',
     menuEdit: 'Edit',
     pickFolderTitle: 'Choose folder for your Kibo workspace',
     overwriteTitle: 'Workspace Already Exists',
@@ -95,6 +100,9 @@ const DESKTOP_I18N = {
     menuReload: 'Recharger',
     menuDevTools: 'Outils de développement',
     menuQuit: 'Quitter',
+    menuExam: 'Mode examen',
+    examLoading: 'Ouverture du mode examen…',
+    examFailed: 'Le mode examen ne démarre pas',
     menuEdit: 'Édition',
     pickFolderTitle: 'Choisir le dossier de ton espace Kibo',
     overwriteTitle: 'Espace déjà existant',
@@ -142,6 +150,9 @@ let lmsInitialOrigin = null;
 let staticServer = null;
 let serverPort = null;
 let servedRoot = null;
+let examServer = null;
+let examStarting = null;
+let quitting = false;
 const allowedSessionDirs = new Set();
 
 const WIZARD_URL = pathToFileURL(path.join(__dirname, 'wizard.html')).href;
@@ -882,7 +893,8 @@ function ensureMainWindow(mode) {
     return mainWindow;
   }
   const old = mainWindow;
-  const preloadFile = mode === 'app' ? 'preload-app.cjs' : 'preload.cjs';
+  // The exam pages are served by the engine and get no bridge to the computer
+  const preloadFile = mode === 'app' ? 'preload-app.cjs' : mode === 'wizard' ? 'preload.cjs' : null;
   const win = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -891,7 +903,7 @@ function ensureMainWindow(mode) {
     title: 'Kibo',
     backgroundColor: '#FCF5E7',
     webPreferences: {
-      preload: path.join(__dirname, preloadFile),
+      ...(preloadFile && { preload: path.join(__dirname, preloadFile) }),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -909,6 +921,8 @@ function ensureMainWindow(mode) {
       const parsed = new URL(url);
       if (mode === 'wizard') {
         allowed = parsed.href === WIZARD_URL;
+      } else if (mode === 'exam') {
+        allowed = parsed.origin === examServer?.origin;
       } else {
         allowed =
           Boolean(serverPort) &&
@@ -944,7 +958,42 @@ function loadWizard() {
   win.loadFile(path.join(__dirname, 'wizard.html'));
 }
 
+function examFiles() {
+  return path.join(getResourcePath('exam'), 'server.mjs');
+}
+
+function startExam(dataDir, logFile, onExit) {
+  return startExamServer({ execPath: process.execPath, serverFile: examFiles(), dataDir, logFile, onExit });
+}
+
+async function loadExam() {
+  const win = ensureMainWindow('exam');
+  if (!examServer) {
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('examLoading')}`)}`);
+    // Asked twice in a row, the engine is still started once
+    examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), (code) => {
+      examServer = null;
+      if (quitting) return;
+      // "Quit" in the menu of the page stops the engine
+      if (code === 0) return app.quit();
+      dialog.showErrorBox(dt('examFailed'), path.join(app.getPath('logs'), 'exam.log'));
+      loadWizard();
+    }).finally(() => (examStarting = null));
+    examServer = await examStarting;
+  }
+  writeSavedConfig({ ...readSavedConfig(), mode: 'exam' });
+  if (!win.isDestroyed()) await win.loadURL(examServer.origin);
+}
+
+function openExam() {
+  return loadExam().catch((error) => {
+    dialog.showErrorBox(dt('examFailed'), error.message);
+    loadWizard();
+  });
+}
+
 async function loadApp() {
+  writeSavedConfig({ ...readSavedConfig(), mode: 'app' });
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
   const win = ensureMainWindow('app');
@@ -1010,6 +1059,10 @@ function buildMenu() {
           click: () => loadWizard(),
         },
         {
+          label: dt('menuExam'),
+          click: () => openExam(),
+        },
+        {
           label: dt('menuCapture'),
           click: () => openCaptureWindow(),
         },
@@ -1049,7 +1102,9 @@ function buildMenu() {
 
 function createWindow() {
   const saved = readSavedConfig();
-  if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
+  if (saved.mode === 'exam') {
+    openExam();
+  } else if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
     loadApp().catch(() => loadWizard());
   } else {
     loadWizard();
@@ -1079,17 +1134,35 @@ function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
   });
 }
 
+/** The packaged engine answers, serves its pages and can load the one part that is compiled. */
+async function smokeTestExam() {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-smoke-'));
+  const canvas = path.join(getResourcePath('exam'), 'node_modules/@napi-rs/canvas');
+  execFileSync(process.execPath, ['-e', `require(${JSON.stringify(canvas)}).createCanvas(2, 2)`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 20_000 });
+  const server = await startExam(data, path.join(data, 'exam.log'));
+  try {
+    const html = await (await fetch(server.origin)).text();
+    if (!html.includes('<div id="root">')) throw new Error('Exam page missing <div id="root">');
+  } finally {
+    server.stop();
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+}
+
 async function runSmokeTest() {
   const required = [
     path.join(getResourcePath('app-dist'), 'index.html'),
     path.join(getResourcePath('template'), 'package.json'),
     path.join(getResourcePath('template'), 'skills', 'kibo', 'SKILL.md'),
+    examFiles(),
   ];
   for (const file of required) {
     if (!fs.existsSync(file)) {
       throw new Error(`Missing bundled resource: ${file}`);
     }
   }
+
+  await smokeTestExam();
 
   const url = await startStaticServer(getResourcePath('app-dist'), { ephemeral: true });
   const res = await fetch(url);
@@ -1199,6 +1272,12 @@ ipcMain.handle('atelier:open-folder', async (event, dir) => {
 ipcMain.handle('atelier:launch-app', async (event) => {
   assertSender(event, isWizardSender);
   await loadApp();
+  return true;
+});
+
+ipcMain.handle('atelier:open-exam', async (event) => {
+  assertSender(event, isWizardSender);
+  await openExam();
   return true;
 });
 
@@ -1630,12 +1709,24 @@ app.whenReady().then(async () => {
     return;
   }
 
+  // Two windows would run two engines on the same files
+  if (!app.requestSingleInstanceLock()) return app.quit();
+  app.on('second-instance', () => {
+    if (mainWindow?.isMinimized()) mainWindow.restore();
+    mainWindow?.focus();
+  });
+
   buildMenu();
   createWindow();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  quitting = true;
+  examServer?.stop();
 });
 
 app.on('window-all-closed', () => {

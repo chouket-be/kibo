@@ -4,7 +4,7 @@ export type { Mark, PublicExercise, Ref };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init).catch(() => {
-    throw new Error('Sprint ne répond plus. Ferme la fenêtre et rouvre l’application.');
+    throw new Error('Kibo ne répond plus. Ferme la fenêtre et rouvre l’application.');
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? `Erreur ${res.status}`);
@@ -24,7 +24,7 @@ export const upload = (path: string, file: File, onShare: (share: number) => voi
     x.open('POST', path);
     x.upload.onprogress = (e) => e.lengthComputable && onShare(e.loaded / e.total);
     x.onload = () => (x.status < 300 ? done() : fail(new Error((JSON.parse(x.responseText || '{}') as { error?: string }).error ?? `Erreur ${x.status}`)));
-    x.onerror = () => fail(new Error('Sprint ne répond plus. Ferme la fenêtre et rouvre l’application.'));
+    x.onerror = () => fail(new Error('Kibo ne répond plus. Ferme la fenêtre et rouvre l’application.'));
     x.send(file);
   });
 

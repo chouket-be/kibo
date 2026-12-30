@@ -64,7 +64,7 @@ test('a page about one file leads to it, a list does not', () => {
   assert.equal(fileOnPage('<a href="a.pdf">x</a><a href="b.pdf">y</a>', 'https://s.example/'), null);
 });
 
-test('the Drive is read inside itself and written only in Sprint/', () => {
+test('the Drive is read inside itself and written only in Kibo/', () => {
   const drive = join(dir, 'drive');
   mkdirSync(join(drive, 'Cours'), { recursive: true });
   mkdirSync(join(dir, 'secret'));
@@ -79,7 +79,7 @@ test('the Drive is read inside itself and written only in Sprint/', () => {
   assert.equal(exportToDrive(drive, [{ code: '../../X', files: { '../Résumés': 'texte' } }]), 1);
   assert.equal(exportToDrive(drive, [{ code: '../../X', files: { '../Résumés': 'texte' } }]), 0);
   assert.ok(!existsSync(join(dir, 'X')));
-  assert.equal(readFileSync(join(drive, 'Sprint/X/Résumés.md'), 'utf8'), 'texte');
+  assert.equal(readFileSync(join(drive, 'Kibo/X/Résumés.md'), 'utf8'), 'texte');
 });
 
 test('files are kept once, and only courses with a chapter are planned', () => {

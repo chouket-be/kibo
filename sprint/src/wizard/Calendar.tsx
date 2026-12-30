@@ -127,7 +127,7 @@ export function Calendar({ exams, calendar, blank, onChange }: {
       ))}
       {calendar.state?.following && (
         <p className="muted">
-          Sprint relit ce calendrier chaque jour et te prévient si un examen bouge.{' '}
+          Kibo relit ce calendrier chaque jour et te prévient si un examen bouge.{' '}
           <button type="button" className="link-btn" onClick={() => void post('/api/calendar/forget', {}).then(calendar.refresh)}>Ne plus suivre ce calendrier</button>
         </p>
       )}

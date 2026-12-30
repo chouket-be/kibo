@@ -21,12 +21,12 @@ export function Connectors() {
       <section className="card">
         <h2>Google Drive</h2>
         <Drive />
-        <p>Pour retrouver tes résumés dans Gemini sur le web : ouvre gemini.google.com, crée un notebook, puis « Ajouter des sources » → « Drive » et choisis le dossier « Sprint ».</p>
+        <p>Pour retrouver tes résumés dans Gemini sur le web : ouvre gemini.google.com, crée un notebook, puis « Ajouter des sources » → « Drive » et choisis le dossier « Kibo ».</p>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => action.run(() => post('/api/drive/export', {}))}>Sauvegarder dans le Drive maintenant</button>
       </section>
       <section className="card">
         <h2>Navigateur</h2>
-        <p>Pour lire ton site de cours, Sprint ouvre une fenêtre Chrome à part. Tu t’y connectes toi-même. Sprint n’y tape rien et n’envoie aucun formulaire.</p>
+        <p>Pour lire ton site de cours, Kibo ouvre une fenêtre Chrome à part. Tu t’y connectes toi-même. Kibo n’y tape rien et n’envoie aucun formulaire.</p>
       </section>
       <section className="card">
         <h2>ElevenLabs (facultatif)</h2>

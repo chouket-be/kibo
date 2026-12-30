@@ -19,6 +19,10 @@ const I18N = {
     themeDark: 'Dark',
     langGroupAria: 'Language',
     openExisting: 'Open existing app',
+    examModeTitle: 'Prepare your exams from your courses',
+    examModeDesc: 'Kibo downloads your courses and your agents write chapters, cards and exercises. In French for now.',
+    examModeBtn: 'Start exam mode',
+    examModeOr: 'Or set everything up by hand below.',
     stepperAria: 'Setup steps',
     step1Nav: 'Your moment',
     step2Nav: 'Courses',
@@ -236,6 +240,10 @@ const I18N = {
     themeDark: 'Nuit',
     langGroupAria: 'Langue',
     openExisting: 'Ouvrir l’app existante',
+    examModeTitle: 'Préparez vos examens à partir de vos cours',
+    examModeDesc: 'Kibo télécharge vos cours, et vos agents écrivent les chapitres, les cartes et les exercices.',
+    examModeBtn: 'Passer en mode examen',
+    examModeOr: 'Ou réglez tout à la main ci-dessous.',
     stepperAria: 'Étapes de configuration',
     step1Nav: 'Votre moment',
     step2Nav: 'Cours',
@@ -565,6 +573,7 @@ function goToStep(step) {
 
 function applyEntryMode(mode) {
   state.entryMode = mode;
+  document.getElementById('exam-mode').hidden = mode !== 'exam';
   document.querySelectorAll('[data-entry-mode]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.getAttribute('data-entry-mode') === mode));
   });
@@ -925,6 +934,8 @@ async function init() {
   document.querySelectorAll('[data-course-mode]').forEach((btn) => {
     btn.addEventListener('click', () => applyCourseMode(btn.getAttribute('data-course-mode')));
   });
+
+  document.getElementById('open-exam-btn').addEventListener('click', () => window.atelierInstaller.openExam());
 
   addCourseBtn.addEventListener('click', () => {
     createCourseRow({ code: '', title: '', professor: '', examTba: state.entryMode === 'semester' });

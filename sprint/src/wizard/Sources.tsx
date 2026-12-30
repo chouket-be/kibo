@@ -41,7 +41,7 @@ export function Sources({ exams, onChange, onNext }: { exams: ExamSetup[]; onCha
       {linked.length > 0 && (
         <section className="card">
           <h2>Télécharger depuis ton site de cours</h2>
-          <p>Une fenêtre s’ouvre : connecte-toi une fois. Sprint lit ensuite chaque cours et télécharge ses documents.</p>
+          <p>Une fenêtre s’ouvre : connecte-toi une fois. Kibo lit ensuite chaque cours et télécharge ses documents.</p>
           <div className="row">
             <button type="button" className={toStart ? 'btn btn-sm btn-secondary' : 'btn'} disabled={action.busy || scanning} onClick={() => open(linked)}>
               {linked.length > 1 ? 'Télécharger tous mes cours' : 'Télécharger mon cours'}
@@ -61,7 +61,7 @@ export function Sources({ exams, onChange, onNext }: { exams: ExamSetup[]; onCha
                     <strong>{siteName(g.site).replace(/^./, (c) => c.toUpperCase())}</strong> · {g.count} document{g.count > 1 ? 's' : ''}{g.courses > 1 && ` de ${g.courses} cours`}<br />
                     {g.need === 'access'
                       ? 'Ouvre le site et clique sur « Demander l’accès ». Dès que c’est accepté, clique sur « J’ai fini ».'
-                      : 'Connecte-toi avec ton compte dans la fenêtre. Sprint reprend seul.'}
+                      : 'Connecte-toi avec ton compte dans la fenêtre. Kibo reprend seul.'}
                   </p>
                   <div className="row">
                     <button type="button" className="btn btn-sm" disabled={action.busy} onClick={() => answer(g.site, 'open')}>Ouvrir {siteName(g.site)}</button>

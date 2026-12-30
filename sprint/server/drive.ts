@@ -43,12 +43,12 @@ export function localFolder(path: string, data: string, home = HOME): void {
   const real = (p: string) => (existsSync(p) ? realpathSync(p) : resolve(p));
   // Both as written and where it really leads
   if (!ordinary(resolve(path), resolve(home), resolve(data)) || (existsSync(path) && !ordinary(realpathSync(path), real(home), real(data))))
-    throw new Error('Choisis un dossier de tes documents : ni tout ton dossier personnel, ni un dossier caché ou celui de Sprint.');
+    throw new Error('Choisis un dossier de tes documents : ni tout ton dossier personnel, ni un dossier caché ou celui de Kibo.');
 }
 
 export const listFolders = (root: string, path: string): string[] =>
   readdirSync(inside(root, path), { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !(path === '' && d.name === 'Sprint'))
+    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && !(path === '' && d.name === 'Kibo'))
     .map((d) => d.name)
     .sort((a, b) => a.localeCompare(b, 'fr'));
 
@@ -100,7 +100,7 @@ const safe = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace
 export function exportToDrive(root: string, courses: { code: string; files: Record<string, string> }[]): number {
   let written = 0;
   for (const c of courses) {
-    const dir = join(realpathSync(root), 'Sprint', safe(c.code));
+    const dir = join(realpathSync(root), 'Kibo', safe(c.code));
     mkdirSync(dir, { recursive: true });
     for (const [name, text] of Object.entries(c.files)) {
       const file = join(dir, `${safe(name)}.md`);

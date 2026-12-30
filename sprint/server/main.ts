@@ -21,7 +21,7 @@ const server = createServer({ requestTimeout: 0 }, (req, res) => {
   });
 });
 server.on('error', (e) => {
-  console.error(`Sprint ne peut pas démarrer : ${e.message}`);
+  console.error(`Kibo ne peut pas démarrer : ${e.message}`);
   process.exit(1);
 });
-server.listen(PORT, '127.0.0.1', () => console.log(`Sprint : http://127.0.0.1:${PORT}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`Kibo : http://127.0.0.1:${PORT}`));

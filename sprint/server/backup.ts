@@ -12,7 +12,7 @@ import { extensionOf } from './extract';
 import { readJson } from './json';
 import { MEDIA } from './media';
 
-export const backupDir = (drive: string) => join(drive, 'Sprint', 'Sauvegarde');
+export const backupDir = (drive: string) => join(drive, 'Kibo', 'Sauvegarde');
 
 /** What a second device needs to carry on; nothing else ever leaves this one. */
 const FOLDERS = ['courses', 'summaries', 'notes'];
