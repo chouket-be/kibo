@@ -1,3 +1,4 @@
+import { correct, knownLines } from './knowledge';
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -105,7 +106,27 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   }
   const reload = () => applyCourses(library.courses(), library.settings());
   reload();
-  const coach = createCoach(store, runner, summaries);
+  const WISHES = { easier: 'The student asks for easier questions than usual.', harder: 'The student asks for harder questions than usual.' };
+  const coach = createCoach(store, runner, summaries, undefined, () => WISHES[library.settings().difficulty!] ?? '');
+
+  /** What the assistant noted about each chapter, as the student may read and correct it. */
+  function knowledge() {
+    const log = store.file('log.jsonl');
+    const marked = (existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [])
+      .filter((l) => l.includes('"type":"answer"'))
+      .map((l) => (JSON.parse(l) as { key: string }).key);
+    const fixes = store.fixes();
+    return {
+      courses: library.courses().flatMap((c) => {
+        const chapters = c.chapters.flatMap((ch) => {
+          const key = `${c.id}:${ch.id}`;
+          const lines = knownLines(store.note(key), fixes[key] ?? []);
+          return lines.length ? [{ key, title: ch.title, answers: marked.filter((k) => k === key).length, lines }] : [];
+        });
+        return chapters.length ? [{ title: c.title, chapters }] : [];
+      }),
+    };
+  }
   const extra = createExtra(store, runner);
   const audio = createAudio(store, { run: runner, ...(options.voice ?? { narrate: (text) => narrate(store, text), credits: () => creditsLeft(store) }) });
   const preparer = createPreparer(library, runner, work, (courseId, chapterId, revised) => {
@@ -244,6 +265,13 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const routes: Record<string, (b: Body, url: URL) => unknown> = {
     ...extra.routes,
     'GET /api/app': () => app(),
+    'GET /api/learner': () => knowledge(),
+    'POST /api/learner/correct': (b) => {
+      const key = String(b.key);
+      if (!/^[\w-]+:[\w-]+$/.test(key) || typeof b.was !== 'string') throw new CoachError('invalid', 'Demande incomplète.');
+      store.saveFixes(key, correct(store.fixes()[key] ?? [], b.was, typeof b.now === 'string' ? b.now : null));
+      return knowledge();
+    },
     'GET /api/status': () => ({ voice: hasVoice(store) }),
     'POST /api/settings': (b) => {
       const patch: Partial<Settings> = {};
@@ -253,6 +281,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         const had = new Set(library.settings().exams.flatMap((e) => e.folders));
         for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
       }
+      if (b.difficulty !== undefined) patch.difficulty = b.difficulty === 'easier' || b.difficulty === 'harder' ? b.difficulty : undefined;
       if (b.agent) patch.agent = String(b.agent);
       const changed = !!patch.agent && patch.agent !== library.settings().agent;
       if (b.day) patch.day = b.day as Settings['day'];

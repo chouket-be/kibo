@@ -66,12 +66,12 @@ export const exerciseSchema = {
 };
 
 export const exerciseAsk = (o: {
-  course: CourseMeta; ch: Chapter; kind: Kind; section: Chapter['sections'][number]; note: string; level: number; daysLeft: number; previous: string[];
+  course: CourseMeta; ch: Chapter; kind: Kind; section: Chapter['sections'][number]; note: string; wish?: string; level: number; daysLeft: number; previous: string[];
 }) => ({
   system: `You write ONE exam exercise for a master student, to be answered in writing. Aim it at the recorded weak points. It must be solvable from the course text alone and must not repeat a previous question. ${PROFILE} When the level on the chapter is below 30, lead from understanding to applying: first what a notion means and why it exists, then its use. criteria is the marking grid: 2 to 5 precise, checkable items whose points add up to the value of the question (1 to 6). finalValues lists the final numeric results in the order asked, and is empty when the answer is not numeric. A choice question is answered by letters and a one-line justification. ${MATHS} ${DATA}`,
   prompt: `${chapterHead(o.course, o.ch)}
 Type wanted: ${o.kind}. Student level on this chapter: ${o.level}/100. Days before the exam: ${o.daysLeft}.
-What the student gets wrong: ${o.note || 'nothing recorded yet'}
+What the student gets wrong: ${o.note || 'nothing recorded yet'}${o.wish ? `\n${o.wish}` : ''}
 Previous questions: ${o.previous.length ? o.previous.join(' | ') : 'none'}
 Style example from the course: ${o.ch.exercises[0]?.statement.slice(0, 900) ?? 'none'}
 <course>
@@ -119,7 +119,7 @@ export const hintAsk = (question: string, modelAnswer: string, given: string[]) 
 });
 
 export const noteAsk = (previous: string, event: string) => ({
-  system: 'You keep a short memory note about a student on one chapter: what is mastered, and the recurring mistakes. Under 200 words, plain bullet points. Rewrite the whole note, merging the new result. Output only the note. ' + DATA,
+  system: 'You keep a short memory note about a student on one chapter: what is mastered, and the recurring mistakes. Under 200 words, plain bullet points, written in the language of the question: the student reads them. Rewrite the whole note, merging the new result. Output only the note. ' + DATA,
   prompt: `Current note:\n${previous || '(empty)'}\n\n<history>\n${event}\n</history>`,
 });
 

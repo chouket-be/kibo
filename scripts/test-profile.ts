@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TERM_CONFIG, type PersonalScheduleConfig, type TermConfig } from '../src/term.config';
-import { applyProfile, backupText, DEFAULT_PROFILE, lighten, loadProfile, profileInBackup, profileOf, restoreProfile, readProfile, saveProfile, type StudentProfile } from '../src/store/profile';
+import { applyProfile, backupText, DEFAULT_PROFILE, lighten, loadProfile, profileInBackup, profileOf, restoreProfile, readProfile, saveProfile, rhythmOf, withRhythm, type StudentProfile } from '../src/store/profile';
+import { COURSES } from '../src/data';
+import { buildPlan } from '../src/utils/planner';
 import { DEFAULT_STATE, withDefaults } from '../src/store/state';
 import { validateImportJson } from '../src/utils/importValidation';
 import { withCalendars } from '../src/utils/calendarLinks';
@@ -50,6 +52,19 @@ const slots = (change: Partial<PersonalScheduleConfig>, mode: (typeof MODES)[num
   computePersonalDay('2027-02-01', mode, { ...base, ...change }).slots;
 const starts = (change: Partial<PersonalScheduleConfig>) => slots(change).map((s) => s.start);
 const MOMENTS = ['morning', 'afternoon', 'evening'] as const;
+
+test('the rhythm the student saves moves the days of the plan, and nothing moves before that', () => {
+  assert.equal(withRhythm(TERM_CONFIG, null, 'fr'), TERM_CONFIG);
+  const rhythm = { ...rhythmOf(TERM_CONFIG, 0), restWeekdays: [1], dayStart: '10:00', dayEnd: '16:00' };
+  const days = buildPlan(COURSES, { ...DEFAULT_STATE }, +new Date(`${TERM_CONFIG.period.start}T06:00:00`), withRhythm(TERM_CONFIG, rhythm, 'fr'), 'fr').days;
+  const studied = (weekday: number) => days.filter((d) => (new Date(`${d.date}T12:00:00`).getDay() || 7) === weekday && !d.isExamDay).flatMap((d) => d.blocks.filter((b) => b.kind === 'study'));
+  assert.equal(studied(1).length, 0);
+  assert.ok(studied(2).length && studied(2).every((b) => b.start >= '10:00' && b.end <= '16:00'));
+});
+
+test('a term without a personal schedule starts with no daily maximum', () => {
+  assert.equal(rhythmOf({ ...TERM_CONFIG, personalSchedule: undefined }, 0).maxDailyStudyMin, null);
+});
 
 test('without the new answers every day stays the same', () => {
   fixture.schedules.forEach((ps, i) => assert.deepEqual(days(ps), fixture.results[i], `schedule ${i}`));

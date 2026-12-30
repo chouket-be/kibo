@@ -3,11 +3,13 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { Knowledge } from '../engine/Knowledge';
+import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
-  const { isCustom } = useCourseCatalog();
+  const { isCustom, engine } = useCourseCatalog();
   const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
@@ -53,8 +55,11 @@ export function ProfileView() {
   return (
     <>
       <PageHeader title={t.nav.profile} />
-      <section className="kibo-card">
-        <h2 className="kb-heading">{t.nav.settings}</h2>
+      {engine.present && <Knowledge />}
+      <Rhythm />
+      <details className="kibo-disclosure">
+        <summary>{t.nav.settings}</summary>
+        <div className="kb-stack">
         {isCustom && (
           <div className="kb-row kb-split">
             <span>{t.sessionForm.title}</span>
@@ -80,7 +85,8 @@ export function ProfileView() {
             <Glyph name="refresh" /> {t.sidebar.restartSetup}
           </a>
         )}
-      </section>
+        </div>
+      </details>
       {pendingProgress !== null && (
         <ConfirmDialog
           title={t.sidebar.replaceProgressTitle}

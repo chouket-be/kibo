@@ -52,6 +52,8 @@ export interface Settings {
   drive: string | null;
   /** The provider of agents the student chose. */
   agent?: string;
+  /** How hard the student wants the exercises; automatic when absent. */
+  difficulty?: 'easier' | 'harder';
 }
 
 export interface SourceFile { id: string; name: string; from: 'upload' | 'drive' | 'web'; size: number; pages?: number }

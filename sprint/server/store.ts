@@ -1,3 +1,4 @@
+import { type Fix, guidance } from './knowledge';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -59,6 +60,17 @@ export function createStore(dir: string) {
       return readdirSync(join(dir, 'images'))
         .filter((f) => statSync(join(dir, 'images', f)).mtimeMs > ms)
         .sort();
+    },
+    /** What the student answered to what the assistant knows, by chapter. */
+    fixes(): Record<string, Fix[]> {
+      return readJson<Record<string, Fix[]>>('learner.json', {});
+    },
+    saveFixes(key: string, fixes: Fix[]) {
+      writeJson('learner.json', { ...readJson('learner.json', {}), [key]: fixes });
+    },
+    /** The note with the student's corrections: what goes into a request. */
+    asked(key: string): string {
+      return guidance(this.note(key), this.fixes()[key] ?? []);
     },
     note(key: string): string {
       const f = join(dir, 'notes', `${key.replace(/[^\w-]/g, '_')}.md`);
