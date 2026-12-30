@@ -1,86 +1,92 @@
 import { Busy } from '../components/Busy';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { post } from '../sprint/api';
 import type { ExamSetup, Settings, WizardStep } from '../types/setup';
 import { ResetLink } from '../sprint/ResetLink';
 import { withLanguage } from '../utils/language';
-import { Exams } from './Exams';
-import { Prepare, Review } from './Review';
-import { Agent, Drive, Line, Problem, useAction, usePoll } from './parts';
-import { Sources } from './Sources';
+import { Courses } from './Courses';
+import { Prepare } from './Prepare';
+import { Agent, Drive, Line, Problem, usePoll } from './parts';
 
-const ORDER: WizardStep[] = ['welcome', 'agent', 'drive', 'exams', 'sources', 'review'];
-const TITLES: Record<WizardStep, string> = {
-  welcome: 'Bienvenue',
-  agent: 'Tes agents',
-  drive: 'Google Drive',
-  exams: 'Mes examens',
-  sources: 'Mes cours',
-  review: 'Vérification',
-  done: 'Préparation',
-};
+type Screen = 'agent' | 'courses' | 'done';
+const TITLES: Record<Screen, string> = { agent: 'Ton assistant', courses: 'Tes cours', done: 'Kibo prépare tout' };
+
+/** Where a student who left the former six screens comes back. */
+const screenOf = (step: WizardStep): Screen =>
+  step === 'done' ? 'done' : ['exams', 'sources', 'review', 'courses'].includes(step) ? 'courses' : 'agent';
 
 interface Checks { disk: boolean; internet: boolean; chrome: boolean }
 
 export function Wizard({ initial, from }: { initial: Settings; from?: WizardStep }) {
-  const [step, setStep] = // A step saved under its former name
-  useState<WizardStep>(from ?? ((initial.step as string) === 'gemini' ? 'agent' : initial.step));
+  const [screen, setScreen] = useState<Screen>(() => screenOf(from ?? initial.step));
   const [exams, store] = useState<ExamSetup[]>(() => initial.exams.map(withLanguage));
-  // Every card passes here, wherever it comes from: the calendar, Moodle or the keyboard
-  const setExams = (next: ExamSetup[]) => store(next.map(withLanguage));
-  const [day, setDay] = useState(initial.day);
-  const action = useAction();
+  const [error, setError] = useState('');
+  // One write after the other: a letter typed while the last one is saving must not be lost
+  const queue = useRef(Promise.resolve());
+  const write = (task: () => Promise<unknown>) => {
+    queue.current = queue.current.then(async () => {
+      setError('');
+      await task();
+    }).catch((e: Error) => setError(e.message));
+  };
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [screen]);
 
-  // Where the student is, so that closing the window loses nothing
-  const go = (next: WizardStep, patch: Partial<Settings> = {}) =>
-    action.run(async () => {
-      await post('/api/settings', { ...patch, step: next });
+  // Every card passes here, wherever it comes from, and is saved: closing the window loses nothing
+  const setExams = (next: ExamSetup[]) => {
+    const cards = next.map(withLanguage);
+    store(cards);
+    write(() => post('/api/settings', { exams: cards }));
+  };
+  const go = (next: Screen) =>
+    write(async () => {
+      if (next === 'done') await post('/api/start', {});
+      else await post('/api/settings', { step: next });
       if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-      setStep(next);
+      setScreen(next);
     });
-  const back = ORDER[ORDER.indexOf(step) - 1];
 
   return (
     <main className="wizard">
       <div className="steps" aria-hidden>
-        {ORDER.map((s, i) => <i key={s} className={step === 'done' || i <= ORDER.indexOf(step) ? 'done' : ''} />)}
+        {(Object.keys(TITLES) as Screen[]).map((s, i) => <i key={s} className={i <= Object.keys(TITLES).indexOf(screen) ? 'done' : ''} />)}
       </div>
-      <h1>{TITLES[step]}</h1>
-      {step === 'welcome' && <Welcome onNext={() => go('agent')} />}
-      {step === 'agent' && <Agent onReady={() => go('drive')} />}
-      {step === 'drive' && <Drive onDone={() => go('exams')} />}
-      {step === 'exams' && <Exams exams={exams} day={day} onChange={setExams} onDay={setDay} onNext={() => go('sources', { exams, day })} />}
-      {step === 'sources' && <Sources exams={exams} onChange={(next) => { setExams(next); void post('/api/settings', { exams: next }); }} onNext={() => go('review')} />}
-      {step === 'review' && <Review exams={exams} onNext={() => go('done')} />}
-      {step === 'done' && <Prepare />}
-      <Problem error={action.error} />
-      {back && step !== 'welcome' && <button type="button" className="link-btn" onClick={() => go(back)}>← Revenir à « {TITLES[back]} »</button>}
+      <h1>{TITLES[screen]}</h1>
+      {screen === 'agent' && (
+        <>
+          <Computer />
+          <Agent onReady={() => go('courses')} />
+          <details>
+            <summary>J’utilise déjà Kibo sur un autre ordinateur</summary>
+            <Drive onDone={() => go('courses')} />
+          </details>
+          {/Electron/.test(navigator.userAgent) && <a className="link-btn" href="kibo://app">Je n’ai pas d’examen à préparer</a>}
+        </>
+      )}
+      {screen === 'courses' && <Courses exams={exams} onChange={setExams} onStart={() => go('done')} />}
+      {screen === 'done' && <Prepare />}
+      <Problem error={error} />
+      {screen === 'courses' && <button type="button" className="link-btn" onClick={() => go('agent')}>← Changer d’assistant</button>}
       <ResetLink />
     </main>
   );
 }
 
-function Welcome({ onNext }: { onNext: () => void }) {
+/** Said only when something is in the way. */
+function Computer() {
   const [c] = usePoll<Checks>('/api/checks', 5000);
+  if (!c) return <Busy label="Vérification de ton ordinateur" usual="quelques secondes" />;
+  if (c.internet && c.disk && c.chrome) return null;
   return (
-    <>
-      <p>Kibo prépare ta session : un plan jour par jour, des résumés, des exercices corrigés et un coach, à partir de tes propres cours. On règle tout ici, une étape à la fois.</p>
-      {!c ? (
-        <Busy label="Vérification de ton ordinateur" usual="quelques secondes" />
-      ) : (
-        <ul className="checks">
-          <Line ok={c.internet}>Connexion à internet</Line>
-          <Line ok={c.disk}>Au moins 2 Go libres sur le disque</Line>
-          <Line ok={c.chrome}>
-            Google Chrome est installé (pour lire ton site de cours)
-            {!c.chrome && <> : <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer">le télécharger</a></>}
-          </Line>
-        </ul>
+    <ul className="checks">
+      {!c.internet && <Line ok={false}>Connecte-toi à internet</Line>}
+      {!c.disk && <Line ok={false}>Libère au moins 2 Go sur le disque</Line>}
+      {!c.chrome && (
+        <Line ok={false}>
+          Installe Google Chrome pour lire ton site de cours : <a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer">le télécharger</a>
+        </Line>
       )}
-      <button type="button" className="btn" disabled={!c || !c.internet} onClick={onNext}>Commencer</button>
-    </>
+    </ul>
   );
 }

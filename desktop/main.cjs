@@ -8,12 +8,14 @@ const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
-const { mustAskToKeep, freshFolder, startScreen, afterReset, setAside } = require('./saved-setup.cjs');
+const { freshFolder, startScreen, afterReset, setAside } = require('./saved-setup.cjs');
 
-/** A link of the app and of the exam pages: their windows cannot do it themselves. */
-const RESET_URL = 'kibo://reset';
 const { startExamServer } = require('./exam-server.cjs');
 const { startUpdates } = require('./updates.cjs');
+
+/** Links of the app and of the setup pages: their windows cannot do these themselves. */
+const RESET_URL = 'kibo://reset';
+const APP_URL = 'kibo://app';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -31,38 +33,6 @@ const MIME_TYPES = {
   '.ttf': 'font/ttf',
   '.ico': 'image/x-icon',
 };
-
-const SKILL_TARGETS = {
-  agents: {
-    id: 'agents',
-    label: 'Antigravity / .agents tools',
-    relPath: '.agents/skills/kibo',
-  },
-  claude: {
-    id: 'claude',
-    label: 'Claude Code',
-    relPath: '.claude/skills/kibo',
-  },
-  codex: {
-    id: 'codex',
-    label: 'Codex CLI',
-    relPath: '.codex/skills/kibo',
-  },
-};
-
-const COURSE_COLORS = [
-  ['var(--course-1)', 'var(--course-1-soft)'],
-  ['var(--course-2)', 'var(--course-2-soft)'],
-  ['var(--course-3)', 'var(--course-3-soft)'],
-  ['var(--course-4)', 'var(--course-4-soft)'],
-  ['var(--course-5)', 'var(--course-5-soft)'],
-  ['var(--course-6)', 'var(--course-6-soft)'],
-];
-
-const VALID_PRESETS = new Set(['blocus', 'early', 'semester']);
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const SLUG_RE = /^[a-z0-9-]+$/;
 const DEFAULT_SERVER_PORT = 47321;
 const IS_SMOKE_TEST = process.argv.includes('--smoke-test');
@@ -71,7 +41,6 @@ const DESKTOP_I18N = {
   en: {
     captureTitle: 'Kibo — Moodle / LMS Capture',
     lmsLoginTitle: 'Sign in to your Course Platform (Ephemeral Session)',
-    menuRunWizard: 'Run Setup Wizard / New Term',
     menuReset: 'Restart the setup…',
     resetMsg: 'Restart the setup from the beginning?',
     resetDetail: 'Kibo goes back to its first screen. Your study folders and files are not erased; the exam mode setup is put aside.',
@@ -81,8 +50,12 @@ const DESKTOP_I18N = {
     menuReload: 'Reload',
     menuDevTools: 'Toggle Developer Tools',
     menuQuit: 'Quit',
-    menuExam: 'Exam mode',
-    examLoading: 'Opening exam mode…',
+    menuExam: 'Prepare my exams',
+    examLoading: 'Opening Kibo…',
+    keepMsg: 'Keep your courses from the previous installation?',
+    keepBtn: 'Keep them',
+    startOverBtn: 'Start over',
+    keepDetail: 'Keep them: Kibo opens with these courses. Start over: the setup begins again. Nothing is erased either way.',
     examFailed: 'Exam mode cannot start',
     updateReady: 'ready to install.',
     updateNow: 'Restart now',
@@ -107,7 +80,6 @@ const DESKTOP_I18N = {
   fr: {
     captureTitle: 'Kibo — Capture Moodle / LMS',
     lmsLoginTitle: 'Connexion à ta plateforme de cours (session temporaire)',
-    menuRunWizard: 'Lancer la configuration / Nouvelle session',
     menuReset: 'Recommencer la configuration…',
     resetMsg: 'Recommencer la configuration depuis le début\u00a0?',
     resetDetail: 'Kibo revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; la configuration du mode examen est mise de côté.',
@@ -117,8 +89,12 @@ const DESKTOP_I18N = {
     menuReload: 'Recharger',
     menuDevTools: 'Outils de développement',
     menuQuit: 'Quitter',
-    menuExam: 'Mode examen',
-    examLoading: 'Ouverture du mode examen…',
+    menuExam: 'Préparer mes examens',
+    examLoading: 'Ouverture de Kibo…',
+    keepMsg: 'Garder les cours de ta précédente installation ?',
+    keepBtn: 'Les garder',
+    startOverBtn: 'Recommencer',
+    keepDetail: 'Les garder : Kibo s’ouvre avec ces cours. Recommencer : la configuration repart du début. Dans les deux cas, rien n’est effacé.',
     examFailed: 'Le mode examen ne démarre pas',
     updateReady: 'prêt à être installé.',
     updateNow: 'Redémarrer',
@@ -176,7 +152,6 @@ let examStarting = null;
 let quitting = false;
 const allowedSessionDirs = new Set();
 
-const WIZARD_URL = pathToFileURL(path.join(__dirname, 'wizard.html')).href;
 const CAPTURE_URL = pathToFileURL(path.join(__dirname, 'capture.html')).href;
 
 const MAX_LMS_FILES = 100;
@@ -184,14 +159,6 @@ const MAX_LMS_FILE_BYTES = 50 * 1024 * 1024;
 const MAX_CATALOG_BUNDLE_BYTES = 5 * 1024 * 1024;
 const MAX_JSON_DEPTH = 25;
 const UNSAFE_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-function rememberAllowedDir(dir) {
-  try {
-    allowedSessionDirs.add(fs.realpathSync(dir));
-  } catch {
-    // Ignore non-existent or inaccessible paths
-  }
-}
 
 function openExternalIfSafe(rawUrl) {
   try {
@@ -296,14 +263,6 @@ async function fetchFollowingSafeRedirects(lmsSession, initialUrl, allowedOrigin
     return { res, finalUrl: currentUrl };
   }
   throw new Error('TOO_MANY_REDIRECTS');
-}
-
-function isWizardSender(event) {
-  try {
-    return new URL(event.senderFrame?.url || '').href === WIZARD_URL;
-  } catch {
-    return false;
-  }
 }
 
 function isCaptureSender(event) {
@@ -447,7 +406,7 @@ function startStaticServer(rootDir, options = {}) {
         }
         if (pathname === '/') pathname = '/index.html';
 
-        // Serve the wizard-generated workspace bundle live so zero-build previews show student config immediately
+        // Serve the study folder's bundle live, so a preview needs no build
         if (pathname === '/workspace-bundle.json') {
           const saved = readSavedConfig();
           const bundlePath = saved.workspacePath ? path.join(saved.workspacePath, 'workspace-bundle.json') : null;
@@ -549,22 +508,6 @@ function startStaticServer(rootDir, options = {}) {
   });
 }
 
-function slugifyStorageSlug(input) {
-  const slug = String(input || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-  return slug || 'term';
-}
-
-function isValidCalendarDate(dateStr) {
-  if (!DATE_RE.test(dateStr)) return false;
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-}
-
 function slugifyCourseId(input) {
   const slug = String(input || '')
     .toLowerCase()
@@ -577,345 +520,13 @@ function slugifyCourseId(input) {
   return slug;
 }
 
-function toIdentifier(slug) {
-  const camel = slug.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
-  const safe = /^[a-zA-Z_]/.test(camel) ? camel : `course_${camel}`;
-  return `${safe}Meta`;
-}
-
-function formatReadableDate(dateStr) {
-  if (!dateStr || dateStr === 'TBA') return 'TBA';
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(y, m - 1, d, 12, 0, 0));
-}
-
-function computeDurationLabel(start, end) {
-  const [sh, sm] = start.split(':').map(Number);
-  const [eh, em] = end.split(':').map(Number);
-  const diff = eh * 60 + em - (sh * 60 + sm);
-  if (!Number.isFinite(diff) || diff <= 0) return '2h';
-  if (diff < 60) return `${diff}m`;
-  const h = Math.floor(diff / 60);
-  const m = diff % 60;
-  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
-}
-
-function buildTermConfigTs(cfg) {
-  const storageSlug = slugifyStorageSlug(`${cfg.appName}-${cfg.termBadge}`);
-  return `import type { CourseId } from './types/course';
-
-export interface TermPeriodConfig {
-  /** Inclusive start date (\`YYYY-MM-DD\`). */
-  start: string;
-  /** Inclusive end date (\`YYYY-MM-DD\`). */
-  end: string;
-  /** Navigation label for the schedule view. */
-  label: string;
-}
-
-export type SchedulePreset = 'blocus' | 'early' | 'semester';
-
-export interface BusyEvent {
-  /** ISO weekday (1 = Mon .. 7 = Sun) or exact date (\`YYYY-MM-DD\`). */
-  day: number | string;
-  /** Start time (\`HH:MM\`). */
-  start: string;
-  /** End time (\`HH:MM\`). */
-  end: string;
-  /** Short label (e.g. "ALGO301 Lecture", "Football practice"). */
-  title: string;
-  /** Campus events automatically get commute/transfer buffers when configured. */
-  location?: 'campus' | 'home' | 'other';
-  /** Optional campus name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN"). */
-  campus?: string;
-}
-
-export interface PersonalScheduleConfig {
-  /** Default one-way commute time to/from campus in minutes (fallback if \`campus\` isn't listed in \`commuteByCampus\`). */
-  commuteMin: number;
-  /** Optional per-campus one-way commute time in minutes (e.g. \`{ "ULB Solbosch": 25, "UCL LLN": 50 }\`). */
-  commuteByCampus?: Record<string, number>;
-  /** Optional inter-campus transfer durations in minutes keyed \`"CampusA->CampusB"\` (matched symmetrically). */
-  campusTransfers?: Record<string, number>;
-  /** Breathing buffer in minutes left before/after fixed events before starting study blocks (default 10). */
-  transitionMin?: number;
-  /** Earliest study window start (\`HH:MM\`). */
-  dayStart: string;
-  /** Latest study window end (\`HH:MM\`). */
-  dayEnd: string;
-  /** Protected meal breaks skipped only if they overlap a class/commute. */
-  meals?: { start: string; end: string; title: string }[];
-  /** Preferred study block length in minutes (default 90). */
-  blockMin?: number;
-  /** Short pause between carved study blocks in minutes (default 15). */
-  breakMin?: number;
-  /** Optional cap on total study minutes per day. */
-  maxDailyStudyMin?: number;
-  /** Part of the day filled first when the daily cap leaves a choice. */
-  bestMoment?: 'morning' | 'afternoon' | 'evening';
-  /** ISO weekdays (1..7) defaulted to rest unless overridden. */
-  restWeekdays?: number[];
-  /** Fixed classes, labs, work shifts, sports, or appointments. */
-  busyEvents: BusyEvent[];
-}
-
-export interface TermConfig {
-  appName: string;
-  termBadge: string;
-  sessionTitle: string;
-  sessionSubtitle: string;
-  storageKey: string;
-  period: TermPeriodConfig;
-  schedulePreset?: SchedulePreset;
-  personalSchedule?: PersonalScheduleConfig;
-  chapterWeights?: Partial<Record<CourseId, Record<string, number>>>;
-}
-
-export const TERM_CONFIG: TermConfig = {
-  appName: ${JSON.stringify(cfg.appName)},
-  termBadge: ${JSON.stringify(cfg.termBadge)},
-  sessionTitle: ${JSON.stringify(cfg.sessionTitle)},
-  sessionSubtitle: ${JSON.stringify(cfg.sessionSubtitle)},
-  storageKey: ${JSON.stringify(`kibo:${storageSlug}:v1`)},
-  period: {
-    start: ${JSON.stringify(cfg.periodStart)},
-    end: ${JSON.stringify(cfg.periodEnd)},
-    label: 'Study schedule',
-  },
-  schedulePreset: ${JSON.stringify(cfg.schedulePreset)},${cfg.personalSchedule ? `\n  personalSchedule: ${JSON.stringify(cfg.personalSchedule)},` : ''}
-  chapterWeights: {},
-};
-`;
-}
-
-function buildCourseMetaTs(course, index) {
-  const [colorVar, softColorVar] = COURSE_COLORS[index % COURSE_COLORS.length];
-  const exportName = toIdentifier(course.id);
-  const isTba = course.examDate === 'TBA';
-  const durationLabel = isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd);
-  const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
-  const dateIso = isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00`;
-  const timeLabel = isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`;
-
-  return `import { CourseMeta } from '../../types/course';
-import { ch00 } from './chapters/ch00';
-
-export const ${exportName}: CourseMeta = {
-  id: ${JSON.stringify(course.id)},
-  code: ${JSON.stringify(course.code)},
-  title: ${JSON.stringify(course.title)},
-  shortTitle: ${JSON.stringify(course.code)},
-  professor: ${JSON.stringify(course.professor)},
-  colorVar: ${JSON.stringify(colorVar)},
-  softColorVar: ${JSON.stringify(softColorVar)},
-  exam: {
-    dateIso: ${JSON.stringify(dateIso)},
-    dateLabel: ${JSON.stringify(dateLabel)},
-    timeLabel: ${JSON.stringify(timeLabel)},
-    durationLabel: ${JSON.stringify(durationLabel)},
-    format: ${JSON.stringify(course.format)},
-    room: ${JSON.stringify(course.room)},
-    conditions: ${JSON.stringify(course.conditions)},
-    weightSummary: 'TBA',
-  },
-  professorAdviceMarkdown: 'Add grading details, exam format rules, and professor advice here.',
-  plannedChapters: [
-    {
-      id: 'ch00',
-      num: 0,
-      title: 'Course Overview & Key Concepts',
-      sourceLabel: 'Syllabus / Lecture 0',
-      description: 'Starter chapter generated by Kibo. Replace with your lectures.',
-    },
-  ],
-  chapters: [ch00],
-};
-`;
-}
-
-function buildStarterChapterTs(course) {
-  const isTba = course.examDate === 'TBA';
-  const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
-  const glossaryDef = isTba
-    ? `${course.format} exam (date TBA) in ${course.room}.`
-    : `${course.format} exam on ${dateLabel} (${course.timeStart} – ${course.timeEnd}) in ${course.room}.`;
-  const flashcardAnswer = isTba
-    ? `TBA (${course.room}, ${course.format}).`
-    : `${dateLabel}, ${course.timeStart} – ${course.timeEnd} (${course.room}, ${course.format}).`;
-
-  return `import { Chapter } from '../../../types/course';
-
-export const ch00: Chapter = {
-  id: 'ch00',
-  courseId: ${JSON.stringify(course.id)},
-  num: 0,
-  title: 'Course Overview & Key Concepts',
-  sources: ['Starter chapter — add your lecture slides and TDs'],
-  summary: ${JSON.stringify(`Starter chapter for ${course.code} — ${course.title}. Use your assistant with skills/kibo/SKILL.md to populate chapters from your lectures.`)},
-  estimatedMinutes: 20,
-  sections: [
-    {
-      id: 'overview',
-      title: 'Getting Started',
-      markdown: ${JSON.stringify(`Welcome to **${course.code} (${course.title})**.
-
-:::tip
-Drop your lecture PDFs, TDs, and notes into a \`sources/${course.id}/\` folder, then ask your assistant to populate this course using \`skills/kibo/SKILL.md\` and \`SCHEMA.md\`.
-:::`)},
-    },
-  ],
-  glossary: [
-    {
-      id: 'g-exam',
-      term: 'Exam format',
-      def: ${JSON.stringify(glossaryDef)},
-    },
-  ],
-  flashcards: [
-    {
-      id: 'fc-01',
-      q: ${JSON.stringify(`When is the ${course.code} exam?`)},
-      a: ${JSON.stringify(flashcardAnswer)},
-      tag: 'Logistics',
-    },
-  ],
-  quiz: [],
-  exercises: [],
-};
-`;
-}
-
-function buildDataIndexTs(courses) {
-  const imports = courses
-    .map((c) => `import { ${toIdentifier(c.id)} } from './${c.id}/meta';`)
-    .join('\n');
-  const list = courses.map((c) => toIdentifier(c.id)).join(', ');
-  return `import { Chapter, CourseId, CourseMeta } from '../types/course';
-${imports ? imports + '\n' : ''}
-/** Ordered chronologically by exam date. */
-export const COURSES: CourseMeta[] = [${list}];
-
-export function getCourse(id: CourseId): CourseMeta | undefined {
-  return COURSES.find((c) => c.id === id) ?? COURSES[0];
-}
-
-export function getChapter(courseId: CourseId, chapterId: string): Chapter | undefined {
-  return getCourse(courseId)?.chapters.find((ch) => ch.id === chapterId);
-}
-
-export const ALL_CHAPTERS: Chapter[] = COURSES.flatMap((c) => c.chapters);
-`;
-}
-
-const VALID_WIZARD_THEMES = new Set(['light', 'dark']);
-
-function validateAndNormalizeConfig(raw) {
-  if (!raw || typeof raw !== 'object') throw new Error('Invalid configuration payload.');
-
-  const workspaceDir = String(raw.workspaceDir || '').trim();
-  if (!workspaceDir || !path.isAbsolute(workspaceDir)) {
-    throw new Error('Please choose a valid workspace folder.');
-  }
-
-  const appName = String(raw.appName || 'Kibo').trim().slice(0, 40) || 'Kibo';
-  const termBadge = String(raw.termBadge || 'Term').trim().slice(0, 20) || 'Term';
-  const periodStart = String(raw.periodStart || '').trim();
-  const periodEnd = String(raw.periodEnd || '').trim();
-  if (!isValidCalendarDate(periodStart) || !isValidCalendarDate(periodEnd) || periodStart > periodEnd) {
-    throw new Error('Study period dates must be valid YYYY-MM-DD calendar dates with start <= end.');
-  }
-
-  const rawCourses = Array.isArray(raw.courses) ? raw.courses : [];
-  const seenIds = new Set();
-  const courses = rawCourses.map((c) => {
-    const code = String(c.code || '').trim().slice(0, 24);
-    const title = String(c.title || '').trim().slice(0, 120);
-    if (!code || !title) throw new Error('Every course needs a code and a title.');
-    const id = slugifyCourseId(code);
-    if (seenIds.has(id)) throw new Error(`Duplicate course code "${code}".`);
-    seenIds.add(id);
-
-    const examDateRaw = String(c.examDate || 'TBA').trim();
-    const isTba = !examDateRaw || examDateRaw.toUpperCase() === 'TBA';
-    const timeStart = isTba ? '09:00' : String(c.timeStart || '09:00').trim();
-    const timeEnd = isTba ? '12:00' : String(c.timeEnd || '12:00').trim();
-    if (!isTba && !isValidCalendarDate(examDateRaw)) {
-      throw new Error(`Invalid exam date for ${code} (expected valid YYYY-MM-DD or TBA).`);
-    }
-    if (!isTba && (!TIME_RE.test(timeStart) || !TIME_RE.test(timeEnd) || timeStart >= timeEnd)) {
-      throw new Error(`Invalid exam time for ${code} (expected HH:MM with start < end).`);
-    }
-
-    return {
-      id,
-      code,
-      title,
-      professor: String(c.professor || 'TBA').trim().slice(0, 80) || 'TBA',
-      examDate: isTba ? 'TBA' : examDateRaw,
-      timeStart,
-      timeEnd,
-      room: String(c.room || 'TBA').trim().slice(0, 60) || 'TBA',
-      format: c.format === 'Oral' ? 'Oral' : 'Written',
-      conditions: String(c.conditions || 'Check syllabus').trim().slice(0, 80) || 'Check syllabus',
-    };
-  });
-
-  courses.sort((a, b) => {
-    if (a.examDate === 'TBA' && b.examDate === 'TBA') return a.code.localeCompare(b.code);
-    if (a.examDate === 'TBA') return 1;
-    if (b.examDate === 'TBA') return -1;
-    return `${a.examDate}T${a.timeStart}`.localeCompare(`${b.examDate}T${b.timeStart}`);
-  });
-
-  const schedulePreset = VALID_PRESETS.has(raw.schedulePreset) ? raw.schedulePreset : 'blocus';
-  const entryMode = raw.entryMode === 'semester' ? 'semester' : 'exam';
-  const theme = VALID_WIZARD_THEMES.has(raw.theme) ? raw.theme : 'light';
-  const commuteRaw = Number(raw.commuteMin ?? 0);
-  const commuteMin = Number.isFinite(commuteRaw) ? Math.max(0, Math.min(240, Math.round(commuteRaw))) : 0;
-
-  // Only emit personalSchedule once the user has actual busyEvents, so schedulePreset is never overridden.
-  const personalSchedule = undefined;
-
-  const skillTargets = Array.isArray(raw.skillTargets)
-    ? raw.skillTargets.filter((id) => typeof id === 'string' && id in SKILL_TARGETS)
-    : [];
-
-  return {
-    workspaceDir: path.resolve(workspaceDir),
-    appName,
-    termBadge,
-    sessionTitle:
-      raw.lang === 'fr'
-        ? `${entryMode === 'semester' ? 'Semestre' : 'Examens'} · ${termBadge}`
-        : `${termBadge} ${entryMode === 'semester' ? 'Semester' : 'Exam Session'}`,
-    sessionSubtitle:
-      courses.length > 0
-        ? `Focused study desk across ${courses.map((c) => c.code).join(', ')}.`
-        : 'Your calm, local-first study desk — ready for your courses.',
-    periodStart,
-    periodEnd,
-    schedulePreset,
-    entryMode,
-    theme,
-    defaultCommuteMin: commuteMin,
-    ...(personalSchedule ? { personalSchedule } : {}),
-    courses,
-    skillTargets,
-  };
-}
-
 function ensureMainWindow(mode) {
   if (mainWindow && !mainWindow.isDestroyed() && mainWindowMode === mode) {
     return mainWindow;
   }
   const old = mainWindow;
   // The exam pages are served by the engine and get no bridge to the computer
-  const preloadFile = mode === 'app' ? 'preload-app.cjs' : mode === 'wizard' ? 'preload.cjs' : null;
+  const preloadFile = mode === 'app' ? 'preload-app.cjs' : null;
   const win = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -937,17 +548,20 @@ function ensureMainWindow(mode) {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (url === RESET_URL && mode !== 'wizard') {
+    if (url === RESET_URL) {
       event.preventDefault();
       resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message));
+      return;
+    }
+    if (url === APP_URL && mode === 'exam') {
+      event.preventDefault();
+      openWithoutExam().catch((error) => dialog.showErrorBox('Kibo', error.message));
       return;
     }
     let allowed = false;
     try {
       const parsed = new URL(url);
-      if (mode === 'wizard') {
-        allowed = parsed.href === WIZARD_URL;
-      } else if (mode === 'exam') {
+      if (mode === 'exam') {
         allowed = parsed.origin === examServer?.origin;
       } else {
         allowed =
@@ -979,11 +593,6 @@ function ensureMainWindow(mode) {
   return win;
 }
 
-function loadWizard() {
-  const win = ensureMainWindow('wizard');
-  win.loadFile(path.join(__dirname, 'wizard.html'));
-}
-
 function examFiles() {
   return path.join(getResourcePath('exam'), 'server.mjs');
 }
@@ -1003,7 +612,7 @@ async function loadExam() {
       // "Quit" in the menu of the page stops the engine
       if (code === 0) return app.quit();
       dialog.showErrorBox(dt('examFailed'), path.join(app.getPath('logs'), 'exam.log'));
-      loadWizard();
+      loadApp().catch(() => app.quit());
     }).finally(() => (examStarting = null));
     examServer = await examStarting;
   }
@@ -1014,7 +623,7 @@ async function loadExam() {
 function openExam() {
   return loadExam().catch((error) => {
     dialog.showErrorBox(dt('examFailed'), error.message);
-    loadWizard();
+    loadApp().catch(() => app.quit());
   });
 }
 
@@ -1035,7 +644,41 @@ async function resetKibo() {
   examServer = null;
   setAside(path.join(app.getPath('userData'), 'exam'));
   writeSavedConfig(afterReset(readSavedConfig()));
-  loadWizard();
+  await openExam();
+}
+
+/** Where the app keeps the courses of a student without an exam to prepare, and Moodle's documents. */
+function ensureWorkspace() {
+  const saved = readSavedConfig();
+  if (saved.workspacePath && fs.existsSync(saved.workspacePath)) return saved.workspacePath;
+  const folder = freshFolder(path.join(app.getPath('documents'), 'Kibo'));
+  fs.mkdirSync(folder, { recursive: true });
+  writeSavedConfig({ ...saved, workspacePath: folder, saveConfirmed: true });
+  return folder;
+}
+
+async function openWithoutExam() {
+  ensureWorkspace();
+  await loadApp();
+}
+
+/** A folder left by an older version would open the app without a word: asked once. */
+async function askToKeep() {
+  const saved = readSavedConfig();
+  const { response } = await dialog.showMessageBox({
+    type: 'question',
+    buttons: [dt('keepBtn'), dt('startOverBtn')],
+    defaultId: 0,
+    cancelId: 0,
+    message: dt('keepMsg'),
+    detail: `${dt('keepDetail')}\n\n${saved.workspacePath}`,
+  });
+  if (response === 0) {
+    writeSavedConfig({ ...saved, saveConfirmed: true });
+    return loadApp();
+  }
+  writeSavedConfig(afterReset(saved));
+  return openExam();
 }
 
 async function loadApp() {
@@ -1101,10 +744,6 @@ function buildMenu() {
       label: 'Kibo',
       submenu: [
         {
-          label: dt('menuRunWizard'),
-          click: () => loadWizard(),
-        },
-        {
           label: dt('menuExam'),
           click: () => openExam(),
         },
@@ -1119,12 +758,7 @@ function buildMenu() {
         {
           label: dt('menuOpenFolder'),
           click: () => {
-            const saved = readSavedConfig();
-            if (saved.workspacePath && fs.existsSync(saved.workspacePath)) {
-              shell.openPath(saved.workspacePath);
-            } else {
-              loadWizard();
-            }
+            shell.openPath(ensureWorkspace());
           },
         },
         { type: 'separator' },
@@ -1152,9 +786,9 @@ function buildMenu() {
 
 function createWindow() {
   const screen = startScreen(readSavedConfig());
-  if (screen === 'exam') openExam();
-  else if (screen === 'app') loadApp().catch(() => loadWizard());
-  else loadWizard();
+  if (screen === 'app') loadApp().catch(() => openExam());
+  else if (screen === 'ask') askToKeep().catch(() => openExam());
+  else openExam();
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
@@ -1220,28 +854,16 @@ async function runSmokeTest() {
     throw new Error('Served index.html missing <div id="root">');
   }
 
-  const wizardWin = new BrowserWindow({
+  const appWin = new BrowserWindow({
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
+      preload: path.join(__dirname, 'preload-app.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
   });
-  let appWin = null;
   try {
-    await waitForWindowLoad(wizardWin, () => wizardWin.loadFile(path.join(__dirname, 'wizard.html')));
-    appWin = new BrowserWindow({
-      show: false,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload-app.cjs'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-      },
-    });
-    wizardWin.destroy();
     await waitForWindowLoad(appWin, () => appWin.loadURL(url));
     await new Promise((r) => setTimeout(r, 800));
     const rootLen = await appWin.webContents.executeJavaScript(
@@ -1252,46 +874,12 @@ async function runSmokeTest() {
       throw new Error('React app did not render content inside #root');
     }
   } finally {
-    if (!wizardWin.isDestroyed()) wizardWin.destroy();
-    if (appWin && !appWin.isDestroyed()) appWin.destroy();
+    if (!appWin.isDestroyed()) appWin.destroy();
   }
 }
 
-ipcMain.handle('atelier:get-status', (event) => {
-  assertSender(event, isWizardSender);
-  const saved = readSavedConfig();
-  const home = os.homedir();
-  const skillOptions = Object.values(SKILL_TARGETS).map((target) => ({
-    ...target,
-    fullPath: path.join(home, target.relPath),
-    exists: fs.existsSync(path.join(home, target.relPath.split('/')[0])),
-  }));
-  return {
-    platform: process.platform,
-    workspacePath: saved.workspacePath || null,
-    defaultWorkspaceDir: freshFolder(path.join(home, 'Documents', 'Kibo')),
-    askToKeep: mustAskToKeep(saved),
-    lang: getDesktopLang(),
-    freshWorkspaceDir: freshFolder(path.join(home, 'Documents', 'Kibo')),
-    theme: VALID_WIZARD_THEMES.has(saved.theme) ? saved.theme : 'light',
-    skillOptions,
-  };
-});
-
-ipcMain.handle('atelier:pick-folder', async (event) => {
-  assertSender(event, isWizardSender);
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: dt('pickFolderTitle'),
-    properties: ['openDirectory', 'createDirectory'],
-  });
-  if (result.canceled || !result.filePaths.length) return null;
-  const picked = result.filePaths[0];
-  rememberAllowedDir(picked);
-  return picked;
-});
-
 ipcMain.handle('atelier:open-folder', async (event, dir) => {
-  assertSender(event, (ev) => isWizardSender(ev) || isCaptureSender(ev));
+  assertSender(event, (ev) => isCaptureSender(ev));
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return false;
   let realDir;
   try {
@@ -1318,27 +906,8 @@ ipcMain.handle('atelier:open-folder', async (event, dir) => {
   return true;
 });
 
-ipcMain.handle('atelier:keep-save', async (event) => {
-  assertSender(event, isWizardSender);
-  writeSavedConfig({ ...readSavedConfig(), saveConfirmed: true });
-  await loadApp();
-  return true;
-});
-
-ipcMain.handle('atelier:launch-app', async (event) => {
-  assertSender(event, isWizardSender);
-  await loadApp();
-  return true;
-});
-
-ipcMain.handle('atelier:open-exam', async (event) => {
-  assertSender(event, isWizardSender);
-  await openExam();
-  return true;
-});
-
 ipcMain.handle('atelier:open-capture', (event) => {
-  assertSender(event, (ev) => isWizardSender(ev) || isAppSender(ev));
+  assertSender(event, (ev) => isAppSender(ev));
   openCaptureWindow();
   return true;
 });
@@ -1352,7 +921,7 @@ ipcMain.handle('atelier:read-calendar', async (event, url) => {
 });
 
 ipcMain.handle('atelier:save-catalog-bundle', (event, jsonText, expectedText) => {
-  assertSender(event, (ev) => isAppSender(ev) || isWizardSender(ev));
+  assertSender(event, (ev) => isAppSender(ev));
   const saved = readSavedConfig();
   if (!saved.workspacePath || typeof jsonText !== 'string') return { ok: false, reason: 'no-workspace' };
   if (Buffer.byteLength(jsonText, 'utf8') > MAX_CATALOG_BUNDLE_BYTES) {
@@ -1587,162 +1156,6 @@ ipcMain.handle('atelier:lms-download', async (event, payload) => {
     preDir,
     indexFile: processed.indexFile,
     aiBundleFile: processed.aiBundleFile,
-  };
-});
-
-ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
-  assertSender(event, isWizardSender);
-  const cfg = validateAndNormalizeConfig(rawConfig);
-  const templateDir = getResourcePath('template');
-  if (!fs.existsSync(templateDir)) {
-    throw new Error(dt('errMissingTemplate'));
-  }
-
-  const existingMarker =
-    fs.existsSync(path.join(cfg.workspaceDir, 'workspace-bundle.json')) ||
-    fs.existsSync(path.join(cfg.workspaceDir, 'src', 'term.config.ts'));
-  if (existingMarker && !rawConfig?.allowOverwrite) {
-    const choice = await dialog.showMessageBox(mainWindow, {
-      type: 'warning',
-      buttons: [dt('cancel'), dt('overwriteBtn')],
-      defaultId: 0,
-      cancelId: 0,
-      title: dt('overwriteTitle'),
-      message: dt('overwriteMsg'),
-      detail: dt('overwriteDetail'),
-    });
-    if (choice.response !== 1) {
-      throw new Error(dt('errCancelledOverwrite'));
-    }
-  }
-
-  fs.mkdirSync(cfg.workspaceDir, { recursive: true });
-  rememberAllowedDir(cfg.workspaceDir);
-  fs.cpSync(templateDir, cfg.workspaceDir, { recursive: true });
-
-  // Remove starter sample course and create configured courses
-  const sampleDir = path.join(cfg.workspaceDir, 'src', 'data', 'sample-101');
-  if (fs.existsSync(sampleDir)) {
-    fs.rmSync(sampleDir, { recursive: true, force: true });
-  }
-
-  fs.writeFileSync(
-    path.join(cfg.workspaceDir, 'src', 'term.config.ts'),
-    buildTermConfigTs(cfg),
-    'utf8'
-  );
-
-  fs.mkdirSync(path.join(cfg.workspaceDir, 'sources'), { recursive: true });
-  for (let i = 0; i < cfg.courses.length; i++) {
-    const course = cfg.courses[i];
-    const courseDir = path.join(cfg.workspaceDir, 'src', 'data', course.id);
-    const chaptersDir = path.join(courseDir, 'chapters');
-    fs.mkdirSync(chaptersDir, { recursive: true });
-    fs.writeFileSync(path.join(courseDir, 'meta.ts'), buildCourseMetaTs(course, i), 'utf8');
-    fs.writeFileSync(path.join(chaptersDir, 'ch00.ts'), buildStarterChapterTs(course), 'utf8');
-
-    // Create empty source folder for student PDFs/TDs
-    fs.mkdirSync(path.join(cfg.workspaceDir, 'sources', course.id), { recursive: true });
-  }
-
-  fs.writeFileSync(
-    path.join(cfg.workspaceDir, 'src', 'data', 'index.ts'),
-    buildDataIndexTs(cfg.courses),
-    'utf8'
-  );
-
-  // Also emit a runtime JSON bundle so launching the desktop app immediately displays the configured courses without npm build.
-  const storageSlug = slugifyStorageSlug(`${cfg.appName}-${cfg.termBadge}`);
-  const bundle = {
-    kind: 'term-bundle',
-    term: {
-      appName: cfg.appName,
-      termBadge: cfg.termBadge,
-      sessionTitle: cfg.sessionTitle,
-      sessionSubtitle: cfg.sessionSubtitle,
-      storageKey: `kibo:${storageSlug}:v1`,
-      schedulePreset: cfg.schedulePreset,
-      ...(cfg.personalSchedule ? { personalSchedule: cfg.personalSchedule } : {}),
-      period: {
-        start: cfg.periodStart,
-        end: cfg.periodEnd,
-        label: 'Study schedule',
-      },
-    },
-    courses: cfg.courses.map((course, idx) => {
-      const [colorVar, softColorVar] = COURSE_COLORS[idx % COURSE_COLORS.length];
-      const isTba = course.examDate === 'TBA';
-      const dateLabel = isTba ? 'TBA' : formatReadableDate(course.examDate);
-      return {
-        id: course.id,
-        code: course.code,
-        title: course.title,
-        shortTitle: course.code,
-        professor: course.professor,
-        colorVar,
-        softColorVar,
-        exam: {
-          dateIso: isTba ? 'TBA' : `${course.examDate}T${course.timeStart}:00`,
-          dateLabel,
-          timeLabel: isTba ? 'TBA' : `${course.timeStart} – ${course.timeEnd}`,
-          durationLabel: isTba ? 'TBA' : computeDurationLabel(course.timeStart, course.timeEnd),
-          format: course.format,
-          room: course.room,
-          conditions: course.conditions,
-          weightSummary: 'TBA',
-        },
-        professorAdviceMarkdown: '',
-        // Same shape as a course added in the app: the student edits the chapters there, an agent can write them.
-        plannedChapters: [
-          {
-            id: 'ch01',
-            num: 1,
-            title: rawConfig?.lang === 'fr' ? 'Chapitre 1' : 'Chapter 1',
-            sourceLabel: '',
-            description: '',
-            selfStudy: true,
-          },
-        ],
-        chapters: [],
-      };
-    }),
-  };
-  fs.writeFileSync(path.join(cfg.workspaceDir, 'workspace-bundle.json'), JSON.stringify(bundle, null, 2), 'utf8');
-
-  // Install portable agent skill to selected directories
-  const installedSkills = [];
-  const skillSrc = path.join(templateDir, 'skills', 'kibo', 'SKILL.md');
-  if (fs.existsSync(skillSrc)) {
-    const home = os.homedir();
-    for (const targetId of cfg.skillTargets) {
-      const target = SKILL_TARGETS[targetId];
-      if (!target) continue;
-      const destDir = path.join(home, target.relPath);
-      fs.mkdirSync(destDir, { recursive: true });
-      fs.copyFileSync(skillSrc, path.join(destDir, 'SKILL.md'));
-      installedSkills.push(destDir);
-    }
-  }
-
-  const saved = readSavedConfig();
-  const nextLang = rawConfig && (rawConfig.lang === 'fr' || rawConfig.lang === 'en') ? rawConfig.lang : saved.lang;
-  writeSavedConfig({
-    ...saved,
-    workspacePath: cfg.workspaceDir,
-    saveConfirmed: true,
-    setupPending: true,
-    theme: cfg.theme,
-    entryMode: cfg.entryMode,
-    ...(nextLang ? { lang: nextLang } : {}),
-    updatedAt: Date.now(),
-  });
-  buildMenu();
-
-  return {
-    ok: true,
-    workspaceDir: cfg.workspaceDir,
-    coursesCreated: cfg.courses.map((c) => c.code),
-    installedSkills,
   };
 });
 

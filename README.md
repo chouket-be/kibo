@@ -10,13 +10,12 @@ A standalone landing page lives in [`landing/index.html`](./landing/index.html).
 
 ## Desktop App (macOS / Windows / Linux)
 
-A cross-platform Electron desktop app + interactive setup wizard lives in [`desktop/`](./desktop/):
+A cross-platform Electron desktop app lives in [`desktop/`](./desktop/). Its setup is three screens (your assistant, your courses, Kibo prepares), served by [`sprint/`](./sprint/):
 
-- Creates your customized workspace folder (`src/term.config.ts`, `src/data/<course>/`, `sources/<course>/`) and serves `workspace-bundle.json` live with **zero build step**.
+- Installs and signs in the assistant you choose (Gemini through Antigravity, ChatGPT or Claude), which writes your chapters without any prompt to copy.
 - Includes an ephemeral **Moodle / LMS Capture** window (memory-only login session, never stores passwords) that downloads selected files and generates `COURSE-INDEX.md` + `PREPARED-FOR-AI.md`.
 - Persists a stable `127.0.0.1` origin (`47321`, fallback on collision) so `localStorage` and `IndexedDB` progress survive restarts.
 - Runs inside a sandboxed window (`contextIsolation: true`, `nodeIntegration: false`, separate minimal preload for the web app).
-- Optionally installs `skills/kibo/SKILL.md` into Antigravity (`.agents/skills`), Claude Code (`.claude/skills`), and/or Codex (`.codex/skills`).
 
 Build locally:
 
@@ -164,7 +163,7 @@ npm run preview
 ├── SCHEMA.md                      # Content, bundle & ID-stability contract
 ├── LOCAL-GUIDE.md                 # Beginner guide (no deployment needed)
 ├── skills/kibo/SKILL.md           # Portable agent skill (init / update / synthesis / deploy)
-├── desktop/                       # Electron app, wizard, LMS capture & image smoke tests
+├── desktop/                       # Electron app, LMS capture & image smoke tests
 ├── landing/index.html             # Standalone product landing page
 ├── wrangler.toml.example          # Self-hosted Cloudflare Pages + KV config
 ├── functions/api/sync.ts          # Optional KV sync endpoint (Cloudflare Access)

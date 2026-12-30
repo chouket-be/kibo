@@ -1,7 +1,9 @@
 import { Busy } from '../components/Busy';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { get, post, upload } from '../sprint/api';
-import type { ExamSetup, SourceFile } from '../types/setup';
+import type { ExamSetup, Lang, SourceFile } from '../types/setup';
+import { Calendar, CalendarHint, useCalendar } from './Calendar';
+import { Discover } from './Discover';
 import { Problem, useAction, usePoll } from './parts';
 
 interface Gesture { site: string; need: 'signin' | 'access'; count: number; courses: number }
@@ -10,46 +12,72 @@ interface Scan { stage: 'idle' | 'signin' | 'scanning' | 'done' | 'error'; cours
 
 const siteName = (site: string) => (site.endsWith('.sharepoint.com') ? 'SharePoint' : site === 'forge.uclouvain.be' ? 'la forge de l’université' : site);
 
-export function Sources({ exams, onChange, onNext }: { exams: ExamSetup[]; onChange: (e: ExamSetup[]) => void; onNext: () => void }) {
+const blank = (): ExamSetup => ({
+  id: `c${Math.random().toString(36).slice(2, 9)}`,
+  code: '',
+  title: '',
+  date: '',
+  time: '09:00',
+  minutes: 120,
+  oral: false,
+  conditions: '',
+  language: 'fr',
+  links: [],
+  folders: [],
+});
+
+/** Every course on one screen: where it comes from, its exam date and its documents. */
+export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onChange: (e: ExamSetup[]) => void; onStart: () => void }) {
+  const [empty] = useState(blank);
+  const list = exams.length ? exams : [empty];
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [scan, refreshScan] = usePoll<Scan>('/api/scan', 2000);
   const action = useAction();
-  const ready = exams.every((e) => counts[e.id] || e.folders.length);
+  const calendar = useCalendar(list, onChange);
   const linkOf = (e: ExamSetup) => typed[e.id] ?? e.links[0] ?? '';
-  const linked = exams.filter((e) => linkOf(e).trim());
   const scanning = scan?.stage === 'scanning';
   const left = scan?.courses.some((c) => c.courseId && c.stage !== 'done');
   const toStart = scan?.stage === 'signin' ? left : scan?.stage === 'done' && left;
+  const dated = list.every((e) => e.title.trim() && e.date && e.time && e.minutes > 0);
+  const filled = list.every((e) => counts[e.id] || e.folders.length);
 
   const answer = (site: string, what: 'open' | 'done' | 'skip') =>
     action.run(async () => {
       await post('/api/scan/gesture', { site, action: what });
       refreshScan();
     });
+  const download = () => action.run(async () => { await post('/api/scan/start', {}); refreshScan(); });
 
-  const open = (chosen: ExamSetup[]) =>
+  const open = (chosen: ExamSetup[], all: ExamSetup[] = list) =>
     action.run(async () => {
+      // Saved first: the documents are filed under the course
+      onChange(all.map((e) => (chosen.some((c) => c.id === e.id) ? { ...e, links: [linkOf(e).trim()] } : e)));
       await post('/api/scan/open', { courses: chosen.map((e) => ({ courseId: e.id, link: linkOf(e).trim() })) });
-      onChange(exams.map((e) => (chosen.some((c) => c.id === e.id) ? { ...e, links: [linkOf(e).trim()] } : e)));
       refreshScan();
     });
 
+  /** The window the courses were found in is still signed in: their documents are taken at once. */
+  const found = (courses: Omit<ExamSetup, 'id' | 'language' | 'folders'>[]) => {
+    const known = new Set(list.flatMap((e) => e.links));
+    const added = courses.filter((f) => !known.has(f.links[0])).map((f) => ({ ...blank(), ...f }));
+    if (!added.length) return;
+    const all = [...list.filter((e) => e.title.trim()), ...added];
+    void open(added, all).then(download);
+  };
+
   return (
     <>
-      <p>Pour chaque cours, donne ce que tu as : l’adresse de ton cours en ligne, un dossier de ton ordinateur ou de ton Drive, ou des fichiers. Tu peux les combiner.</p>
-      {linked.length > 0 && (
+      <Discover onFound={found} />
+      {(scanning || toStart || !!scan?.gestures?.length || scan?.stage === 'error') && (
         <section className="card">
-          <h2>Télécharger depuis ton site de cours</h2>
-          <p>Une fenêtre s’ouvre : connecte-toi une fois. Kibo lit ensuite chaque cours et télécharge ses documents.</p>
-          <div className="row">
-            <button type="button" className={toStart ? 'btn btn-sm btn-secondary' : 'btn'} disabled={action.busy || scanning} onClick={() => open(linked)}>
-              {linked.length > 1 ? 'Télécharger tous mes cours' : 'Télécharger mon cours'}
-            </button>
-            {toStart && (
-              <button type="button" className="btn" disabled={action.busy} onClick={() => action.run(async () => { await post('/api/scan/start', {}); refreshScan(); })}>Je suis connecté, télécharge</button>
-            )}
-          </div>
+          <h2>Téléchargement de tes documents</h2>
+          {toStart && (
+            <>
+              <p>Connecte-toi dans la fenêtre qui s’est ouverte, puis :</p>
+              <button type="button" className="btn" disabled={action.busy} onClick={download}>Je suis connecté, télécharge</button>
+            </>
+          )}
           {scanning && <Busy label={`${scan.doing}. Laisse la fenêtre ouverte.`} value={scan.step?.value} max={scan.step?.max} usual="quelques minutes" />}
           {scan?.stage === 'error' && <Problem error={`La lecture du site s’est arrêtée. ${scan.error ?? ''}`} />}
           {!scanning && !!scan?.gestures?.length && (
@@ -72,10 +100,10 @@ export function Sources({ exams, onChange, onNext }: { exams: ExamSetup[]; onCha
               ))}
             </div>
           )}
-          <Problem error={action.error} />
         </section>
       )}
-      {exams.map((e) => (
+      <Problem error={action.error} />
+      {list.map((e) => (
         <Course
           key={e.id}
           exam={e}
@@ -84,30 +112,39 @@ export function Sources({ exams, onChange, onNext }: { exams: ExamSetup[]; onCha
           scan={scan?.courses.find((c) => c.courseId === e.id)}
           busy={action.busy || scanning}
           onFetch={() => open([e])}
-          onChange={(next) => onChange(exams.map((x) => (x.id === e.id ? next : x)))}
+          onChange={(next) => onChange(list.map((x) => (x.id === e.id ? next : x)))}
           onCount={(n) => setCounts((c) => (c[e.id] === n ? c : { ...c, [e.id]: n }))}
+          onRemove={list.length > 1 ? () => onChange(list.filter((x) => x.id !== e.id)) : undefined}
+          hint={<CalendarHint exam={e} choices={calendar.choices[e.id]} groups={calendar.groups} onPick={(next) => onChange(list.map((x) => (x.id === e.id ? next : x)))} />}
         />
       ))}
+      <button type="button" className="btn btn-secondary" onClick={() => onChange([...list, blank()])}>Ajouter un cours</button>
+      <details>
+        <summary>Mes dates sont dans un calendrier</summary>
+        <Calendar exams={list} calendar={calendar} blank={blank} onChange={onChange} />
+      </details>
       <button
         type="button"
         className="btn"
-        disabled={!ready || scanning}
+        disabled={!dated || !filled || scanning}
         onClick={() => {
           void post('/api/scan/cancel', {}).catch(() => {});
-          onNext();
+          onStart();
         }}
       >
-        Continuer
+        Commencer
       </button>
-      {!ready && <p className="muted">Il faut au moins un fichier ou un dossier par cours.</p>}
+      {!dated && <p className="muted">Il manque le nom ou la date d’un examen.</p>}
+      {dated && !filled && <p className="muted">Il faut au moins un fichier par cours.</p>}
     </>
   );
 }
 
-function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount }: {
+function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, onRemove, hint }: {
   exam: ExamSetup; link: string; onLink: (link: string) => void; scan?: CourseScan; busy: boolean; onFetch: () => void;
-  onChange: (e: ExamSetup) => void; onCount: (n: number) => void;
+  onChange: (e: ExamSetup) => void; onCount: (n: number) => void; onRemove?: () => void; hint: ReactNode;
 }) {
+  const set = (patch: Partial<ExamSetup>) => onChange({ ...exam, ...patch });
   const action = useAction();
   const [list] = usePoll<{ files: SourceFile[]; links: { title: string; url: string }[] }>(`/api/sources?course=${exam.id}`, 2500);
   const [over, setOver] = useState(false);
@@ -129,14 +166,11 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount }: 
 
   return (
     <section className="card">
-      <h2>{exam.title}</h2>
-
-      <label>Adresse de ton cours en ligne (ou d’un notebook)
-        <span className="row">
-          <input className="grow" type="url" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://…" />
-          <button type="button" className="btn btn-sm btn-secondary" disabled={!link.trim() || busy} onClick={onFetch}>Seulement ce cours</button>
-        </span>
-      </label>
+      <div className="row">
+        <label className="grow">Nom du cours<input value={exam.title} onChange={(x) => set({ title: x.target.value })} placeholder="Droit des contrats" /></label>
+        <label>Date de l’examen<input type="date" value={exam.date} onChange={(x) => set({ date: x.target.value })} /></label>
+      </div>
+      {hint}
       {scan?.stage === 'waiting' && <p className="muted">En attente.</p>}
       {scan?.stage === 'scanning' && <p className="muted">En cours : {scan.doing}.</p>}
       {scan?.stage === 'signin' && <Problem error="La connexion à ton site manque. Connecte-toi dans la fenêtre, puis clique sur « Je suis connecté »." />}
@@ -156,8 +190,6 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount }: 
           </ul>
         </>
       )}
-
-      <Folders exam={exam} onChange={onChange} />
 
       <div
         className={`drop ${over ? 'over' : ''}`}
@@ -180,6 +212,37 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount }: 
         </ul>
       )}
       <Problem error={action.error} />
+
+      <details>
+        <summary>Détails</summary>
+        <div className="row">
+          <label>Heure<input type="time" value={exam.time} onChange={(x) => set({ time: x.target.value })} /></label>
+          <label>Durée (minutes)<input type="number" min={10} max={360} step={5} value={exam.minutes} onChange={(x) => set({ minutes: Number(x.target.value) })} /></label>
+          <label>Type
+            <select value={exam.oral ? 'oral' : 'written'} onChange={(x) => set({ oral: x.target.value === 'oral' })}>
+              <option value="written">Écrit</option>
+              <option value="oral">Oral</option>
+            </select>
+          </label>
+          <label>Langue
+            <select value={exam.language} onChange={(x) => set({ language: x.target.value as Lang, languageChosen: true })}>
+              <option value="fr">Français</option>
+              <option value="en">Anglais</option>
+              <option value="nl">Néerlandais</option>
+            </select>
+          </label>
+          <label>Code<input value={exam.code} size={10} onChange={(x) => set({ code: x.target.value })} /></label>
+        </div>
+        <label>Conditions<input value={exam.conditions} onChange={(x) => set({ conditions: x.target.value })} placeholder="livre fermé, une feuille de notes, calculatrice…" /></label>
+        <label>Adresse du cours en ligne (ou d’un notebook)
+          <span className="row">
+            <input className="grow" type="url" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://…" />
+            <button type="button" className="btn btn-sm btn-secondary" disabled={!link.trim() || busy} onClick={onFetch}>Télécharger</button>
+          </span>
+        </label>
+        <Folders exam={exam} onChange={onChange} />
+      </details>
+      {onRemove && <button type="button" className="link-btn" onClick={onRemove}>Retirer ce cours</button>}
     </section>
   );
 }

@@ -5,7 +5,7 @@
   "private": true,
   "author": "Chouket",
   "license": "Apache-2.0",
-  "description": "Cross-platform desktop app and setup wizard for Kibo",
+  "description": "Cross-platform desktop app and setup for Kibo",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -39,9 +39,6 @@
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
       "saved-setup.cjs",
-      "wizard.html",
-      "wizard.css",
-      "wizard.js",
       "capture.html",
       "capture.js"
     ],

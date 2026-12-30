@@ -6,13 +6,17 @@ const { mustAskToKeep, freshFolder, startScreen, afterReset, setAside } = requir
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-saved-'));
 try {
-  // A setup left before its last button is offered again, not the app.
+  // The one setup is offered until it is done; a study folder of an earlier version still opens the app.
   {
     const made = fs.mkdtempSync(path.join(root, 'made-'));
-    assert.strictEqual(startScreen({}), 'wizard');
-    assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true, setupPending: true }), 'wizard');
+    assert.strictEqual(startScreen({}), 'setup');
+    assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true, setupPending: true }), 'setup');
     assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true }), 'app');
+    // Left by an older version, without a word from the student: asked once
+    assert.strictEqual(startScreen({ workspacePath: made }), 'ask');
     assert.strictEqual(startScreen({ mode: 'exam' }), 'exam');
+    // No exam to prepare: the app, even without a study folder
+    assert.strictEqual(startScreen({ mode: 'app' }), 'app');
   }
   // Starting over forgets the setup, and keeps what has nothing to do with it. The port stays:
   // the progress the window remembers is tied to the address.
