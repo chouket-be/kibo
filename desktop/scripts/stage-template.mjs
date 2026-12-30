@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyKiboPackage } from '../../scripts/kibo-package.mjs';
@@ -30,6 +30,12 @@ const TEMPLATE_ENTRIES = [
   '.gitignore',
 ];
 
+const examDir = join(rootDir, 'sprint');
+if (!existsSync(join(examDir, 'build/server.mjs'))) {
+  console.error('Error: sprint/build not found. Run `npm run exam:build` first.');
+  process.exit(1);
+}
+
 const sourceDist = join(rootDir, 'dist');
 if (!existsSync(sourceDist)) {
   console.error('Error: root dist/ not found. Run `npm run build` first.');
@@ -41,6 +47,15 @@ mkdirSync(appDistDir, { recursive: true });
 mkdirSync(templateDir, { recursive: true });
 
 cpSync(sourceDist, appDistDir, { recursive: true });
+
+// Exam mode: the engine, its pages, and the two packages it does not carry in its own file.
+// The compiled part of the canvas is one package per system: all that were installed go with it.
+const exam = join(resourcesDir, 'exam');
+cpSync(join(examDir, 'build'), exam, { recursive: true });
+const modules = join(examDir, 'node_modules');
+for (const name of ['playwright-core', ...readdirSync(join(modules, '@napi-rs')).filter((n) => n.startsWith('canvas')).map((n) => `@napi-rs/${n}`)]) {
+  cpSync(join(modules, name), join(exam, 'node_modules', name), { recursive: true });
+}
 cpSync(join(rootDir, 'functions/lib/calendar-reader.mjs'), join(resourcesDir, 'calendar-reader.mjs'));
 
 // Styles, fonts and artwork of the setup and capture pages. A file:// page may not

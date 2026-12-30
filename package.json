@@ -19,10 +19,11 @@
     "test:site": "tsx scripts/test-site.ts",
     "landing:sync": "node scripts/sync-landing.mjs",
     "deploy": "npm run validate && vite build && npx wrangler pages deploy dist",
-    "desktop:test": "node --test desktop/scripts/test-bundle-store.cjs",
+    "desktop:test": "node --test desktop/scripts/test-bundle-store.cjs desktop/scripts/test-exam-server.cjs",
+    "exam:build": "npm --prefix sprint run build",
     "desktop:prepare": "node desktop/scripts/stage-template.mjs",
-    "desktop:dev": "npm run build && npm run desktop:prepare && npm --prefix desktop run start",
-    "desktop:build": "npm run build && npm run desktop:prepare && npm --prefix desktop run dist"
+    "desktop:dev": "npm run build && npm run exam:build && npm run desktop:prepare && npm --prefix desktop run start",
+    "desktop:build": "npm run build && npm run exam:build && npm run desktop:prepare && npm --prefix desktop run dist"
   },
   "dependencies": {
     "@chouket-be/tokens": "^2.10.2",

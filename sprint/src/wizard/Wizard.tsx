@@ -65,7 +65,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
   const [c] = usePoll<Checks>('/api/checks', 5000);
   return (
     <>
-      <p>Sprint prépare ta session : un plan jour par jour, des résumés, des exercices corrigés et un coach, à partir de tes propres cours. On règle tout ici, une étape à la fois.</p>
+      <p>Kibo prépare ta session : un plan jour par jour, des résumés, des exercices corrigés et un coach, à partir de tes propres cours. On règle tout ici, une étape à la fois.</p>
       {!c ? (
         <Busy label="Vérification de ton ordinateur" usual="quelques secondes" />
       ) : (

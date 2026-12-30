@@ -55,7 +55,8 @@ try {
   });
 
   test('the protections of the real site are complete, and the public pages respect them', () => {
-    const rules = siteHeaders(readFileSync(new URL('../public/_headers', import.meta.url), 'utf8'));
+    // A checkout on Windows ends its lines differently
+    const rules = siteHeaders(readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').replaceAll('\r\n', '\n'));
     const all = rules.split(/\n(?=\/)/).find((rule) => rule.startsWith('/*\n')) ?? '';
     for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy']) {
       assert.ok(all.includes(`${name}: `), name);

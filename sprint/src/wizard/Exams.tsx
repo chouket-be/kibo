@@ -72,7 +72,7 @@ export function Exams({ exams, day, onChange, onDay, onNext }: {
           <label>À partir de<input type="time" value={day.start} onChange={(x) => onDay({ ...day, start: x.target.value })} /></label>
           <label>Jusqu’à<input type="time" value={day.end} onChange={(x) => onDay({ ...day, end: x.target.value })} /></label>
         </div>
-        <p className="muted">Sprint laisse les repas et des pauses.</p>
+        <p className="muted">Kibo laisse les repas et des pauses.</p>
       </section>
       <button type="button" className="btn" disabled={!complete} onClick={onNext}>Continuer</button>
     </>

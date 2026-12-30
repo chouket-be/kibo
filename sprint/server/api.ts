@@ -39,7 +39,7 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
       if (!existsSync(f)) return [];
       const ch = c.chapters.find((x) => x.id === id);
       const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') !== stampOf(ch);
-      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Sprint pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^:::.*$/gm, '')}`];
+      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
     const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);

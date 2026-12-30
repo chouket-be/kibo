@@ -78,7 +78,7 @@ export function Quota() {
     <p className="muted">
       Il te reste {q.window} % de ta limite sur 5 heures{q.week !== null && ` et ${q.week} % sur la semaine`}.
       Un chapitre en demande quelques pourcents, une heure d’enregistrement aussi. Si la limite est atteinte, la préparation attend puis reprend seule.
-      {q.missing && ' Ton abonnement ne propose pas tous les modèles habituels : Sprint prendra celui par défaut.'}
+      {q.missing && ' Ton abonnement ne propose pas tous les modèles habituels : Kibo prendra celui par défaut.'}
     </p>
   );
 }
@@ -102,7 +102,7 @@ const AGENTS = [
     name: 'Claude',
     company: 'Anthropic',
     needs: 'Un abonnement Claude Pro ou Max.',
-    warning: 'Sprint lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
+    warning: 'Kibo lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
   },
 ];
 
@@ -138,7 +138,7 @@ export function Agent({ onReady }: { onReady?: () => void }) {
       {s.running === 'signin' && <Busy label={`En attente de ta connexion dans la page ${company}`} />}
       {s.installed && !s.signedIn && (
         <>
-          <p>Une page {company} va s’ouvrir. Connecte-toi avec ton compte, puis accepte. Sprint ne voit jamais ton mot de passe.</p>
+          <p>Une page {company} va s’ouvrir. Connecte-toi avec ton compte, puis accepte. Kibo ne voit jamais ton mot de passe.</p>
           <button type="button" className="btn" onClick={() => call('/api/setup/signin')}>
             {s.running === 'signin' ? 'Recommencer la connexion' : `Me connecter à ${company}`}
           </button>
@@ -193,7 +193,7 @@ export function Drive({ onDone, doneLabel }: { onDone?: () => void; doneLabel?: 
     <>
       <ul className="checks">
         {d.os !== 'linux' && <Line ok={!!d.detected}>L’application Google Drive est installée et connectée</Line>}
-        <Line ok={!!d.connected}>{d.connected ? `Sprint utilise le dossier ${d.connected}` : 'Sprint utilise ton Drive'}</Line>
+        <Line ok={!!d.connected}>{d.connected ? `Kibo utilise le dossier ${d.connected}` : 'Kibo utilise ton Drive'}</Line>
       </ul>
       {!d.detected && !d.connected && d.os !== 'linux' && (
         <>
@@ -211,8 +211,8 @@ export function Drive({ onDone, doneLabel }: { onDone?: () => void; doneLabel?: 
         </>
       )}
       {d.connected && onDone && <Resume />}
-      <p className="muted">Sprint y garde une sauvegarde de ta session, pour la retrouver sur tes autres ordinateurs. Ta clé ElevenLabs et tes connexions n’y vont pas.</p>
-      <p className="muted">Sprint lit seulement les dossiers que tu choisis, et écrit seulement dans un dossier « Sprint ».</p>
+      <p className="muted">Kibo y garde une sauvegarde de ta session, pour la retrouver sur tes autres ordinateurs. Ta clé ElevenLabs et tes connexions n’y vont pas.</p>
+      <p className="muted">Kibo lit seulement les dossiers que tu choisis, et écrit seulement dans un dossier « Kibo ».</p>
       <div className="row">
         {d.detected && !d.connected && <button type="button" className="btn" onClick={() => connect(true)}>Utiliser mon Drive</button>}
         {d.connected && <button type="button" className="btn btn-secondary" onClick={() => connect(false)}>Ne plus utiliser le Drive</button>}

@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopDir = path.resolve(__dirname, '..');
 const releaseDir = path.join(desktopDir, 'release');
 const MIN_INSTALLER_BYTES = 20 * 1024 * 1024;
-const SMOKE_TIMEOUT_MS = 30_000;
+const SMOKE_TIMEOUT_MS = 90_000;
 
 function assert(condition, message) {
   if (!condition) {
@@ -30,6 +30,9 @@ function verifyResources(resourcesDir, label) {
     path.join(resourcesDir, 'app-dist', 'index.html'),
     path.join(resourcesDir, 'template', 'package.json'),
     path.join(resourcesDir, 'template', 'skills', 'kibo', 'SKILL.md'),
+    path.join(resourcesDir, 'exam', 'server.mjs'),
+    path.join(resourcesDir, 'exam', 'web', 'index.html'),
+    path.join(resourcesDir, 'exam', 'node_modules', 'playwright-core', 'package.json'),
   ];
   for (const file of required) {
     assert(fs.existsSync(file), `[${label}] Missing bundled resource: ${file}`);

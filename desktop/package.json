@@ -32,6 +32,7 @@
       "preload-app.cjs",
       "preprocess.cjs",
       "bundle-store.cjs",
+      "exam-server.cjs",
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
       "wizard.html",
@@ -48,6 +49,14 @@
       {
         "from": "resources/app-dist",
         "to": "app-dist"
+      },
+      {
+        "from": "resources/exam",
+        "to": "exam"
+      },
+      {
+        "from": "resources/exam/node_modules",
+        "to": "exam/node_modules"
       }
     ],
     "linux": {
@@ -80,7 +89,10 @@
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
-      "notarize": false
+      "notarize": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Kibo utilise le micro pour dicter tes réponses."
+      }
     },
     "win": {
       "target": [

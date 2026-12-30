@@ -126,7 +126,7 @@ function follower(t: TestContext) {
   return { dir, library, web, cal: calendar_, tomorrow };
 }
 
-test('a calendar link is fetched by Sprint itself, and webcal is https', async (t) => {
+test('a calendar link is fetched by Kibo itself, and webcal is https', async (t) => {
   const { cal, web } = follower(t);
   const got = await cal.link(LINK.replace('https', 'webcal'));
   assert.equal(web.asked[0], LINK);
