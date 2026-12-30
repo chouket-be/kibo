@@ -95,6 +95,25 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     activeEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [selectedDate]);
 
+  // Which sides of the ribbon hide more days.
+  useEffect(() => {
+    const el = ribbonRef.current;
+    if (!el) return;
+    const mark = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      el.dataset.overflow = start && end ? 'both' : start ? 'start' : end ? 'end' : '';
+    };
+    mark();
+    el.addEventListener('scroll', mark, { passive: true });
+    const resized = new ResizeObserver(mark);
+    resized.observe(el);
+    return () => {
+      el.removeEventListener('scroll', mark);
+      resized.disconnect();
+    };
+  }, [viewTab, plan.length]);
+
   const selectDate = (date: string) => {
     setSelectedDate(date);
     window.history.replaceState(null, '', routeToHash({ name: 'schedule', date }));

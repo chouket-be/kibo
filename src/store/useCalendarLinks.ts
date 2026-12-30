@@ -14,6 +14,8 @@ export interface CalendarLinksValue {
   add: (link: { url: string; name: string; commuteMin: number }) => Promise<CalendarFailure | null>;
   refresh: (id: string) => Promise<void>;
   remove: (id: string) => void;
+  /** False where nothing can read a link: neither the desktop app nor a server function. */
+  canRead: () => Promise<boolean>;
 }
 
 function load(): CalendarLink[] {
@@ -39,6 +41,13 @@ async function ask(url: string): Promise<CalendarResult> {
   } catch {
     return { ok: false, reason: 'no-answer' };
   }
+}
+
+/** Whether a link can be read here. `before` stands until the answer is known. */
+export function useLinkReader(canRead: CalendarLinksValue['canRead'], before: boolean): boolean {
+  const [readable, setReadable] = useState(before);
+  useEffect(() => void canRead().then(setReadable), [canRead]);
+  return readable;
 }
 
 /** Calendars followed on this device, read again when the app opens and when the study period changes. */
@@ -108,6 +117,12 @@ export function useCalendarLinks(period: TermPeriodConfig, ready: boolean): Cale
     if (ready) for (const { id } of linksRef.current) void refresh(id);
   }, [ready, period.start, period.end, refresh]);
 
+  // No address at all: a reader answers « bad link », a host without one says it cannot read.
+  const canRead = useCallback(async () => {
+    const answer = await ask('');
+    return answer.ok || answer.reason !== 'unavailable';
+  }, []);
+
   // Another tab changed the list.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -119,5 +134,5 @@ export function useCalendarLinks(period: TermPeriodConfig, ready: boolean): Cale
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  return useMemo(() => ({ links, busy, add, refresh, remove }), [links, busy, add, refresh, remove]);
+  return useMemo(() => ({ links, busy, add, refresh, remove, canRead }), [links, busy, add, refresh, remove, canRead]);
 }

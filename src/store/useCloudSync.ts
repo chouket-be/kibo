@@ -32,7 +32,7 @@ export function useCloudSync(
   setRawState: React.Dispatch<React.SetStateAction<StudyPersistedState>>,
   storageKey: string,
   isLoaded: boolean
-): { syncStatus: SyncStatus; syncUser: string | null; syncNow: () => Promise<void> } {
+): { syncStatus: SyncStatus; syncUser: string | null; syncNow: () => Promise<void>; syncOff: boolean } {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncUser, setSyncUser] = useState<string | null>(null);
   const cloudReadyRef = useRef(false);
@@ -211,5 +211,6 @@ export function useCloudSync(
     return () => window.clearTimeout(id);
   }, [isLoaded, state.updatedAt, syncStatus, syncNow]);
 
-  return { syncStatus, syncUser, syncNow };
+  // Read at render: every change of this mark comes with a change of status.
+  return { syncStatus, syncUser, syncNow, syncOff: permanentErrorRef.current };
 }

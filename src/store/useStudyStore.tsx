@@ -69,6 +69,8 @@ export interface StudyContextValue {
   syncStatus: SyncStatus;
   syncUser: string | null;
   syncNow: () => Promise<void>;
+  /** This host has no sync, or refuses it for good. */
+  syncOff: boolean;
   setTheme: (theme: ThemeMode) => void;
   cycleTheme: () => void;
   toggleFocusMode: () => void;
@@ -120,7 +122,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
-  const { syncStatus, syncUser, syncNow } = useCloudSync(
+  const { syncStatus, syncUser, syncNow, syncOff } = useCloudSync(
     state,
     setRawState,
     storageKey,
@@ -396,6 +398,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       syncStatus,
       syncUser,
       syncNow,
+      syncOff,
       setTheme,
       cycleTheme,
       toggleFocusMode,
@@ -430,6 +433,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       syncStatus,
       syncUser,
       syncNow,
+      syncOff,
       setTheme,
       cycleTheme,
       toggleFocusMode,

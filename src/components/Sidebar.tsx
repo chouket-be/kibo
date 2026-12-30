@@ -29,6 +29,7 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
     syncStatus,
     syncUser,
     syncNow,
+    syncOff,
     cycleTheme,
     toggleReadingFont,
     getChapterStats,
@@ -198,21 +199,28 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
             <span>{t.common.search}</span>
             <kbd className="kibo-nav-note">⌘K</kbd>
           </button>
-          <button
-            type="button"
-            className="kibo-nav-item"
-            onClick={() => void syncNow()}
-            title={
-              syncStatus === 'synced'
-                ? fmt(t.sidebar.syncedTitle, { user: syncUser ? ` (${syncUser})` : '' })
-                : syncStatus === 'syncing'
-                  ? t.sidebar.syncingTitle
-                  : t.sidebar.localOnlyTitle
-            }
-          >
-            <Glyph name="refresh" />
-            <span>{syncText}</span>
-          </button>
+          {syncOff ? (
+            <div className="kibo-nav-item">
+              <Glyph name="refresh" />
+              <span>{syncText}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="kibo-nav-item"
+              onClick={() => void syncNow()}
+              title={
+                syncStatus === 'synced'
+                  ? fmt(t.sidebar.syncedTitle, { user: syncUser ? ` (${syncUser})` : '' })
+                  : syncStatus === 'syncing'
+                    ? t.sidebar.syncingTitle
+                    : t.sidebar.localOnlyTitle
+              }
+            >
+              <Glyph name="refresh" />
+              <span>{syncText}</span>
+            </button>
+          )}
           <details className="kibo-nav-group">
             <summary className="kibo-nav-item">
               <Glyph name="settings" />

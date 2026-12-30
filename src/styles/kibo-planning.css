@@ -24,6 +24,10 @@
 /* ---- Day ribbon ---- */
 .kb-ribbon-wrap { flex-wrap: nowrap; }
 .kb-ribbon { min-width: 0; flex: 1; }
+/* More days on this side. */
+.kb-ribbon[data-overflow="end"] { mask-image: linear-gradient(to right, currentColor calc(100% - var(--cq-space-8)), transparent); }
+.kb-ribbon[data-overflow="start"] { mask-image: linear-gradient(to right, transparent, currentColor var(--cq-space-8)); }
+.kb-ribbon[data-overflow="both"] { mask-image: linear-gradient(to right, transparent, currentColor var(--cq-space-8), currentColor calc(100% - var(--cq-space-8)), transparent); }
 .kb-day { flex: 0 0 auto; min-width: 64px; }
 .kb-day-num { font-size: var(--cq-size-heading); line-height: 1.1; }
 .kb-day-mark { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; }

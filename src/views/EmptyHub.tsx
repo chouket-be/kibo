@@ -2,11 +2,14 @@ import { useRef, useState } from 'react';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { useLinkReader } from '../store/useCalendarLinks';
 
 /** Home of a workspace that has no course yet. */
 export function EmptyHub() {
   const { t } = useI18n();
-  const { termConfig, importIcsText } = useCourseCatalog();
+  const { termConfig, importIcsText, calendars } = useCourseCatalog();
+  // Offered only once known to work.
+  const readable = useLinkReader(calendars.canRead, false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -42,7 +45,7 @@ export function EmptyHub() {
           />
         </div>
         <div className="kb-row">
-          <a href="#/import" className="kb-link">{t.calendars.emptyHub}</a>
+          {readable && <a href="#/import" className="kb-link">{t.calendars.emptyHub}</a>}
           <a href="#/import" className="kb-link">{t.hub.emptyAskAgent}</a>
         </div>
       </section>

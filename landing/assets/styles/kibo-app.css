@@ -26,6 +26,8 @@
 .kibo-nav-item > .kb-nav-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; padding-block: var(--cq-space-1); }
 .kibo-nav-item[aria-disabled="true"], .kibo-nav-item[aria-disabled="true"]:hover { background: transparent; color: var(--cq-muted); }
 .kb-sidebar-foot .kibo-nav-item { width: 100%; cursor: pointer; }
+/* The package lays out every child of a group as a grid, menu entries included. */
+.kibo-nav-group > .kibo-nav-item:not(summary) { display: flex; }
 .kb-sidebar-foot { margin-top: auto; padding-top: var(--cq-space-4); display: grid; gap: var(--cq-space-1); }
 
 /* ---- Phone helpers ---- */

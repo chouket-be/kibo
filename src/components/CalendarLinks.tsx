@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { useLinkReader } from '../store/useCalendarLinks';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Glyph, StatusIcon } from './Kibo';
 
@@ -14,6 +15,9 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askReplace, setAskReplace] = useState(false);
+
+  // The form shows while the answer is on its way, so that it does not jump in under the pointer.
+  const readable = useLinkReader(calendars.canRead, true);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,6 +47,10 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   return (
     <section className="kibo-card">
       <h2 className="kb-heading">{c.title}</h2>
+      {!readable ? (
+        <p className="kibo-page-lead">{c.failures.unavailable}</p>
+      ) : (
+      <>
       <p className="kibo-page-lead">{c.lead}</p>
       <form className="kb-stack" onSubmit={(e) => void add(e)}>
         <label className="kibo-field">
@@ -67,6 +75,8 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
             {error}
           </span>
         </div>
+      )}
+      </>
       )}
       {calendars.links.length > 0 && (
         <ul className="kibo-course-list kb-calendars" aria-live="polite">
