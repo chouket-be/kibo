@@ -825,7 +825,8 @@ async function smokeTestExam() {
     if (!html.includes('<div id="root">')) throw new Error('Exam page missing <div id="root">');
   } finally {
     await server.stop();
-    fs.rmSync(data, { recursive: true, force: true });
+    // Windows holds the folder a moment after the engine has ended
+    fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
