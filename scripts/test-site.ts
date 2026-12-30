@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { buildSite, siteHeaders } from './build-site.mjs';
+import { device, DOWNLOADS } from '../landing/device.js';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -61,7 +62,7 @@ try {
     for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy']) {
       assert.ok(all.includes(`${name}: `), name);
     }
-    for (const file of ['index.html', '404.html']) {
+    for (const file of ['index.html', 'licence.html', '404.html']) {
       const page = readFileSync(new URL(`../landing/${file}`, import.meta.url), 'utf8');
       // The policy blocks scripts written in the page and files from elsewhere.
       assert.doesNotMatch(page, /<script(?![^>]*\ssrc=)|\son\w+="|(?:src|<link[^>]*href)="(?:https?:)?\/\//, file);
@@ -72,6 +73,48 @@ try {
     const page = readFileSync(new URL('../landing/404.html', import.meta.url), 'utf8');
     // Served at any depth, so a relative address would break.
     for (const [, address] of page.matchAll(/(?:href|src)="([^"]+)"/g)) assert.ok(address.startsWith('/'), address);
+  });
+  const landingFile = (file: string) => readFileSync(new URL(`../landing/${file}`, import.meta.url), 'utf8');
+
+  test('the button follows the device, and a doubt opens the web version', () => {
+    const cases: [string, number, string][] = [
+      ['Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0, 'win'],
+      ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0, 'mac'],
+      ['Mozilla/5.0 (X11; Linux x86_64)', 0, 'linux'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5, 'web'],
+      ['Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', 5, 'web'],
+      // An iPad presents itself as a Mac
+      ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5, 'web'],
+      ['Mozilla/5.0 (Linux; Android 15; Pixel 9)', 5, 'web'],
+      ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)', 0, 'web'],
+      ['SomethingElse/1.0', 0, 'web'],
+    ];
+    for (const [agent, touch, expected] of cases) assert.equal(device(agent, touch), expected, agent);
+  });
+
+  test('the downloads are the files the release builds', () => {
+    const { build } = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
+    const built = (name: string, ext: string) => name.replace('${ext}', ext);
+    assert.deepEqual(DOWNLOADS, {
+      win: built(build.nsis.artifactName, 'exe'),
+      mac: built(build.dmg.artifactName, 'dmg'),
+      linux: built(build.appImage.artifactName, 'AppImage'),
+    });
+  });
+
+  test('a student is never sent to GitHub, apart from the discreet link to the repository', () => {
+    for (const file of ['index.html', 'licence.html']) {
+      const links = [...landingFile(file).matchAll(/href="(https:\/\/github\.com[^"]*)"/g)].map((m) => m[1]);
+      assert.deepEqual(links, ['https://github.com/chouket-be/kibo'], file);
+    }
+    assert.deepEqual(landingFile('page.js').match(/github\.com[^'`"$]*/g), ['github.com/chouket-be/kibo/releases/latest/download/']);
+  });
+
+  test('the page says « ton assistant », and every picture it names exists', () => {
+    for (const file of ['index.html', 'licence.html', 'page.js']) assert.doesNotMatch(landingFile(file), /\bIA\b|\bAI\b|\bagents?\b/, file);
+    const pictures = [...landingFile('index.html').matchAll(/(?:src|srcset)="((?:assets|shots)\/[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(pictures.length > 4);
+    for (const picture of pictures) assert.ok(existsSync(new URL(`../landing/${picture}`, import.meta.url)), picture);
   });
 } finally {
   rmSync(root, { recursive: true, force: true });

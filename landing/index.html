@@ -1,166 +1,122 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kibo — One calm desk for your whole semester</title>
+    <title>Kibo : un plan d’étude que tu peux tenir</title>
+    <meta name="description" content="Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi. Gratuit, open source et sans compte." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Kibo : un plan d’étude que tu peux tenir" />
+    <meta property="og:description" content="Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi. Gratuit, open source et sans compte." />
+    <meta property="og:image" content="https://kibo.chouket.be/shots/share.jpg" />
     <link rel="icon" href="assets/kibo/k-pupitre.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="assets/tokens/fonts.css" />
     <link rel="stylesheet" href="assets/tokens/tokens.css" />
     <link rel="stylesheet" href="assets/tokens/motion.css" />
-    <link rel="stylesheet" href="assets/styles/motion.css" />
     <link rel="stylesheet" href="assets/styles/carnet.css" />
-    <link rel="stylesheet" href="assets/styles/pedagogy.css" />
-    <link rel="stylesheet" href="assets/styles/lesson.css" />
-    <link rel="stylesheet" href="assets/styles/landing.css" />
     <link rel="stylesheet" href="assets/styles/kibo-app.css" />
-    <link rel="stylesheet" href="landing.css" />
+    <link rel="stylesheet" href="page.css" />
   </head>
-  <body class="kibo-landing">
-    <header class="kibo-landing-wrap kibo-landing-header">
-      <a class="kibo-landing-brand" href="./">
-        <img class="kl-mark kibo-mark-light" src="assets/kibo/k-pupitre.svg" alt="" width="108" height="112" />
-        <img class="kl-mark kibo-mark-dark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
-        <span class="kibo-wordmark">Kibo</span>
-        <span class="kb-caption">by Chouket</span>
-      </a>
-      <div class="kb-row">
-        <a class="kibo-btn kibo-btn-quiet kl-wide" href="https://github.com/chouket-be/kibo">GitHub</a>
-        <div class="kibo-keys js-only" role="group" aria-label="Language" data-i18n-aria-label="langAria" hidden>
-          <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
-          <button type="button" data-set-lang="fr" aria-pressed="false">FR</button>
+  <body>
+    <div class="cover" data-cq-theme="dark">
+      <header class="wrap top">
+        <a class="brand" href="./"><img src="assets/kibo/k-pupitre-dark.svg" alt="" width="31" height="32" /><span class="kibo-wordmark">Kibo</span></a>
+        <div class="kibo-keys" id="lang" role="group" aria-label="Langue" hidden>
+          <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
+      </header>
+      <main class="wrap hero">
+        <div>
+          <h1 data-i18n="title">Un plan d’étude que tu peux tenir.</h1>
+          <p class="lead" data-i18n="lead">Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi.</p>
+          <div class="get">
+            <a class="kibo-btn kibo-btn-primary big" data-get href="app/" data-i18n="open">Ouvrir Kibo</a>
+            <a class="kb-link tap" data-web href="app/" data-i18n="browser" hidden>ou l’ouvrir dans le navigateur</a>
+          </div>
+          <p class="facts" data-i18n="facts">Gratuit, open source et sans compte.</p>
+        </div>
+        <picture class="shot wide">
+          <source media="(max-width: 639px)" srcset="shots/week-phone-dark.webp" />
+          <img src="shots/week-dark.webp" width="1600" height="1000" alt="La page du jour dans Kibo : la prochaine séance et les cours" data-i18n-alt="weekAlt" />
+        </picture>
+      </main>
+      <i class="ribbon" aria-hidden="true"></i>
+    </div>
+
+    <section class="wrap duo">
+      <div>
+        <h2 data-i18n="planTitle">Rigoureux, mais faisable</h2>
+        <p class="lead" data-i18n="planText">Kibo part de ton horaire, de tes trajets et de tes jours de repos. Une séance ratée ? Il la replace.</p>
       </div>
-    </header>
+      <picture class="shot">
+        <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="shots/planning-phone-dark.webp" />
+        <source media="(max-width: 639px)" srcset="shots/planning-phone-light.webp" />
+        <source media="(prefers-color-scheme: dark)" srcset="shots/planning-dark.webp" />
+        <img src="shots/planning-light.webp" width="1600" height="1200" alt="Le planning : les séances manquées sont replacées les jours suivants" data-i18n-alt="planAlt" loading="lazy" />
+      </picture>
+    </section>
 
-    <main>
-      <section class="kibo-landing-wrap kibo-landing-hero">
-        <div class="kibo-landing-pitch">
-          <h1 class="kibo-landing-title" data-i18n="heroTitle">One calm desk for your whole semester.</h1>
-          <p class="kibo-landing-lead" data-i18n="heroLead">Your schedule, your courses and your revision in one place. Everything stays on your device.</p>
-          <div class="kibo-landing-actions">
-            <a class="kibo-btn kibo-btn-primary kibo-landing-cta" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="download">Download the desktop app</a>
-            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="guide">Local guide</a>
-          </div>
-          <p class="kb-caption" data-i18n="facts">Open-core · Apache-2.0 · Local-first</p>
-        </div>
+    <section class="wrap duo flip">
+      <div>
+        <h2 data-i18n="placeTitle">Un endroit calme, fait pour étudier</h2>
+        <p class="lead" data-i18n="placeText">Cours, notes, cartes, quiz et examens blancs. Rien d’autre autour.</p>
+      </div>
+      <picture class="shot">
+        <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="shots/study-phone-dark.webp" />
+        <source media="(max-width: 639px)" srcset="shots/study-phone-light.webp" />
+        <source media="(prefers-color-scheme: dark)" srcset="shots/study-dark.webp" />
+        <img src="shots/study-light.webp" width="1600" height="1200" alt="Un chapitre ouvert, avec ses cartes et son quiz" data-i18n-alt="placeAlt" loading="lazy" />
+      </picture>
+    </section>
 
-        <figure class="kibo-preview">
-          <img class="kibo-preview-bookmark" src="assets/kibo/kibo-bookmark.svg" alt="" width="24" height="36" />
-          <div class="kibo-preview-window">
-            <div class="kibo-preview-rail" data-cq-theme="dark" aria-hidden="true">
-              <div class="kl-rail-brand">
-                <img class="kl-mark" src="assets/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
-                <span class="kibo-wordmark">Kibo</span>
-              </div>
-              <div class="kibo-nav">
-                <span class="kibo-nav-item" aria-current="page"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-home" /></svg><span data-i18n="navToday">Today</span></span>
-                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-planning" /></svg><span data-i18n="navSchedule">Schedule</span></span>
-                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-review" /></svg><span data-i18n="navReview">Needs review</span></span>
-                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-revisit" /></svg><span data-i18n="navErrors">Error notebook</span></span>
-                <span class="kibo-nav-item"><svg class="kb-icon"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-assistant" /></svg><span data-i18n="navImport">Import / Agents</span></span>
-              </div>
+    <section class="helper">
+      <div class="wrap duo">
+        <div>
+          <h2 data-i18n="helpTitle">Avec ton assistant, Kibo te suit de plus près</h2>
+          <p class="lead" data-i18n="helpText">Claude, ChatGPT, Gemini… Celui que tu utilises déjà.</p>
+          <dl>
+            <div class="best">
+              <dt><span data-i18n="withIt">Avec</span> <span class="kibo-chip kibo-chip-act" data-i18n="advised">Vivement conseillé</span></dt>
+              <dd data-i18n="withText">Il trie tes cours, crée un contenu fait pour toi et adapte Kibo bien plus vite.</dd>
             </div>
-            <div class="kibo-preview-screen">
-              <div class="kibo-home-primary">
-                <div class="kb-caption"><span class="kb-num">10:30–12:30</span> · SAMPLE101</div>
-                <div class="kibo-page-title">Spaced Repetition &amp; Active Recall</div>
-                <div class="kb-row" aria-hidden="true">
-                  <span class="kibo-btn kibo-btn-primary" data-i18n="openChapter">Open chapter</span>
-                  <span class="kibo-btn" data-i18n="openSchedule">Open schedule</span>
-                </div>
-              </div>
-              <div class="kibo-sync-strip">
-                <span class="kb-row">
-                  <svg class="kb-icon" aria-hidden="true"><use href="assets/kibo/kibo-glyphs-sprite.svg#kibo-flashcards" /></svg>
-                  <span data-i18n="reviewCards">Review cards · 6 due</span>
-                </span>
-              </div>
-              <div class="kb-heading" data-i18n="courses">Courses</div>
-              <ul class="kibo-course-list">
-                <li>
-                  <div class="kb-stack">
-                    <strong data-i18n="sampleCourse">Sample Course</strong>
-                    <div class="kibo-segments" aria-hidden="true"><i></i><i></i><i></i></div>
-                  </div>
-                  <span class="kb-num kb-caption" data-i18n="daysLeft">17d left</span>
-                </li>
-              </ul>
+            <div>
+              <dt data-i18n="without">Sans</dt>
+              <dd data-i18n="withoutText">Tu tries et tu ajoutes tous tes cours toi-même. Kibo planifie quand même.</dd>
             </div>
-          </div>
-          <figcaption class="kb-caption" data-i18n="shotCaption">The home of the app, with its sample course.</figcaption>
-        </figure>
-      </section>
-
-      <section class="kibo-landing-wrap kibo-landing-section">
-        <div class="kb-stack">
-          <h2 data-i18n="planTitle">A schedule that follows your results</h2>
-          <p class="kibo-landing-lead" data-i18n="planLead">Three weeks before the exams or at the start of the year: the guided setup adapts. Weak chapters come back sooner.</p>
-          <p data-i18n-html="planMore">Drop your <code>.ics</code> calendar to count the trips between campuses, and capture your course files from Moodle or another LMS.</p>
+          </dl>
         </div>
-        <ul class="kibo-plan-list" aria-label="Sample day" data-i18n-aria-label="dayAria">
-          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">10:00</span><span data-i18n="slotBreakfast">Breakfast &amp; plan review</span></li>
-          <li class="kibo-plan-slot"><span class="kibo-plan-time">10:30</span><strong>Spaced Repetition &amp; Active Recall</strong></li>
-          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">12:30</span><span data-i18n="slotLunch">Lunch break</span></li>
-          <li class="kibo-plan-slot"><span class="kibo-plan-time">13:30</span><strong>Following an IPv4 packet</strong></li>
-          <li class="kibo-plan-slot kibo-plan-break"><span class="kibo-plan-time">15:15</span><span data-i18n="slotPause">Afternoon recharge</span></li>
-          <li class="kibo-plan-slot"><span class="kibo-plan-time">15:45</span><strong>Binary search</strong></li>
-        </ul>
-      </section>
+        <picture class="shot">
+          <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="shots/assistant-phone-dark.webp" />
+          <source media="(max-width: 639px)" srcset="shots/assistant-phone-light.webp" />
+          <source media="(prefers-color-scheme: dark)" srcset="shots/assistant-dark.webp" />
+          <img src="shots/assistant-light.webp" width="1600" height="1200" alt="Un cours rangé : son examen, son programme et ses chapitres" data-i18n-alt="helpAlt" loading="lazy" />
+        </picture>
+      </div>
+    </section>
 
-      <section class="kibo-landing-wrap kibo-landing-section kibo-landing-flip">
-        <div class="kb-stack">
-          <h2 data-i18n="studyTitle">Revise until it holds</h2>
-          <p class="kibo-landing-lead" data-i18n="studyLead">SM-2 flashcards, quizzes, exercises, mock exams and an error notebook.</p>
-          <p data-i18n="studyMore">Before each exam, export a single synthesis pack.</p>
-        </div>
-        <figure class="kibo-figure">
-          <img class="kibo-illustration" src="assets/kibo/binary-search.svg" alt="Binary search on a sorted array: the first half is ruled out, the middle of the rest is highlighted." data-i18n-alt="figureAlt" width="640" height="200" />
-          <figcaption class="kibo-figure-legend" data-i18n="figureLegend">Binary search, a chapter of the sample course.</figcaption>
-        </figure>
-      </section>
+    <section class="wrap end">
+      <h2 data-i18n="endTitle">Gratuit, et à toi</h2>
+      <p class="lead" data-i18n="endText">Le code est ouvert, sous licence Apache 2.0. Tes cours et ta progression restent sur ton appareil.</p>
+      <div class="get">
+        <a class="kibo-btn kibo-btn-primary big" data-get href="app/" data-i18n="open">Ouvrir Kibo</a>
+        <a class="kb-link tap" data-web href="app/" data-i18n="browser" hidden>ou l’ouvrir dans le navigateur</a>
+      </div>
+    </section>
 
-      <section class="kibo-landing-wrap kibo-landing-section">
-        <h2 data-i18n="agentsTitle">With agents, or without</h2>
-        <div class="kb-stack">
-          <p class="kibo-landing-lead" data-i18n="agentsLead">Step-by-step guides for Claude Code, Codex, Antigravity, Cursor or a web chat.</p>
-          <p data-i18n-html="agentsMore">Or do everything yourself, starting with the <code>.ics</code> import. Your progress never leaves your device.</p>
-        </div>
-      </section>
-
-      <section class="kibo-landing-wrap kl-install">
-        <h2 data-i18n="installTitle">Install your way</h2>
-        <div class="kibo-landing-grid">
-          <div class="kb-stack">
-            <h3 data-i18n="desktopTitle">Desktop app</h3>
-            <p data-i18n-html="desktopText">macOS (<code>arm64</code>, <code>x64</code>), Windows (<code>.exe</code>) and Linux (<code>.AppImage</code>), with SHA-256 checksums.</p>
-            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/releases/latest" data-i18n="latest">Latest release</a>
-          </div>
-          <div class="kb-stack">
-            <h3 data-i18n="webTitle">Installable web app</h3>
-            <p data-i18n-html="webText">Host the static build free on Cloudflare Pages or GitHub Pages, then click <strong>Install app</strong> in Chrome, Edge or Safari. It works offline, with no system warning.</p>
-            <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/blob/main/LOCAL-GUIDE.md" data-i18n="setupGuide">Setup guide</a>
-          </div>
-        </div>
-        <details class="kibo-callout kibo-note">
-          <summary data-i18n="unsignedTitle">First launch of the unsigned desktop builds</summary>
-          <ul data-i18n-html="unsignedList">
-            <li><strong>macOS:</strong> drag <code>Kibo.app</code> to Applications, then run <code>xattr -cr "/Applications/Kibo.app"</code> (or System Settings → Privacy &amp; Security → Open Anyway).</li>
-            <li><strong>Windows:</strong> if SmartScreen appears, click <strong>More info → Run anyway</strong>.</li>
-            <li><strong>Linux:</strong> run <code>chmod +x Kibo*.AppImage</code> before launching.</li>
-          </ul>
-        </details>
-      </section>
-    </main>
-
-    <footer class="kibo-landing-wrap kibo-landing-footer kb-caption">
-      <span data-i18n="footer">Kibo by Chouket · Apache-2.0 open-core · Optional managed Chouket Cloud add-ons planned separately</span>
-      <span class="kb-row">
-        <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo">GitHub</a>
-        <a class="kb-link kl-tap" href="https://github.com/chouket-be/kibo/releases" data-i18n="releases">Releases</a>
-      </span>
+    <footer class="wrap foot">
+      <span><span data-i18n="by">Kibo, par</span> <a href="https://chouket.be">Chouket</a></span>
+      <nav aria-label="Pied de page" data-i18n-label="footLabel"><a href="licence.html" data-i18n="licence">Licence</a><a href="https://github.com/chouket-be/kibo">GitHub</a></nav>
     </footer>
 
-    <script src="landing.js"></script>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title" data-i18n="helpDialog">Kibo se télécharge</h2>
+      <p id="help-first"></p>
+      <ol id="help-steps"></ol>
+      <p class="alt"><span data-i18n="stuck">Ça bloque ?</span> <a href="app/" data-i18n="stuckLink">Ouvre Kibo dans le navigateur</a><span data-i18n="stuckEnd">, sans rien installer.</span></p>
+      <button type="button" class="kibo-btn kibo-btn-primary" id="help-close" data-i18n="got">J’ai compris</button>
+    </dialog>
+
+    <script type="module" src="page.js"></script>
   </body>
 </html>
