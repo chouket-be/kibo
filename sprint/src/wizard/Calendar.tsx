@@ -5,12 +5,10 @@ import { post, sendFile } from '../sprint/api';
 import type { CalendarExam, CalendarState, ExamSetup } from '../types/setup';
 import { cardFor, fillExams, groupExams } from '../utils/calendarFill';
 import { dayLabel, hourLabel } from '../utils/calendarText';
-import { Problem, useAction, usePoll } from './parts';
+import { type Guess, type Reading, withReadings } from '../utils/readings';
+import { Problem, useAction, useDrop, usePoll } from './parts';
 
-interface Guess { course: number; date: string; time: string; minutes: number | null }
-/** An exam read in a document when no course was typed yet. */
-interface Listed { title: string; code: string; date: string; time: string; minutes: number | null; oral: boolean | null }
-interface Received { page: boolean; calendar: CalendarState; exams: Guess[] }
+interface Received extends Reading { page: boolean; calendar: CalendarState; exams: Guess[] }
 
 /** Fills the cards as soon as a course is there, and offers what the calendar knows besides. */
 export function useCalendar(exams: ExamSetup[], onChange: (e: ExamSetup[]) => void) {
@@ -68,30 +66,40 @@ export function Calendar({ exams, calendar, blank, onChange }: {
   const named = exams.filter((e) => e.title.trim());
   const titles = named.map((e) => e.title);
 
-  const guessed = (found: Guess[]) => {
-    const by = new Map(found.map((f) => [named[f.course]?.id, f]));
-    onChange(exams.map((e) => {
-      const f = by.get(e.id);
-      return f && !e.date ? { ...e, date: f.date, time: f.time || e.time, minutes: f.minutes ?? e.minutes } : e;
-    }));
-    setMessage(found.length ? `${found.length} date${found.length > 1 ? 's' : ''} remplie${found.length > 1 ? 's' : ''}. Vérifie-les.` : 'Aucune date de tes cours trouvée dans ce document.');
-  };
+  const [at, setAt] = useState<{ name: string; n: number; of: number } | null>(null);
 
-  const listed = (found: Listed[]) => {
-    if (!found.length) return setMessage('Aucun examen lu dans ce document. Ajoute tes cours à la main.');
-    onChange(found.map((f) => ({ ...blank(), title: f.title, code: f.code, date: f.date, time: f.time || '09:00', minutes: f.minutes ?? 120, oral: !!f.oral })));
-    setMessage(`${found.length} examen${found.length > 1 ? 's' : ''} lu${found.length > 1 ? 's' : ''} dans ton document. Vérifie les cartes ci-dessous.`);
+  /** The cards filled with what was read, and the student told how much of it there was. */
+  const apply = (readings: Reading[], from: string) => {
+    const next = withReadings(exams, readings, blank);
+    const dated = next.filter((e) => e.date && !exams.some((x) => x.id === e.id && x.date)).length;
+    if (next !== exams) onChange(next);
+    setMessage(dated ? `${dated} date${dated > 1 ? 's' : ''} lue${dated > 1 ? 's' : ''} ${from}. Vérifie les cartes ci-dessous.` : `Aucune nouvelle date lue ${from}.`);
   };
 
   const received = (r: Received) => {
-    const groups = groupExams(r.calendar.exams);
     calendar.refresh();
-    if (!groups.length) return guessed(r.exams);
-    // No course yet: the calendar gives them
-    const next = named.length ? fillExams(exams, groups).exams : groups.map((g) => cardFor(g, blank()));
-    onChange(next);
-    setMessage(`${groups.length} examen${groups.length > 1 ? 's' : ''} trouvé${groups.length > 1 ? 's' : ''} dans ton calendrier. Vérifie les cartes ci-dessous.`);
+    apply([r], 'dans ton calendrier');
   };
+
+  /** Several files are read one after the other: one that fails does not lose the others. */
+  const take = (chosen: File[]) =>
+    action.run(async () => {
+      setMessage('');
+      const readings: Reading[] = [];
+      const refused: string[] = [];
+      for (const [i, file] of chosen.entries()) {
+        setAt({ name: file.name, n: i + 1, of: chosen.length });
+        const query = new URLSearchParams([['name', file.name], ...titles.map((t) => ['title', t])]);
+        await sendFile<Reading>(`/api/discover/timetable?${query}`, file).then((r) => readings.push(r), (e: Error) => refused.push(chosen.length > 1 ? `${file.name} : ${e.message}` : e.message));
+      }
+      setAt(null);
+      if (readings.length) {
+        calendar.refresh();
+        apply(readings, chosen.length > 1 ? 'dans tes documents' : 'dans ton document');
+      }
+      if (refused.length) throw new Error(refused.join(' '));
+    });
+  const drop = useDrop((files) => void take(files));
 
   const read = () =>
     action.run(async () => {
@@ -105,28 +113,21 @@ export function Calendar({ exams, calendar, blank, onChange }: {
     });
 
   return (
-    <section className="card">
-      <h2>Mon horaire d’examens</h2>
+    <details {...drop.props}>
+      <summary>J’ai mon horaire d’examens (lien, PDF ou capture d’écran)</summary>
+      <section className={drop.over ? 'card over' : 'card'}>
       <p>Le plus simple : le lien de ton calendrier d’étudiant (il finit souvent par .ics, ou commence par webcal). Sinon un fichier : calendrier, PDF ou capture d’écran.</p>
       <div className="row">
         <input className="grow" type="url" aria-label="Lien de ton calendrier ou de ton horaire" placeholder="https://… ou webcal://…" value={link} onChange={(e) => setLink(e.target.value)} />
         <button type="button" className="btn btn-sm" disabled={!link.trim() || action.busy} onClick={read}>Lire mon calendrier</button>
       </div>
-      <input type="file" accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" aria-label="Calendrier ou horaire d’examens" disabled={action.busy} onChange={(e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const query = new URLSearchParams([['name', file.name], ...titles.map((t) => ['title', t])]);
-        setMessage('');
-        void action.run(async () => {
-          const r = await sendFile<Partial<Received> & { exams: Guess[]; found?: Listed[] }>(`/api/discover/timetable?${query}`, file);
-          if (r.found) listed(r.found);
-          else if (r.calendar) received(r as Received);
-          else guessed(r.exams);
-        });
+      <input type="file" multiple accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" aria-label="Calendrier ou horaire d’examens" disabled={action.busy} onChange={(e) => {
+        void take([...(e.target.files ?? [])]);
         e.target.value = '';
       }} />
-      {page && <button type="button" className="btn" disabled={action.busy} onClick={() => action.run(async () => { guessed((await post<{ exams: Guess[] }>('/api/discover/timetable-page', { titles })).exams); await post('/api/scan/cancel', {}); setPage(false); })}>Mon horaire est affiché, lis-le</button>}
-      {action.busy && <Busy label="Lecture de ton horaire" usual="moins d’une minute" />}
+      <p className="muted">Tu peux en choisir plusieurs à la fois, ou les glisser ici (une page par semaine, par exemple).</p>
+      {page && <button type="button" className="btn" disabled={action.busy} onClick={() => action.run(async () => { apply([await post<{ exams: Guess[] }>('/api/discover/timetable-page', { titles })], 'sur la page'); await post('/api/scan/cancel', {}); setPage(false); })}>Mon horaire est affiché, lis-le</button>}
+      {action.busy && <Busy label={at && at.of > 1 ? `Lecture de « ${at.name} », ${at.n} sur ${at.of}` : 'Lecture de ton horaire'} value={at && at.of > 1 ? at.n - 1 : undefined} max={at && at.of > 1 ? at.of : undefined} usual="moins d’une minute par fichier" />}
       {message && <p>{message}</p>}
       {named.length > 0 && calendar.others.map((g) => (
         <div key={g.key} className="row">
@@ -141,6 +142,7 @@ export function Calendar({ exams, calendar, blank, onChange }: {
         </p>
       )}
       <Problem error={action.error} />
-    </section>
+      </section>
+    </details>
   );
 }

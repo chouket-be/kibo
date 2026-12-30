@@ -1,10 +1,10 @@
 import { Busy } from '../components/Busy';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { get, post, upload } from '../sprint/api';
 import type { ExamSetup, Lang, SourceFile } from '../types/setup';
 import { Calendar, CalendarHint, useCalendar } from './Calendar';
 import { Discover } from './Discover';
-import { Problem, useAction, usePoll } from './parts';
+import { Problem, useAction, useDrop, usePoll } from './parts';
 
 interface Gesture { site: string; need: 'signin' | 'access'; count: number; courses: number }
 interface CourseScan { courseId: string; stage: 'waiting' | 'scanning' | 'done' | 'signin' | 'error'; added: string[]; missed: { title: string; url: string; dead?: boolean }[]; doing?: string; error?: string }
@@ -30,6 +30,10 @@ const blank = (): ExamSetup => ({
 export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onChange: (e: ExamSetup[]) => void; onStart: () => void }) {
   const [empty] = useState(blank);
   const list = exams.length ? exams : [empty];
+  // The first card is saved at once: a file may be dropped on it before anything is typed
+  useEffect(() => {
+    if (!exams.length) onChange([empty]);
+  }, [exams.length]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [scan, refreshScan] = usePoll<Scan>('/api/scan', 2000);
@@ -103,10 +107,7 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
         </section>
       )}
       <Problem error={action.error} />
-      <details>
-        <summary>J’ai mon horaire d’examens (lien, PDF ou capture d’écran)</summary>
-        <Calendar exams={list} calendar={calendar} blank={blank} onChange={onChange} />
-      </details>
+      <Calendar exams={list} calendar={calendar} blank={blank} onChange={onChange} />
       {list.map((e) => (
         <Course
           key={e.id}
@@ -147,12 +148,11 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, on
   const set = (patch: Partial<ExamSetup>) => onChange({ ...exam, ...patch });
   const action = useAction();
   const [list] = usePoll<{ files: SourceFile[]; links: { title: string; url: string }[] }>(`/api/sources?course=${exam.id}`, 2500);
-  const [over, setOver] = useState(false);
   const [sent, setSent] = useState<{ name: string; n: number; of: number; share: number } | null>(null);
   const files = list?.files ?? [];
   if (list) queueMicrotask(() => onCount(files.length));
 
-  const add = (chosen: FileList | null) =>
+  const add = (chosen: FileList | File[] | null) =>
     action.run(async () => {
       const refused: string[] = [];
       for (const [i, f] of [...(chosen ?? [])].entries()) {
@@ -164,8 +164,11 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, on
       if (refused.length) throw new Error(refused.join(' '));
     });
 
+  // The whole card takes a drop, not only the dotted frame
+  const drop = useDrop((files) => void add(files));
+
   return (
-    <section className="card">
+    <section className="card" {...drop.props}>
       <div className="row">
         <label className="grow">Nom du cours<input value={exam.title} onChange={(x) => set({ title: x.target.value })} placeholder="Droit des contrats" /></label>
         <label>Date de l’examen<input type="date" value={exam.date} onChange={(x) => set({ date: x.target.value })} /></label>
@@ -191,12 +194,7 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, on
         </>
       )}
 
-      <div
-        className={`drop ${over ? 'over' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => { e.preventDefault(); setOver(false); void add(e.dataTransfer.files); }}
-      >
+      <div className={drop.over ? 'drop over' : 'drop'}>
         {sent ? <Busy label={`Ajout ${sent.n} sur ${sent.of} : ${sent.name}`} value={sent.share} max={1} /> : <p>Glisse tes fichiers ici (PDF, Word, PowerPoint, images, texte, cours enregistrés en vidéo ou audio)</p>}
         <input type="file" multiple aria-label={`Fichiers pour ${exam.title}`} onChange={(e) => void add(e.target.files).then(() => { e.target.value = ''; })} />
       </div>

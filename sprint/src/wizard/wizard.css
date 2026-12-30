@@ -20,7 +20,7 @@
 .wizard .steps i { height: 4px; flex: 1; border-radius: 2px; background: #8884; }
 .wizard .steps i.done { background: var(--accent); }
 .wizard .drop { border: 2px dashed #8886; border-radius: 12px; padding: 20px; text-align: center; }
-.wizard .drop.over { border-color: var(--accent); }
+.wizard .drop.over, .wizard section.card.over { border-color: var(--accent); }
 .wizard .files { list-style: none; padding: 0; margin: 0; max-height: 220px; overflow: auto; }
 .wizard .files li { display: flex; gap: 8px; padding: 2px 0; }
 /* A long name breaks instead of covering what is beside it */

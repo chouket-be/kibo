@@ -824,7 +824,7 @@ async function smokeTestExam() {
     const html = await (await fetch(server.origin)).text();
     if (!html.includes('<div id="root">')) throw new Error('Exam page missing <div id="root">');
   } finally {
-    server.stop();
+    await server.stop();
     fs.rmSync(data, { recursive: true, force: true });
   }
 }
