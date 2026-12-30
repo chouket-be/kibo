@@ -16,6 +16,7 @@ import {
   saveState,
   sectionKey,
   withDefaults,
+  type Attempt,
   type ExerciseGrade,
   type Highlight,
   type LastVisited,
@@ -79,6 +80,7 @@ export interface StudyContextValue {
   setFocusMode: (value: boolean) => void;
   toggleReadingFont: () => void;
   toggleSectionRead: (courseId: CourseId, chapterId: string, sectionId: string) => void;
+  recordAttempt: (courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => void;
   recordQuizAnswer: (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => void;
   gradeExercise: (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null) => void;
   setReading: (change: Partial<ReadingSettings>) => void;
@@ -231,6 +233,16 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         [key]: !prev.readSections[key],
       },
       activity: prev.readSections[key] ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 2),
+    }));
+  }, [setState]);
+
+  /** An exercise the assistant marked. */
+  const recordAttempt = useCallback((courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: Date.now(),
+      attempts: { ...prev.attempts, [`${courseId}:${chapterId}:${id}`]: attempt },
+      activity: withActivity(prev, `${courseId}:${chapterId}`, 1),
     }));
   }, [setState]);
 
@@ -420,6 +432,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       toggleReadingFont,
       toggleSectionRead,
       recordQuizAnswer,
+      recordAttempt,
       gradeExercise,
       setReading,
       saveHighlight,
@@ -455,6 +468,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       toggleReadingFont,
       toggleSectionRead,
       recordQuizAnswer,
+      recordAttempt,
       gradeExercise,
       setReading,
       saveHighlight,

@@ -6,14 +6,16 @@ export interface AssistantContext {
   /** A chapter the engine prepared: the assistant reads its text and the student's mistakes. */
   ref?: { courseId: string; chapterId: string };
   screen?: string;
+  exerciseId?: string;
 }
 
 /** What the assistant may do on this screen. Null: it is off. */
-export function assistantFor(route: Route, on: { engine: boolean; title?: string; step?: StepId }): AssistantContext | null {
+export function assistantFor(route: Route, on: { engine: boolean; title?: string; step?: StepId; exercise?: { id: string; marked: boolean } }): AssistantContext | null {
   if (route.name === 'course-exam') return null;
   if (route.name !== 'chapter') return { mode: 'coach' };
   const spoken = on.engine && (on.step === 'recall' || on.step === 'oral') ? on.step : null;
-  const mode = spoken ?? (route.tab === 'exercises' ? 'hints-only' : 'coach');
-  if (on.engine) return { mode, ref: { courseId: route.courseId, chapterId: route.chapterId } };
+  const exercise = route.tab === 'exercises' ? on.exercise : undefined;
+  const mode = spoken ?? (route.tab === 'exercises' && !exercise?.marked ? 'hints-only' : 'coach');
+  if (on.engine) return { mode, ref: { courseId: route.courseId, chapterId: route.chapterId }, ...(exercise ? { exerciseId: exercise.id } : {}) };
   return { mode, ...(on.title ? { screen: `Chapter on screen: ${on.title}` } : {}) };
 }

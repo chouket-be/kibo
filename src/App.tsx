@@ -7,6 +7,8 @@ import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar, useEntries } from './components/Sidebar';
 import { Assistant } from './assistant/Assistant';
 import { assistantFor } from './assistant/context';
+import { setOnScreen, useOnScreen } from './assistant/screen';
+import { AssistedMock } from './exercises/AssistedMock';
 import { setSession } from './session/current';
 import { SessionBar, SessionNext } from './session/SessionBar';
 import type { StepId } from './session/steps';
@@ -47,6 +49,12 @@ export function App() {
   const closeToast = useCallback(() => setRemoved(null), []);
   const entries = useEntries(route);
   const running = useSteps(route);
+  const onScreen = useOnScreen();
+  // Asked to explain: the assistant listens until the student moves on
+  useEffect(() => setOnScreen({ talk: undefined }), [requestedRoute]);
+  useEffect(() => {
+    if (onScreen.talk) setAssistantOpen(true);
+  }, [onScreen.talk]);
 
   useEffect(() => {
     const ids = new Set(courses.map((c) => c.id));
@@ -100,7 +108,8 @@ export function App() {
     ? assistantFor(route, {
         engine: 'courseId' in route && isEngineCourse(route.courseId),
         title: route.name === 'chapter' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
-        step: running?.current?.id,
+        step: onScreen.talk ?? running?.current?.id,
+        exercise: onScreen.exercise,
       })
     : null;
 
@@ -173,7 +182,11 @@ export function App() {
       case 'course':
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course-exam':
-        return <MockExamView key={route.courseId} course={getCourse(route.courseId)} />;
+        return engine.present && isEngineCourse(route.courseId) ? (
+          <AssistedMock key={route.courseId} course={getCourse(route.courseId)} />
+        ) : (
+          <MockExamView key={route.courseId} course={getCourse(route.courseId)} />
+        );
       case 'course-flashcards':
         return <CourseFlashcardsView key={route.courseId} course={getCourse(route.courseId)} />;
       case 'course-glossary':

@@ -39,8 +39,12 @@ export function sessionSteps(
   const enough = (count: number, goal: number, total: number) => count >= Math.min(goal, total);
   const done: Record<StepId, () => boolean> = {
     summary: () => chapter.sections.every((s) => state.readSections[sectionKey(...key, s.id)]) && chapter.sections.length > 0,
-    exercises: () =>
-      enough(chapter.exercises.filter((x) => day(state.exerciseGrades[exerciseKey(...key, x.id)]?.at ?? 0) === today).length, EXERCISES, chapter.exercises.length),
+    exercises: () => {
+      const graded = chapter.exercises.filter((x) => day(state.exerciseGrades[exerciseKey(...key, x.id)]?.at ?? 0) === today).length;
+      const marked = Object.entries(state.attempts).filter(([k, a]) => k.startsWith(`${chapter.courseId}:${chapter.id}:`) && day(a.at) === today).length;
+      // The assistant writes as many as needed
+      return enough(graded + marked, EXERCISES, assistant ? EXERCISES : chapter.exercises.length);
+    },
     cards: () => chapter.flashcards.every((c) => (state.sm2Cards[cardKey(...key, c.id)]?.due ?? 0) > now),
     quiz: () =>
       enough(chapter.quiz.filter((q) => day(state.quizResults[quizKey(...key, q.id)]?.lastAnswered ?? 0) === today).length, QUESTIONS, chapter.quiz.length),
@@ -49,7 +53,7 @@ export function sessionSteps(
   };
   const has: Record<StepId, boolean> = {
     summary: true,
-    exercises: chapter.exercises.length > 0,
+    exercises: assistant || chapter.exercises.length > 0,
     cards: chapter.flashcards.length > 0,
     quiz: chapter.quiz.length > 0,
     recall: assistant,
