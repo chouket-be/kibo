@@ -115,6 +115,7 @@ export const en = {
     mockExam: 'Mock exam',
     synced: 'Synced',
     syncing: 'Syncing…',
+    restartSetup: 'Restart the setup',
     localOnly: 'Local only',
     syncedTitle: 'Synced with Cloudflare KV{user} — click to refresh',
     syncingTitle: 'Syncing progress…',

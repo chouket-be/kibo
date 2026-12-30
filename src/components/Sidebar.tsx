@@ -221,6 +221,13 @@ export function Sidebar({ route, activeCourseId, open, onCloseMobile, onOpenSear
               <span>{syncText}</span>
             </button>
           )}
+          {/* Desktop app only: the main process takes this link (desktop/main.cjs). */}
+          {window.atelierInstaller && (
+            <a className="kibo-nav-item" href="kibo://reset">
+              <Glyph name="refresh" />
+              <span>{t.sidebar.restartSetup}</span>
+            </a>
+          )}
           <details className="kibo-nav-group">
             <summary className="kibo-nav-item">
               <Glyph name="settings" />

@@ -2,10 +2,37 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { mustAskToKeep, freshFolder } = require('../saved-setup.cjs');
+const { mustAskToKeep, freshFolder, startScreen, afterReset, setAside } = require('../saved-setup.cjs');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-saved-'));
 try {
+  // A setup left before its last button is offered again, not the app.
+  {
+    const made = fs.mkdtempSync(path.join(root, 'made-'));
+    assert.strictEqual(startScreen({}), 'wizard');
+    assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true, setupPending: true }), 'wizard');
+    assert.strictEqual(startScreen({ workspacePath: made, saveConfirmed: true }), 'app');
+    assert.strictEqual(startScreen({ mode: 'exam' }), 'exam');
+  }
+  // Starting over forgets the setup, and keeps what has nothing to do with it. The port stays:
+  // the progress the window remembers is tied to the address.
+  assert.deepStrictEqual(
+    afterReset({ workspacePath: '/x', mode: 'exam', entryMode: 'blocus', saveConfirmed: true, setupPending: true, lang: 'fr', theme: 'dark', serverPort: 5173 }),
+    { lang: 'fr', theme: 'dark', serverPort: 5173 }
+  );
+  // Data put aside is renamed, never erased, even twice.
+  {
+    const exam = path.join(root, 'exam');
+    for (const n of [1, 2]) {
+      fs.mkdirSync(exam);
+      fs.writeFileSync(path.join(exam, 'settings.json'), String(n));
+      setAside(exam);
+      assert.ok(!fs.existsSync(exam));
+    }
+    assert.strictEqual(fs.readFileSync(path.join(root, 'exam.ancien', 'settings.json'), 'utf8'), '1');
+    assert.strictEqual(fs.readFileSync(path.join(root, 'exam.ancien 2', 'settings.json'), 'utf8'), '2');
+    setAside(exam); // nothing there
+  }
   const workspacePath = path.join(root, 'Kibo');
   fs.mkdirSync(workspacePath);
 

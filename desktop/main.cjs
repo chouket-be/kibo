@@ -8,7 +8,10 @@ const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
-const { mustAskToKeep, freshFolder } = require('./saved-setup.cjs');
+const { mustAskToKeep, freshFolder, startScreen, afterReset, setAside } = require('./saved-setup.cjs');
+
+/** A link of the app and of the exam pages: their windows cannot do it themselves. */
+const RESET_URL = 'kibo://reset';
 const { startExamServer } = require('./exam-server.cjs');
 const { startUpdates } = require('./updates.cjs');
 
@@ -69,6 +72,10 @@ const DESKTOP_I18N = {
     captureTitle: 'Kibo — Moodle / LMS Capture',
     lmsLoginTitle: 'Sign in to your Course Platform (Ephemeral Session)',
     menuRunWizard: 'Run Setup Wizard / New Term',
+    menuReset: 'Restart the setup…',
+    resetMsg: 'Restart the setup from the beginning?',
+    resetDetail: 'Kibo goes back to its first screen. Your study folders and files are not erased; the exam mode setup is put aside.',
+    resetBtn: 'Restart the setup',
     menuCapture: 'Capture Course Materials (Moodle / LMS)…',
     menuOpenFolder: 'Open Workspace Folder',
     menuReload: 'Reload',
@@ -101,6 +108,10 @@ const DESKTOP_I18N = {
     captureTitle: 'Kibo — Capture Moodle / LMS',
     lmsLoginTitle: 'Connexion à ta plateforme de cours (session temporaire)',
     menuRunWizard: 'Lancer la configuration / Nouvelle session',
+    menuReset: 'Recommencer la configuration…',
+    resetMsg: 'Recommencer la configuration depuis le début\u00a0?',
+    resetDetail: 'Kibo revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; la configuration du mode examen est mise de côté.',
+    resetBtn: 'Recommencer',
     menuCapture: 'Capturer les supports de cours (Moodle / LMS)…',
     menuOpenFolder: 'Ouvrir le dossier d’étude',
     menuReload: 'Recharger',
@@ -926,6 +937,11 @@ function ensureMainWindow(mode) {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
+    if (url === RESET_URL && mode !== 'wizard') {
+      event.preventDefault();
+      resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message));
+      return;
+    }
     let allowed = false;
     try {
       const parsed = new URL(url);
@@ -991,7 +1007,7 @@ async function loadExam() {
     }).finally(() => (examStarting = null));
     examServer = await examStarting;
   }
-  writeSavedConfig({ ...readSavedConfig(), mode: 'exam' });
+  writeSavedConfig({ ...readSavedConfig(), mode: 'exam', setupPending: false });
   if (!win.isDestroyed()) await win.loadURL(examServer.origin);
 }
 
@@ -1002,8 +1018,28 @@ function openExam() {
   });
 }
 
+async function resetKibo() {
+  const options = {
+    type: 'question',
+    buttons: [dt('cancel'), dt('resetBtn')],
+    defaultId: 0,
+    cancelId: 0,
+    message: dt('resetMsg'),
+    detail: dt('resetDetail'),
+  };
+  // On a Mac the menu stays when every window is closed
+  const { response } = await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options));
+  if (response !== 1) return;
+  await examStarting?.catch(() => {});
+  await examServer?.stop();
+  examServer = null;
+  setAside(path.join(app.getPath('userData'), 'exam'));
+  writeSavedConfig(afterReset(readSavedConfig()));
+  loadWizard();
+}
+
 async function loadApp() {
-  writeSavedConfig({ ...readSavedConfig(), mode: 'app' });
+  writeSavedConfig({ ...readSavedConfig(), mode: 'app', setupPending: false });
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
   const win = ensureMainWindow('app');
@@ -1073,6 +1109,10 @@ function buildMenu() {
           click: () => openExam(),
         },
         {
+          label: dt('menuReset'),
+          click: () => resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message)),
+        },
+        {
           label: dt('menuCapture'),
           click: () => openCaptureWindow(),
         },
@@ -1111,14 +1151,10 @@ function buildMenu() {
 }
 
 function createWindow() {
-  const saved = readSavedConfig();
-  if (saved.mode === 'exam') {
-    openExam();
-  } else if (saved.workspacePath && fs.existsSync(saved.workspacePath) && !mustAskToKeep(saved)) {
-    loadApp().catch(() => loadWizard());
-  } else {
-    loadWizard();
-  }
+  const screen = startScreen(readSavedConfig());
+  if (screen === 'exam') openExam();
+  else if (screen === 'app') loadApp().catch(() => loadWizard());
+  else loadWizard();
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
@@ -1233,7 +1269,7 @@ ipcMain.handle('atelier:get-status', (event) => {
   return {
     platform: process.platform,
     workspacePath: saved.workspacePath || null,
-    defaultWorkspaceDir: path.join(os.homedir(), 'Documents', 'Kibo'),
+    defaultWorkspaceDir: freshFolder(path.join(home, 'Documents', 'Kibo')),
     askToKeep: mustAskToKeep(saved),
     lang: getDesktopLang(),
     freshWorkspaceDir: freshFolder(path.join(home, 'Documents', 'Kibo')),
@@ -1694,6 +1730,7 @@ ipcMain.handle('atelier:prepare-workspace', async (event, rawConfig) => {
     ...saved,
     workspacePath: cfg.workspaceDir,
     saveConfirmed: true,
+    setupPending: true,
     theme: cfg.theme,
     entryMode: cfg.entryMode,
     ...(nextLang ? { lang: nextLang } : {}),

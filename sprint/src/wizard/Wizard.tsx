@@ -2,6 +2,7 @@ import { Busy } from '../components/Busy';
 import { useEffect, useState } from 'react';
 import { post } from '../sprint/api';
 import type { ExamSetup, Settings, WizardStep } from '../types/setup';
+import { ResetLink } from '../sprint/ResetLink';
 import { withLanguage } from '../utils/language';
 import { Exams } from './Exams';
 import { Prepare, Review } from './Review';
@@ -57,6 +58,7 @@ export function Wizard({ initial, from }: { initial: Settings; from?: WizardStep
       {step === 'done' && <Prepare />}
       <Problem error={action.error} />
       {back && step !== 'welcome' && <button type="button" className="link-btn" onClick={() => go(back)}>← Revenir à « {TITLES[back]} »</button>}
+      <ResetLink />
     </main>
   );
 }
