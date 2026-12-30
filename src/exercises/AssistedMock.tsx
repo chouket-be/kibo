@@ -7,6 +7,7 @@ import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
 import { formatTimerMMSS } from '../utils/examTime';
 import { Answer } from './Answer';
+import { drawn } from './drawn';
 import { MarkView } from './MarkView';
 import type { Mark, PublicExercise } from './types';
 
@@ -25,6 +26,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   const [questions, setQuestions] = useState<PublicExercise[] | null>(null);
   const [since, setSince] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [sheets, setSheets] = useState<Record<string, string[]>>({});
   const [marks, setMarks] = useState<Mark[] | null>(null);
   const [at, setAt] = useState(0);
   const [left, setLeft] = useState(minutes * 60);
@@ -59,7 +61,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     for (const [i, q] of questions!.entries()) {
       setBusy(fmt(t.exercise.mockMarking, { i: i + 1, n: questions!.length }));
       try {
-        const m = await post<Mark>('/api/exercise/submit', { id: q.id, answer: answers[q.id] ?? '-' });
+        const m = await post<Mark>('/api/exercise/submit', { id: q.id, answer: answers[q.id] ?? '-', pages: drawn(answers[q.id] ?? '', sheets[q.id] ?? []) });
         done.push(m);
         recordAttempt(q.courseId, q.chapterId, m.id, { score: m.score, help: false, mistake: m.mistake, at: Date.now() });
       } catch (e) {
@@ -116,8 +118,9 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
               key={q.id}
               busy={!!busy}
               action={t.common.save}
-              onSubmit={(text) => {
+              onSubmit={(text, pages) => {
                 setAnswers((a) => ({ ...a, [q.id]: text }));
+                setSheets((s) => ({ ...s, [q.id]: pages }));
                 setAt(Math.min(at + 1, questions.length - 1));
               }}
             />
@@ -136,7 +139,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
               <details key={m.id} className="kibo-disclosure">
                 <summary>{i + 1}. {fmt(t.exercise.points, { got: m.got, points: m.points })}</summary>
                 <RichContent markdown={questions![i].question} />
-                <MarkView mark={m} />
+                <MarkView mark={m} answer={answers[m.id]} />
               </details>
             );
           })}

@@ -9,6 +9,7 @@ import { routeToHash } from '../utils/router';
 import { daysUntil } from '../utils/examTime';
 import type { Chapter, CourseMeta } from '../types/course';
 import { Answer } from './Answer';
+import { drawn } from './drawn';
 import { MarkView } from './MarkView';
 import type { Mark, PublicExercise } from './types';
 
@@ -20,6 +21,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
   const [ex, setEx] = useState<PublicExercise | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const [answer, setAnswer] = useState('');
+  const [pages, setPages] = useState<string[]>([]);
   const [objection, setObjection] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -54,10 +56,11 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
     return () => setOnScreen({ exercise: undefined });
   }, [ex?.id, !!mark]);
 
-  const submit = (text: string, why?: string) =>
+  const submit = (text: string, sheets: string[], why?: string) =>
     run(why ? t.exercise.checking : t.exercise.marking, async () => {
       setAnswer(text);
-      const m = await post<Mark>('/api/exercise/submit', { id: ex!.id, answer: text, objection: why });
+      setPages(sheets);
+      const m = await post<Mark>('/api/exercise/submit', { id: ex!.id, answer: text, objection: why, pages: drawn(text, sheets) });
       setMark(m);
       recordAttempt(course.id, chapter.id, m.id, { score: m.score, help: m.help, mistake: m.mistake, at: Date.now() });
       void post('/api/exercise/prepare', { ref, context }).catch(() => {});
@@ -109,10 +112,10 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
             <p key={i} className="kibo-callout kibo-note"><RichInline text={h} /></p>
           ))}
           {!mark ? (
-            <Answer key={ex.id} busy={!!busy} action={t.exercise.check} onSubmit={(text) => void submit(text)} />
+            <Answer key={ex.id} busy={!!busy} action={t.exercise.check} onSubmit={(text, sheets) => void submit(text, sheets)} />
           ) : (
             <>
-              <MarkView mark={mark} />
+              <MarkView mark={mark} answer={answer} />
               <div>
                 <button type="button" className="kibo-btn kibo-btn-primary" onClick={load}>{t.exercise.next}</button>
               </div>
@@ -120,7 +123,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
                 <summary>{t.exercise.disagree}</summary>
                 <div className="kb-row">
                   <input className="kibo-input kb-grow" value={objection} onChange={(e) => setObjection(e.target.value)} placeholder={t.exercise.why} aria-label={t.exercise.why} />
-                  <button type="button" className="kibo-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, objection)}>{t.exercise.contest}</button>
+                  <button type="button" className="kibo-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, pages, objection)}>{t.exercise.contest}</button>
                 </div>
               </details>
             </>

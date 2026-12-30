@@ -1,24 +1,115 @@
-import { useState } from 'react';
+import { type ClipboardEvent, type DragEvent, useRef, useState } from 'react';
+import { post, sendFile } from '../engine/api';
 import { Mic } from '../engine/Mic';
-import { useI18n } from '../i18n';
+import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { Transcript } from './Transcript';
+import { Writing } from './Writing';
 
-/** An answer by keyboard, or dictated. */
-export function Answer({ busy, action, onSubmit }: { busy: boolean; action: string; onSubmit: (text: string) => void }) {
+const ACCEPT = 'image/png,image/jpeg,.pdf,.docx,.pptx,.txt,.md,.ipynb,.csv,.html';
+
+/**
+ * An answer by keyboard, dictated, or on pages. A page is first read back as text, so that the student can correct
+ * what was seen before it is marked.
+ */
+export function Answer({ busy, action, onSubmit }: { busy: boolean; action: string; onSubmit: (text: string, pages: string[]) => void }) {
   const { t } = useI18n();
   const { engine } = useCourseCatalog();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [working, setWorking] = useState('');
+  const [pages, setPages] = useState<string[]>([]);
+  // What was read from each page, and what it is after the student's corrections
+  const [read, setRead] = useState<Record<string, { seen: string; text: string }>>({});
+  const input = useRef<HTMLInputElement>(null);
+  const done = pages.filter((id) => read[id]);
+  const fresh = pages.filter((id) => !read[id]);
+  const answer = [...done.map((id) => read[id].text), text].filter((x) => x.trim()).join('\n\n');
+
+  const during = async (label: string, job: () => Promise<void>) => {
+    setWorking(label);
+    setError('');
+    try {
+      await job();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setWorking('');
+  };
+
+  const add = (files: Iterable<File>) => {
+    const list = [...files];
+    if (!list.length) return;
+    void during(t.pages.adding, async () => {
+      for (const file of list) {
+        const got = await sendFile<{ pages?: string[]; text?: string }>(`/api/pages/add?name=${encodeURIComponent(file.name)}`, file);
+        if (got.pages) setPages((now) => [...now, ...got.pages!]);
+        if (got.text) setText((now) => (now ? `${now}\n\n${got.text}` : got.text!));
+      }
+    });
+  };
+
+  const readPages = () =>
+    during(t.pages.reading, async () => {
+      const ids = fresh;
+      const got = await post<{ pages: string[] }>('/api/pages/read', { pages: ids });
+      setRead((old) => ({ ...old, ...Object.fromEntries(ids.map((id, i) => [id, { seen: got.pages[i], text: got.pages[i] }])) }));
+    });
+
+  const remove = (id: string) => setPages((now) => now.filter((x) => x !== id));
+
+  const submit = () => {
+    // What was corrected teaches the next reading
+    for (const id of done) if (read[id].seen !== read[id].text) void post('/api/pages/correction', { read: read[id].seen, text: read[id].text }).catch(() => {});
+    onSubmit(answer, done);
+  };
+
+  const drop = (e: DragEvent) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    add(e.dataTransfer.files);
+  };
+  const paste = (e: ClipboardEvent) => {
+    if (!e.clipboardData.files.length) return;
+    e.preventDefault();
+    add(e.clipboardData.files);
+  };
+
   return (
-    <div className="kb-stack kb-tight">
-      <textarea className="kibo-input" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.exercise.yourAnswer} aria-label={t.exercise.yourAnswer} />
+    <div className="kb-stack kb-tight" onDragOver={(e) => e.preventDefault()} onDrop={drop} onPaste={paste}>
+      {fresh.length > 0 && (
+        <ul className="kb-thumbs">
+          {fresh.map((id, i) => (
+            <li key={id}>
+              <img src={`/api/pages/image/${id}`} alt={fmt(t.pages.page, { i: i + 1, n: fresh.length })} />
+              <button type="button" className="kb-link kb-tap" onClick={() => remove(id)}>{t.pages.remove}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {done.length > 0 && (
+        <Transcript
+          ids={done}
+          texts={done.map((id) => read[id].text)}
+          onRemove={remove}
+          onChange={(texts) => setRead((old) => ({ ...old, ...Object.fromEntries(done.map((id, i) => [id, { ...old[id], text: texts[i] }])) }))}
+        />
+      )}
+      <textarea className="kibo-input" rows={done.length ? 2 : 6} value={text} onChange={(e) => setText(e.target.value)} placeholder={done.length ? t.pages.more : t.exercise.yourAnswer} aria-label={t.exercise.yourAnswer} />
       {error && <div className="kibo-error" role="alert">{error}</div>}
+      {working && <p className="kb-caption" role="status">{working}</p>}
       <div className="kb-row">
-        <button type="button" className="kibo-btn kibo-btn-primary" disabled={busy || !text.trim()} onClick={() => onSubmit(text)}>
-          {action}
-        </button>
+        {fresh.length ? (
+          <button type="button" className="kibo-btn kibo-btn-primary" disabled={!!working} onClick={() => void readPages()}>{t.pages.read}</button>
+        ) : (
+          <button type="button" className="kibo-btn kibo-btn-primary" disabled={busy || !!working || !answer.trim()} onClick={submit}>{action}</button>
+        )}
+        <button type="button" className="kibo-btn" disabled={!!working} onClick={() => input.current?.click()}>{t.pages.add}</button>
         {engine.voice && <Mic onText={(x) => setText((now) => (now ? `${now}\n${x}` : x))} onError={setError} />}
+        <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { add(e.target.files ?? []); e.target.value = ''; }} />
       </div>
+      <p className="kb-caption">{t.pages.sent}</p>
+      <Writing />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { createScanner } from './browser';
 import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
-import { pageFiles } from './extra-routes';
+import { createExtra, pageFiles } from './extra-routes';
 import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
 import type { Provider } from './agents/types';
@@ -106,6 +106,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const reload = () => applyCourses(library.courses(), library.settings());
   reload();
   const coach = createCoach(store, runner, summaries);
+  const extra = createExtra(store, runner);
   const audio = createAudio(store, { run: runner, ...(options.voice ?? { narrate: (text) => narrate(store, text), credits: () => creditsLeft(store) }) });
   const preparer = createPreparer(library, runner, work, (courseId, chapterId, revised) => {
     if (revised) {
@@ -241,6 +242,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   type Body = Record<string, any>;
   const routes: Record<string, (b: Body, url: URL) => unknown> = {
+    ...extra.routes,
     'GET /api/app': () => app(),
     'GET /api/status': () => ({ voice: hasVoice(store) }),
     'POST /api/settings': (b) => {
@@ -409,6 +411,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         const file = audio.file(url.pathname.slice('/api/audio/file/'.length));
         return file ? sendAudio(req, res, file) : json(res, 404, { error: 'Introuvable' });
       }
+      if (await extra.raw(req, res, url)) return;
       if (req.method === 'POST' && url.pathname === '/api/sources/upload') {
         const course = examOf(url.searchParams.get('course') ?? '').id;
         // Straight to disk: a lecture video does not fit in memory

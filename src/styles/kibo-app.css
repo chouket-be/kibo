@@ -57,3 +57,25 @@
 
 /* Steps of a session are links. */
 a.kibo-step { text-decoration: none; }
+
+/* ---- Pages written by hand ---- */
+.kb-thumbs { display: flex; flex-wrap: wrap; gap: var(--cq-space-3); margin: 0; padding: 0; list-style: none; }
+.kb-thumbs li { display: grid; justify-items: center; gap: var(--cq-space-1); }
+.kb-thumbs img { height: 112px; max-width: 160px; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: 8px; }
+.kb-reading { display: grid; gap: var(--cq-space-4); min-width: 0; }
+.kb-reading-page img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: 8px; }
+.kb-reading-text { display: grid; gap: 2px; align-content: start; min-width: 0; max-height: 60vh; overflow: auto; }
+.kb-line { display: block; width: 100%; text-align: start; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; padding-block: 6px; cursor: text; overflow-wrap: anywhere; }
+.kb-line:hover, .kb-line:focus-visible { background: color-mix(in srgb, var(--cq-action) 8%, transparent); }
+.kb-line.title { font-weight: 700; }
+.kb-line.drawing { font-style: italic; color: var(--cq-muted); }
+.kb-line mark { background: color-mix(in srgb, #e8b400 38%, transparent); color: inherit; border-radius: 3px; }
+.kb-pen-orange { color: light-dark(#b45309, #fdba74); }
+.kb-pen-red { color: light-dark(#c62828, #ffaca9); }
+.kb-pen-blue { color: light-dark(#1d4ed8, #93c5fd); }
+.kb-pen-green { color: light-dark(#2e7d32, #a4ce78); }
+.kb-pen-purple, .kb-pen-pink { color: light-dark(#8e24aa, #d8b4fe); }
+.kb-pen-brown, .kb-pen-yellow { color: light-dark(#795548, #e6c98a); }
+.kb-pen-grey, .kb-pen-gray { color: var(--cq-muted); }
+.kb-sheet { white-space: pre-line; }
+@media (min-width: 900px) { .kb-reading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
