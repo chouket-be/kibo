@@ -18,9 +18,17 @@ jobs:
           # Same version as release-desktop.yml.
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            sprint/package-lock.json
       - run: npm ci
       - run: npm run validate
       - run: npm run desktop:test
+      # The desktop application that is taking over: its own dependencies and checks.
+      - run: npm ci && npm run validate
+        working-directory: sprint
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run site:build
       - uses: actions/upload-artifact@v7
         with:

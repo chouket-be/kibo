@@ -1,0 +1,254 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { COURSES, getChapter, getCourse } from '../src/data';
+import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
+import { CoachError, type Runner } from './gemini';
+import * as P from './prompts';
+import type { Store } from './store';
+
+export interface Ref { courseId: CourseId; chapterId: string }
+export interface Context { level?: number; daysLeft?: number }
+
+/** What stays on the server until the answer is submitted. */
+interface Exercise extends Ref {
+  id: string;
+  kind: P.Kind;
+  question: string;
+  points: number;
+  criteria: { text: string; points: number }[];
+  modelAnswer: string;
+  hints: string[];
+  helped: boolean;
+  served: boolean;
+  mock?: string;
+  answer?: string;
+  /** Written from a version of the course that has since been corrected. */
+  outdated?: boolean;
+  /** What the chapter said when this was written. */
+  from?: string;
+}
+export interface PublicExercise extends Ref { id: string; kind: P.Kind; question: string; points: number; hints: string[] }
+export interface Mark {
+  id: string;
+  score: number; // 0..1
+  got: number;
+  points: number;
+  help: boolean;
+  mistake: string;
+  feedback: string;
+  sectionId: string;
+  criteria: { text: string; points: number; got: number; comment: string }[];
+  modelAnswer: string;
+}
+
+interface Exo { question: string; criteria: { text: string; points: number }[]; modelAnswer: string; finalValues: number[] }
+interface Grade { awarded: { points: number; comment: string }[]; mistake: string; feedback: string; sectionId: string }
+
+export const valuesMatch = (a: number[], b: number[]): boolean =>
+  a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= Math.max(Math.abs(v) * 0.02, 1e-6));
+
+const pub = (e: Exercise): PublicExercise => ({
+  courseId: e.courseId, chapterId: e.chapterId, id: e.id, kind: e.kind, question: e.question, points: e.points, hints: e.hints,
+});
+
+export const stampOf = (ch: Pick<Chapter, 'sections'>) => createHash('sha1').update(ch.sections.map((s) => `${s.title}\n${s.markdown}`).join('\n')).digest('hex').slice(0, 16);
+
+export function createCoach(store: Store, run: Runner, summaryDir: string) {
+  const bank = () => store.readJson<Record<string, Exercise>>('exercises.json', {});
+  const put = (e: Exercise) => store.writeJson('exercises.json', { ...bank(), [e.id]: e });
+  const get = (id: string): Exercise => {
+    const e = bank()[id];
+    if (!e) throw new CoachError('invalid', 'This exercise no longer exists.');
+    return e;
+  };
+  const chapterOf = (r: Ref): [CourseMeta, Chapter] => {
+    const course = getCourse(r.courseId), ch = getChapter(r.courseId, r.chapterId);
+    if (!ch) throw new CoachError('invalid', 'Unknown chapter.');
+    return [course, ch];
+  };
+  const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;
+
+  const summaryFile = (r: Ref) => join(summaryDir, `${r.courseId}-${r.chapterId}.md`);
+  /** Summaries of an earlier version carry no stamp: they count as written from the chapter as it is today. */
+  function adopt() {
+    for (const course of COURSES)
+      for (const ch of course.chapters) {
+        const f = summaryFile({ courseId: course.id, chapterId: ch.id });
+        if (existsSync(f) && !existsSync(`${f}.from`)) writeFileSync(`${f}.from`, stampOf(ch));
+      }
+  }
+
+  const writing = new Map<string, Promise<string>>();
+  async function summary(r: Ref): Promise<string> {
+    const [course, ch] = chapterOf(r);
+    const f = summaryFile(r), stamp = stampOf(ch);
+    if (existsSync(f) && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') === stamp) return readFileSync(f, 'utf8');
+    const key = keyOf(r);
+    if (!writing.has(key))
+      writing.set(
+        key,
+        (run({ model: P.MODELS.summary, ...P.summaryAsk(course, ch), timeoutMs: 400_000 }) as Promise<string>)
+          .then((text) => {
+            writeFileSync(f, text);
+            writeFileSync(`${f}.from`, stamp);
+            return text;
+          })
+          .finally(() => writing.delete(key))
+      );
+    return writing.get(key)!;
+  }
+
+  async function write(r: Ref, ctx: Context, mock?: string, forced?: P.Kind): Promise<Exercise> {
+    const [course, ch] = chapterOf(r);
+    const mine = Object.values(bank()).filter((e) => keyOf(e) === keyOf(r));
+    const numeric = ch.exercises.some((x) => /[0-9].*=|calcul|compute/i.test(x.statement));
+    const cycle: P.Kind[] = numeric ? ['calculation', 'application', 'choice', 'explanation'] : ['explanation', 'choice', 'application', 'explanation'];
+    const kind = forced ?? cycle[mine.length % cycle.length];
+    const section = ch.sections[mine.length % ch.sections.length];
+    for (let tries = 0; tries < 2; tries++) {
+      const x = (await run({
+        model: P.MODELS.exercise,
+        schema: P.exerciseSchema,
+        ...P.exerciseAsk({
+          course, ch, kind, section, note: store.note(keyOf(r)), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
+          previous: mine.slice(-8).map((e) => e.question.slice(0, 100)),
+        }),
+      })) as Exo;
+      const points = x.criteria?.reduce((a, c) => a + c.points, 0);
+      if (!x.question || !points || points <= 0) continue;
+      if (x.finalValues?.length) {
+        // A second solving that does not see the first one must find the same numbers
+        const again = (await run({ model: P.MODELS.solve, schema: P.solveSchema, ...P.solveAsk(x.question) })) as { finalValues: number[] };
+        if (!valuesMatch(x.finalValues, again.finalValues)) {
+          store.log('discarded', { key: keyOf(r), question: x.question, first: x.finalValues, second: again.finalValues });
+          continue;
+        }
+      }
+      const e: Exercise = {
+        ...r, id: randomUUID().slice(0, 12), kind, question: x.question, points, criteria: x.criteria, modelAnswer: x.modelAnswer,
+        hints: [], helped: false, served: false, mock, from: stampOf(ch),
+      };
+      put(e);
+      return e;
+    }
+    throw new CoachError('invalid', 'Could not write a reliable exercise. Try again.');
+  }
+
+  /** A question is only asked while its chapter says what it said when the question was written. */
+  const current = (e: Exercise) => !e.outdated && (e.from === stampOf(chapterOf(e)[1]) || (e.served && !e.from));
+  /** The course was corrected: what was written from it before is no longer to be trusted. */
+  const retire = (r: Ref) => store.writeJson('exercises.json', Object.fromEntries(Object.entries(bank()).map(([id, e]) => [id, keyOf(e) === keyOf(r) ? { ...e, outdated: true } : e])));
+
+  const preparing = new Map<string, Promise<unknown>>();
+  /** Writes one exercise ahead so that the next click does not wait. */
+  function prepare(r: Ref, ctx: Context) {
+    const key = keyOf(r);
+    if (preparing.has(key) || Object.values(bank()).some((e) => keyOf(e) === key && !e.served && !e.mock && current(e))) return;
+    preparing.set(key, write(r, ctx).catch((e) => store.log('error', { where: 'prepare', message: String(e) })).finally(() => preparing.delete(key)));
+  }
+
+  async function next(r: Ref, ctx: Context): Promise<PublicExercise> {
+    await preparing.get(keyOf(r));
+    const open = Object.values(bank()).filter((e) => keyOf(e) === keyOf(r) && !e.mock && e.answer === undefined && current(e));
+    // An exercise already shown and not answered comes back first
+    const e = open.find((x) => x.served) ?? open[0] ?? (await write(r, ctx));
+    if (!e.served) {
+      e.served = true;
+      put(e);
+      store.log('question', { id: e.id, key: keyOf(e), question: e.question });
+    }
+    return pub(e);
+  }
+
+  async function skip(id: string) {
+    const e = get(id);
+    e.answer = '';
+    put(e);
+    store.log('skipped', { id });
+  }
+
+  async function hint(id: string): Promise<string> {
+    const e = get(id);
+    const text = (await run({ model: P.MODELS.hint, ...P.hintAsk(e.question, e.modelAnswer, e.hints) })) as string;
+    const fresh = get(id);
+    fresh.hints.push(text);
+    fresh.helped = true;
+    put(fresh);
+    store.log('hint', { id, text });
+    return text;
+  }
+
+  /** Coach messages about an open exercise make it count as helped. */
+  function markHelped(id: string) {
+    const e = bank()[id];
+    if (e && e.answer === undefined && !e.helped) put({ ...e, helped: true });
+  }
+
+  async function grade(id: string, answer: string, objection?: string): Promise<Mark> {
+    const e = get(id);
+    const [, ch] = chapterOf(e);
+    const g = (await run({
+      model: objection ? P.MODELS.contest : P.MODELS.grade,
+      schema: P.gradeSchema,
+      ...P.gradeAsk({ ch, question: e.question, criteria: e.criteria, modelAnswer: e.modelAnswer, answer, objection }),
+    })) as Grade;
+    if (!Array.isArray(g.awarded) || g.awarded.length !== e.criteria.length) throw new CoachError('invalid', 'The marking was incomplete. Submit again.');
+    const criteria = e.criteria.map((c, i) => ({ ...c, got: Math.min(c.points, Math.max(0, g.awarded[i].points)), comment: g.awarded[i].comment }));
+    const got = criteria.reduce((a, c) => a + c.got, 0);
+    const mark: Mark = {
+      id, got, points: e.points, score: got / e.points, help: e.helped, mistake: g.mistake, feedback: g.feedback,
+      sectionId: ch.sections.some((s) => s.id === g.sectionId) ? g.sectionId : '', criteria, modelAnswer: e.modelAnswer,
+    };
+    put({ ...get(id), answer, served: true });
+    store.log(objection ? 'contest' : 'answer', { id, key: keyOf(e), question: e.question, answer, objection, got, points: e.points, help: e.helped, mistake: g.mistake, feedback: g.feedback });
+    const event = `Question: ${e.question.slice(0, 300)}\nAnswer: ${answer.slice(0, 600)}\nMark ${got}/${e.points} (${g.mistake}${e.helped ? ', with help' : ''}). ${g.feedback}`;
+    void (run({ model: P.MODELS.note, ...P.noteAsk(store.note(keyOf(e)), event) }) as Promise<string>)
+      .then((n) => store.setNote(keyOf(e), n))
+      .catch((err) => store.log('error', { where: 'note', message: String(err) }));
+    return mark;
+  }
+
+  async function chat(o: {
+    mode: P.ChatMode; ref?: Ref; message: string; history: { who: 'me' | 'coach'; text: string }[]; exerciseId?: string; screen?: string;
+  }): Promise<string> {
+    let head = `Courses: ${COURSES.map((c) => `${c.code} on ${c.exam.dateIso.slice(0, 10)}`).join(', ')}.`;
+    let context = '';
+    if (o.ref) {
+      const [course, ch] = chapterOf(o.ref);
+      head = P.chapterHead(course, ch);
+      context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.note(keyOf(o.ref)) || 'nothing recorded'}`;
+    }
+    if (o.exerciseId) {
+      const e = bank()[o.exerciseId];
+      if (e) context += `\n\nExercise on screen: ${e.question}${e.answer !== undefined ? `\nStudent answer: ${e.answer}\nModel answer: ${e.modelAnswer}` : ''}`;
+      if (o.mode === 'hints-only') markHelped(o.exerciseId);
+    }
+    if (o.screen) context += `\n\nStudent situation: ${o.screen}`;
+    const history = o.history.slice(-8).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
+    const reply = (await run({
+      model: P.MODELS.chat,
+      system: P.chatSystem(o.mode, head, context),
+      prompt: `${history ? `<history>\n${history}\n</history>\n` : ''}Student: ${o.message}`,
+    })) as string;
+    store.log('chat', { mode: o.mode, key: o.ref ? keyOf(o.ref) : '', message: o.message, reply });
+    return reply;
+  }
+
+  /** A mock exam: new questions over several chapters, written two at a time. */
+  async function mock(courseId: CourseId, chapterIds: string[], count: number): Promise<PublicExercise[]> {
+    const id = randomUUID().slice(0, 8);
+    const out: Exercise[] = [];
+    const jobs = Array.from({ length: count }, (_, i) => chapterIds[i % chapterIds.length]);
+    for (let i = 0; i < jobs.length; i += 2) {
+      const done = await Promise.allSettled(jobs.slice(i, i + 2).map((chapterId) => write({ courseId, chapterId }, { level: 70 }, id)));
+      for (const d of done) if (d.status === 'fulfilled') out.push(d.value);
+    }
+    if (!out.length) throw new CoachError('unavailable', 'No question could be written.');
+    store.log('mock', { id, courseId, questions: out.length });
+    return out.map(pub);
+  }
+
+  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped };
+}
+export type Coach = ReturnType<typeof createCoach>;

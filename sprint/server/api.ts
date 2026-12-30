@@ -1,0 +1,376 @@
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isAbsolute, join, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { applyCourses } from '../src/setup-courses';
+import type { CourseId } from '../src/types/course';
+import type { ExamSetup, OutlineChapter, Settings, WizardStep } from '../src/types/setup';
+import { createAudio, type Voice } from './audio';
+import { savedSession, syncSession } from './backup';
+import { createScanner } from './browser';
+import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
+import { createCoach, stampOf } from './coach';
+import { createDiscovery } from './discover';
+import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
+import { CoachError, geminiRunner, hasAgy, type Runner, workDir } from './gemini';
+import { createLibrary, type Library } from './library';
+import { HOME } from './paths';
+import { createPreparer } from './prepare';
+import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
+import { checks, createSetup, quota, signedIn } from './setup';
+import { createStore, type Store } from './store';
+import { createWatcher } from './watch';
+
+const MAX_FILE = 3 * 1024 ** 3;
+const HOSTS = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/** What goes to the Drive for one course: summaries, corrected exercises and weak points. */
+export function driveFiles(library: Library, store: Store, summaries: string) {
+  const bank = store.readJson<Record<string, { courseId: string; chapterId: string; question: string; modelAnswer: string; answer?: string; outdated?: boolean }>>('exercises.json', {});
+  return library.courses().map((c) => {
+    const titles = new Map(c.chapters.map((ch) => [ch.id, `${ch.num}. ${ch.title}`]));
+    const files: Record<string, string> = {};
+    const text = [...titles].flatMap(([id, title]) => {
+      const f = join(summaries, `${c.id}-${id}.md`);
+      if (!existsSync(f)) return [];
+      const ch = c.chapters.find((x) => x.id === id);
+      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') !== stampOf(ch);
+      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Sprint pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^:::.*$/gm, '')}`];
+    });
+    if (text.length) files.Résumés = text.join('\n\n');
+    const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);
+    const done = answered.filter((e) => !e.outdated);
+    // Written even when emptied, so that the Drive does not keep a correction that is no longer true
+    if (answered.length)
+      files['Exercices corrigés'] = done
+        .map((e) => `## ${titles.get(e.chapterId) ?? e.chapterId}\n\n${e.question}\n\n**Ma réponse :** ${e.answer}\n\n**Correction :** ${e.modelAnswer}`)
+        .join('\n\n---\n\n') || 'Le cours a été corrigé : les anciennes corrections ont été retirées.';
+    const weak = [...titles].flatMap(([id, title]) => {
+      const note = store.note(`${c.id}:${id}`);
+      return note ? [`## ${title}\n\n${note}`] : [];
+    });
+    if (weak.length) files['Points faibles'] = weak.join('\n\n');
+    files.Examen = `# ${c.title}\n\n${c.exam.dateLabel}, ${c.exam.timeLabel}\n${c.exam.format === 'Oral' ? 'Oral' : 'Écrit'}${c.exam.conditions ? ` — ${c.exam.conditions}` : ''}\n`;
+    return { code: c.code, files };
+  });
+}
+
+export function createApi(data: string, options: { run?: Runner; voice?: Voice; onQuit?: () => void; settleMs?: number; fetch?: Fetch } = {}) {
+  const store = createStore(data);
+  const library = createLibrary(data);
+  const summaries = join(data, 'summaries');
+  mkdirSync(summaries, { recursive: true });
+  const work = workDir(data);
+  const runner = options.run ?? geminiRunner(work);
+  const reload = () => applyCourses(library.courses(), library.settings());
+  reload();
+  const coach = createCoach(store, runner, summaries);
+  const audio = createAudio(store, { run: runner, ...(options.voice ?? { narrate: (text) => narrate(store, text), credits: () => creditsLeft(store) }) });
+  const setup = createSetup();
+  const preparer = createPreparer(library, runner, work, (courseId, chapterId, revised) => {
+    if (revised) {
+      coach.retire({ courseId, chapterId });
+      audio.retire({ courseId, chapterId });
+    }
+    reload();
+    sync();
+  });
+  const scanner = createScanner(library, runner);
+  const watcher = createWatcher({ library, preparer, quota: async () => (await quota()).window, before: sync, onChange: reload });
+  const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
+  const watch = () => void watcher.scan().catch(failed);
+  /** Two looks a moment apart: a file still being copied moves between them. */
+  const check = () => void watcher.scan().then(() => new Promise((r) => setTimeout(r, options.settleMs ?? 5000))).then(watcher.scan).catch(failed);
+  const discovery = createDiscovery(runner, scanner, work);
+  const calendar = createCalendar(library, { fetch: options.fetch });
+
+  /** Gemini is only asked when no event of the calendar says it is an exam. */
+  const received = async (read: Read, titles: string[]) => ({
+    page: read.page,
+    calendar: calendar.view(),
+    exams: read.text && titles.length ? await discovery.timetableText(read.text, titles) : [],
+  });
+
+  function sync() {
+    const root = library.settings().drive ?? null;
+    if (!root || !existsSync(root)) return;
+    try {
+      // A new device only takes a saved session when the student asks for it
+      if (library.settings().exams.length) {
+        if (syncSession(data, root).received) reload();
+      }
+      exportToDrive(root, driveFiles(library, store, summaries));
+    } catch (e) {
+      store.log('error', { where: 'drive', message: (e as Error).message });
+    }
+  }
+
+  /** A few seconds after a change, and every few minutes for what another device did. */
+  let later: NodeJS.Timeout | undefined;
+  const syncSoon = () => {
+    clearTimeout(later);
+    later = setTimeout(sync, 5000);
+    later.unref();
+  };
+  setInterval(sync, 60_000).unref();
+
+  const examOf = (id: string): ExamSetup => {
+    const e = library.settings().exams.find((x) => x.id === id);
+    if (!e) throw new CoachError('invalid', 'Cours inconnu.');
+    return e;
+  };
+  const driveRoot = () => {
+    const root = library.settings().drive ?? detectDrive();
+    if (!root) throw new CoachError('invalid', 'Google Drive n’est pas encore connecté.');
+    return root;
+  };
+
+  /** Copies the chosen Drive folders into the course, then asks for its chapters. */
+  async function outline(courseId: string, redo: boolean) {
+    const exam = examOf(courseId);
+    const root = exam.folders.some((f) => !isAbsolute(f)) ? driveRoot() : null;
+    const result = await watcher.exclusive(async () => {
+      if (exam.folders.length) watcher.take(exam, root);
+      return preparer.outline(exam, redo);
+    });
+    return { ...result, chapters: result.chapters.map((c) => ({ ...c, state: library.isCurrent(courseId, c) ? 'ready' : 'todo' })) };
+  }
+
+  const voiceKey = store.file('elevenlabs.key');
+  async function connectVoice(key: string) {
+    const res = await fetch('https://api.elevenlabs.io/v1/user', { headers: { 'xi-api-key': key.trim() }, signal: AbortSignal.timeout(15_000) });
+    // A key limited to speech may not read the account: only a refused key is rejected
+    if (res.status === 401 && !/missing_permissions/.test(await res.text())) throw new CoachError('invalid', 'ElevenLabs refuse cette clé.');
+    writeFileSync(voiceKey, key.trim(), { mode: 0o600 });
+    chmodSync(voiceKey, 0o600);
+  }
+
+  async function diagnostic(): Promise<string> {
+    const c = await checks();
+    const log = existsSync(store.file('log.jsonl')) ? readFileSync(store.file('log.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"type":"error"')).slice(-15) : [];
+    const p = preparer.state();
+    return [JSON.stringify({ ...c, drive: !!c.drive, quota: await quota() }), JSON.stringify({ step: library.settings().step, done: p.done, total: p.total, errors: p.errors }), ...log]
+      .join('\n')
+      .replace(/[\w.+-]+@[\w.-]+/g, '<adresse>')
+      .replace(/\/(Users|home)\/[^/"\s]+/g, '~');
+  }
+
+  const app = () => ({
+    settings: library.settings(),
+    courses: library.courses(),
+    prepare: preparer.state(),
+    voice: hasVoice(store),
+  });
+
+  type Body = Record<string, any>;
+  const routes: Record<string, (b: Body, url: URL) => unknown> = {
+    'GET /api/app': () => app(),
+    'GET /api/status': () => ({ voice: hasVoice(store) }),
+    'POST /api/settings': (b) => {
+      const patch: Partial<Settings> = {};
+      if (b.step) patch.step = b.step as WizardStep;
+      if (b.exams) {
+        patch.exams = b.exams as ExamSetup[];
+        const had = new Set(library.settings().exams.flatMap((e) => e.folders));
+        for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
+      }
+      if (b.day) patch.day = b.day as Settings['day'];
+      if (b.drive !== undefined) patch.drive = b.drive ? detectDrive() : null;
+      // Without Google's app (Linux has none), the student points to a folder kept in sync by other means
+      if (b.folder) {
+        const folder = resolve(String(b.folder).replace(/^~(?=$|[/\\])/, HOME));
+        if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new CoachError('invalid', 'Ce dossier n’existe pas sur cet ordinateur.');
+        patch.drive = folder;
+      }
+      const next = library.saveSettings(patch);
+      reload();
+      return next;
+    },
+    'GET /api/checks': () => checks(),
+    'GET /api/quota': () => quota(),
+    'GET /api/setup': async () => ({ ...setup.state(), agy: hasAgy(), signedIn: await signedIn() }),
+    'POST /api/setup/install': () => (setup.install(), { ok: true }),
+    'POST /api/setup/signin': () => (setup.signin(), { ok: true }),
+    'POST /api/setup/code': (b) => (setup.code(String(b.code)), { ok: true }),
+    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform }),
+    'GET /api/watch': () => watcher.state(),
+    'POST /api/watch/check': () => (check(), watcher.state()),
+    'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
+    'POST /api/google/open': async (b) => {
+      const [first] = watcher.googlePending(examOf(String(b.courseId)).id);
+      if (!first) throw new CoachError('invalid', 'Aucun document à récupérer.');
+      await scanner.open([{ courseId: String(b.courseId), link: first.url }]);
+      return { ok: true };
+    },
+    'POST /api/google/fetch': async (b) => {
+      const id = examOf(String(b.courseId)).id;
+      const got = await scanner.fetch(id, watcher.googlePending(id).map((d) => d.url));
+      for (const { url, file } of got) if (file) watcher.googleFetched(id, url, file.id);
+      watch();
+      return { fetched: got.filter((g) => g.file).length, missed: got.filter((g) => !g.file).length };
+    },
+    'GET /api/drive/folders': (_b, url) => ({ folders: listFolders(driveRoot(), url.searchParams.get('path') ?? '') }),
+    'GET /api/folders': (_b, url) => {
+      const path = url.searchParams.get('path') ?? '';
+      const folder = path ? join(HOME, path) : '';
+      if (folder) localFolder(folder, data);
+      const allowed = (name: string) => {
+        try {
+          localFolder(join(HOME, path, name), data);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      return { folder, folders: listFolders(HOME, path).filter(allowed) };
+    },
+    'POST /api/drive/export': () => (sync(), { ok: true }),
+    'GET /api/drive/session': () => {
+      const root = library.settings().drive;
+      return { session: root ? savedSession(root) : null };
+    },
+    'POST /api/drive/restore': () => {
+      syncSession(data, driveRoot());
+      reload();
+      return { ok: true };
+    },
+    'GET /api/sources': (_b, url) => {
+      const id = url.searchParams.get('course') ?? '';
+      return { files: library.sources(id), links: library.links(id) };
+    },
+    'POST /api/sources/remove': (b) => (library.removeSource(String(b.courseId), String(b.id)), { ok: true }),
+    'POST /api/scan/open': async (b) => (await scanner.open((b.courses as { courseId: string; link: string }[]).map((c) => ({ courseId: examOf(String(c.courseId)).id, link: String(c.link) }))), scanner.state()),
+    'POST /api/scan/start': () => (scanner.scan(), scanner.state()),
+    'POST /api/scan/gesture': async (b) => {
+      if (!['open', 'done', 'skip'].includes(b.action)) throw new CoachError('invalid', 'Geste inconnu.');
+      await scanner.gesture(String(b.site), b.action);
+      return scanner.state();
+    },
+    'POST /api/scan/cancel': async () => (await scanner.close(), { ok: true }),
+    'GET /api/scan': () => scanner.state(),
+    'POST /api/discover/open': async (b) => (await scanner.open([{ courseId: '', link: String(b.link) }]), { ok: true }),
+    'POST /api/discover/start': () => (discovery.start(), discovery.state()),
+    'GET /api/discover': () => discovery.state(),
+    'GET /api/calendar': () => calendar.view(),
+    'POST /api/calendar/link': async (b) => received(await calendar.link(String(b.link)), (b.titles ?? []) as string[]),
+    'POST /api/calendar/forget': () => (calendar.forget(), calendar.view()),
+    'POST /api/calendar/change': (b) => {
+      calendar.answer(String(b.id), !!b.apply);
+      reload();
+      syncSoon();
+      return calendar.view();
+    },
+    'POST /api/discover/timetable-page': async (b) => ({ exams: await discovery.timetablePage(b.titles as string[]) }),
+    'POST /api/outline': async (b) => outline(String(b.courseId), !!b.redo),
+    'POST /api/outline/save': (b) => {
+      const id = examOf(String(b.courseId)).id;
+      // Only what the student may change: the order, the titles and the choice
+      const chapters = (b.outline.chapters as OutlineChapter[]).map(({ id, title, description, files, include }) => ({ id, title, description, files, include }));
+      library.saveOutline(id, { ...library.outline(id), chapters });
+      reload();
+      return { ok: true };
+    },
+    'POST /api/prepare': () => (preparer.start(), preparer.state()),
+    'GET /api/prepare': () => preparer.state(),
+    'POST /api/connectors/voice': async (b) => (await connectVoice(String(b.key)), { ok: true }),
+    'POST /api/connectors/voice/remove': () => (rmSync(voiceKey, { force: true }), { ok: true }),
+    'GET /api/diagnostic': async () => ({ text: await diagnostic() }),
+    'POST /api/quit': () => (setTimeout(() => options.onQuit?.(), 200), { ok: true }),
+
+    'GET /api/sync': () => (sync(), { ok: true, user: 'sprint', data: store.readJson('progress.json', null) }),
+    'PUT /api/sync': (b) => {
+      if (b.state?.version !== 1) throw new CoachError('invalid', 'Fichier de progression illisible.');
+      const kept = store.readJson<{ resetAt?: number } | null>('progress.json', null)?.resetAt ?? 0;
+      if ((b.state.resetAt ?? 0) >= kept) store.saveProgress(b.state);
+      syncSoon();
+      return { ok: true };
+    },
+    'GET /api/audio': (_b, url) => audio.status({ courseId: url.searchParams.get('courseId') as CourseId, chapterId: url.searchParams.get('chapterId') ?? '' }),
+    'POST /api/audio': (b) => audio.start(b.ref),
+    'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
+    'POST /api/summary': async (b) => {
+      const markdown = await coach.summary(b.ref);
+      sync();
+      return { markdown };
+    },
+    'POST /api/exercise/next': (b) => coach.next(b.ref, b.context ?? {}),
+    'POST /api/exercise/prepare': (b) => (coach.prepare(b.ref, b.context ?? {}), { ok: true }),
+    'POST /api/exercise/skip': async (b) => (await coach.skip(b.id), { ok: true }),
+    'POST /api/exercise/hint': async (b) => ({ hint: await coach.hint(b.id) }),
+    'POST /api/exercise/submit': async (b) => {
+      const mark = await coach.grade(b.id, String(b.answer), b.objection);
+      sync();
+      return mark;
+    },
+    'POST /api/chat': async (b) => ({ reply: await coach.chat(b as Parameters<typeof coach.chat>[0]) }),
+    'POST /api/mock': async (b) => ({ questions: await coach.mock(b.courseId, b.chapterIds, b.count) }),
+  };
+
+  const json = (res: ServerResponse, status: number, value: unknown) =>
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(value));
+
+  async function handle(req: IncomingMessage, res: ServerResponse, next: () => void) {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (!url.pathname.startsWith('/api/')) return next();
+    // Only this computer, and never a request sent by another web page
+    if (!HOSTS.test(req.headers.host ?? '') || (req.headers.origin && !HOSTS.test(req.headers.origin.replace(/^https?:\/\//, ''))))
+      return json(res, 403, { error: 'Accès refusé' });
+    try {
+      if (req.method === 'GET' && url.pathname.startsWith('/api/audio/file/')) {
+        const file = audio.file(url.pathname.slice('/api/audio/file/'.length));
+        return file ? sendAudio(req, res, file) : json(res, 404, { error: 'Introuvable' });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/sources/upload') {
+        const course = examOf(url.searchParams.get('course') ?? '').id;
+        // Straight to disk: a lecture video does not fit in memory
+        const part = join(work, `upload-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        let size = 0;
+        await pipeline(req, async function* (source) {
+          for await (const c of source) {
+            if ((size += (c as Buffer).length) > MAX_FILE) throw new CoachError('invalid', 'Fichier trop lourd : la limite est 3 Go.');
+            yield c;
+          }
+        }, createWriteStream(part));
+        let file;
+        try {
+          file = library.addSourceFile(course, url.searchParams.get('name') ?? '', part, 'upload');
+        } finally {
+          rmSync(part, { force: true });
+        }
+        return file ? json(res, 200, file) : json(res, 415, { error: 'Ce type de fichier n’est pas pris en charge.' });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/discover/timetable') {
+        const bytes = await body(req);
+        const titles = url.searchParams.getAll('title');
+        const text = bytes.toString('utf8');
+        if (isCalendar(text)) return json(res, 200, await received(calendar.file(text), titles));
+        if (!titles.length) throw new CoachError('invalid', 'Ce n’est pas un calendrier. Ajoute d’abord tes cours, puis redonne ton horaire.');
+        return json(res, 200, { exams: await discovery.timetableFile(url.searchParams.get('name') ?? '', bytes, titles) });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/voice/stt')
+        return json(res, 200, { text: await speechToText(store, await body(req), req.headers['content-type'] ?? 'audio/webm') });
+      const raw = req.method === 'GET' ? '' : (await body(req, 4 * 1024 * 1024)).toString('utf8');
+      const sent = raw ? JSON.parse(raw) : {};
+      if (req.method === 'POST' && url.pathname === '/api/voice/tts')
+        return res.writeHead(200, { 'content-type': 'audio/mpeg' }).end(await textToSpeech(store, String(sent.text)));
+      const route = routes[`${req.method} ${url.pathname}`];
+      if (!route) return json(res, 404, { error: 'Introuvable' });
+      return json(res, 200, await route(sent, url));
+    } catch (e) {
+      const code = e instanceof CoachError ? e.code : 'error';
+      store.log('error', { where: url.pathname, code, message: (e as Error).message });
+      return json(res, code === 'limit' ? 429 : 500, { error: (e as Error).message, code });
+    }
+  }
+
+  /** After a restart, the chapters still missing are written without being asked. */
+  sync();
+  coach.adopt();
+  check();
+  setInterval(watch, 5 * 60_000).unref();
+  void calendar.refresh();
+  setInterval(() => void calendar.refresh(), 3_600_000).unref();
+  if (library.settings().step === 'done' && preparer.missing().length) preparer.start();
+
+  return { handle, store, library, scanner };
+}

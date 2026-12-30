@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+
+const dir = mkdtempSync(join(tmpdir(), 'sprint-api-'));
+process.env.SPRINT_HOME = dir;
+process.env.SPRINT_DATA = join(dir, 'data');
+process.env.SPRINT_DRIVE = join(dir, 'drive');
+process.env.SPRINT_AGY = join(dir, 'no-agy');
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+test('the window can ask to check the Drive, read the news and dismiss them', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { createLibrary } = await import('../server/library');
+  const drive = join(dir, 'drive');
+  mkdirSync(join(drive, 'Cours'), { recursive: true });
+  createLibrary(join(dir, 'data')).saveSettings({ step: 'done', drive, exams: [{ id: 'c1', code: '', title: 'Droit', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr', links: [], folders: ['Cours'] }] });
+  const api = createApi(join(dir, 'data'), {
+    settleMs: 10,
+    run: async (ask) => {
+      const schema = ask.schema as { properties: Record<string, unknown> };
+      if (schema.properties.chapters) return { chapters: [{ title: 'Un', description: '', files: [0] }], examFiles: [] };
+      return { title: 'x', summary: 's', estimatedMinutes: 30, sections: [{ title: 'a', markdown: 'm', keyPoints: [] }], glossary: [], flashcards: [{ q: 'q', a: 'a' }], quiz: [{ q: 'q', options: ['a', 'b'], answer: 0, explain: '' }], exercises: [] };
+    },
+  });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  // Closed even when an assertion fails, or the run never ends
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (path: string, body?: object) => (await fetch(url + path, body ? { method: 'POST', body: JSON.stringify(body) } : {})).json();
+
+  writeFileSync(join(drive, 'Cours/a.txt'), 'un');
+  await call('/api/watch/check', {});
+  let state;
+  for (let i = 0; i < 100; i++) {
+    state = await call('/api/watch');
+    if (state.news.length && state.news[0].where) break;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.deepEqual(state.news.map((n: { name: string; where: string }) => [n.name, n.where]), [['a.txt', 'Un']]);
+  await call('/api/watch/seen', {});
+  assert.deepEqual((await call('/api/watch')).news, []);
+});
+
+test('a calendar arrives by link or by file, and its link stays on this computer', async (t) => {
+  const { createApi } = await import('../server/api');
+  const data = join(dir, 'calendar-data');
+  const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+  const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nSUMMARY:EXAM: Droit\nDTSTART:${soon(10)}T080000Z\nDTEND:${soon(10)}T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`;
+  const api = createApi(data, { run: async () => ({}), fetch: async () => new Response(ics) });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (path: string, body?: object | string) => (await fetch(url + path, body ? { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) } : {})).json();
+
+  const linked = await call('/api/calendar/link', { link: 'webcal://horaire.example/s3cret', titles: [] });
+  assert.deepEqual([linked.page, linked.calendar.following, linked.calendar.exams[0].title], [false, true, 'Droit']);
+  assert.ok(!JSON.stringify([linked, await call('/api/calendar'), await call('/api/diagnostic'), await call('/api/app')]).includes('s3cret'));
+
+  await call('/api/calendar/forget', {});
+  assert.equal((await call('/api/calendar')).following, false);
+
+  const dropped = await call('/api/discover/timetable?name=horaire.ics', ics);
+  assert.equal(dropped.calendar.exams[0].title, 'Droit');
+});
+
+test('a course takes a folder of the computer, chosen from the home directory, without a Drive', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { createLibrary } = await import('../server/library');
+  const data = join(dir, 'data');
+  mkdirSync(join(dir, 'Cours locaux'), { recursive: true });
+  mkdirSync(join(dir, '.cache'), { recursive: true });
+  writeFileSync(join(dir, 'Cours locaux/a.txt'), 'local');
+  const exam = { id: 'c2', code: '', title: 'Droit', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr', links: [], folders: [] };
+  createLibrary(data).saveSettings({ step: 'sources', drive: null, exams: [exam as never] });
+  const api = createApi(data, { run: async () => ({ chapters: [{ title: 'Un', description: '', files: [0] }], examFiles: [] }) });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (path: string, body?: object) => (await fetch(url + path, body ? { method: 'POST', body: JSON.stringify(body) } : {})).json();
+
+  const top = await call('/api/folders?path=');
+  assert.ok(top.folders.includes('Cours locaux'));
+  assert.ok(!top.folders.includes('.cache') && !top.folders.includes('data'), 'neither hidden folders nor Sprint’s own');
+  const inside = await call(`/api/folders?path=${encodeURIComponent('Cours locaux')}`);
+  assert.equal(inside.folder, join(dir, 'Cours locaux'));
+
+  assert.match((await call('/api/settings', { exams: [{ ...exam, folders: [dir] }] })).error, /dossier/);
+  await call('/api/settings', { exams: [{ ...exam, folders: [inside.folder] }] });
+  const outline = await call('/api/outline', { courseId: 'c2' });
+  assert.equal(outline.chapters.length, 1);
+  assert.deepEqual((await call('/api/sources?course=c2')).files.map((f: { name: string }) => f.name), ['a.txt']);
+});

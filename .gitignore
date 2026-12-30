@@ -7,3 +7,4 @@ dist/
 desktop/node_modules/
 desktop/release/
 desktop/resources/
+.superpowers/

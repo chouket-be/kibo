@@ -1,0 +1,201 @@
+import { Busy } from '../components/Busy';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { get, post } from '../sprint/api';
+
+/** Asks again every few seconds, so that a screen turns green by itself. */
+export function usePoll<T>(path: string, ms = 2000): [T | null, () => void] {
+  const [value, setValue] = useState<T | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let timer = 0;
+    const look = () =>
+      get<T>(path)
+        .then((v) => live && setValue(v))
+        .catch(() => {})
+        .finally(() => {
+          if (live) timer = window.setTimeout(look, ms);
+        });
+    void look();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [path, ms, tick]);
+  return [value, () => setTick((t) => t + 1)];
+}
+
+/** One action at a time, with its error in words and a way to report it. */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const running = useRef(false);
+  const run = async (f: () => Promise<unknown>): Promise<boolean> => {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await f();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  return { busy, error, run };
+}
+
+export function Problem({ error }: { error: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!error) return null;
+  return (
+    <div className="card problem" role="alert">
+      <p>{error}</p>
+      <button
+        type="button"
+        className="btn btn-sm btn-secondary"
+        onClick={async () => {
+          const { text } = await get<{ text: string }>('/api/diagnostic');
+          await navigator.clipboard.writeText(`${error}\n${text}`);
+          setCopied(true);
+        }}
+      >
+        {copied ? 'Copié, envoie-le par message' : 'Copier le diagnostic'}
+      </button>
+    </div>
+  );
+}
+
+/** What is left of the Gemini subscription, so that nobody starts a long job blind. */
+export function Quota() {
+  const [q] = usePoll<{ window: number | null; week: number | null; missing: boolean }>('/api/quota', 60_000);
+  if (!q || q.window === null) return null;
+  return (
+    <p className="muted">
+      Il te reste {q.window} % de ta limite Gemini sur 5 heures{q.week !== null && ` et ${q.week} % sur la semaine`}.
+      Un chapitre en demande quelques pourcents, une heure d’enregistrement aussi. Si la limite est atteinte, la préparation attend puis reprend seule.
+      {q.missing && ' Ton abonnement ne propose pas tous les modèles habituels : Sprint prendra celui par défaut.'}
+    </p>
+  );
+}
+
+export function Line({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <li className={ok ? 'ok' : 'todo'}>
+      <span aria-hidden>{ok ? '✓' : '○'}</span> {children}
+    </li>
+  );
+}
+
+export interface SetupStatus { running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; agy: boolean; signedIn: boolean }
+
+export function Gemini({ onReady }: { onReady?: () => void }) {
+  const [s, refresh] = usePoll<SetupStatus>('/api/setup', 3000);
+  const action = useAction();
+  const [code, setCode] = useState('');
+  const call = (path: string, body: unknown = {}) => action.run(async () => { await post(path, body); refresh(); });
+  if (!s) return <Busy label="Vérification de Gemini" />;
+  return (
+    <>
+      <ul className="checks">
+        <Line ok={s.agy}>Gemini est installé sur cet ordinateur</Line>
+        <Line ok={s.signedIn}>Tu es connecté avec ton compte Google</Line>
+      </ul>
+      {!s.agy && (
+        <button type="button" className="btn" disabled={s.running === 'install'} onClick={() => call('/api/setup/install')}>
+          Installer Gemini
+        </button>
+      )}
+      {s.running === 'install' && <Busy label="Installation de Gemini" usual="2 à 5 minutes" />}
+      {s.running === 'signin' && <Busy label="En attente de ta connexion dans la page Google" />}
+      {s.agy && !s.signedIn && (
+        <>
+          <p>Une page Google va s’ouvrir. Choisis le compte qui a ton abonnement Gemini Pro, puis accepte. Sprint ne voit jamais ton mot de passe.</p>
+          <button type="button" className="btn" onClick={() => call('/api/setup/signin')}>
+            {s.running === 'signin' ? 'Recommencer la connexion' : 'Me connecter à Google'}
+          </button>
+          {s.running === 'signin' && s.url && (
+            <p><a href={s.url} target="_blank" rel="noreferrer">La page ne s’est pas ouverte ? Ouvre-la ici.</a></p>
+          )}
+          {s.needsCode && (
+            <div className="row">
+              <input className="grow" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Colle ici le code affiché par Google" />
+              <button type="button" className="btn btn-sm" disabled={!code.trim()} onClick={() => call('/api/setup/code', { code })}>Valider</button>
+            </div>
+          )}
+        </>
+      )}
+      {s.signedIn && onReady && <button type="button" className="btn" onClick={onReady}>Continuer</button>}
+      <Problem error={s.error ?? action.error} />
+    </>
+  );
+}
+
+/** A session left in the Drive by another of the student's computers. */
+function Resume() {
+  const [found] = usePoll<{ session: { courses: string[] } | null }>('/api/drive/session', 5000);
+  const action = useAction();
+  if (!found?.session) return null;
+  return (
+    <div className="card">
+      <p>Ton Drive contient une session : {found.session.courses.join(', ')}.</p>
+      <button
+        type="button"
+        className="btn"
+        disabled={action.busy}
+        onClick={() => action.run(async () => {
+          await post('/api/drive/restore', {});
+          window.location.reload();
+        })}
+      >
+        Reprendre ma session
+      </button>
+      <Problem error={action.error} />
+    </div>
+  );
+}
+
+export function Drive({ onDone, doneLabel }: { onDone?: () => void; doneLabel?: string }) {
+  const [d, refresh] = usePoll<{ detected: string | null; connected: string | null; os: string }>('/api/drive', 3000);
+  const [folder, setFolder] = useState('');
+  const action = useAction();
+  const connect = (on: boolean) => action.run(async () => { await post('/api/settings', { drive: on }); refresh(); });
+  if (!d) return <Busy label="Recherche de Google Drive" />;
+  return (
+    <>
+      <ul className="checks">
+        {d.os !== 'linux' && <Line ok={!!d.detected}>L’application Google Drive est installée et connectée</Line>}
+        <Line ok={!!d.connected}>{d.connected ? `Sprint utilise le dossier ${d.connected}` : 'Sprint utilise ton Drive'}</Line>
+      </ul>
+      {!d.detected && !d.connected && d.os !== 'linux' && (
+        <>
+          <p>Installe l’application officielle « Google Drive pour ordinateur », ouvre-la et connecte-toi. Cet écran passe au vert tout seul.</p>
+          <p><a className="btn btn-secondary" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">Télécharger Google Drive</a></p>
+        </>
+      )}
+      {d.os === 'linux' && !d.connected && (
+        <>
+          <p>Google ne propose pas d’application Drive pour Linux. Tu peux passer cette étape, ou indiquer un dossier que tu synchronises autrement.</p>
+          <div className="row">
+            <input className="grow" aria-label="Chemin du dossier" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" />
+            <button type="button" className="btn btn-sm btn-secondary" disabled={!folder.trim()} onClick={() => action.run(async () => { await post('/api/settings', { folder: folder.trim() }); refresh(); })}>Utiliser ce dossier</button>
+          </div>
+        </>
+      )}
+      {d.connected && onDone && <Resume />}
+      <p className="muted">Sprint y garde une sauvegarde de ta session, pour la retrouver sur tes autres ordinateurs. Ta clé ElevenLabs et tes connexions n’y vont pas.</p>
+      <p className="muted">Sprint lit seulement les dossiers que tu choisis, et écrit seulement dans un dossier « Sprint ».</p>
+      <div className="row">
+        {d.detected && !d.connected && <button type="button" className="btn" onClick={() => connect(true)}>Utiliser mon Drive</button>}
+        {d.connected && <button type="button" className="btn btn-secondary" onClick={() => connect(false)}>Ne plus utiliser le Drive</button>}
+        <span className="grow" />
+        {onDone && <button type="button" className={d.connected ? 'btn' : 'btn btn-secondary'} onClick={onDone}>{d.connected ? doneLabel ?? 'Continuer' : 'Passer cette étape'}</button>}
+      </div>
+      <Problem error={action.error} />
+    </>
+  );
+}
