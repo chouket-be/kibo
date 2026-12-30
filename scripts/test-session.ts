@@ -80,4 +80,21 @@ test('in a session the assistant listens to a recall, or examines', () => {
   assert.equal(assistantFor(chapterRoute('study'), { engine: false, step: 'oral' })?.mode, 'coach');
 });
 
+test('with an assistant there are always exercises, ticked from the corrected ones of the day', () => {
+  const bare = { ...chapter, exercises: [] };
+  assert.ok(ids(sessionSteps(bare, 'learn', state(), now, true)).includes('exercises'));
+  const mark = { score: 1, help: false, mistake: 'none', at: now };
+  const marked = state({ attempts: { 'c:ch1:a': mark, 'c:ch1:b': mark, 'c:ch1:d': mark, 'c:other:a': mark } });
+  assert.equal(sessionSteps(bare, 'practice', marked, now, true)[0].done, true);
+  assert.equal(sessionSteps(bare, 'practice', state({ attempts: { 'c:ch1:a': mark } }), now, true)[0].done, false);
+});
+
+test('once the exercise is marked the assistant explains, and it keeps knowing which one', () => {
+  const open = assistantFor(chapterRoute('exercises'), { engine: true, exercise: { id: 'x1', marked: false } });
+  assert.deepEqual([open?.mode, open?.exerciseId], ['hints-only', 'x1']);
+  const marked = assistantFor(chapterRoute('exercises'), { engine: true, exercise: { id: 'x1', marked: true } });
+  assert.deepEqual([marked?.mode, marked?.exerciseId], ['coach', 'x1']);
+  assert.equal(assistantFor(chapterRoute('study'), { engine: true, exercise: { id: 'x1', marked: false } })?.exerciseId, undefined);
+});
+
 console.log(`Session: ${n} tests passed`);

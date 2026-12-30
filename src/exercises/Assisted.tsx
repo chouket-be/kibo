@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useState } from 'react';
+import { setOnScreen } from '../assistant/screen';
+import { RichContent, RichInline } from '../components/RichContent';
+import { post } from '../engine/api';
+import { useI18n } from '../i18n';
+import { usePlan } from '../store/usePlan';
+import { useStudyStore } from '../store/useStudyStore';
+import { routeToHash } from '../utils/router';
+import { daysUntil } from '../utils/examTime';
+import type { Chapter, CourseMeta } from '../types/course';
+import { Answer } from './Answer';
+import { MarkView } from './MarkView';
+import type { Mark, PublicExercise } from './types';
+
+/** Exercises the assistant writes and marks, one at a time, at the level of the student. */
+export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Chapter }) {
+  const { t } = useI18n();
+  const { recordAttempt } = useStudyStore();
+  const mastery = usePlan().chapters.find((c) => c.courseId === course.id && c.chapter.id === chapter.id)?.mastery;
+  const [ex, setEx] = useState<PublicExercise | null>(null);
+  const [mark, setMark] = useState<Mark | null>(null);
+  const [answer, setAnswer] = useState('');
+  const [objection, setObjection] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  const ref = { courseId: course.id, chapterId: chapter.id };
+  const context = { level: mastery?.level ?? 0, daysLeft: daysUntil(course.exam.dateIso) };
+
+  const run = async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
+    setError('');
+    try {
+      await job();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy('');
+  };
+
+  const load = useCallback(
+    () =>
+      void run(t.exercise.writing, async () => {
+        setEx(null);
+        setMark(null);
+        setObjection('');
+        setEx(await post<PublicExercise>('/api/exercise/next', { ref, context }));
+      }),
+    [course.id, chapter.id]
+  );
+  useEffect(load, [load]);
+  useEffect(() => {
+    setOnScreen({ exercise: ex ? { id: ex.id, marked: !!mark } : undefined });
+    return () => setOnScreen({ exercise: undefined });
+  }, [ex?.id, !!mark]);
+
+  const submit = (text: string, why?: string) =>
+    run(why ? t.exercise.checking : t.exercise.marking, async () => {
+      setAnswer(text);
+      const m = await post<Mark>('/api/exercise/submit', { id: ex!.id, answer: text, objection: why });
+      setMark(m);
+      recordAttempt(course.id, chapter.id, m.id, { score: m.score, help: m.help, mistake: m.mistake, at: Date.now() });
+      void post('/api/exercise/prepare', { ref, context }).catch(() => {});
+    });
+
+  const theory = routeToHash({ name: 'chapter', ...ref, tab: 'study', section: mark?.sectionId || undefined });
+
+  return (
+    <section className="kibo-card">
+      {error && (
+        <div className="kibo-error" role="alert">
+          <span>{error}</span>
+          <div>
+            <button type="button" className="kibo-btn" onClick={load}>{t.app.workspaceRetry}</button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="kb-caption" role="status">{busy}</p>}
+      {ex && (
+        <>
+          <div className="kb-row kb-split">
+            <span className="kb-caption">{t.exercise.kind[ex.kind] ?? ex.kind}</span>
+            <span className="kb-row">
+              <a className="kb-link kb-tap" href={theory}>{mark?.sectionId ? t.exercise.readMissed : t.exercise.theory}</a>
+              {!mark && (
+                <>
+                  <button
+                    type="button"
+                    className="kb-link kb-tap"
+                    disabled={!!busy}
+                    onClick={() =>
+                      void run(t.exercise.hinting, async () => {
+                        const { hint } = await post<{ hint: string }>('/api/exercise/hint', { id: ex.id });
+                        setEx((e) => e && { ...e, hints: [...e.hints, hint] });
+                      })
+                    }
+                  >
+                    {t.exercise.hint}
+                  </button>
+                  <button type="button" className="kb-link kb-tap" disabled={!!busy} onClick={() => void run(t.exercise.writing, async () => post('/api/exercise/skip', { id: ex.id })).then(load)}>
+                    {t.exercise.skip}
+                  </button>
+                </>
+              )}
+            </span>
+          </div>
+          <RichContent markdown={ex.question} />
+          {ex.hints.map((h, i) => (
+            <p key={i} className="kibo-callout kibo-note"><RichInline text={h} /></p>
+          ))}
+          {!mark ? (
+            <Answer key={ex.id} busy={!!busy} action={t.exercise.check} onSubmit={(text) => void submit(text)} />
+          ) : (
+            <>
+              <MarkView mark={mark} />
+              <div>
+                <button type="button" className="kibo-btn kibo-btn-primary" onClick={load}>{t.exercise.next}</button>
+              </div>
+              <details className="kibo-disclosure">
+                <summary>{t.exercise.disagree}</summary>
+                <div className="kb-row">
+                  <input className="kibo-input kb-grow" value={objection} onChange={(e) => setObjection(e.target.value)} placeholder={t.exercise.why} aria-label={t.exercise.why} />
+                  <button type="button" className="kibo-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, objection)}>{t.exercise.contest}</button>
+                </div>
+              </details>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

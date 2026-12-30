@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { RichContent } from '../components/RichContent';
+import { post, speak } from '../engine/api';
+import { Mic } from '../engine/Mic';
 import { useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import type { AssistantContext } from './context';
 
 interface Message {
@@ -11,6 +14,8 @@ interface Message {
 /** The conversation with the assistant, beside the screen. It knows what is shown. */
 export function Assistant({ context, open, onClose }: { context: AssistantContext; open: boolean; onClose: () => void }) {
   const { t } = useI18n();
+  const { engine } = useCourseCatalog();
+  const [aloud, setAloud] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,23 +26,17 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [messages, busy]);
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    const text = draft.trim();
+  const send = async (said: string) => {
+    const text = said.trim();
     if (!text || busy) return;
     setMessages([...messages, { who: 'me', text }]);
     setDraft('');
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...context, message: text, history: messages }),
-      });
-      const body = (await res.json()) as { reply?: string; error?: string };
-      if (!body.reply) throw new Error(body.error);
-      setMessages((m) => [...m, { who: 'coach', text: body.reply! }]);
+      const { reply } = await post<{ reply: string }>('/api/chat', { ...context, message: text, history: messages });
+      setMessages((m) => [...m, { who: 'coach', text: reply }]);
+      if (aloud) void speak(reply);
     } catch (err) {
       setError((err as Error).message);
       setDraft(text);
@@ -66,11 +65,23 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
         <div ref={end} />
       </div>
       {error && <div className="kibo-error" role="alert">{error}</div>}
-      <form className="kb-row" onSubmit={send}>
+      {engine.voice && (
+        <label className="kb-row kb-caption">
+          <input type="checkbox" checked={aloud} onChange={(e) => setAloud(e.target.checked)} /> {t.assistant.aloud}
+        </label>
+      )}
+      <form
+        className="kb-row"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void send(draft);
+        }}
+      >
         <input className="kibo-input kb-grow" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t.assistant.placeholder} aria-label={t.assistant.placeholder} />
         <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>
           {t.assistant.send}
         </button>
+        {engine.voice && <Mic onText={(text) => void send(text)} onError={setError} />}
       </form>
     </aside>
   );

@@ -9,6 +9,11 @@ import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
+import { setOnScreen } from '../assistant/screen';
+import { ForYou } from '../engine/ForYou';
+import { Listen } from '../engine/Listen';
+import { Assisted } from '../exercises/Assisted';
+import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
 import { routeToHash } from '../utils/router';
@@ -46,6 +51,8 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
     return visit?.courseId === course.id && visit.chapterId === chapter.id ? visit.section : undefined;
   });
   const [pdf, setPdf] = useState<File | null>(null);
+  const { engine, isEngineCourse } = useCourseCatalog();
+  const assisted = engine.present && isEngineCourse(course.id);
 
   useEffect(() => {
     setLastVisited({
@@ -71,7 +78,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
     { id: 'study', glyph: 'syllabus', label: t.chapter.tabStudy, count: chapter.sections.length, show: true },
     { id: 'flashcards', glyph: 'flashcards', label: t.chapter.tabFlashcards, count: chapter.flashcards.length, show: chapter.flashcards.length > 0 },
     { id: 'quiz', glyph: 'quiz', label: t.chapter.tabQuiz, count: chapter.quiz.length, show: chapter.quiz.length > 0 },
-    { id: 'exercises', glyph: 'exercises', label: t.chapter.tabExercises, count: chapter.exercises.length, show: chapter.exercises.length > 0 },
+    { id: 'exercises', glyph: 'exercises', label: t.chapter.tabExercises, count: chapter.exercises.length || undefined, show: assisted || chapter.exercises.length > 0 },
     {
       id: 'sims',
       glyph: 'simulator',
@@ -83,6 +90,17 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
     { id: 'glossary', glyph: 'glossary', label: t.chapter.tabGlossary, count: chapter.glossary.length, show: chapter.glossary.length > 0 },
     { id: 'notes', glyph: 'notes', label: t.chapter.tabNotes, count: Object.keys(state.highlights).filter((k) => k.startsWith(`${course.id}:${chapter.id}:`)).length || undefined, show: true },
   ];
+
+  // Eight views, three places: read, practise, write
+  const groups = (
+    [
+      { id: 'read', label: t.chapter.groupRead, tabs: ['study', 'sims', 'labs', 'glossary'] },
+      { id: 'practise', label: t.chapter.groupPractise, tabs: ['exercises', 'flashcards', 'quiz'] },
+      { id: 'notes', label: t.chapter.tabNotes, tabs: ['notes'] },
+    ] as { id: string; label: string; tabs: ChapterTab[] }[]
+  ).map((g) => ({ ...g, views: g.tabs.flatMap((id) => tabs.filter((x) => x.id === id && x.show)) }));
+  const group = groups.find((g) => g.tabs.includes(tab)) ?? groups[0];
+  const hrefOf = (id: ChapterTab) => routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: id });
 
   const deckCards = useMemo(
     () =>
@@ -111,24 +129,39 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         }
         tabs={
           <nav className="kibo-tabs" aria-label={t.chapter.chapterSectionsAria}>
-            {tabs
-              .filter((t) => t.show)
-              .map((t) => (
-                <a
-                  key={t.id}
-                  href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: t.id })}
-                  className="kibo-tab"
-                  ref={tab === t.id ? showTab : undefined}
-                  aria-current={tab === t.id ? 'page' : undefined}
-                >
-                  <Glyph name={t.glyph} />
-                  <span>{t.label}</span>
-                  {t.count !== undefined && <span className="kb-num kb-caption">{t.count}</span>}
+            {groups
+              .filter((g) => g.views.length)
+              .map((g) => (
+                <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
+                  <span>{g.label}</span>
                 </a>
               ))}
           </nav>
         }
       />
+
+      {group.views.length + (assisted && group.id === 'practise' ? 1 : 0) > 1 && (
+        <div className="kibo-filters" role="group" aria-label={group.label}>
+          {group.views.map((v) => (
+            <button key={v.id} type="button" aria-pressed={tab === v.id} onClick={() => (window.location.hash = hrefOf(v.id))}>
+              <Glyph name={v.glyph} /> {v.label}
+              {v.count !== undefined && <span className="kb-num kb-caption"> {v.count}</span>}
+            </button>
+          ))}
+          {assisted && group.id === 'practise' && (
+            <button type="button" onClick={() => setOnScreen({ talk: 'recall' })}>
+              <Glyph name="assistant" /> {t.chapter.explain}
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab === 'study' && assisted && (
+        <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
+          <ForYou courseId={course.id} chapterId={chapter.id} />
+          {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
+        </div>
+      )}
 
       {tab === 'study' && (
         <StudyTab
@@ -159,7 +192,19 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         />
       )}
 
-      {tab === 'exercises' && (
+      {tab === 'exercises' && assisted && (
+        <div className="kb-stack kb-narrow">
+          <Assisted key={`${course.id}:${chapter.id}`} course={course} chapter={chapter} />
+          {chapter.exercises.length > 0 && (
+            <details className="kibo-disclosure">
+              <summary>{t.chapter.courseExercises}</summary>
+              <ExercisesTab course={course} chapter={chapter} state={state} onGrade={(exId, grade) => gradeExercise(course.id, chapter.id, exId, grade)} />
+            </details>
+          )}
+        </div>
+      )}
+
+      {tab === 'exercises' && chapter.exercises.length > 0 && !assisted && (
         <ExercisesTab
           key={`${course.id}:${chapter.id}`}
           course={course}
