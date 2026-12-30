@@ -59,4 +59,11 @@ release <<< "o" > /dev/null
 commit three
 printf 'o\no\n' | release minor > /dev/null
 [ "$(tags)" = "v2.3.9 v2.3.10 v2.4.0 " ] || fail "minor: $(tags)"
+# A draft is not forgotten because something was merged since
+commit four
+printf 'o\nn\n' | release > /dev/null
+commit five
+printf 'o\n' | release > /dev/null
+[ "$(cat "$GH_STATE/v2.4.1")" = false ] || fail "the waiting draft is published first"
+[ "$(tags)" = "v2.3.9 v2.3.10 v2.4.0 v2.4.1 " ] || fail "no new number while publishing it: $(tags)"
 echo "release script: ok"

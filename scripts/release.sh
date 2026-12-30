@@ -14,10 +14,11 @@ last=$(git tag -l 'v*' --sort=-v:refname | head -1)
 [[ $last =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "Dernière version illisible : « $last »." >&2; exit 1; }
 major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
 
-draft=none
-if [ "$(git rev-parse "$last^{commit}")" = "$(git rev-parse origin/main)" ]; then
+draft=$(gh release view "$last" --json isDraft -q .isDraft 2> /dev/null || echo none)
+same=$([ "$(git rev-parse "$last^{commit}")" = "$(git rev-parse origin/main)" ] && echo true || echo false)
+# A version built but not published comes first, even if main has moved on since
+if [ "$draft" = true ] || $same; then
   version=$last
-  draft=$(gh release view "$version" --json isDraft -q .isDraft 2> /dev/null || echo none)
   if [ "$draft" = false ]; then
     echo "$version est déjà publiée et il n'y a rien de nouveau sur main."
     exit 0
