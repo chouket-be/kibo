@@ -45,7 +45,11 @@ function chrome(site: Site, tabs: string[] = []) {
   const log: string[] = [];
   const load = { now: 0, most: 0 };
   let connected = true;
+  const cookies: string[] = [];
   const context = {
+    cookies: async () => [...cookies],
+    addCookies: async (more: string[]) => void cookies.push(...more),
+    storageState: async () => ({ cookies: ['session'], origins: [] }),
     pages: () => tabs.map((u) => ({ url: () => u })),
     request: {
       async head(url: string) {
@@ -109,7 +113,9 @@ function chrome(site: Site, tabs: string[] = []) {
     load,
     get connected() { return connected; },
     reopen() { connected = true; },
+    cookies,
     browser: {
+      close: async () => { connected = false; },
       contexts: () => [context],
       isConnected: () => connected,
       newBrowserCDPSession: async () => ({ send: async () => { connected = false; } }),
@@ -118,13 +124,15 @@ function chrome(site: Site, tabs: string[] = []) {
 }
 
 let n = 0;
-function setup(site: Site, run: (ask: Ask) => Promise<unknown> = async () => ({ files: [], open: [] }), already = false, tabs: string[] = []) {
+function setup(site: Site, run: (ask: Ask) => Promise<unknown> = async () => ({ files: [], open: [] }), already = false, tabs: string[] = [], invisible = false) {
   const lib = createLibrary(join(dir, `s${++n}`));
   const window = chrome(site, tabs);
   const launched: string[] = [];
+  const behind = chrome(site);
   const scanner = createScanner(lib, run, {
     attach: async () => (already ? (window.browser as never) : null),
     launch: async (url) => (launched.push(url), window.reopen(), window.browser as never),
+    ...(invisible && { hidden: async (state: any) => (behind.cookies.push(...state.cookies), behind.browser as never) }),
   }, {
     every: 5,
     grab: async (_context, url, file) => (writeFileSync(file, url), { path: file }),
@@ -134,7 +142,7 @@ function setup(site: Site, run: (ask: Ask) => Promise<unknown> = async () => ({ 
     return scanner.state();
   };
   const names = (id: string) => lib.sources(id).map((s) => s.name).sort();
-  return { lib, window, launched, scanner, done, names };
+  return { lib, window, behind, launched, scanner, done, names };
 }
 
 test('Moodle documents and pages of the course are recognised without asking Gemini', () => {
@@ -475,4 +483,52 @@ test('a site a visit signs into asks nothing of the student', async () => {
   const state = await s.done();
   assert.deepEqual(state.gestures, []);
   assert.deepEqual(s.names('c1'), ['a.mp4']);
+});
+
+test('once signed in, the reading goes on in a window nobody sees', async () => {
+  const s = setup({
+    pages: { [course(1)]: { links: [link(`${M}/mod/folder/view.php?id=2`, 'TP')] }, [`${M}/mod/folder/view.php?id=2`]: { links: [link(`${M}/pluginfile.php/9/tp1.pdf`, 'tp1')] } },
+    files: [`${M}/pluginfile.php/9/tp1.pdf`],
+  }, undefined, false, [], true);
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }]);
+  s.scanner.scan();
+  await s.done();
+  assert.deepEqual(s.names('c1'), ['tp1.pdf']);
+  assert.deepEqual(s.window.opened, [], 'no tab opens in front of the student');
+  assert.equal(s.window.connected, false);
+  assert.deepEqual(s.behind.cookies, ['session']);
+});
+
+test('a site already signed in does not bring the window back, a lost session does', async () => {
+  const site: Site = { pages: { [course(1)]: { links: [] }, [course(2)]: { links: [] } } };
+  const s = setup(site, undefined, false, [`${M}/my/`], true);
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }]);
+  s.scanner.scan();
+  await s.done();
+  // All taken closes both windows: a course left shut keeps the hidden one
+  site.redirects = { [course(2)]: 'https://idp.example/sso' };
+  await s.scanner.open([{ courseId: 'c2', link: course(2) }]);
+  s.scanner.scan();
+  assert.equal((await s.done()).courses[0].stage, 'signin');
+  for (let i = 0; i < 200 && s.launched.length < 3; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.launched.length, 3, 'the student is shown the window to sign in');
+  await s.scanner.open([{ courseId: 'c2', link: course(2) }]);
+  assert.equal(s.window.connected, true);
+});
+
+test('a step only the student can do shows the window, then hides it', async () => {
+  const closed = new Set(['gitlab.example.be']);
+  const doc = 'https://gitlab.example.be/a/b/-/blob/main/x.pdf';
+  const s = setup({ pages: { [course(1)]: { links: [link(doc, 'x')] } }, closed }, async () => ({ files: [{ link: 0, kind: 'slides' }], open: [] }), false, [], true);
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }]);
+  s.scanner.scan();
+  const [step] = (await s.done()).gestures!;
+  assert.equal(s.window.connected, false);
+  await s.scanner.gesture(step.site, 'open');
+  assert.equal(s.window.connected, true);
+  s.window.cookies.push('signed');
+  closed.clear();
+  for (let i = 0; i < 200 && s.scanner.state().gestures?.length; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(s.behind.cookies.includes('signed'), 'the sign-in done in the window reaches the hidden one');
+  assert.equal(s.window.connected, false);
 });

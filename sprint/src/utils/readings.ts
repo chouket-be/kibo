@@ -14,16 +14,21 @@ export function withReadings(cards: ExamSetup[], readings: Reading[], blank: () 
   const named = cards.filter((e) => e.title.trim());
   let next = named;
   const add = (card: ExamSetup) => {
-    if (!next.some((e) => e.title.trim().toLowerCase() === card.title.trim().toLowerCase())) next = [...next, card];
+    const same = next.find((e) => e.title.trim().toLowerCase() === card.title.trim().toLowerCase() || (!!card.code && e.code === card.code));
+    if (!same) next = [...next, card];
+    // A later week or page gives the date the card still lacks
+    else if (!same.date && card.date) next = next.map((e) => (e === same ? { ...e, date: card.date, time: card.time, minutes: card.minutes } : e));
   };
   for (const r of readings) {
     const groups = r.calendar ? groupExams(r.calendar.exams) : [];
     if (groups.length && named.length) next = fillExams(next, groups).exams;
     else if (groups.length) for (const g of groups) add(cardFor(g, blank()));
-    else if (r.found) for (const f of r.found) add({ ...blank(), title: f.title, code: f.code, date: f.date, time: f.time || '09:00', minutes: f.minutes ?? 120, oral: !!f.oral });
-    else
+    else {
+      // Dates of the courses typed first: a course added below must not take one of their places
       for (const f of r.exams ?? [])
         next = next.map((e) => (e.id === named[f.course]?.id && !e.date ? { ...e, date: f.date, time: f.time || e.time, minutes: f.minutes ?? e.minutes } : e));
+      for (const f of r.found ?? []) add({ ...blank(), title: f.title, code: f.code, date: f.date, time: f.time || '09:00', minutes: f.minutes ?? 120, oral: !!f.oral });
+    }
   }
   return next.length ? next : cards;
 }
