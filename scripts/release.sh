@@ -32,6 +32,11 @@ else
     v*.*.*) version=$1 ;;
     *) echo "Usage : npm run release [-- minor|major|vX.Y.Z]" >&2; exit 2 ;;
   esac
+  # Students read what changes before they update: no entry, no version
+  if ! git show origin/main:landing/nouveautes.html 2> /dev/null | grep "id=\"$version\"" > /dev/null; then
+    echo "Rien à lire pour $version : ajoute son entrée dans landing/nouveautes.html, fusionne, puis recommence." >&2
+    exit 1
+  fi
   echo "Depuis $last :"
   git log --format='  - %s' --no-merges "$last..origin/main"
   ask "Construire la version $version ?" || { echo "Rien n'a été envoyé."; exit 0; }

@@ -295,6 +295,10 @@ export const fr: TranslationDict = {
     diagnostic: 'Copier le diagnostic',
     copied: 'Copié : envoie-le par message.',
   },
+  about: {
+    news: 'Les nouveautés',
+    privacy: 'Tes données et ta sécurité',
+  },
   app: {
     opening: 'Ouverture de tes cours…',
     menu: 'Menu',

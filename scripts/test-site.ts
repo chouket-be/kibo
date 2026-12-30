@@ -62,7 +62,7 @@ try {
     for (const name of ['Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy']) {
       assert.ok(all.includes(`${name}: `), name);
     }
-    for (const file of ['index.html', 'licence.html', '404.html']) {
+    for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html', '404.html']) {
       const page = readFileSync(new URL(`../landing/${file}`, import.meta.url), 'utf8');
       // The policy blocks scripts written in the page and files from elsewhere.
       assert.doesNotMatch(page, /<script(?![^>]*\ssrc=)|\son\w+="|(?:src|<link[^>]*href)="(?:https?:)?\/\//, file);
@@ -103,7 +103,7 @@ try {
   });
 
   test('a student is never sent to GitHub, apart from the discreet link to the repository', () => {
-    for (const file of ['index.html', 'licence.html']) {
+    for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html']) {
       const links = [...landingFile(file).matchAll(/href="(https:\/\/github\.com[^"]*)"/g)].map((m) => m[1]);
       assert.deepEqual(links, ['https://github.com/chouket-be/kibo'], file);
     }
@@ -111,7 +111,7 @@ try {
   });
 
   test('the page says « ton assistant », and every picture it names exists', () => {
-    for (const file of ['index.html', 'licence.html', 'page.js']) assert.doesNotMatch(landingFile(file), /\bIA\b|\bAI\b|\bagents?\b/, file);
+    for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html', 'page.js']) assert.doesNotMatch(landingFile(file), /\bIA\b|\bAI\b|\bagents?\b/, file);
     const pictures = [...landingFile('index.html').matchAll(/(?:src|srcset)="((?:assets|shots)\/[^"]+)"/g)].map((m) => m[1]);
     assert.ok(pictures.length > 4);
     for (const picture of pictures) assert.ok(existsSync(new URL(`../landing/${picture}`, import.meta.url)), picture);

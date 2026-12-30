@@ -67,3 +67,4 @@ dialog .kb-btn{margin-top:var(--cq-space-5);width:100%;min-height:48px;font-fami
 .soon{width:fit-content;margin-bottom:var(--cq-space-4);padding:4px 12px;border:2px dashed var(--cq-control);border-radius:var(--cq-radius-soft);font-size:var(--cq-size-caption);color:var(--cq-muted)}
 .long{margin-top:var(--cq-space-8)}
 @media (min-width:900px){.long{aspect-ratio:21/9}}
+.legal h2+p{margin-top:var(--cq-space-3)}

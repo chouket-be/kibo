@@ -6,14 +6,23 @@ const { download, readUpdate, replaceable, swap } = require('./update-mac.cjs');
 
 const LATEST = 'https://github.com/chouket-be/kibo/releases/latest/download';
 const EVERY = 6 * 3600_000;
+const NEWS = 'https://kibo.chouket.be/nouveautes.html';
 
-function startUpdates({ app, dialog, dt }) {
+/** Offers the update. Reading what changes first brings the question back. */
+function asker({ showMessageBox }, openNews, dt) {
+  return async (message) => {
+    for (;;) {
+      const { response } = await showMessageBox({ type: 'info', message, buttons: [dt('updateNow'), dt('updateNews'), dt('updateLater')], defaultId: 0, cancelId: 2 });
+      if (response !== 1) return response === 0;
+      await openNews(NEWS);
+    }
+  };
+}
+
+function startUpdates({ app, dialog, dt, openExternal }) {
   // Run from the sources, there is nothing to replace
   if (!app.isPackaged) return;
-  const ask = async (message) => {
-    const { response } = await dialog.showMessageBox({ type: 'info', message, buttons: [dt('updateNow'), dt('updateLater')], defaultId: 0, cancelId: 1 });
-    return response === 0;
-  };
+  const ask = asker(dialog, openExternal, dt);
   const check = process.platform === 'darwin' ? mac({ app, dialog, dt, ask }) : others({ dt, ask });
   if (!check) return;
   const run = () => check().catch((error) => console.error('Update check failed:', error.message));
@@ -77,4 +86,4 @@ function mac({ app, dialog, dt, ask }) {
   };
 }
 
-module.exports = { startUpdates };
+module.exports = { startUpdates, asker };

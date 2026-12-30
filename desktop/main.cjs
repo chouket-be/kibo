@@ -58,6 +58,7 @@ const DESKTOP_I18N = {
     engineFailed: 'Kibo cannot prepare courses on this computer',
     updateReady: 'ready to install.',
     updateNow: 'Restart now',
+    updateNews: 'See what is new',
     updateLater: 'Later',
     updateMove: 'is available. Move Kibo to your Applications folder to receive updates.',
     menuEdit: 'Edit',
@@ -96,6 +97,7 @@ const DESKTOP_I18N = {
     engineFailed: 'Kibo ne peut pas préparer de cours sur cet ordinateur',
     updateReady: 'prêt à être installé.',
     updateNow: 'Redémarrer',
+    updateNews: 'Voir les nouveautés',
     updateLater: 'Plus tard',
     updateMove: 'est disponible. Glisse Kibo dans le dossier Applications pour recevoir les mises à jour.',
     menuEdit: 'Édition',
@@ -1182,7 +1184,7 @@ app.whenReady().then(async () => {
 
   buildMenu();
   createWindow();
-  startUpdates({ app, dialog, dt });
+  startUpdates({ app, dialog, dt, openExternal: openExternalIfSafe });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

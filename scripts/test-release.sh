@@ -22,10 +22,14 @@ export PATH="$tmp/bin:$PATH" GH_LOG="$tmp/gh.log" GH_STATE="$tmp/state" REMOTE="
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
 
 git init -q --bare -b main "$REMOTE"
+# What the students read, with an entry for each version built below
+NOTES='<section id="v2.3.10"></section><section id="v2.4.0"></section><section id="v2.4.1"></section>'
 # A commit made straight in the remote, as a merged pull request would leave it
 commit() {
-  local tree parent=()
-  tree=$(git -C "$REMOTE" mktree < /dev/null)
+  local blob page tree parent=()
+  blob=$(printf '%s' "$NOTES" | git -C "$REMOTE" hash-object -w --stdin)
+  page=$(printf '100644 blob %s\tnouveautes.html\n' "$blob" | git -C "$REMOTE" mktree)
+  tree=$(printf '040000 tree %s\tlanding\n' "$page" | git -C "$REMOTE" mktree)
   if git -C "$REMOTE" rev-parse -q --verify main > /dev/null; then parent=(-p main); fi
   git -C "$REMOTE" update-ref refs/heads/main "$(git -C "$REMOTE" commit-tree "$tree" "${parent[@]}" -m "$1")"
 }
@@ -41,6 +45,11 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 release <<< "" | grep -q "rien de nouveau" || fail "nothing new is said"
 [ "$(tags)" = "v2.3.9 " ] || fail "no tag without a new commit"
 
+NOTES_ALL=$NOTES NOTES=''
+commit silent
+if release <<< "o" > /dev/null 2>&1; then fail "a version nobody can read about is refused"; fi
+[ "$(tags)" = "v2.3.9 " ] || fail "no tag without its entry: $(tags)"
+NOTES=$NOTES_ALL
 commit two
 release <<< "n" > /dev/null
 [ "$(tags)" = "v2.3.9 " ] || fail "a refusal sends nothing"
