@@ -1,6 +1,9 @@
 import { DragEvent, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/Kibo';
+import { Downloads } from '../engine/Downloads';
+import { useAction } from '../engine/useAction';
+import { writeExams } from '../engine/write';
 import { get, post, upload } from '../engine/api';
 import { engineChanged } from '../engine/client';
 import { type AppState, type ExamSetup, newCourse } from '../engine/setup';
@@ -11,31 +14,6 @@ import { routeToHash } from '../utils/router';
 interface Sources {
   files: { id: string; name: string }[];
 }
-interface Scan {
-  stage: 'idle' | 'signin' | 'scanning' | 'done' | 'error';
-  courses: { courseId: string; stage: string; added: string[]; error?: string }[];
-  doing: string;
-  error?: string;
-  gestures?: { site: string; need: 'signin' | 'access'; count: number }[];
-}
-
-/** Runs a change and keeps its error on screen. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const run = async (job: () => Promise<unknown>) => {
-    setBusy(true);
-    setError('');
-    try {
-      await job();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
-  };
-  return { busy, error, run };
-}
-
 /** One course the assistant prepares: its exam and where its documents come from. */
 export function CourseSetupView({ setupId }: { setupId: string }) {
   const { t, lang } = useI18n();
@@ -51,12 +29,9 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
   const exam = edited ?? saved ?? fresh;
   const set = (patch: Partial<ExamSetup>) => setEdited({ ...exam, ...patch });
 
-  /** The engine takes the whole list: the others are read again at the moment of writing. */
   const write = async (change: (all: ExamSetup[]) => ExamSetup[]) => {
-    const { settings } = await get<AppState>('/api/app');
-    await post('/api/settings', { exams: change(settings.exams) });
+    await writeExams(change);
     reread();
-    engineChanged();
   };
   const save = async (next: ExamSetup) => {
     await write((all) => (all.some((e) => e.id === next.id) ? all.map((e) => (e.id === next.id ? next : e)) : [...all, next]));
@@ -240,21 +215,18 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
 /** Documents taken from the course page, in a window where the student signs in. */
 function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => Promise<void> }) {
   const { t } = useI18n();
-  const [scan, rescan] = usePoll<Scan>('/api/scan', 2000);
   const [link, setLink] = useState(exam.links[0] ?? '');
   const action = useAction();
-  const mine = scan?.courses.find((c) => c.courseId === exam.id);
-  const step = (job: () => Promise<unknown>) => void action.run(async () => { await job(); rescan(); });
 
   return (
-    <details className="kibo-disclosure" open={!!mine}>
+    <details className="kibo-disclosure">
       <summary>{t.setup.website}</summary>
       <div className="kb-stack">
         <form
           className="kb-row"
           onSubmit={(e) => {
             e.preventDefault();
-            step(async () => {
+            void action.run(async () => {
               // Saved first: the engine refuses a course it does not know, and files the documents under it
               await save([link.trim()]);
               await post('/api/scan/open', { courses: [{ courseId: exam.id, link: link.trim() }] });
@@ -262,31 +234,10 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
           }}
         >
           <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} />
-          <button type="submit" className="kibo-btn" disabled={action.busy || scan?.stage === 'scanning'}>{t.setup.fetch}</button>
+          <button type="submit" className="kibo-btn" disabled={action.busy}>{t.setup.fetch}</button>
         </form>
-        {mine && scan?.stage === 'signin' && (
-          <>
-            <p>{t.setup.signIn}</p>
-            <div>
-              <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy} onClick={() => step(() => post('/api/scan/start', {}))}>{t.setup.signedIn}</button>
-            </div>
-          </>
-        )}
-        {scan?.stage === 'scanning' && <p className="kb-caption" role="status">{scan.doing}</p>}
-        {scan?.gestures?.map((g) => (
-          <div key={g.site} className="kb-stack kb-tight">
-            <span>{g.site} · {g.need === 'access' ? t.setup.askAccess : t.setup.signIn}</span>
-            <div className="kb-row">
-              {(['open', 'done', 'skip'] as const).map((a) => (
-                <button key={a} type="button" className="kibo-btn" disabled={action.busy} onClick={() => step(() => post('/api/scan/gesture', { site: g.site, action: a }))}>
-                  {t.setup.gesture[a]}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        {mine?.stage === 'done' && <p>{fmt(t.setup.fetched, { n: mine.added.length })}</p>}
-        {(action.error || mine?.error) && <div className="kibo-error" role="alert">{action.error || mine?.error}</div>}
+        <Downloads courseId={exam.id} />
+        {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
       </div>
     </details>
   );

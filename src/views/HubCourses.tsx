@@ -12,8 +12,12 @@ import { isTbaExamDate } from '../utils/scheduleEngine';
 /** Courses of the home: those still to pass first, the past exams folded away. */
 export function HubCourses({ titled = true, children }: { titled?: boolean; children?: ReactNode }) {
   const { t } = useI18n();
-  const { termConfig, engine } = useCourseCatalog();
-  const { active, past } = useActiveCourses();
+  const { termConfig, engine, isSample } = useCourseCatalog();
+  const found = useActiveCourses();
+  // Where the assistant prepares courses, the sample has no place among the student's
+  const hidden = engine.present && isSample;
+  const active = hidden ? [] : found.active;
+  const past = hidden ? [] : found.past;
   const studyPlan = usePlan();
   const countdownLabels = {
     tba: t.common.tba,
