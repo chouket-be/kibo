@@ -53,10 +53,12 @@ export interface Windows {
   /** The window Sprint left open, if there is one. */
   attach: () => Promise<Browser | null>;
   launch: (link: string) => Promise<Browser>;
+  /** A window nobody sees, signed in as the student is in theirs. */
+  hidden?: (session: Awaited<ReturnType<BrowserContext['storageState']>>) => Promise<Browser>;
 }
 
 /** A separate Chrome window with its own profile: the student signs in there himself. */
-function chromeWindows(profile: string): Windows {
+export function chromeWindows(profile: string): Windows {
   const port = join(profile, 'DevToolsActivePort');
   const connect = async () => {
     const { chromium } = await import('playwright-core');
@@ -73,6 +75,14 @@ function chromeWindows(profile: string): Windows {
       if (!existsSync(port)) throw new Error('La fenêtre Chrome ne s’est pas ouverte.');
       return connect();
     },
+    async hidden(session) {
+      const { chromium } = await import('playwright-core');
+      const browser = await chromium.launch({ executablePath: chromePath() ?? undefined, headless: true });
+      // Some sites refuse a browser that says it has no screen
+      const seen = await browser.newBrowserCDPSession().then((s) => s.send('Browser.getVersion'));
+      await browser.newContext({ storageState: session, userAgent: seen.userAgent.replace('Headless', '') });
+      return browser;
+    },
   };
 }
 
@@ -82,7 +92,13 @@ const grabWithSession = async (context: BrowserContext, url: string, file: strin
 
 export function createScanner(library: Library, run: Runner, windows: Windows = chromeWindows(join(library.data, 'browser')), { grab = grabWithSession, every = 3000 }: Options = {}) {
   let state: ScanState = { stage: 'idle', courses: [], doing: '' };
+  /** The window the student sees, open only while something is asked of them. */
   let browser: Browser | null = null;
+  /** The one Kibo works in once they are signed in: a new tab there puts nothing in front of them. */
+  let behind: Browser | null = null;
+  /** Where the student's tabs were, and the sites they are signed in to. */
+  let left: string[] = [];
+  const signed = new Set<string>();
   const watching = gate(2);
   const large = gate(3), recordings = gate(1);
   const held = new Map<string, { need: Need['need']; items: Held[] }>();
@@ -94,28 +110,73 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     return sites.get(host)!(job);
   };
 
-  async function close() {
+  async function shut() {
     const b = browser;
     browser = null;
     if (!b) return;
     await b.newBrowserCDPSession().then((s) => s.send('Browser.close')).catch(() => {});
   }
 
+  async function close() {
+    const b = behind;
+    behind = null;
+    await Promise.all([shut(), b?.close().catch(() => {})]);
+  }
+
+  const session = () => (behind ?? browser)!.contexts()[0];
+
+  /** The student's sign-in goes to the window nobody sees, and theirs is closed. */
+  async function hide(): Promise<BrowserContext> {
+    if (!windows.hidden || !browser?.isConnected()) return session();
+    try {
+      const context = browser.contexts()[0];
+      left = context.pages().map((p) => p.url()).filter(isPublic);
+      if (behind) await behind.contexts()[0].addCookies(await context.cookies());
+      else behind = await windows.hidden(await context.storageState());
+      for (const url of left) signed.add(new URL(url).hostname);
+      await shut();
+    } catch {
+      // Without it the work goes on in the student's window
+    }
+    return session();
+  }
+
+  /** Brings a window back in front of the student, for what only they can do. */
+  async function show(url: string) {
+    if (!browser?.isConnected()) browser = (await windows.attach()) ?? (await windows.launch(url));
+    const context = browser.contexts()[0];
+    if (behind) await context.addCookies(await behind.contexts()[0].cookies());
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
+    await page.bringToFront().catch(() => {});
+  }
+
   async function open(courses: { courseId: string; link: string }[]) {
     if (state.stage === 'scanning') throw new Error('Un téléchargement est déjà en cours.');
     if (!courses.length || !courses.every((c) => isPublic(c.link))) throw new Error('Colle l’adresse complète de ton cours (elle commence par https://).');
     const first = courses[0].link;
-    const kept = browser?.isConnected() ? browser : await windows.attach();
+    held.clear();
+    visited.clear();
+    const waiting = () => ({ stage: 'signin' as const, courses: courses.map((c) => ({ ...c, stage: 'waiting' as const, added: [], missed: [] })) });
+    if (behind && courses.every((c) => c.courseId && signed.has(new URL(c.link).hostname))) {
+      state = { ...waiting(), doing: 'Tu es déjà connecté.' };
+      return;
+    }
+    const cookies = behind ? await behind.contexts()[0].cookies() : [];
+    const shown = browser?.isConnected() ? browser : null;
+    const b = behind;
+    behind = null;
+    await b?.close().catch(() => {});
+    const kept = shown ?? (await windows.attach());
     browser = kept ?? (await windows.launch(first));
-    // A window kept from before is shown the page; a new one already has it
-    if (kept) {
-      const page = await kept.contexts()[0].newPage();
+    if (cookies.length) await browser.contexts()[0].addCookies(cookies);
+    // A window kept from before is shown the page; a new one already has it, unless it lacked the sign-in
+    if (kept || cookies.length) {
+      const page = await browser.contexts()[0].newPage();
       await page.goto(first, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
       await page.bringToFront().catch(() => {});
     }
-    held.clear();
-    visited.clear();
-    state = { stage: 'signin', courses: courses.map((c) => ({ ...c, stage: 'waiting', added: [], missed: [] })), doing: 'Connecte-toi dans la fenêtre qui vient de s’ouvrir.' };
+    state = { ...waiting(), doing: 'Connecte-toi dans la fenêtre qui vient de s’ouvrir.' };
   }
 
   /** A visit signs into some sites by itself, with the account the student already used. */
@@ -198,9 +259,10 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
    */
   async function retry(site: string, all = false): Promise<boolean> {
     const step = held.get(site);
-    if (!step || !browser || trying.has(site)) return false;
+    if (!step || !(browser || behind) || trying.has(site)) return false;
     trying.add(site);
-    const context = browser.contexts()[0];
+    if (behind && browser?.isConnected()) await behind.contexts()[0].addCookies(await browser.contexts()[0].cookies()).catch(() => {});
+    const context = session();
     const again = async (item: Held) => {
       const got = await download(context, item.course, item.url, false, (at) => (item.entry.at = at));
       if (got && got !== 'dead' && !Array.isArray(got)) return void (step.need = got.need);
@@ -222,6 +284,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       await Promise.all([...step.items].map(again));
       if (!step.items.length) held.delete(site);
       if (allTaken()) await close();
+      else if (behind && !step.items.length) await shut();
       return step.items.length < before;
     } finally {
       trying.delete(site);
@@ -241,12 +304,11 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       }
       held.delete(site);
       if (allTaken()) await close();
+      else if (behind) await shut();
       return;
     }
-    if (!browser) throw new Error('La fenêtre est fermée : relance le téléchargement.');
-    const page = await browser.contexts()[0].newPage();
-    await page.goto(step.items[0].url, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
-    await page.bringToFront().catch(() => {});
+    if (!browser && !behind) throw new Error('La fenêtre est fermée : relance le téléchargement.');
+    await show(step.items[0].url);
     void (async () => {
       // Ten minutes: the time to find a password or to read an answer
       for (let i = 0; i < 200 && held.get(site) === step; i++) {
@@ -315,7 +377,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     const host = new URL(course.link).hostname;
     const moodle = /\/course\/view\.php$/.test(new URL(course.link).pathname);
     // An address that is not a course page: where the student went after signing in counts, on the same site
-    const tabs = state.courses.length === 1 && !moodle ? context.pages().map((p) => p.url()).filter((u) => isPublic(u) && new URL(u).hostname === host) : [];
+    const tabs = state.courses.length === 1 && !moodle ? [...left, ...context.pages().map((p) => p.url())].filter((u) => isPublic(u) && new URL(u).hostname === host) : [];
     const start = tabs.pop() ?? course.link;
 
     const map = new Map(library.map(course.courseId).map((e) => [e.url, e]));
@@ -456,12 +518,12 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
 
   /** Called once the student says he is signed in: a few courses are taken at a time. */
   function scan() {
-    if (!browser?.isConnected() || state.stage === 'scanning' || !state.courses.length) throw new Error('Ouvre d’abord la fenêtre du cours.');
+    if (!(behind || browser?.isConnected()) || state.stage === 'scanning' || !state.courses.length) throw new Error('Ouvre d’abord la fenêtre du cours.');
     state.stage = 'scanning';
     state.error = undefined;
-    const context = browser.contexts()[0];
     const turn = gate(COURSES);
     void (async () => {
+      const context = await hide();
       await Promise.all(
         state.courses.map((course) =>
           turn(async () => {
@@ -472,6 +534,13 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
           })
         )
       );
+      // A course that asks to sign in again needs the window back
+      for (const c of state.courses) {
+        if (c.stage === 'signin') signed.delete(new URL(c.link).hostname);
+        else signed.add(new URL(c.link).hostname);
+      }
+      const locked = state.courses.find((c) => c.stage === 'signin');
+      if (behind && locked) await show(locked.link).catch(() => {});
       state.stage = 'done';
       state.doing = '';
       // Left open while something is still to be taken from it
@@ -508,7 +577,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       url: current.url(),
       courses: () => moodleCourses(current),
       async visit(url: string) {
-        const page = await context.newPage();
+        const page = await (await hide()).newPage();
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 });
           await page.waitForTimeout(2000);
@@ -523,8 +592,8 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
   /** Documents that only the student's own session can open, once they are signed in. */
   async function fetchDocuments(courseId: string, urls: string[]) {
     const [course] = state.courses;
-    if (!browser || course?.courseId !== courseId) throw new Error('Ouvre d’abord la fenêtre Google.');
-    const context = browser.contexts()[0];
+    if (!(behind || browser) || course?.courseId !== courseId) throw new Error('Ouvre d’abord la fenêtre Google.');
+    const context = session();
     const out: { url: string; file: SourceFile | null }[] = [];
     for (const url of urls) {
       const got = await download(context, course, url, true);
