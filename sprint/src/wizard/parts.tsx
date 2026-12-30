@@ -1,6 +1,27 @@
 import { Busy } from '../components/Busy';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { get, post } from '../sprint/api';
+
+/** Files dragged onto an element and everything in it. */
+export function useDrop(take: (files: File[]) => void) {
+  const [over, setOver] = useState(false);
+  const props = {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+    },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      take([...e.dataTransfer.files]);
+    },
+  };
+  return { over, props };
+}
 
 /** Asks again every few seconds, so that a screen turns green by itself. */
 export function usePoll<T>(path: string, ms = 2000): [T | null, () => void] {

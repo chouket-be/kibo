@@ -824,8 +824,9 @@ async function smokeTestExam() {
     const html = await (await fetch(server.origin)).text();
     if (!html.includes('<div id="root">')) throw new Error('Exam page missing <div id="root">');
   } finally {
-    server.stop();
-    fs.rmSync(data, { recursive: true, force: true });
+    await server.stop();
+    // Windows holds the folder a moment after the engine has ended
+    fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
