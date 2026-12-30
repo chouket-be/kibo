@@ -15,6 +15,8 @@ const path = require('node:path');
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return;
   if (process.env.CSC_LINK) return;
+  // The two halves of a universal build must stay identical until they are merged: the merged app is signed.
+  if (context.appOutDir.endsWith('-temp')) return;
 
   const productFilename = context.packager.appInfo.productFilename;
   const appPath = path.join(context.appOutDir, `${productFilename}.app`);
