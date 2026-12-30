@@ -1,10 +1,8 @@
-import { MEDIA } from './media';
+import { DOCUMENTS } from '../src/utils/formats';
 import { strFromU8, unzipSync } from 'fflate';
 import { extractText, getDocumentProxy } from 'unpdf';
 
-const PAGES = ['pdf', 'pptx', 'docx', 'txt', 'md', 'html', 'csv', 'ipynb', 'png', 'jpg', 'jpeg'];
-/** Everything a course can be made of. */
-export const DOCUMENTS = [...PAGES, ...MEDIA];
+export { DOCUMENTS };
 export const extensionOf = (name: string): string => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 
 export interface Extracted {

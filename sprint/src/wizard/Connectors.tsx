@@ -1,3 +1,4 @@
+import { useConfirm } from './Confirm';
 import { useState } from 'react';
 import { post } from '../sprint/api';
 import { Agent, Drive, Line, Problem, Quota, useAction, usePoll } from './parts';
@@ -5,6 +6,7 @@ import { Agent, Drive, Line, Problem, Quota, useAction, usePoll } from './parts'
 export function Connectors() {
   const [status, refresh] = usePoll<{ voice: boolean }>('/api/status', 5000);
   const action = useAction();
+  const [confirm, dialog] = useConfirm();
   const [key, setKey] = useState('');
   const back = () => {
     window.location.hash = '';
@@ -13,6 +15,7 @@ export function Connectors() {
   return (
     <main className="wizard">
       <h1>Connexions</h1>
+      {dialog}
       <section className="card">
         <h2>Tes agents</h2>
         <Agent />
@@ -34,7 +37,7 @@ export function Connectors() {
           <Line ok={!!status?.voice}>Voix : écouter les chapitres et dicter tes réponses</Line>
         </ul>
         {status?.voice ? (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => action.run(async () => { await post('/api/connectors/voice/remove', {}); refresh(); })}>Déconnecter</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => confirm({ title: 'Déconnecter la voix ?', detail: 'Ta clé est effacée de cet ordinateur : il faudra la coller à nouveau.', yes: 'Déconnecter', act: () => void action.run(async () => { await post('/api/connectors/voice/remove', {}); refresh(); }) })}>Déconnecter</button>
         ) : (
           <>
             <p>Crée un compte sur <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer">elevenlabs.io</a>, crée une clé et colle-la ici. Elle reste sur cet ordinateur.</p>

@@ -39,3 +39,10 @@
 @keyframes busy-turn { to { transform: rotate(360deg); } }
 @keyframes busy-slide { from { margin-left: -35%; } to { margin-left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .busy-spin { animation-duration: 3s; } .busy-bar.moving i { animation-duration: 4s; } }
+.confirm { max-width: 26rem; padding: 20px; border: 1px solid var(--line, #8884); border-radius: 12px; background: var(--bg-surface); color: var(--ink-primary); }
+.confirm::backdrop { background: #0008; }
+.confirm h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.confirm .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.wizard .files li.refused { color: light-dark(#c62828, #ffaca9); }
+.wizard .match { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.wizard label.match { flex-direction: row; font-size: 0.95rem; }

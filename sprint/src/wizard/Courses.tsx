@@ -1,10 +1,13 @@
 import { Busy } from '../components/Busy';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { get, post, upload } from '../sprint/api';
 import type { ExamSetup, Lang, SourceFile } from '../types/setup';
 import { Calendar, CalendarHint, useCalendar } from './Calendar';
-import { Discover } from './Discover';
-import { withPlatform } from '../utils/platform';
+import { Discover, type Listed } from './Discover';
+import { useConfirm } from './Confirm';
+import { Matches, type Proposal } from './Matches';
+import { accept, withDates, withPlatform, type PlatformCourse } from '../utils/platform';
+import { ACCEPTED, DOCUMENTS } from '../utils/formats';
 import { Problem, useAction, useDrop, usePoll } from './parts';
 
 interface Gesture { site: string; need: 'signin' | 'access'; count: number; courses: number }
@@ -54,24 +57,89 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
     });
   const download = () => action.run(async () => { await post('/api/scan/start', {}); refreshScan(); });
 
-  const open = (chosen: ExamSetup[], all: ExamSetup[] = list) =>
-    action.run(async () => {
+  // What waits its turn reads the cards as they are then, not as they were when asked
+  const latest = useRef(list);
+  latest.current = list;
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const dates = useRef<Parameters<typeof withDates>[1]>([]);
+  const [stray, setStray] = useState(false);
+  const [confirm, dialog] = useConfirm();
+  const hasFiles = (e: ExamSetup) => !!counts[e.id];
+  const lacks = (e: ExamSetup) => counts[e.id] === 0 && !e.folders.length;
+
+  /**
+   * `saved`: the cards already carry the addresses found on the platform, whose window is signed in,
+   * so their documents are taken at once. Without it the addresses are the ones on screen.
+   */
+  const open = (chosen: ExamSetup[], saved?: Promise<void>) =>
+    action.queue(async () => {
+      // A download already running is left to finish
+      while ((await get<Scan>('/api/scan')).stage === 'scanning') await new Promise((r) => setTimeout(r, 2000));
+      const links = new Map(chosen.map((e) => [e.id, (saved ? e.links[0] : linkOf(e)).trim()]));
+      setTyped((t) => Object.fromEntries(Object.entries(t).filter(([id]) => !links.has(id))));
       // Saved first: the server refuses a course it does not know, and the documents are filed under it
-      await onChange(all.map((e) => (chosen.some((c) => c.id === e.id) ? { ...e, links: [linkOf(e).trim()] } : e)));
-      await post('/api/scan/open', { courses: chosen.map((e) => ({ courseId: e.id, link: linkOf(e).trim() })) });
+      await (saved ?? onChange(latest.current.map((e) => (links.has(e.id) ? { ...e, links: [links.get(e.id)!] } : e))));
+      await post('/api/scan/open', { courses: chosen.map((e) => ({ courseId: e.id, link: links.get(e.id)! })) });
+      if (saved) await post('/api/scan/start', {});
       refreshScan();
     });
 
-  /** The window the courses were found in is still signed in: their documents are taken at once. */
-  const found = (courses: (Omit<ExamSetup, 'id' | 'language' | 'folders'> & Partial<Pick<ExamSetup, 'language'>>)[]) => {
-    const { all, fetch } = withPlatform(list, courses.map((c) => ({ ...c, language: c.language ?? 'fr' })), blank);
-    if (!fetch.length) return;
-    void open(fetch, all).then((opened) => opened && download());
+  const save = (next: ExamSetup[]) => {
+    latest.current = next;
+    return onChange(next);
   };
+
+  const platformCourses = useRef<PlatformCourse[]>([]);
+  const listed = (courses: Listed[]) => {
+    platformCourses.current = courses.map((c) => ({ title: c.title, code: c.code, links: [c.link], date: '', time: '09:00', minutes: 120, oral: false, conditions: '', language: 'fr' }));
+    dates.current = [];
+    const { all, fetch, doubts, others } = withPlatform(latest.current, platformCourses.current, blank, hasFiles);
+    setProposal(doubts.length || others.length ? { doubts, others } : null);
+    const saved = save(all);
+    saved.catch(() => {});
+    if (fetch.length) void open(fetch, saved);
+    const undated = all.filter((e) => !e.date).flatMap((e) => e.links);
+    return [...new Set([...undated, ...doubts.map((d) => d.link)])];
+  };
+  const onDates = (found: Parameters<typeof withDates>[1]) => {
+    dates.current = found;
+    void save(withDates(latest.current, found)).catch(() => {});
+  };
+  const take = (ticked: { card: string | null; link: string }[]) => {
+    const { all, fetch } = accept(latest.current, platformCourses.current, ticked, blank);
+    setProposal(null);
+    const known = withDates(all, dates.current);
+    const saved = save(known);
+    saved.catch(() => {});
+    if (fetch.length) void open(known.filter((e) => fetch.some((f) => f.id === e.id)), saved);
+  };
+  const waitingFiles = list.filter((e) => linkOf(e).trim() && lacks(e));
+
+  // A file dropped beside the cards would otherwise vanish without a word
+  useEffect(() => {
+    const over = (e: globalThis.DragEvent) => e.dataTransfer?.types.includes('Files') && e.preventDefault();
+    const drop = (e: globalThis.DragEvent) => {
+      if (!e.dataTransfer?.files.length) return;
+      setStray(!e.defaultPrevented);
+      e.preventDefault();
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
 
   return (
     <>
-      <Discover onFound={found} missing={list.filter((e) => e.title.trim() && !e.links.length && !e.folders.length && counts[e.id] === 0).length} />
+      {dialog}
+      <Discover onListed={listed} onDated={onDates} missing={list.filter((e) => e.title.trim() && lacks(e)).length} />
+      {proposal && <Matches proposal={proposal} cards={list} busy={scanning} onTake={take} onClose={() => setProposal(null)} />}
+      {waitingFiles.length > 1 && (
+        <button type="button" className="btn" disabled={action.busy || scanning} onClick={() => open(waitingFiles)}>Tout télécharger ({waitingFiles.length} cours)</button>
+      )}
+      {stray && <p className="problem" role="alert">Ce fichier n’a pas été ajouté : dépose-le sur la carte d’un cours.</p>}
       {(scanning || toStart || !!scan?.gestures?.length || scan?.stage === 'error') && (
         <section className="card">
           <h2>Téléchargement de tes documents</h2>
@@ -118,7 +186,12 @@ export function Courses({ exams, onChange, onStart }: { exams: ExamSetup[]; onCh
           onFetch={() => open([e])}
           onChange={(next) => onChange(list.map((x) => (x.id === e.id ? next : x)))}
           onCount={(n) => setCounts((c) => (c[e.id] === n ? c : { ...c, [e.id]: n }))}
-          onRemove={list.length > 1 ? () => onChange(list.filter((x) => x.id !== e.id)) : undefined}
+          onRemove={list.length > 1 ? () => confirm({
+            title: `Retirer « ${e.title || 'ce cours'} » ?`,
+            detail: `Sa date, ses réglages et ${counts[e.id] > 1 ? `ses ${counts[e.id]} fichiers` : counts[e.id] ? 'son fichier' : 'ses documents'} ne seront plus utilisés.`,
+            yes: 'Retirer',
+            act: () => void onChange(latest.current.filter((x) => x.id !== e.id)),
+          }) : undefined}
           hint={<CalendarHint exam={e} choices={calendar.choices[e.id]} groups={calendar.groups} onPick={(next) => onChange(list.map((x) => (x.id === e.id ? next : x)))} />}
         />
       ))}
@@ -146,22 +219,30 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, on
 }) {
   const set = (patch: Partial<ExamSetup>) => onChange({ ...exam, ...patch });
   const action = useAction();
-  const [list] = usePoll<{ files: SourceFile[]; links: { title: string; url: string }[] }>(`/api/sources?course=${exam.id}`, 2500);
+  const [list, refresh] = usePoll<{ files: SourceFile[]; links: { title: string; url: string }[] }>(`/api/sources?course=${exam.id}`, 2500);
+  const [done, setDone] = useState<{ name: string; known?: boolean; why?: string }[]>([]);
+  const [confirm, dialog] = useConfirm();
   const [sent, setSent] = useState<{ name: string; n: number; of: number; share: number } | null>(null);
   const files = list?.files ?? [];
   if (list) queueMicrotask(() => onCount(files.length));
 
-  const add = (chosen: FileList | File[] | null) =>
-    action.run(async () => {
-      const refused: string[] = [];
-      for (const [i, f] of [...(chosen ?? [])].entries()) {
-        const at = { name: f.name, n: i + 1, of: chosen!.length };
+  const add = (chosen: FileList | File[] | null) => {
+    // Copied at once: the list of a file input is emptied while this waits its turn
+    const batch = [...(chosen ?? [])];
+    return action.queue(async () => {
+      setDone([]);
+      for (const [i, f] of batch.entries()) {
+        const at = { name: f.name, n: i + 1, of: batch.length };
         setSent({ ...at, share: 0 });
-        await upload(`/api/sources/upload?course=${exam.id}&name=${encodeURIComponent(f.name)}`, f, (share) => setSent({ ...at, share })).catch((e: Error) => refused.push(`${f.name} : ${e.message}`));
+        const result = await upload<{ known?: boolean }>(`/api/sources/upload?course=${exam.id}&name=${encodeURIComponent(f.name)}`, f, (share) => setSent({ ...at, share }))
+          .then((r) => ({ name: f.name, known: r.known }), (e: Error) => ({ name: f.name, why: e.message }));
+        setDone((d) => [...d, result]);
+        refresh();
       }
       setSent(null);
-      if (refused.length) throw new Error(refused.join(' '));
     });
+  };
+  const added = done.filter((d) => !d.why && !d.known).length;
 
   // The whole card takes a drop, not only the dotted frame
   const drop = useDrop((files) => void add(files));
@@ -194,21 +275,30 @@ function Course({ exam, link, onLink, scan, busy, onFetch, onChange, onCount, on
       )}
 
       <div className={drop.over ? 'drop over' : 'drop'}>
-        {sent ? <Busy label={`Ajout ${sent.n} sur ${sent.of} : ${sent.name}`} value={sent.share} max={1} /> : <p>Glisse tes fichiers ici (PDF, Word, PowerPoint, images, texte, cours enregistrés en vidéo ou audio)</p>}
-        <input type="file" multiple aria-label={`Fichiers pour ${exam.title}`} onChange={(e) => void add(e.target.files).then(() => { e.target.value = ''; })} />
+        {sent ? <Busy label={`Ajout ${sent.n} sur ${sent.of} : ${sent.name}`} value={sent.share} max={1} /> : <p>{drop.over ? `Dépose dans ${exam.title || 'ce cours'}` : `Glisse tes fichiers ici : ${ACCEPTED}`}</p>}
+        <input type="file" multiple accept={DOCUMENTS.map((x) => `.${x}`).join()} aria-label={`Fichiers pour ${exam.title}`} onChange={(e) => { void add(e.target.files); e.target.value = ''; }} />
       </div>
+      {done.length > 0 && !sent && (
+        <div role="status">
+          {added > 0 && <p><strong>{added} fichier{added > 1 ? 's ajoutés' : ' ajouté'}.</strong></p>}
+          <ul className="files">
+            {done.filter((d) => d.known || d.why).map((d, i) => <li key={i} className={d.why ? 'refused' : 'muted'}>{d.name} : {d.why ?? 'déjà là'}</li>)}
+          </ul>
+        </div>
+      )}
 
       {files.length > 0 && (
         <ul className="files">
           {files.map((f) => (
             <li key={f.id}>
               <span className="grow">{f.name}</span>
-              <button type="button" className="link-btn" onClick={() => action.run(() => post('/api/sources/remove', { courseId: exam.id, id: f.id }))}>Retirer</button>
+              <button type="button" className="link-btn" onClick={() => confirm({ title: `Retirer « ${f.name} » ?`, detail: 'Ce fichier ne servira plus à préparer ce cours.', yes: 'Retirer', act: () => void action.queue(async () => { await post('/api/sources/remove', { courseId: exam.id, id: f.id }); refresh(); }) })}>Retirer</button>
             </li>
           ))}
         </ul>
       )}
       <Problem error={action.error} />
+      {dialog}
 
       <details>
         <summary>Détails</summary>

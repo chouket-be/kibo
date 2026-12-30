@@ -4,7 +4,7 @@ import type { CalendarExam, ExamSetup } from '../types/setup';
 /** One course of the calendar, with every date it gives for it. */
 export interface CourseExams { key: string; code: string; title: string; dates: CalendarExam[] }
 
-const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const code = (s: string) => s.toUpperCase().replace(/\s+/g, '');
 const digits = (s: string) => s.match(/\d{3,}/)?.[0] ?? '';
 /** A title as written on a course platform may carry the code. */

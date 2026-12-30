@@ -532,3 +532,26 @@ test('a step only the student can do shows the window, then hides it', async () 
   assert.ok(s.behind.cookies.includes('signed'), 'the sign-in done in the window reaches the hidden one');
   assert.equal(s.window.connected, false);
 });
+
+test('the window stays open while the pages of the courses are still to be read', async () => {
+  const s = setup({ pages: { [course(1)]: { links: [] } } });
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }]);
+  const release = s.scanner.hold();
+  s.scanner.scan();
+  await s.done();
+  assert.equal(s.window.connected, true);
+  release();
+  for (let i = 0; i < 200 && s.window.connected; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.window.connected, false);
+});
+
+test('an address that cannot be opened is said on its course, and the others are taken', async () => {
+  const s = setup({ pages: { [course(1)]: { links: [link(`${M}/pluginfile.php/9/a.pdf`, 'a')] } }, files: [`${M}/pluginfile.php/9/a.pdf`] });
+  await s.scanner.open([{ courseId: 'c1', link: 'moodle' }, { courseId: 'c2', link: course(1) }]);
+  s.scanner.scan();
+  const state = await s.done();
+  assert.deepEqual(state.courses.map((c) => c.stage), ['error', 'done']);
+  assert.match(state.courses[0].error!, /adresse/);
+  assert.deepEqual(s.names('c2'), ['a.pdf']);
+  await assert.rejects(s.scanner.open([{ courseId: 'c1', link: 'moodle' }]), /adresse/);
+});

@@ -1,3 +1,4 @@
+import { serial } from '../utils/queue';
 import { Busy } from '../components/Busy';
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { get, post } from '../sprint/api';
@@ -50,24 +51,28 @@ export function usePoll<T>(path: string, ms = 2000): [T | null, () => void] {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const running = useRef(false);
-  const run = async (f: () => Promise<unknown>): Promise<boolean> => {
-    if (running.current) return false;
-    running.current = true;
+  const pending = useRef(0);
+  const line = useRef(serial());
+  /** Waits for what is already running: for what must never be dropped, such as a file or a found course. */
+  const queue = (f: () => Promise<unknown>): Promise<boolean> => {
+    pending.current++;
     setBusy(true);
-    setError('');
-    try {
-      await f();
-      return true;
-    } catch (e) {
-      setError((e as Error).message);
-      return false;
-    } finally {
-      running.current = false;
-      setBusy(false);
-    }
+    return line.current(async () => {
+      setError('');
+      try {
+        await f();
+        return true;
+      } catch (e) {
+        setError((e as Error).message);
+        return false;
+      } finally {
+        if (--pending.current === 0) setBusy(false);
+      }
+    });
   };
-  return { busy, error, run };
+  /** For a button: a second click while the first one works does nothing. */
+  const run = (f: () => Promise<unknown>): Promise<boolean> => (pending.current ? Promise.resolve(false) : queue(f));
+  return { busy, error, run, queue };
 }
 
 export function Problem({ error }: { error: string }) {

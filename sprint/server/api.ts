@@ -14,6 +14,7 @@ import { createDiscovery } from './discover';
 import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
 import type { Provider } from './agents/types';
+import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
 import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
@@ -289,6 +290,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'GET /api/scan': () => scanner.state(),
     'POST /api/discover/open': async (b) => (await scanner.open([{ courseId: '', link: String(b.link) }]), { ok: true }),
     'POST /api/discover/start': () => (discovery.start(), discovery.state()),
+    'POST /api/discover/dates': (b) => (discovery.dates(((b.links ?? []) as unknown[]).map(String)), discovery.state()),
     'GET /api/discover': () => discovery.state(),
     'GET /api/calendar': () => calendar.view(),
     'POST /api/calendar/link': async (b) => received(await calendar.link(String(b.link)), (b.titles ?? []) as string[]),
@@ -376,13 +378,16 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
             yield c;
           }
         }, createWriteStream(part));
+        const name = url.searchParams.get('name') ?? '';
+        const had = new Set(library.sources(course).map((s) => s.id));
         let file;
         try {
-          file = library.addSourceFile(course, url.searchParams.get('name') ?? '', part, 'upload');
+          file = library.addSourceFile(course, name, part, 'upload');
         } finally {
           rmSync(part, { force: true });
         }
-        return file ? json(res, 200, file) : json(res, 415, { error: 'Ce type de fichier n’est pas pris en charge.' });
+        if (file) return json(res, 200, { ...file, known: had.has(file.id) });
+        return json(res, 415, { error: size ? refusal(name) : 'Ce fichier est vide.' });
       }
       if (req.method === 'POST' && url.pathname === '/api/discover/timetable') {
         const bytes = await body(req);
