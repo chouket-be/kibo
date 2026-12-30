@@ -72,9 +72,36 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const provider = (id = library.settings().agent ?? 'gemini') => providers.get(id) ?? providers.set(id, createProvider(id, data)).get(id)!;
   /** A recording goes to Gemini when the chosen provider cannot listen. */
   const hears = async () => provider().listens || (await provider('gemini').status()).signedIn;
-  const runner: Runner =
+  const answer: Runner =
     options.run ??
     ((ask) => (ask.files?.some((f) => MEDIA.includes(extensionOf(f.path))) && !provider().listens ? provider('gemini') : provider()).run(ask));
+  /** Timed, to know where the waiting goes. Neither a title nor a file name is written. */
+  const runner: Runner = async (ask) => {
+    const started = Date.now();
+    const properties = (ask.schema as { properties?: object } | undefined)?.properties ?? {};
+    const kind = ask.files?.length ? 'reading' : 'chapters' in properties ? 'plan' : 'sections' in properties ? 'writing' : 'other';
+    const note = (result: string) => store.log('request', { agent: library.settings().agent ?? 'gemini', model: ask.model, kind, pages: ask.files?.[0]?.pages, ms: Date.now() - started, result });
+    try {
+      const out = await answer(ask);
+      note('ok');
+      return out;
+    } catch (e) {
+      note(e instanceof CoachError ? e.code : 'error');
+      throw e;
+    }
+  };
+
+  /** How long each kind of request takes, from what the log kept. */
+  function durations(lines: string[]) {
+    const kinds = new Map<string, { ms: number[]; failed: number }>();
+    for (const line of lines.filter((l) => l.includes('"type":"request"'))) {
+      const { kind, ms, result } = JSON.parse(line) as { kind: string; ms: number; result: string };
+      const k = kinds.get(kind) ?? kinds.set(kind, { ms: [], failed: 0 }).get(kind)!;
+      k.ms.push(ms);
+      if (result !== 'ok') k.failed++;
+    }
+    return Object.fromEntries([...kinds].map(([kind, k]) => [kind, { count: k.ms.length, failed: k.failed, medianSeconds: Math.round(k.ms.sort((a, b) => a - b)[Math.floor(k.ms.length / 2)] / 1000) }]));
+  }
   const reload = () => applyCourses(library.courses(), library.settings());
   reload();
   const coach = createCoach(store, runner, summaries);
@@ -158,7 +185,16 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
-          await outline(exam.id, false);
+          // A spent account is waited for: it would refuse the next courses too
+          for (;;) {
+            try {
+              await outline(exam.id, false);
+              break;
+            } catch (e) {
+              if (!(e instanceof CoachError && e.code === 'limit')) throw e;
+              await preparer.pause();
+            }
+          }
           reload();
           // Written as soon as there is one plan: the student waits for one chapter, not for every course
           preparer.start();
@@ -186,9 +222,10 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   async function diagnostic(): Promise<string> {
     const c = await checks();
-    const log = existsSync(store.file('log.jsonl')) ? readFileSync(store.file('log.jsonl'), 'utf8').split('\n').filter((l) => l.includes('"type":"error"')).slice(-15) : [];
+    const lines = existsSync(store.file('log.jsonl')) ? readFileSync(store.file('log.jsonl'), 'utf8').split('\n') : [];
+    const log = lines.filter((l) => l.includes('"type":"error"')).slice(-15);
     const p = preparer.state();
-    return [JSON.stringify({ ...c, drive: !!c.drive, quota: await provider().quota() }), JSON.stringify({ step: library.settings().step, done: p.done, total: p.total, errors: p.errors }), ...log]
+    return [JSON.stringify({ ...c, drive: !!c.drive, quota: await provider().quota() }), JSON.stringify({ step: library.settings().step, done: p.done, total: p.total, errors: p.errors }), JSON.stringify({ durations: durations(lines) }), ...log]
       .join('\n')
       .replace(/[\w.+-]+@[\w.-]+/g, '<adresse>')
       .replace(/\/(Users|home)\/[^/"\s]+/g, '~');
@@ -214,6 +251,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
       }
       if (b.agent) patch.agent = String(b.agent);
+      const changed = !!patch.agent && patch.agent !== library.settings().agent;
       if (b.day) patch.day = b.day as Settings['day'];
       if (b.drive !== undefined) patch.drive = b.drive ? detectDrive() : null;
       // Without Google's app (Linux has none), the student points to a folder kept in sync by other means
@@ -224,6 +262,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       }
       const next = library.saveSettings(patch);
       reload();
+      // The limit was the former agent's
+      if (changed) preparer.wake();
       return next;
     },
     'GET /api/checks': () => checks(),
@@ -318,6 +358,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return preparing();
     },
     'POST /api/prepare': () => (begin(), preparing()),
+    'POST /api/prepare/retry': () => (preparer.wake(), preparing()),
     'GET /api/prepare': () => preparing(),
     'POST /api/connectors/voice': async (b) => (await connectVoice(String(b.key)), { ok: true }),
     'POST /api/connectors/voice/remove': () => (rmSync(voiceKey, { force: true }), { ok: true }),

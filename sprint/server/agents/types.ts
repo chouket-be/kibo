@@ -29,6 +29,10 @@ export interface Quota { window: number | null; week: number | null; missing: bo
 /** What the account lacks: a subscription, or it is billed at each use. Null when it is in order or unknown. */
 export type Plan = 'free' | 'api' | null;
 
+/** When to try again. `known` is false when the provider does not say: the time is then only the next try. */
+export interface Reset { at: number; known: boolean }
+export const unknownReset = (now = Date.now()): Reset => ({ at: now + 30 * 60_000, known: false });
+
 export interface Provider {
   id: string;
   /** True when the provider can listen to a recording. */
@@ -42,7 +46,7 @@ export interface Provider {
   state(): SetupState;
   quota(): Promise<Quota | null>;
   /** When to try again after the limit was reached. */
-  resetTime(): Promise<number>;
+  resetTime(): Promise<Reset>;
 }
 
 export const isLimit = (text: string): boolean => /quota|usage limit|rate.?limit|RESOURCE_EXHAUSTED|\b429\b|limit (reached|exceeded)|out of .*credits/i.test(text);

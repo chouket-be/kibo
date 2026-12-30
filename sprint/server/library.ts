@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CourseMeta, Chapter } from '../src/types/course';
 import type { ExamSetup, OutlineChapter, Settings, SourceFile } from '../src/types/setup';
@@ -94,7 +94,8 @@ export function createLibrary(data: string) {
     const file = sources(id).find((s) => s.id === fileId);
     if (!file) return;
     rmSync(sourcePath(id, file), { force: true });
-    rmSync(join(folder(id, 'text'), `${file.id}.md`), { force: true });
+    // Its text, and the batches or pieces it was read in
+    for (const name of readdirSync(folder(id, 'text'))) if (name.startsWith(`${file.id}.`)) rmSync(join(folder(id, 'text'), name), { force: true });
     save(course(id, 'sources.json'), sources(id).filter((s) => s.id !== fileId));
   }
   /** A new version of a file takes its place wherever the old one was used. */
@@ -121,7 +122,12 @@ export function createLibrary(data: string) {
     const f = join(folder(id, 'text'), `${fileId}.md`);
     return existsSync(f) ? readFileSync(f, 'utf8') : null;
   };
-  const saveText = (id: string, fileId: string, value: string) => writeFileSync(join(folder(id, 'text'), `${fileId}.md`), value);
+  /** Written whole or not at all: a part of a text would pass for the text. */
+  const saveText = (id: string, fileId: string, value: string) => {
+    const path = join(folder(id, 'text'), `${fileId}.md`);
+    writeFileSync(`${path}.tmp`, value);
+    renameSync(`${path}.tmp`, path);
+  };
 
   const outline = (id: string): Outline => json<Outline>(course(id, 'outline.json'), { chapters: [], examFiles: [] });
   const saveOutline = (id: string, value: Outline) => {
