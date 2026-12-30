@@ -113,6 +113,10 @@ export const en = {
   },
   pages: {
     add: 'Add a page',
+    followed: 'Your notebook “Kibo” is followed: what you write there arrives here.',
+    lookNow: 'Look for my page',
+    looking: 'Looking in your notebook…',
+    noNotebook: 'With Goodnotes or Notability: name a notebook “Kibo” and turn on its automatic PDF backup to Drive, OneDrive or Dropbox. Its new pages will arrive here.',
     adding: 'Adding…',
     read: 'Read my page',
     reading: 'Reading your page (20 to 60 seconds)…',

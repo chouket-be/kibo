@@ -8,6 +8,7 @@ import { renderPages } from './agents/pages';
 import type { AskFile, Runner } from './agents/types';
 import { extensionOf, extract } from './extract';
 import { createHandwriting } from './handwriting';
+import { createNotebook } from './notebook';
 import { body } from './services';
 import { sniff, type Store } from './store';
 
@@ -62,6 +63,7 @@ async function add(store: Store, name: string, bytes: Buffer): Promise<{ pages: 
 
 export function createExtra(store: Store, run: Runner) {
   const writing = createHandwriting(store, run);
+  const notebook = createNotebook(store);
   const ids = (pages: unknown) => (Array.isArray(pages) ? pages.map(String) : []);
   const json = (res: ServerResponse, status: number, value: unknown) =>
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(value));
@@ -71,6 +73,7 @@ export function createExtra(store: Store, run: Runner) {
       'POST /api/pages/read': async (b: Record<string, unknown>) => ({ pages: await writing.transcribe(ids(b.pages)) }),
       'POST /api/pages/correction': async (b: Record<string, unknown>) => (await writing.correction(String(b.read), String(b.text)), { ok: true }),
       'GET /api/writing': () => writing.status(),
+      'POST /api/notebook/pull': (b: Record<string, unknown>) => notebook.pull(Number(b.since) || Date.now()),
       'POST /api/writing/sheet': async (b: Record<string, unknown>) => ({ ...(await writing.sheet(ids(b.pages))), status: writing.status() }),
     },
     /** Files go in and out as they are, not as JSON. True when the request was one of these. */
