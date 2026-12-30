@@ -172,7 +172,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
   }
 
   function unheard(name: string): string {
-    const warning = `« ${name} » n’a pas été écouté : connecte aussi un compte Gemini, même gratuit.`;
+    const warning = `« ${name} » n’a pas été écouté : dans « Connexions », choisis Gemini (un compte gratuit suffit), connecte-toi, puis reviens à ton agent.`;
     if (!state.warnings.includes(warning)) state.warnings.push(warning);
     return '';
   }

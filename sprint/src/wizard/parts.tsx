@@ -70,7 +70,7 @@ export function Problem({ error }: { error: string }) {
   );
 }
 
-/** What is left of the Gemini subscription, so that nobody starts a long job blind. */
+/** What is left of the subscription, when the provider tells it, so that nobody starts a long job blind. */
 export function Quota() {
   const [q] = usePoll<{ window: number | null; week: number | null; missing: boolean }>('/api/quota', 60_000);
   if (!q || q.window === null) return null;
@@ -91,39 +91,63 @@ export function Line({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-export interface SetupStatus { running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean }
+export interface SetupStatus { id: string; running: 'install' | 'signin' | null; url: string | null; needsCode: boolean; error: string | null; installed: boolean; signedIn: boolean }
 
-export function Gemini({ onReady }: { onReady?: () => void }) {
+/** What the student reads about each provider of agents. */
+const AGENTS = [
+  { id: 'gemini', name: 'Gemini', company: 'Google', needs: 'Un compte Google, même gratuit. Il sait aussi écouter les cours enregistrés.', warning: '' },
+  { id: 'chatgpt', name: 'ChatGPT', company: 'OpenAI', needs: 'Un abonnement ChatGPT Plus ou Pro.', warning: '' },
+  {
+    id: 'claude',
+    name: 'Claude',
+    company: 'Anthropic',
+    needs: 'Un abonnement Claude Pro ou Max.',
+    warning: 'Sprint lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
+  },
+];
+
+/** Which agents prepare the courses, and the connection to their provider. */
+export function Agent({ onReady }: { onReady?: () => void }) {
   const [s, refresh] = usePoll<SetupStatus>('/api/setup', 3000);
   const action = useAction();
   const [code, setCode] = useState('');
   const call = (path: string, body: unknown = {}) => action.run(async () => { await post(path, body); refresh(); });
-  if (!s) return <Busy label="Vérification de Gemini" />;
+  if (!s) return <Busy label="Vérification de ton agent" />;
+  const { name, company, warning } = AGENTS.find((a) => a.id === s.id) ?? AGENTS[0];
   return (
     <>
+      <div className="choices" role="radiogroup" aria-label="Qui prépare tes cours">
+        {AGENTS.map((a) => (
+          <label key={a.id} className={a.id === s.id ? 'choice chosen' : 'choice'}>
+            <input type="radio" name="agent" checked={a.id === s.id} disabled={action.busy || !!s.running} onChange={() => call('/api/settings', { agent: a.id })} />
+            <span><strong>{a.name}</strong> <small>{a.needs}</small></span>
+          </label>
+        ))}
+      </div>
+      {warning && <p className="muted">{warning}</p>}
       <ul className="checks">
-        <Line ok={s.installed}>Gemini est installé sur cet ordinateur</Line>
-        <Line ok={s.signedIn}>Tu es connecté avec ton compte Google</Line>
+        <Line ok={s.installed}>{name} est installé sur cet ordinateur</Line>
+        <Line ok={s.signedIn}>Tu es connecté avec ton compte {company}</Line>
       </ul>
       {!s.installed && (
         <button type="button" className="btn" disabled={s.running === 'install'} onClick={() => call('/api/setup/install')}>
-          Installer Gemini
+          Installer {name}
         </button>
       )}
-      {s.running === 'install' && <Busy label="Installation de Gemini" usual="2 à 5 minutes" />}
-      {s.running === 'signin' && <Busy label="En attente de ta connexion dans la page Google" />}
+      {s.running === 'install' && <Busy label={`Installation de ${name}`} usual="2 à 5 minutes" />}
+      {s.running === 'signin' && <Busy label={`En attente de ta connexion dans la page ${company}`} />}
       {s.installed && !s.signedIn && (
         <>
-          <p>Une page Google va s’ouvrir. Choisis le compte qui a ton abonnement Gemini Pro, puis accepte. Sprint ne voit jamais ton mot de passe.</p>
+          <p>Une page {company} va s’ouvrir. Connecte-toi avec ton compte, puis accepte. Sprint ne voit jamais ton mot de passe.</p>
           <button type="button" className="btn" onClick={() => call('/api/setup/signin')}>
-            {s.running === 'signin' ? 'Recommencer la connexion' : 'Me connecter à Google'}
+            {s.running === 'signin' ? 'Recommencer la connexion' : `Me connecter à ${company}`}
           </button>
           {s.running === 'signin' && s.url && (
             <p><a href={s.url} target="_blank" rel="noreferrer">La page ne s’est pas ouverte ? Ouvre-la ici.</a></p>
           )}
           {s.needsCode && (
             <div className="row">
-              <input className="grow" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Colle ici le code affiché par Google" />
+              <input className="grow" value={code} onChange={(e) => setCode(e.target.value)} placeholder={`Colle ici le code affiché par ${company}`} />
               <button type="button" className="btn btn-sm" disabled={!code.trim()} onClick={() => call('/api/setup/code', { code })}>Valider</button>
             </div>
           )}
