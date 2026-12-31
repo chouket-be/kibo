@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
 import { post } from '../engine/api';
 import { useI18n } from '../i18n';
@@ -28,6 +28,12 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // The assistant knows which exercise is being answered, and only hints until it is marked
+  useEffect(() => {
+    setOnScreen({ exercise: { id: exercise.id, marked: !!mark } });
+    return () => setOnScreen({ exercise: undefined });
+  }, [exercise.id, mark]);
+
   const submit = async (text: string, pages: string[]) => {
     setBusy(true);
     setError('');
@@ -37,7 +43,6 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
       const { id } = await post<{ id: string }>('/api/exercise/own', { ref, chapter: getChapter(courseId, chapterId), exercise: exercise.id, helped });
       const got = await post<Mark>('/api/exercise/submit', { id, answer: text, pages: drawn(text, pages) });
       setMark(got);
-      setOnScreen({ exercise: { id, marked: true } });
       onGrade(got.score < 0.5 ? 'failed' : got.help || got.score < 0.8 ? 'help' : 'alone');
     } catch (e) {
       setError((e as Error).message);

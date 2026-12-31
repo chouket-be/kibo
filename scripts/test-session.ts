@@ -130,6 +130,12 @@ test('the assistant knows the chapter only of the courses it prepared', () => {
   assert.equal(assistantFor(chapterRoute('study'), { engine: false, title: 'Graphs' })?.screen, 'Chapter on screen: Graphs');
 });
 
+test('on the desktop it reads a course of the student\u2019s own too, with the exercise on screen', () => {
+  const on = assistantFor(chapterRoute('exercises'), { engine: false, desktop: true, title: 'Graphs', exercise: { id: 'e1', marked: false } });
+  assert.deepEqual(on, { mode: 'hints-only', ref: { courseId: 'c', chapterId: 'ch1' }, own: true, exerciseId: 'e1' });
+  assert.equal(assistantFor(chapterRoute('study'), { engine: false, desktop: false, title: 'Graphs' })?.ref, undefined);
+});
+
 test('in a session the assistant listens to a recall, or examines', () => {
   assert.equal(assistantFor(chapterRoute('study'), { engine: true, step: 'recall' })?.mode, 'recall');
   assert.equal(assistantFor(chapterRoute('study'), { engine: true, step: 'oral' })?.mode, 'oral');

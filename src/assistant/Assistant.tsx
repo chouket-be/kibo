@@ -14,7 +14,7 @@ interface Message {
 /** The conversation with the assistant, beside the screen. It knows what is shown. */
 export function Assistant({ context, open, onClose }: { context: AssistantContext; open: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const { engine } = useCourseCatalog();
+  const { engine, getCourse, getChapter } = useCourseCatalog();
   const [aloud, setAloud] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -36,7 +36,9 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
     setBusy(true);
     setError('');
     try {
-      const { reply } = await post<{ reply: string }>('/api/chat', { ...context, message: text, history: messages });
+      const { own, ...shown } = context;
+      const sent = own && shown.ref ? { course: getCourse(shown.ref.courseId), chapter: getChapter(shown.ref.courseId, shown.ref.chapterId) } : {};
+      const { reply } = await post<{ reply: string }>('/api/chat', { ...shown, ...sent, message: text, history: messages });
       setMessages((m) => [...m, { who: 'coach', text: reply }]);
       if (aloud) speak(reply).catch((err: Error) => setError(err.message));
     } catch (err) {

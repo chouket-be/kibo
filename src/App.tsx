@@ -112,6 +112,7 @@ export function App() {
   const assistant = engine.present
     ? assistantFor(route, {
         engine: 'courseId' in route && isEngineCourse(route.courseId),
+        desktop: engine.present,
         title: route.name === 'chapter' || route.name === 'work' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
         step: onScreen.talk,
         exercise: onScreen.exercise,

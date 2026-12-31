@@ -185,11 +185,16 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return pub(e);
   }
 
+  const ownId = (r: Ref, statement: string) => `own-${createHash('sha1').update(`${keyOf(r)}\n${statement}`).digest('hex').slice(0, 12)}`;
+
   /** An exercise of the course itself, to be marked against its solution like one the assistant wrote. */
   function own(r: Ref, chapter: Chapter, exerciseId: string, helped: boolean): { id: string } {
     const x = chapter.exercises.find((e) => e.id === exerciseId);
     if (!x || chapter.id !== r.chapterId || ![r.courseId, r.chapterId].every((id) => /^[\w-]+$/.test(id))) throw new CoachError('invalid', 'Unknown exercise.');
-    const id = `own-${createHash('sha1').update(`${keyOf(r)}\n${x.statement}`).digest('hex').slice(0, 12)}`;
+    const id = ownId(r, x.statement);
+    const open = bank()[id];
+    // Help asked in the chat before the answer was sent still counts
+    if (open && open.answer === undefined) helped ||= open.helped;
     put({
       courseId: r.courseId, chapterId: r.chapterId, id, kind: 'application', question: x.statement, points: 10,
       criteria: [{ text: 'A correct and complete answer, with its reasoning', points: 10 }], modelAnswer: x.solution,
@@ -250,12 +255,22 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
 
   async function chat(o: {
     mode: P.ChatMode; ref?: Ref; message: string; history: { who: 'me' | 'coach'; text: string }[]; exerciseId?: string; screen?: string;
+    /** With a course of the student's own: its text. */
+    course?: CourseMeta; chapter?: Chapter;
   }): Promise<string> {
     let head = `Courses: ${COURSES.map((c) => `${c.code} on ${c.exam.dateIso.slice(0, 10)}`).join(', ')}.`;
     let context = '';
     let text = '';
+    let exerciseId = o.exerciseId;
     if (o.ref) {
-      const [course, ch] = chapterOf(o.ref);
+      const [course, ch] = chapterOf(o.ref, o.course && o.chapter ? { course: o.course, chapter: o.chapter } : undefined);
+      // An exercise of the course itself enters the bank when the assistant is first asked about it
+      const x = exerciseId && !bank()[exerciseId] ? ch.exercises.find((e) => e.id === exerciseId) : undefined;
+      if (x) {
+        const id = ownId(o.ref, x.statement);
+        if (!bank()[id] || o.mode === 'hints-only') own(o.ref, ch, x.id, o.mode === 'hints-only');
+        exerciseId = id;
+      }
       head = P.chapterHead(course, ch);
       // Drawings say nothing as code, and cost a lot of the request
       text = ch.sections.map((s) => `## ${s.title}\n${s.markdown.replace(/<svg[\s\S]*?<\/svg>/g, '')}`).join('\n\n').slice(0, 60_000);
@@ -263,10 +278,10 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
       const others = course.plannedChapters.filter((c) => c.id !== ch.id).map((c) => `${c.num}. ${c.title}`);
       if (others.length) context += `\n\nThe other chapters of the course (titles only): ${others.join(' ; ')}`;
     }
-    if (o.exerciseId) {
-      const e = bank()[o.exerciseId];
+    if (exerciseId) {
+      const e = bank()[exerciseId];
       if (e) context += `\n\nExercise on screen: ${e.question}${e.answer !== undefined ? `\nStudent answer: ${e.answer}\nModel answer: ${e.modelAnswer}` : ''}`;
-      if (o.mode === 'hints-only') markHelped(o.exerciseId);
+      if (o.mode === 'hints-only') markHelped(exerciseId);
     }
     // Outside a chapter, what the student corrected still holds
     if (!o.ref) context += Object.values(store.fixes()).map((f) => `\n\n${guidance('', f)}`).join('');
