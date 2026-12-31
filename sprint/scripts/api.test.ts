@@ -98,3 +98,16 @@ test('a course takes a folder of the computer, chosen from the home directory, w
   assert.equal(outline.chapters.length, 1);
   assert.deepEqual((await call('/api/sources?course=c2')).files.map((f: { name: string }) => f.name), ['a.txt']);
 });
+
+test('a copy to the Drive that could not be made is not said to be done', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { createLibrary } = await import('../server/library');
+  const data = join(dir, 'gone');
+  createLibrary(data).saveSettings({ drive: join(dir, 'unplugged') });
+  const api = createApi(data, { run: async () => 'ok' });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/drive/export`, { method: 'POST', body: '{}' });
+  assert.equal(res.ok, false);
+});

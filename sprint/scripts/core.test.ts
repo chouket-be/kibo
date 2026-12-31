@@ -171,16 +171,23 @@ test('a session follows the student from one device to another through the Drive
   lib.addSource('c1', 'a.txt', Buffer.from('a'), 'upload');
   writeFileSync(join(a, 'progress.json'), JSON.stringify(state({ q1: { correct: true, lastAnswered: 1 } })));
   writeFileSync(join(a, 'elevenlabs.key'), 'secret');
+  // Each device has its own assistant; what the student corrected follows them
+  lib.saveSettings({ agent: 'chatgpt' });
+  createLibrary(b).saveSettings({ agent: 'claude' });
+  writeFileSync(join(a, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'x', now: null }] }));
+  writeFileSync(join(b, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'y', now: 'z' }] }));
   syncSession(a, drive);
   assert.deepEqual(savedSession(drive), { courses: ['Droit'] });
   assert.ok(!existsSync(join(backupDir(drive), 'elevenlabs.key')));
   syncSession(b, drive);
   assert.equal(createLibrary(b).settings().exams[0].title, 'Droit');
   assert.equal(createLibrary(b).sources('c1').length, 1);
+  assert.equal(createLibrary(b).settings().agent, 'claude');
   writeFileSync(join(b, 'progress.json'), JSON.stringify(state({ q2: { correct: false, lastAnswered: 2 } })));
   syncSession(b, drive);
   syncSession(a, drive);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(a, 'progress.json'), 'utf8')).quizResults).sort(), ['q1', 'q2']);
+  for (const d of [a, b]) assert.deepEqual(JSON.parse(readFileSync(join(d, 'learner.json'), 'utf8'))['c1:ch1'].map((f: { was: string }) => f.was).sort(), ['x', 'y']);
 });
 
 test('sessions stay between the chosen hours, meals free', () => {

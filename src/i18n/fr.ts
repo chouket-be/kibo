@@ -767,6 +767,7 @@ export const fr: TranslationDict = {
     now: 'Maintenant',
     expectedAtExam: 'Prévu à l’examen',
     courseSummary: '{days} jours restants · {need} de travail pour atteindre {target}\u00a0%, {planned} planifiées. {advice}',
+    courseSummaryUndated: 'Date d’examen à préciser · {need} de travail pour atteindre {target}\u00a0%, {planned} planifiées. {advice}',
     hoursUnit: '{n}\u00a0h',
     quizPct: 'quiz {pct}\u00a0%',
     toRedo: '{n} à refaire',

@@ -10,6 +10,7 @@ import type { StudyPersistedState } from '../src/store/state';
 import type { Settings } from '../src/types/setup';
 import { extensionOf } from './extract';
 import { readJson } from './json';
+import { type Fix, mergeFixes } from './knowledge';
 import { MEDIA } from './media';
 
 export const backupDir = (drive: string) => join(drive, 'Kibo', 'Sauvegarde');
@@ -73,11 +74,21 @@ export function syncSession(data: string, drive: string): { received: number; se
     if (merged.remoteChanged) write(join(remote, 'progress.json'), merged.state), sent++;
   }
 
-  // Courses and exam dates follow the latest change; the Drive's place belongs to each device
+  const ours = join(data, 'learner.json'), other = join(remote, 'learner.json');
+  const kept = json<Record<string, Fix[]>>(ours), theirsFixes = json<Record<string, Fix[]>>(other);
+  if (kept || theirsFixes) {
+    const merged = kept && theirsFixes && newer(ours, other) ? mergeFixes(theirsFixes, kept) : mergeFixes(kept ?? {}, theirsFixes ?? {});
+    const same = (x: unknown) => JSON.stringify(x) === JSON.stringify(merged);
+    if (!same(kept)) write(ours, merged), received++;
+    if (!same(theirsFixes)) write(other, merged), sent++;
+  }
+
+  // Courses and exam dates follow the latest change; the Drive's place and the assistant belong to each device
   const local = join(data, 'settings.json'), shared = join(remote, 'settings.json');
   const here = json<Settings>(local), there = json<Settings>(shared);
   if (there?.exams.length && (!here?.exams.length || newer(shared, local))) {
-    write(local, { ...there, drive });
+    // Signed in on one computer is not signed in on the other
+    write(local, { ...there, drive, ...(here?.agent && { agent: here.agent }) });
     const { atime, mtime } = statSync(shared);
     utimesSync(local, atime, mtime);
     received++;
