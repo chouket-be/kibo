@@ -469,6 +469,8 @@ export const fr: TranslationDict = {
     saved: 'Sauvegardé.',
     folder: 'Utiliser ce dossier',
     getDrive: 'Installer Google Drive pour ordinateur',
+    getRclone: 'Pour Google Drive, installe d’abord rclone',
+    allow: 'Autoriser dans le navigateur',
     backup: 'Sauvegarde',
     backupNote: 'Kibo y garde une copie de ton travail.',
     otherFolder: 'Un autre dossier',

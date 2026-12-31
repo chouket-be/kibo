@@ -5,6 +5,7 @@ import { fmt, useI18n } from '../i18n';
 import { Agent } from './Agent';
 import { get, post } from './api';
 import { engineChanged } from './client';
+import { type Google, GoogleDrive } from './GoogleDrive';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
 
@@ -39,7 +40,7 @@ function Quota() {
 
 function Drive() {
   const { t } = useI18n();
-  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string; clouds: { name: string; path: string }[] }>('/api/drive', 3000);
+  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string; clouds: { name: string; path: string }[]; google: Google | null }>('/api/drive', 3000);
   const [folder, setFolder] = useState('');
   const [other, setOther] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -52,7 +53,7 @@ function Drive() {
       <h3 className="kb-heading">{t.links.backup}</h3>
       {drive.connected ? (
         <>
-          <p>{drive.connected}</p>
+          <p>{drive.google?.connected ? 'Google Drive' : drive.connected}</p>
           <div className="kb-row">
             <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>{t.links.save}</button>
             <button type="button" className="kb-link kb-tap" onClick={() => send('/api/settings', { drive: false })}>{t.links.disconnect}</button>
@@ -70,8 +71,9 @@ function Drive() {
               ))}
             </div>
           )}
+          {drive.google && <GoogleDrive google={drive.google} onAsked={reread} />}
           {none && drive.os !== 'linux' && <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">{t.links.getDrive}</a>}
-          {other || (none && drive.os === 'linux') ? (
+          {other ? (
             <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/settings', { folder: folder.trim() }); }}>
               <input className="kibo-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
               <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.folder}</button>

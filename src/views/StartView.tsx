@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fmt, useI18n } from '../i18n';
+import { type Google, GoogleDrive } from '../engine/GoogleDrive';
 import { Agent } from '../engine/Agent';
 import { post } from '../engine/api';
 import { engineChanged } from '../engine/client';
@@ -86,15 +87,16 @@ function Computer() {
 /** A session saved in the Drive by another of the student's computers. */
 function OtherComputer() {
   const { t } = useI18n();
-  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null }>('/api/drive', 3000);
+  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; google: Google | null }>('/api/drive', 3000);
   const [found] = usePoll<{ session: { courses: string[] } | null }>('/api/drive/session', 5000);
   const action = useAction();
-  if (!drive?.detected && !drive?.connected) return null;
+  if (!drive?.detected && !drive?.connected && !drive?.google) return null;
   return (
     <details className="kibo-disclosure">
       <summary>{t.start.otherComputer}</summary>
       <div className="kb-stack kb-tight">
-        {!drive.connected && (
+        {!drive.connected && drive.google && <GoogleDrive google={drive.google} onAsked={reread} />}
+        {!drive.connected && drive.detected && (
           <div>
             <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>{t.start.useDrive}</button>
           </div>
