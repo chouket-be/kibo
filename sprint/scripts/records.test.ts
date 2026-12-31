@@ -89,3 +89,19 @@ test('a damaged field is ignored', () => {
     assert.equal(readSent(raw), undefined, JSON.stringify(raw));
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
+
+test('a course hard for the student gets guided questions, unless they set the exercises themselves', async () => {
+  const promptFor = async (name: string, difficulty: 'easy' | 'normal' | 'hard' | undefined, wish: string) => {
+    const asks: Ask[] = [];
+    const run = async (ask: Ask) => (asks.push(ask), { question: 'Q ?', criteria: [{ text: 'a', points: 2 }], modelAnswer: 'r', finalValues: [] });
+    const coach = createCoach(createStore(join(dir, name)), run, join(dir, name), () => '', () => wish);
+    await coach.next(ref, { difficulty });
+    return asks[0].prompt;
+  };
+  assert.match(await promptFor('hard', 'hard', ''), /finds this course hard/);
+  assert.match(await promptFor('easy', 'easy', ''), /finds this course easy/);
+  assert.doesNotMatch(await promptFor('normal', 'normal', ''), /this course/);
+  const chosen = await promptFor('chosen', 'hard', 'The student asks for harder questions than usual.');
+  assert.match(chosen, /asks for harder questions/);
+  assert.doesNotMatch(chosen, /this course/);
+});
