@@ -16,6 +16,9 @@ const { keepEngine } = require('./engine-keeper.cjs');
 const { studyCopy } = require('./app-dist.cjs');
 const { startUpdates } = require('./updates.cjs');
 const { savePdf } = require('./save-pdf.cjs');
+const { installLinuxAppImage } = require('./linux-install.cjs');
+
+const APP_ICON = path.join(__dirname, 'build', 'icon.png');
 
 /** A link of the app: its window cannot do this itself. */
 const RESET_URL = 'kibo://reset';
@@ -547,7 +550,8 @@ function ensureMainWindow() {
     minWidth: 760,
     minHeight: 560,
     title: 'Kibo',
-    backgroundColor: '#FCF5E7',
+    icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
+    backgroundColor: '#F7F9F9',
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.cjs'),
       contextIsolation: true,
@@ -693,7 +697,8 @@ function openCaptureWindow() {
     minWidth: 640,
     minHeight: 500,
     title: dt('captureTitle'),
-    backgroundColor: '#FCF5E7',
+    icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
+    backgroundColor: '#F7F9F9',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -1187,6 +1192,14 @@ app.whenReady().then(async () => {
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.focus();
   });
+
+  if (process.platform === 'linux' && process.env.APPIMAGE && !IS_SMOKE_TEST) {
+    try {
+      installLinuxAppImage({ appImagePath: process.env.APPIMAGE, iconSourcePath: APP_ICON });
+    } catch (err) {
+      console.error('Linux AppImage install failed:', err && err.message ? err.message : String(err));
+    }
+  }
 
   buildMenu();
   createWindow();
