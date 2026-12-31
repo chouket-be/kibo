@@ -90,18 +90,24 @@ test('a damaged field is ignored', () => {
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
 
-test('a course hard for the student gets guided questions, unless they set the exercises themselves', async () => {
-  const promptFor = async (name: string, difficulty: 'easy' | 'normal' | 'hard' | undefined, wish: string) => {
+test('mastery decides how guided a question is, over a longer curve in a hard course', async () => {
+  let n = 0;
+  const promptFor = async (level: number, difficulty?: 'easy' | 'normal' | 'hard', wish = '') => {
     const asks: Ask[] = [];
     const run = async (ask: Ask) => (asks.push(ask), { question: 'Q ?', criteria: [{ text: 'a', points: 2 }], modelAnswer: 'r', finalValues: [] });
+    const name = `curve${n++}`;
     const coach = createCoach(createStore(join(dir, name)), run, join(dir, name), () => '', () => wish);
-    await coach.next(ref, { difficulty });
+    await coach.next(ref, { level, difficulty });
     return asks[0].prompt;
   };
-  assert.match(await promptFor('hard', 'hard', ''), /finds this course hard/);
-  assert.match(await promptFor('easy', 'easy', ''), /finds this course easy/);
-  assert.doesNotMatch(await promptFor('normal', 'normal', ''), /this course/);
-  const chosen = await promptFor('chosen', 'hard', 'The student asks for harder questions than usual.');
+  const guided = /guide the question/, harder = /ask a harder question/;
+  assert.match(await promptFor(10), guided);
+  assert.match(await promptFor(50, 'hard'), guided);
+  assert.doesNotMatch(await promptFor(50, 'normal'), guided);
+  assert.match(await promptFor(78, 'normal'), harder);
+  assert.doesNotMatch(await promptFor(78, 'hard'), harder);
+  assert.match(await promptFor(90, 'hard'), harder);
+  const chosen = await promptFor(10, 'hard', 'The student asks for harder questions than usual.');
   assert.match(chosen, /asks for harder questions/);
-  assert.doesNotMatch(chosen, /this course/);
+  assert.doesNotMatch(chosen, guided);
 });
