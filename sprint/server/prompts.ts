@@ -124,7 +124,7 @@ export const noteAsk = (previous: string, event: string) => ({
 });
 
 const CITE =
-  'The text of the chapter is in <course>, section by section, a section usually ending with its « Source » line (file and pages). After what you take from a section, give its source in parentheses, copied as written, for example (Cours 4.pdf, p. 6); for a section without that line, give its title. Never invent a file or a page. When the course does not hold the answer, say so first, in the language of the student (in French: « Je n’ai pas trouvé ça dans ton cours »), then you may answer from general knowledge, saying that it is not from the course.';
+  'The text of the chapter is in <course>, section by section, a section usually ending with its « Source » line (file and pages). After what you take from a section, give its source in parentheses, copied as written, for example (Cours 4.pdf, p. 6); for a section without that line, give its title. Never invent a file or a page. Only this chapter is in <course>, not the whole course. When it does not hold the answer, say so first, in the language of the student (in French: « Je n’ai pas trouvé ça dans ce chapitre »), then you may answer from general knowledge, saying that it is not from the chapter. If the title of another chapter suggests the answer is there, name that chapter.';
 
 export type ChatMode = 'coach' | 'hints-only' | 'recall' | 'oral';
 /** `text`: the chapter's sections, when the question is about one. */

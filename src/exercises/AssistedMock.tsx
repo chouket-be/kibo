@@ -5,6 +5,7 @@ import { post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
+import { examInProgress } from '../utils/examInProgress';
 import { formatTimerMMSS } from '../utils/examTime';
 import { Answer, type Draft } from './Answer';
 import { drawn } from './drawn';
@@ -16,6 +17,17 @@ const durationOf = (label: string) => {
   return h ? Number(h[1]) * 60 + Number(h[2] ?? 0) : Number.parseInt(label, 10) || 120;
 };
 
+/** What is kept of an exam being taken, so that leaving the screen does not throw the questions away. */
+interface Kept {
+  questions: PublicExercise[];
+  since: number;
+  answers: Record<string, string>;
+  sheets: Record<string, string[]>;
+  drafts: Record<string, Draft>;
+  visited: number[];
+  at: number;
+}
+
 /** A mock exam with new questions, written and marked by the assistant. */
 export function AssistedMock({ course }: { course: CourseMeta }) {
   const { t } = useI18n();
@@ -23,16 +35,18 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   // As long as the real exam, one question every twelve minutes
   const minutes = Math.max(30, durationOf(course.exam.durationLabel));
   const count = Math.min(14, Math.max(5, Math.round(minutes / 12)));
-  const [questions, setQuestions] = useState<PublicExercise[] | null>(null);
-  const [since, setSince] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [sheets, setSheets] = useState<Record<string, string[]>>({});
+  const store = examInProgress<Kept>('assisted', course.id);
+  const [kept] = useState(() => store.load());
+  const [questions, setQuestions] = useState<PublicExercise[] | null>(kept?.questions ?? null);
+  const [since, setSince] = useState(kept?.since ?? 0);
+  const [answers, setAnswers] = useState<Record<string, string>>(kept?.answers ?? {});
+  const [sheets, setSheets] = useState<Record<string, string[]>>(kept?.sheets ?? {});
   const [marks, setMarks] = useState<Mark[] | null>(null);
   // Kept while the student moves between questions, and marked even when never saved
-  const drafts = useRef<Record<string, Draft>>({});
-  const [visited, setVisited] = useState<number[]>([0]);
-  const [at, setAt] = useState(0);
-  const [left, setLeft] = useState(minutes * 60);
+  const drafts = useRef<Record<string, Draft>>(kept?.drafts ?? {});
+  const [visited, setVisited] = useState<number[]>(kept?.visited ?? [0]);
+  const [at, setAt] = useState(kept?.at ?? 0);
+  const [left, setLeft] = useState(kept ? Math.max(0, Math.round((kept.since + minutes * 60_000 - Date.now()) / 1000)) : minutes * 60);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
 
@@ -43,15 +57,37 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     return () => window.clearInterval(id);
   }, [since, !!marks]);
 
+  const keep = () => {
+    if (questions && !marks) store.save({ questions, since, answers, sheets, drafts: drafts.current, visited, at });
+  };
+  useEffect(() => {
+    if (marks) store.clear();
+    else keep();
+  });
+
+  const abandon = () => {
+    if (!window.confirm(t.mockExam.abandonConfirm)) return;
+    store.clear();
+    drafts.current = {};
+    setQuestions(null);
+    setAnswers({});
+    setSheets({});
+    setVisited([0]);
+    setAt(0);
+  };
+
   const start = async () => {
     setBusy(fmt(t.exercise.mockWriting, { n: count }));
     setError('');
     try {
       const chapterIds = course.chapters.map((c) => c.id).sort(() => Math.random() - 0.5);
       const r = await post<{ questions: PublicExercise[] }>('/api/mock', { courseId: course.id, chapterIds, count });
+      const now = Date.now();
+      // Kept at once: the student may have left while the questions were being written
+      store.save({ questions: r.questions, since: now, answers: {}, sheets: {}, drafts: {}, visited: [0], at: 0 });
       setLeft(minutes * 60);
       setQuestions(r.questions);
-      setSince(Date.now());
+      setSince(now);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -86,6 +122,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         setError((e as Error).message);
       }
     }
+    // Cleared here too: the student may have left while it was being marked
+    if (done.length === questions!.length) store.clear();
     // Nothing marked: the answers stay, to try again
     if (done.length) setMarks(done);
     setBusy('');
@@ -142,8 +180,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
                   busy={!!busy}
                   active={shown}
                   action={t.common.save}
+                  initial={drafts.current[x.id]}
                   onDraft={(draft) => {
                     drafts.current[x.id] = draft;
+                    keep();
                   }}
                   onSubmit={(text, pages) => {
                     setAnswers((a) => ({ ...a, [x.id]: text }));
@@ -154,8 +194,9 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
               </div>
             );
           })}
-          <div>
+          <div className="kb-row">
             <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
+            <button type="button" className="kb-link kb-tap" disabled={!!busy} onClick={abandon}>{t.mockExam.abandon}</button>
           </div>
         </section>
       )}

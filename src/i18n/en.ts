@@ -935,6 +935,8 @@ export const en = {
     minUnit: '{n} min',
     enableTimer: 'Enable countdown timer',
     startExam: 'Start mock exam',
+    abandon: 'Abandon this exam',
+    abandonConfirm: 'Abandon this exam? Your answers will be lost.',
     backToCourse: 'Back to course',
     inProgress: 'Mock Exam in Progress',
     results: 'Mock Exam Results',

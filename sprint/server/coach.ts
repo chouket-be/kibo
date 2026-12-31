@@ -240,6 +240,8 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
       // Drawings say nothing as code, and cost a lot of the request
       text = ch.sections.map((s) => `## ${s.title}\n${s.markdown.replace(/<svg[\s\S]*?<\/svg>/g, '')}`).join('\n\n').slice(0, 60_000);
       context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.asked(keyOf(o.ref)) || 'nothing recorded'}`;
+      const others = course.plannedChapters.filter((c) => c.id !== ch.id).map((c) => `${c.num}. ${c.title}`);
+      if (others.length) context += `\n\nThe other chapters of the course (titles only): ${others.join(' ; ')}`;
     }
     if (o.exerciseId) {
       const e = bank()[o.exerciseId];

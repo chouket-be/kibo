@@ -16,18 +16,20 @@ const ACCEPT = 'image/png,image/jpeg,.pdf,.docx,.pptx,.txt,.md,.ipynb,.csv,.html
  */
 export interface Draft { text: string; pages: string[]; unread: number }
 
-export function Answer({ busy, action, onSubmit, onDraft, active = true }: {
+export function Answer({ busy, action, onSubmit, onDraft, initial, active = true }: {
   busy: boolean;
   action: string;
   onSubmit: (text: string, pages: string[]) => void;
   /** What is written but not sent yet. */
   onDraft?: (draft: Draft) => void;
+  /** A draft kept from before: its text comes back, pages are added again. */
+  initial?: Draft;
   /** False while the answer is kept but not on screen. */
   active?: boolean;
 }) {
   const { t } = useI18n();
   const { engine } = useCourseCatalog();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial?.text ?? '');
   const [error, setError] = useState('');
   const [working, setWorking] = useState('');
   const [pages, setPages] = useState<string[]>([]);

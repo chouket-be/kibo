@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { applyCourses } from '../src/setup-courses';
+import { COURSES } from '../src/data';
 import type { Ask } from '../server/agents/types';
 import { createAudio } from '../server/audio';
 import { createCoach, stampOf } from '../server/coach';
@@ -116,13 +117,19 @@ test('a question on a chapter is answered from its text, with the page of each p
   const { coach, asks } = setup('chat');
   const section = chapter.sections[0];
   const before = section.markdown;
+  const owner = COURSES.find((c) => c.id === ref.courseId)!;
+  const plan = owner.plannedChapters ?? [];
+  owner.plannedChapters = [...plan, { id: 'ch99', num: 99, title: 'Le chapitre suivant' } as (typeof plan)[number]];
   section.markdown = 'Le préfixe le plus long gagne. <svg><path d="M0 0"/></svg>\n\n*Source : Cours 4.pdf, p. 6*';
   try {
     for (const mode of ['coach', 'hints-only', 'recall'] as const) {
       await coach.chat({ mode, ref, message: 'Quelle route ?', history: [] });
       const { system } = asks.at(-1)!;
       assert.match(system!, /<course>[\s\S]*## a\nLe préfixe le plus long gagne\.[\s\S]*\*Source : Cours 4\.pdf, p\. 6\*[\s\S]*<\/course>/);
-      assert.match(system!, /Je n’ai pas trouvé ça dans ton cours/);
+      // Only this chapter is given: saying « not in your course » would be false
+      assert.match(system!, /Je n’ai pas trouvé ça dans ce chapitre/);
+      assert.doesNotMatch(system!, /dans ton cours/);
+      assert.match(system!, /other chapters of the course[^\n]*Le chapitre suivant/);
       assert.doesNotMatch(system!, /<svg/);
     }
     await coach.chat({ mode: 'oral', ref, message: 'Prêt.', history: [] });
@@ -131,6 +138,7 @@ test('a question on a chapter is answered from its text, with the page of each p
     assert.doesNotMatch(asks.at(-1)!.system!, /pas trouvé/, 'without a chapter there is no text to cite');
   } finally {
     section.markdown = before;
+    owner.plannedChapters = plan;
   }
 });
 
