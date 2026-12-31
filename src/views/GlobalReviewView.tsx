@@ -3,29 +3,15 @@ import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
 import { PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useActiveCourses } from '../store/useActiveCourses';
-import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
-import { isOpenError } from '../utils/mastery';
-import { routeToHash } from '../utils/router';
-import { questionsBySection } from '../utils/sectionQuestions';
+import { cardKey } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { GlossaryTab } from './ChapterView';
+import { ReviewFirst } from './ReviewFirst';
 import { ReviewTabs } from './ReviewTabs';
 
 export function GlobalReviewView() {
   const { t } = useI18n();
   const { active: courses, past, chapters: allChapters } = useActiveCourses();
-  const { state } = useStudyStore();
-  const weakSections = useMemo(() => allChapters.flatMap((ch) => {
-    const failed = ch.quiz.filter((q) => isOpenError(state.quizResults[quizKey(ch.courseId, ch.id, q.id)]));
-    const questions = failed.length ? questionsBySection(ch) : null;
-    return ch.sections.filter((section) =>
-      questions?.[section.id].some((q) => failed.includes(q)) ||
-      section.exerciseIds?.some((id) => {
-        const grade = state.exerciseGrades[exerciseKey(ch.courseId, ch.id, id)]?.grade;
-        return grade === 'help' || grade === 'failed';
-      })
-    ).map((section) => ({ ch, section }));
-  }), [allChapters, state.quizResults, state.exerciseGrades]);
   const cards = useMemo<DeckCard[]>(() => {
     const out: DeckCard[] = [];
     for (const ch of allChapters) {
@@ -46,33 +32,11 @@ export function GlobalReviewView() {
   // Say why there is nothing when the only cards belong to past exams.
   const onlyPastCards = past.some((c) => c.chapters.some((ch) => ch.flashcards.length));
 
-  const weakCourses = courses
-    .map((course) => ({ course, items: weakSections.filter((x) => x.ch.courseId === course.id) }))
-    .filter((g) => g.items.length);
-
   return (
     <>
       <PageHeader title={t.nav.review} tabs={<ReviewTabs current="review" />} />
 
-      {weakCourses.length > 0 && (
-        <section className="kb-stack kb-measure">
-          <h2 className="kb-heading">{t.chapter.revisit}</h2>
-          {weakCourses.map(({ course, items }) => (
-            <div className="kibo-review-group" key={course.id} data-course={course.id}>
-              <h3 className="kb-row kb-group-title">
-                <span className="kibo-dot" style={{ background: course.colorVar }} />
-                {course.code}
-              </h3>
-              {items.map(({ ch, section }) => (
-                <a className="kb-link kb-tap" key={`${ch.id}:${section.id}`}
-                  href={routeToHash({ name: 'chapter', courseId: ch.courseId, chapterId: ch.id, tab: 'study', section: section.id })}>
-                  {ch.title} · {section.title}
-                </a>
-              ))}
-            </div>
-          ))}
-        </section>
-      )}
+      <ReviewFirst />
 
       <FlashcardDeck cards={cards} defaultFilter="due" emptyMessage={onlyPastCards ? t.review.globalPast : t.review.globalEmpty} />
     </>

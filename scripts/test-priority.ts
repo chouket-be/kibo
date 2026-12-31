@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { reviewPriority } from '../src/utils/priority';
+import { DEFAULT_STATE } from '../src/store/state';
+import { reviewPriority, reviewTarget } from '../src/utils/priority';
+import type { Chapter } from '../src/types/course';
 import type { Mastery } from '../src/utils/mastery';
 import type { ChapterOutlook, CourseOutlook } from '../src/utils/planner';
 
@@ -57,6 +59,29 @@ test('each line says why', () => {
   assert.deepEqual(why({ failedExercises: 1 }), { kind: 'failed', n: 1 });
   assert.deepEqual(why({ checked: false, toCheck: true }), { kind: 'unchecked' });
   assert.deepEqual(why({ level: 55 }), { kind: 'level', n: 55 });
+});
+
+test('open mistakes keep a solid chapter listed, last', () => {
+  assert.deepEqual(order([chapter('c:solid', { level: 90, openErrors: 1 }), chapter('c:weak')]), ['c:weak', 'c:solid']);
+});
+
+test('an exam said to be without a date gives no countdown', () => {
+  const [p] = reviewPriority(plan([chapter('tba:a')], { tba: 2 }), undefined, new Set(['tba']));
+  assert.equal(p.daysLeft, undefined);
+});
+
+const two: Chapter = {
+  id: 'a', courseId: 'c', num: 1, title: 'a', sources: [], summary: '', glossary: [], flashcards: [],
+  sections: [{ id: 's1', title: 'one', markdown: '', questionIds: ['q1'], exerciseIds: [] }, { id: 's2', title: 'two', markdown: '', questionIds: ['q2'], exerciseIds: ['e1'] }],
+  quiz: [{ id: 'q1', type: 'tf', q: 'x', answer: true, explain: '' }, { id: 'q2', type: 'tf', q: 'y', answer: true, explain: '' }],
+  exercises: [{ id: 'e1', title: '', source: '', difficulty: 'easy', statement: '', hints: [], solution: '' }],
+};
+const miss = { correct: false, attempts: 1, lastAnswered: 1, missedAt: 1 };
+
+test('the button opens the section that was missed', () => {
+  assert.deepEqual(reviewTarget(two, { ...DEFAULT_STATE, quizResults: { 'c:a:q2': miss } }), { tab: 'study', section: 's2' });
+  assert.deepEqual(reviewTarget(two, { ...DEFAULT_STATE, exerciseGrades: { 'c:a:e1': { grade: 'failed', at: 1 } } }), { tab: 'study', section: 's2' });
+  assert.deepEqual(reviewTarget(two, DEFAULT_STATE), { tab: 'study' });
 });
 
 console.log(`Priority: ${passed} tests passed`);
