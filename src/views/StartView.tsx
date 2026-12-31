@@ -8,7 +8,7 @@ import { type AppState, type ExamSetup, newCourse, startScreenOf, type StartScre
 import { useAction } from '../engine/useAction';
 import { usePoll } from '../engine/usePoll';
 import { writeExams } from '../engine/write';
-import { Documents } from './CourseSetupView';
+import { Documents, Remove } from './CourseSetupView';
 
 interface Checks { disk: boolean; internet: boolean; chrome: boolean }
 
@@ -131,7 +131,14 @@ function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () =>
   return (
     <section className="kb-stack kb-tight">
       {app.settings.exams.filter((e) => e.title.trim()).map((e) => (
-        <Course key={e.id} exam={e} onFilled={onFilled} onDate={(date) => save((all) => all.map((x) => (x.id === e.id ? { ...x, date } : x)))} />
+        <Course
+          key={e.id}
+          exam={e}
+          only={app.settings.exams.length === 1}
+          onFilled={onFilled}
+          onDate={(date) => save((all) => all.map((x) => (x.id === e.id ? { ...x, date } : x)))}
+          onRemove={() => save((all) => all.filter((x) => x.id !== e.id))}
+        />
       ))}
       <form
         className="kb-row"
@@ -149,7 +156,7 @@ function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () =>
   );
 }
 
-function Course({ exam, onDate, onFilled }: { exam: ExamSetup; onDate: (date: string) => void; onFilled: (id: string, has: boolean) => void }) {
+function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; only: boolean; onDate: (date: string) => void; onFilled: (id: string, has: boolean) => void; onRemove: () => void }) {
   const { t } = useI18n();
   const [list] = usePoll<{ files: unknown[] }>(`/api/sources?course=${exam.id}`, 3000);
   const count = list?.files.length ?? 0;
@@ -167,6 +174,7 @@ function Course({ exam, onDate, onFilled }: { exam: ExamSetup; onDate: (date: st
         <summary>{t.setup.documents}{count > 0 && ` · ${count}`}</summary>
         <Documents exam={exam} />
       </details>
+      <Remove title={exam.title} only={only} onRemove={onRemove} />
     </div>
   );
 }

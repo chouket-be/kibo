@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { isValidStatePayload } from '../functions/api/sync';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
+import { needsSignIn } from '../src/engine/scan';
 import { importEngineProgress } from '../src/engine/progress';
 import { startScreenOf } from '../src/engine/setup';
 import { mergeStates } from '../src/store/merge';
@@ -30,6 +31,21 @@ const course = (id: string, date: string, color = 'var(--accent)'): CourseMeta =
   id, code: id, title: id, shortTitle: id, professor: '', colorVar: color, softColorVar: color,
   exam: { dateIso: `${date}T09:00:00`, dateLabel: date, timeLabel: '09:00', durationLabel: '2 h', format: 'Written', room: '', conditions: '', weightSummary: '' },
   professorAdviceMarkdown: '', plannedChapters: [{ id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' }], chapters: [chapter(id)],
+});
+
+test('a course without an exam date does not end the study period', () => {
+  const undated = course('cnone', '2027-01-20');
+  undated.exam.dateIso = 'TBA';
+  const term = engineTerm(TERM_CONFIG, [course('cabc', '2027-01-20'), undated], '2027-01-02', false);
+  assert.deepEqual([term.period.start, term.period.end], ['2027-01-02', '2027-01-20']);
+  assert.equal(engineTerm(TERM_CONFIG, [undated], '2027-01-02', false), TERM_CONFIG);
+});
+
+test('the student is asked to sign in again when a course was left behind', () => {
+  assert.equal(needsSignIn({ stage: 'signin', courses: [] }), true);
+  assert.equal(needsSignIn({ stage: 'done', courses: [{ stage: 'done' }, { stage: 'signin' }] }), true);
+  assert.equal(needsSignIn({ stage: 'done', courses: [{ stage: 'done' }] }), false);
+  assert.equal(needsSignIn({ stage: 'scanning', courses: [{ stage: 'signin' }] }), false);
 });
 
 test('text coming from a course can neither run a script nor a link', () => {
