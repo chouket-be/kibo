@@ -1,7 +1,7 @@
 # PDF export (31/12/2026)
 
 **Goal**: the student takes a chapter, a written summary or a whole course on paper or on their tablet. One touch, no
-setting. Status: mock-up waiting for approval.
+setting. Mock-up approved on 31/12.
 
 **The document**: course code and chapter title; each section with its text (restyled when there is one), formulas,
 figures, source line and key points; then the course's exercises and quiz. Every answer and solution is at the end, on
@@ -20,3 +20,5 @@ a second time.
 **Not in this step**: flashcards, glossary, the student's notes and highlights.
 
 **Tests**: the print view and the paper blocks; one real PDF made and read page by page.
+
+A summary is printed as it was written: its own check questions keep their answers in place.

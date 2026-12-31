@@ -10,6 +10,8 @@ import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
+import { PdfButton } from '../components/PdfButton';
+import { chapterPaper, printDocument } from '../utils/printDocument';
 import { ForYou } from '../engine/ForYou';
 import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
@@ -159,7 +161,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
 
       {tab === 'study' && assisted && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
-          <ForYou courseId={course.id} chapterId={chapter.id} />
+          <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
           {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
         </div>
       )}
@@ -324,7 +326,7 @@ function StudyTab({
   prevChapter: Chapter | null;
   nextChapter: Chapter | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { state, toggleSectionRead, setReading, gradeExercise } = useStudyStore();
   const stepped = state.reading.stepped;
   const last = chapter.sections.length - 1;
@@ -417,6 +419,12 @@ function StudyTab({
           <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
             <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
             <span className="kb-row">
+              <PdfButton
+                name={`${course.code} - ${chapter.title}`}
+                label={t.paper.open}
+                className="kb-link kb-touch"
+                build={() => printDocument([chapterPaper(course, chapter, style.view?.sections, t.common.chapterShort)], lang, t.paper)}
+              />
               {style.view && (
                 <button type="button" className="kb-link kb-touch" aria-expanded={styling} onClick={() => setStyling((o) => !o)}>{t.style.open}</button>
               )}

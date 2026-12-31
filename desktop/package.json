@@ -41,6 +41,7 @@
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
       "saved-setup.cjs",
+      "save-pdf.cjs",
       "capture.html",
       "capture.js"
     ],
