@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StatusIcon } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -59,7 +60,10 @@ export function ReportError({ courseId, chapterId, id, kind, onDone }: {
   if (!open)
     return (
       <div>
-        <button type="button" className="kb-link kb-tap" onClick={() => setOpen(true)}>{t.report.open}</button>
+        <button type="button" className="kb-link kb-tap" onClick={() => setOpen(true)}>
+          <StatusIcon name="warning" />
+          <span>{t.report.open}</span>
+        </button>
       </div>
     );
   return (

@@ -121,7 +121,7 @@
 .kb-print { display: none; }
 @page { size: A4; margin: 18mm 16mm; }
 @media print {
-  body.kb-printing { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.kb-printing { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.kb-printing > :not(.kb-print) { display: none !important; }
   body.kb-printing > .kb-print { display: block; }
   .kb-print { font-size: 11pt; }

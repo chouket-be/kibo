@@ -311,10 +311,10 @@
 
 .sim-head :is(h2, h3, h4),
 .lab-head :is(h2, h3, h4) {
-  font-family: var(--cq-font-display);
-  font-weight: 400;
+  font-family: var(--cq-font-body);
+  font-weight: 600;
   line-height: var(--cq-leading-title);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   margin: 0;
   color: var(--cq-text);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { useI18n } from '../i18n';
 import { get, post } from './api';
 import { useAction } from './useAction';
@@ -50,7 +51,10 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
     <div className="kb-stack kb-tight">
       {connected ? (
         <>
-          <input className="kibo-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.setup.notionSearch} aria-label={t.setup.notionSearch} />
+          <div className="kb-row">
+            <ServiceLogo name="notion" />
+            <input className="kibo-input kb-grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.setup.notionSearch} aria-label={t.setup.notionSearch} />
+          </div>
           {found?.filter((p) => !taken.some((f) => f.startsWith(`notion:${p.id}/`))).map((p) => (
             <div key={p.id} className="kb-row kb-split">
               <span>{p.title}</span>
@@ -60,7 +64,10 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
           {found && !found.length && query.trim() && <p className="kb-caption">{t.setup.notionNone}</p>}
         </>
       ) : (
-        <p className="kb-caption" role="status">{t.setup.notionAllow}</p>
+        <p className="kb-caption kb-row" role="status">
+          <ServiceLogo name="notion" />
+          <span>{t.setup.notionAllow}</span>
+        </p>
       )}
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
       <div>

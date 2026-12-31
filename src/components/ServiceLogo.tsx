@@ -9,3 +9,11 @@ export function ServiceLogo({ name }: { name: LogoName }) {
     </svg>
   );
 }
+
+/** Matches a cloud folder name or id to a usable service mark, or null if none is included. */
+export function cloudLogoFor(nameOrId: string): LogoName | null {
+  if (/dropbox/i.test(nameOrId)) return 'dropbox';
+  if (/icloud/i.test(nameOrId)) return 'icloud';
+  if (/google\s*drive|^drive$/i.test(nameOrId)) return 'drive';
+  return null;
+}

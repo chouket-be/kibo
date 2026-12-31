@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Glyph, PageHeader } from '../components/Kibo';
+import { KiboMark } from '../components/KiboMark';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useLinkReader } from '../store/useCalendarLinks';
@@ -27,9 +28,13 @@ export function EmptyHub() {
     <>
       <PageHeader title={termConfig.sessionTitle} actions={<a className="kb-link" href="#/session">{t.hub.editSession}</a>} />
       <section className="kibo-home-primary">
+        <KiboMark height={28} label="" />
         <h2 className="kibo-page-title">{t.hub.emptyTitle}</h2>
         <div className="kb-row">
-          <a href="#/add-course" className="kibo-btn kibo-btn-primary">{t.hub.addCourse}</a>
+          <a href="#/add-course" className="kibo-btn kibo-btn-primary">
+            <Glyph name="plus" />
+            <span>{t.hub.addCourse}</span>
+          </a>
           <button type="button" className="kibo-btn" onClick={() => fileRef.current?.click()}>
             <Glyph name="planning" /> {t.hub.emptyTimetable}
           </button>
@@ -45,8 +50,16 @@ export function EmptyHub() {
           />
         </div>
         <div className="kb-row">
-          {readable && <a href="#/import" className="kb-link">{t.calendars.emptyHub}</a>}
-          <a href="#/import" className="kb-link">{t.hub.emptyAskAgent}</a>
+          {readable && (
+            <a href="#/import" className="kb-link">
+              <Glyph name="import" />
+              <span>{t.calendars.emptyHub}</span>
+            </a>
+          )}
+          <a href="#/import" className="kb-link">
+            <Glyph name="assistant" />
+            <span>{t.hub.emptyAskAgent}</span>
+          </a>
         </div>
       </section>
       {notice && (

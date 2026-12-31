@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chip, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { ActivityGlyph, Chip, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
 import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
@@ -222,10 +222,12 @@ export function MockExamView({ course }: MockExamViewProps) {
 
           <div className="kb-row">
             <button type="button" className="kibo-btn kibo-btn-primary" disabled={pool.length === 0} onClick={startExam}>
-              {t.mockExam.startExam}
+              <ActivityGlyph name="play" />
+              <span>{t.mockExam.startExam}</span>
             </button>
             <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-link kb-tap">
-              {t.mockExam.backToCourse}
+              <Glyph name="back" />
+              <span>{t.mockExam.backToCourse}</span>
             </a>
           </div>
         </div>
@@ -263,7 +265,8 @@ export function MockExamView({ course }: MockExamViewProps) {
               </button>
             ) : (
               <button type="button" className="kibo-btn" onClick={() => setPhase('setup')}>
-                {t.mockExam.newExam}
+                <Glyph name="refresh" />
+                <span>{t.mockExam.newExam}</span>
               </button>
             )}
           </>
@@ -421,7 +424,10 @@ export function MockExamView({ course }: MockExamViewProps) {
 
       {phase === 'active' && (
         <div>
-          <button type="button" className="kb-link kb-tap" onClick={abandon}>{t.mockExam.abandon}</button>
+          <button type="button" className="kb-link kb-tap" onClick={abandon}>
+            <Glyph name="close" />
+            <span>{t.mockExam.abandon}</span>
+          </button>
         </div>
       )}
     </>

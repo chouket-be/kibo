@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
-import { Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { chapterMessage } from '../utils/assistantMessages';
@@ -129,7 +129,8 @@ export function ImportView() {
           <p className="kibo-page-lead">{t.importView.lmsDesc}</p>
           <div>
             <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void window.atelierInstaller?.openCapture?.()}>
-              {t.importView.lmsBtn}
+              <Glyph name="download" />
+              <span>{t.importView.lmsBtn}</span>
             </button>
           </div>
         </section>
@@ -228,7 +229,8 @@ export function ImportView() {
 
         <div>
           <button type="button" className="kibo-btn kibo-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
-            {t.importView.validateBtn}
+            <Glyph name="import" />
+            <span>{t.importView.validateBtn}</span>
           </button>
         </div>
 
@@ -248,7 +250,8 @@ export function ImportView() {
                     setStatus(done ? { kind: 'ok', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
                   )}
                 >
-                  {t.importView.undo}
+                  <ActivityGlyph name="reset" />
+                  <span>{t.importView.undo}</span>
                 </button>
               </div>
             )}
@@ -316,7 +319,8 @@ export function ImportView() {
           </button>
           {canShowSample && (
             <button type="button" className="kibo-btn" onClick={() => setAskSample(true)}>
-              {t.importView.resetBuiltIn}
+              <Glyph name="refresh" />
+              <span>{t.importView.resetBuiltIn}</span>
             </button>
           )}
         </div>

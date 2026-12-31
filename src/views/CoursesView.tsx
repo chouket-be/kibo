@@ -1,4 +1,4 @@
-import { PageHeader } from '../components/Kibo';
+import { Glyph, PageHeader } from '../components/Kibo';
 import { Find } from '../engine/Find';
 import type { AppState } from '../engine/setup';
 import { usePoll } from '../engine/usePoll';
@@ -18,7 +18,10 @@ export function CoursesView() {
       <HubCourses titled={false}>{engine.present && <Unprepared />}</HubCourses>
       {engine.present && <Find />}
       <div>
-        <a href="#/import" className="kb-link">{t.nav.importCourses}</a>
+        <a href="#/import" className="kb-link">
+          <Glyph name="import" />
+          <span>{t.nav.importCourses}</span>
+        </a>
       </div>
     </>
   );

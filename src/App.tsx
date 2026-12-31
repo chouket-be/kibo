@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
-import { Glyph, HeaderSlot } from './components/Kibo';
+import { Glyph, HeaderSlot, StatusIcon } from './components/Kibo';
+import { KiboMark } from './components/KiboMark';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar, useEntries } from './components/Sidebar';
@@ -248,7 +249,14 @@ export function App() {
 
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
-  if ((isSample || route.name === 'start') && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
+  if ((isSample || route.name === 'start') && !engine.known) {
+    return (
+      <div className="kibo-empty kibo-opening" role="status">
+        <KiboMark height={28} label="" />
+        <p>{t.app.opening}</p>
+      </div>
+    );
+  }
   // The first setup takes the whole window: the rest of Kibo has nothing to show yet
   if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
 
@@ -263,7 +271,10 @@ export function App() {
       )}
       {workspaceStatus !== 'ok' && (
         <div className="kibo-error" role="alert">
-          <strong>{workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}</strong>
+          <strong>
+            <StatusIcon name={workspaceStatus === 'conflict' ? 'warning' : 'error'} />
+            {workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}
+          </strong>
           <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
           <div className="kb-row">
             {workspaceStatus === 'conflict' && (
@@ -272,6 +283,7 @@ export function App() {
               </button>
             )}
             <button type="button" className="kibo-btn" onClick={() => void settleWorkspace('mine')}>
+              {workspaceStatus !== 'conflict' && <Glyph name="refresh" />}
               {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
             </button>
           </div>
@@ -279,7 +291,10 @@ export function App() {
       )}
       {workspaceErrors.length > 0 && (
         <div className="kibo-error" role="alert">
-          <strong>{t.app.workspaceInvalid}</strong>
+          <strong>
+            <StatusIcon name="error" />
+            {t.app.workspaceInvalid}
+          </strong>
           <span>{t.app.workspaceInvalidBody}</span>
           <ul>
             {workspaceErrors.slice(0, 5).map((e, i) => (
@@ -318,7 +333,10 @@ export function App() {
         </div>
         {panel}
         {assistant && !assistantOpen && (
-          <button type="button" className="kibo-btn kb-ask" onClick={() => setAssistantOpen(true)}>{t.assistant.ask}</button>
+          <button type="button" className="kibo-btn kb-ask" onClick={() => setAssistantOpen(true)}>
+            <Glyph name="assistant" />
+            <span>{t.assistant.ask}</span>
+          </button>
         )}
         <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />
         {hiddenToast}
@@ -332,6 +350,9 @@ export function App() {
       <div className="kibo-workspace">
         <header className="kibo-header">
           <div className="kibo-header-top">
+            <a href="#/" className="kb-phone-only kibo-brand-mini" aria-label="Kibo">
+              <KiboMark height={20} label="" />
+            </a>
             <nav className="kibo-crumbs" aria-label={t.app.breadcrumb}>
               <ol>
                 {crumbs().map((c, i) =>

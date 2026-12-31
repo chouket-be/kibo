@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Glyph } from '../components/Kibo';
 import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
 import { printDocument } from '../utils/printDocument';
@@ -49,7 +50,10 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'kibo-b
 
   return (
     <>
-      <button type="button" className={className} aria-haspopup="dialog" onClick={open}>{t.exercise.forYou}</button>
+      <button type="button" className={className} aria-haspopup="dialog" onClick={open}>
+        <Glyph name="assistant" />
+        <span>{t.exercise.forYou}</span>
+      </button>
       {createPortal(
         <dialog
           ref={dialog}
@@ -78,7 +82,7 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'kibo-b
               <>
                 <RichContent markdown={text} />
                 <div className="kb-row">
-                  <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
+                  <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" icon={<Glyph name="sheet" />} build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
                 </div>
               </>
             )}

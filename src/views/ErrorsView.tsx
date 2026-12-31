@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Chip, PageHeader } from '../components/Kibo';
+import { Chip, Glyph, PageHeader } from '../components/Kibo';
 import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -99,7 +99,8 @@ export function ErrorsView() {
           {answered > 0 && live.questions.length > 0 && (
             <div>
               <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
-                {fmt(t.errors.nextQuestions, { n: live.questions.length })}
+                <span>{fmt(t.errors.nextQuestions, { n: live.questions.length })}</span>
+                <Glyph name="next" />
               </button>
             </div>
           )}

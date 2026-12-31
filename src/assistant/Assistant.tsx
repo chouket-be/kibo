@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { post, speak } from '../engine/api';
 import { Mic } from '../engine/Mic';
@@ -55,9 +56,13 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
   return (
     <aside className="kibo-assistant" aria-label={t.assistant.title} hidden={!open}>
       <div className="kb-row kb-split">
-        <h2 className="kb-heading">{t.assistant.title}</h2>
+        <h2 className="kb-heading kb-row">
+          <Glyph name="assistant" />
+          <span>{t.assistant.title}</span>
+        </h2>
         <button type="button" className="kb-link kb-tap" onClick={onClose}>
-          {t.assistant.close}
+          <Glyph name="close" />
+          <span>{t.assistant.close}</span>
         </button>
       </div>
       {note && <p className="kb-caption">{note}</p>}

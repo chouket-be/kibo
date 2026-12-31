@@ -89,9 +89,17 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         lead={[course.code !== course.title && course.code, isExamPast(course, new Date()) ? t.common.done : formatCountdown(course.exam.dateIso, new Date(), countdownLabels), examLine].filter(Boolean).join(' · ')}
         actions={
           engine.present && isEngineCourse(course.id) ? (
-            <a className="kb-link kb-tap" href={routeToHash({ name: 'course-setup', setupId: course.id })}>{t.setup.manage}</a>
+            <a className="kb-link kb-tap" href={routeToHash({ name: 'course-setup', setupId: course.id })}>
+              <Glyph name="settings" />
+              <span>{t.setup.manage}</span>
+            </a>
           ) : (
-            isCustom && !isEngineCourse(course.id) && <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>{t.courseForm.edit}</a>
+            isCustom && !isEngineCourse(course.id) && (
+              <a className="kb-link kb-tap" href={routeToHash({ name: 'course-edit', courseId: course.id })}>
+                <Glyph name="settings" />
+                <span>{t.courseForm.edit}</span>
+              </a>
+            )
           )
         }
       />
@@ -125,7 +133,10 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         {!course.chapters.length && (
           <div>
-            <a href={prepareHref(course, !engine.present && isCustom)} className="kibo-btn kibo-btn-primary">{t.course.prepareWithAgent}</a>
+            <a href={prepareHref(course, !engine.present && isCustom)} className="kibo-btn kibo-btn-primary">
+              <Glyph name="assistant" />
+              <span>{t.course.prepareWithAgent}</span>
+            </a>
           </div>
         )}
         {course.chapters.length > 0 && (
@@ -181,7 +192,10 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       )}
 
       <section className="kb-stack">
-        <h2 className="kb-heading">{t.course.syllabus}</h2>
+        <h2 className="kb-heading kb-row">
+          <Glyph name="syllabus" />
+          <span>{t.course.syllabus}</span>
+        </h2>
         <ul className="kibo-course-list">
           {course.plannedChapters.map((pc) => {
             const authored = course.chapters.find((ch) => ch.id === pc.id);

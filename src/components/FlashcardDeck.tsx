@@ -3,6 +3,7 @@ import { ItemActions } from './ItemActions';
 import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
+import { Glyph, StatusIcon } from './Kibo';
 import { RichContent } from './RichContent';
 
 export interface DeckCard {
@@ -149,14 +150,18 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               setFlipped(false);
             }}
           >
-            {t.flashcardDeck.shuffle}
+            <Glyph name="refresh" />
+            <span>{t.flashcardDeck.shuffle}</span>
           </button>
         </div>
       </div>
 
       {!current ? (
         <div className="kibo-empty">
-          <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
+          <span className="kb-row">
+            <StatusIcon name="mastered" />
+            <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
+          </span>
           <div>
             <button
               type="button"

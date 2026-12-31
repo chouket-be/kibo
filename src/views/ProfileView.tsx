@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { ShareKibo } from '../components/ShareKibo';
 import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Glyph, PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { LearningCards } from './LearningCards';
@@ -91,7 +92,12 @@ export function ProfileView() {
       <Rhythm />
       {engine.present && <Connections />}
       <details className="kibo-disclosure">
-        <summary>{t.nav.settings}</summary>
+        <summary>
+          <span className="kb-row">
+            <Glyph name="settings" />
+            <span>{t.nav.settings}</span>
+          </span>
+        </summary>
         <div className="kb-stack">
         {isCustom && (
           <div className="kb-row kb-split">
@@ -100,17 +106,34 @@ export function ProfileView() {
           </div>
         )}
         <TextSize />
-        {row(t.sidebar.theme, themeLabel, cycleTheme, fmt(t.sidebar.switchThemeAria, { theme: themeLabel }))}
+        <div className="kb-row kb-split">
+          <span className="kb-row"><Glyph name="theme" /><span>{t.sidebar.theme}</span></span>
+          <button type="button" className="kb-link kb-tap" onClick={cycleTheme} aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}>{themeLabel}</button>
+        </div>
         {row(t.common.language, lang.toUpperCase(), () => setLang(lang === 'en' ? 'fr' : 'en'))}
         {row(t.readingMenu.font, state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans, toggleReadingFont, t.sidebar.toggleFontAria)}
-        {!syncOff && row(syncUser ? `Cloudflare (${syncUser})` : 'Cloudflare', syncText, () => void syncNow())}
-        {row(t.sidebar.exportAria, t.common.save, handleExport)}
-        {row(t.sidebar.importAria, t.common.import, () => fileRef.current?.click())}
+        {!syncOff && (
+          <div className="kb-row kb-split">
+            <span className="kb-row"><ServiceLogo name="cloudflare" /><span>{syncUser ? `Cloudflare (${syncUser})` : 'Cloudflare'}</span></span>
+            <button type="button" className="kb-link kb-tap" onClick={() => void syncNow()}>{syncText}</button>
+          </div>
+        )}
+        <div className="kb-row kb-split">
+          <span className="kb-row"><Glyph name="export" /><span>{t.sidebar.exportAria}</span></span>
+          <button type="button" className="kb-link kb-tap" onClick={handleExport}>{t.common.save}</button>
+        </div>
+        <div className="kb-row kb-split">
+          <span className="kb-row"><Glyph name="import" /><span>{t.sidebar.importAria}</span></span>
+          <button type="button" className="kb-link kb-tap" onClick={() => fileRef.current?.click()}>{t.common.import}</button>
+        </div>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
         {undoProgressImport && (
           <div role="status" className="kb-row kb-caption">
             <span>{t.sidebar.progressReplaced}</span>
-            <button type="button" className="kb-link" onClick={undoProgressImport}>{t.sidebar.undoProgress}</button>
+            <button type="button" className="kb-link" onClick={undoProgressImport}>
+              <ActivityGlyph name="reset" />
+              <span>{t.sidebar.undoProgress}</span>
+            </button>
           </div>
         )}
         <a className="kb-link kb-tap" href="https://kibo.chouket.be/nouveautes.html" target="_blank" rel="noreferrer">{t.about.news}</a>

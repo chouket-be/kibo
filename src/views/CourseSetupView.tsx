@@ -1,6 +1,7 @@
 import { DragEvent, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
+import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { Downloads } from '../engine/Downloads';
 import { NotionPages, notionTitle } from '../engine/NotionPages';
 import { useAction } from '../engine/useAction';
@@ -151,7 +152,8 @@ export function Documents({ exam }: { exam: ExamSetup }) {
     >
       <h2 className="kb-heading">{t.setup.documents}</h2>
       <label className="kibo-drop">
-        {sending || t.setup.drop}
+        <Glyph name="upload" />
+        <span>{sending || t.setup.drop}</span>
         <input type="file" multiple hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ''; }} />
       </label>
       {refused.map((line) => <div key={line} className="kibo-error" role="alert">{line}</div>)}
@@ -159,7 +161,8 @@ export function Documents({ exam }: { exam: ExamSetup }) {
         <div key={f.id} className="kb-row kb-split">
           <span>{f.name}</span>
           <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/sources/remove', { courseId: exam.id, id: f.id }); refresh(); })}>
-            {t.common.remove}
+            <Glyph name="delete" />
+            <span>{t.common.remove}</span>
           </button>
         </div>
       ))}
@@ -192,19 +195,44 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
       <div className="kb-stack">
         {exam.folders.map((f) => (
           <div key={f} className="kb-row kb-split">
-            <span>{notionTitle(f) === null ? f : `Notion : ${notionTitle(f)}`}</span>
-            <button type="button" className="kb-link kb-tap" onClick={() => onChange(exam.folders.filter((x) => x !== f))}>{t.common.remove}</button>
+            <span className="kb-row">
+              {notionTitle(f) !== null && <ServiceLogo name="notion" />}
+              <span>{notionTitle(f) === null ? f : `Notion : ${notionTitle(f)}`}</span>
+            </span>
+            <button type="button" className="kb-link kb-tap" onClick={() => onChange(exam.folders.filter((x) => x !== f))}>
+              <Glyph name="delete" />
+              <span>{t.common.remove}</span>
+            </button>
           </div>
         ))}
         {!from ? (
           <div className="kb-row">
             <button type="button" className="kibo-btn" onClick={() => void open('folders', '')}>{t.setup.fromComputer}</button>
-            {drive?.connected && <button type="button" className="kibo-btn" onClick={() => void open('drive/folders', '')}>{t.setup.fromDrive}</button>}
-            {places?.clouds.map((c) => (
-              <button key={c.path} type="button" className="kibo-btn" onClick={() => void open('folders', c.path)}>{c.name}</button>
-            ))}
-            {!!places?.vaults.length && <button type="button" className="kibo-btn" aria-pressed={obsidian} onClick={() => setObsidian((now) => !now)}>Obsidian</button>}
-            <button type="button" className="kibo-btn" aria-pressed={notion} onClick={() => setNotion((now) => !now)}>Notion</button>
+            {drive?.connected && (
+              <button type="button" className="kibo-btn" onClick={() => void open('drive/folders', '')}>
+                <ServiceLogo name="drive" />
+                <span>{t.setup.fromDrive}</span>
+              </button>
+            )}
+            {places?.clouds.map((c) => {
+              const logo = cloudLogoFor(c.name);
+              return (
+                <button key={c.path} type="button" className="kibo-btn" onClick={() => void open('folders', c.path)}>
+                  {logo && <ServiceLogo name={logo} />}
+                  <span>{c.name}</span>
+                </button>
+              );
+            })}
+            {!!places?.vaults.length && (
+              <button type="button" className="kibo-btn" aria-pressed={obsidian} onClick={() => setObsidian((now) => !now)}>
+                <ServiceLogo name="obsidian" />
+                <span>Obsidian</span>
+              </button>
+            )}
+            <button type="button" className="kibo-btn" aria-pressed={notion} onClick={() => setNotion((now) => !now)}>
+              <ServiceLogo name="notion" />
+              <span>Notion</span>
+            </button>
           </div>
         ) : (
           <>
@@ -213,10 +241,16 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
               {at.path && (
                 <>
                   <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { follow(at.folder); setFrom(''); }}>{t.setup.take}</button>
-                  <button type="button" className="kb-link kb-tap" onClick={() => void open(from, at.path.split('/').slice(0, -1).join('/'))}>{t.common.back}</button>
+                  <button type="button" className="kb-link kb-tap" onClick={() => void open(from, at.path.split('/').slice(0, -1).join('/'))}>
+                    <Glyph name="back" />
+                    <span>{t.common.back}</span>
+                  </button>
                 </>
               )}
-              <button type="button" className="kb-link kb-tap" onClick={() => setFrom('')}>{t.common.close}</button>
+              <button type="button" className="kb-link kb-tap" onClick={() => setFrom('')}>
+                <Glyph name="close" />
+                <span>{t.common.close}</span>
+              </button>
             </div>
             {at.folders.map((f) => (
               <div key={f}>
@@ -265,7 +299,10 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
           }}
         >
           <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} />
-          <button type="submit" className="kibo-btn" disabled={action.busy}>{t.setup.fetch}</button>
+          <button type="submit" className="kibo-btn" disabled={action.busy}>
+            <Glyph name="download" />
+            <span>{t.setup.fetch}</span>
+          </button>
         </form>
         <Downloads courseId={exam.id} />
         {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
@@ -288,7 +325,8 @@ function Prepare({ exam, prepare }: { exam: ExamSetup; prepare: AppState['prepar
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
       <div className="kb-row">
         <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(() => post('/api/start', {}).then(engineChanged))}>
-          {t.setup.prepare}
+          <ActivityGlyph name="play" />
+          <span>{t.setup.prepare}</span>
         </button>
         <a className="kb-link kb-tap" href={routeToHash({ name: 'course', courseId: exam.id })}>{t.common.open}</a>
       </div>
@@ -303,7 +341,10 @@ export function Remove({ title, only, onRemove }: { title: string; only: boolean
   if (only) return null;
   return (
     <div>
-      <button type="button" className="kb-link kb-tap" onClick={() => setAsking(true)}>{t.setup.remove}</button>
+      <button type="button" className="kb-link kb-tap" onClick={() => setAsking(true)}>
+        <Glyph name="delete" />
+        <span>{t.setup.remove}</span>
+      </button>
       {asking && (
         <ConfirmDialog title={fmt(t.setup.removeTitle, { title })} confirmLabel={t.common.remove} onCancel={() => setAsking(false)} onConfirm={onRemove}>
           <p>{t.setup.removeBody}</p>
