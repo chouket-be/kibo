@@ -96,6 +96,7 @@ export function ProfileView() {
         )}
         </div>
       </details>
+      <div><a className="kb-link kb-tap" href="#/feedback/profile">{t.feedback.title}</a></div>
       <ShareKibo />
       {pendingProgress !== null && (
         <ConfirmDialog

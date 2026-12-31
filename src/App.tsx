@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot } from './components/Kibo';
@@ -28,6 +28,7 @@ import { CourseFormView } from './views/CourseFormView';
 import { CourseView } from './views/CourseView';
 import { CourseFlashcardsView, CourseGlossaryView, GlobalReviewView } from './views/GlobalReviewView';
 import { ErrorsView } from './views/ErrorsView';
+import { FeedbackView } from './views/FeedbackView';
 import { HubView } from './views/HubView';
 import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
@@ -43,6 +44,9 @@ export function App() {
   // The catalog can change under an open course; its route is only parsed again after this render.
   const route: Route =
     'courseId' in requestedRoute && !validIds.has(requestedRoute.courseId) ? { name: 'hub' } : requestedRoute;
+  // A feedback opened from the profile is about what the student was doing before
+  const lastScreen = useRef<Route['name']>('hub');
+  if (route.name !== 'profile' && route.name !== 'feedback') lastScreen.current = route.name;
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -129,6 +133,8 @@ export function App() {
         return [courses, { label: t.app.importPrompts }];
       case 'session':
         return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
+      case 'feedback':
+        return [{ label: t.nav.profile, href: '#/profile' }, { label: t.feedback.title }];
       case 'course-new':
         return [courses, { label: t.courseForm.addTitle }];
       case 'course-setup':
@@ -172,6 +178,8 @@ export function App() {
       case 'start':
       case 'profile':
         return <ProfileView />;
+      case 'feedback':
+        return <FeedbackView from={route.from && route.from !== 'profile' ? route.from : lastScreen.current} />;
       case 'review':
         return <GlobalReviewView />;
       case 'errors':

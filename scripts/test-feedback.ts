@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import worker from '../services/feedback/worker';
 import { band, parseFeedback } from '../src/utils/feedback';
+import { collectData, FEEDBACK_URL, sendFeedback, systemOf } from '../src/utils/feedbackSend';
+import { noteError, recentErrors } from '../src/utils/recentErrors';
+import { parseHash, routeToHash } from '../src/utils/router';
 
 const DATA = {
   version: '2.4.1', platform: 'desktop', os: 'linux', lang: 'fr', screen: 'course',
@@ -170,6 +174,56 @@ await test('without its token the service says it is not ready', async () => {
   );
   assert.equal(res.status, 503);
   assert.equal(sent.length, 0);
+});
+
+await test('the app recognises the system it runs on', () => {
+  const agents = {
+    linux: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140', mac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605',
+    windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', android: 'Mozilla/5.0 (Linux; Android 15; Pixel)',
+    ios: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', other: 'something else',
+  };
+  for (const [name, agent] of Object.entries(agents)) assert.equal(systemOf(agent), name);
+});
+
+await test('what the app collects is what the service accepts', () => {
+  const data = collectData({
+    version: '2.4.1', desktop: false, agent: 'Mozilla/5.0 (iPhone)', lang: 'fr', from: 'chapter',
+    assistant: undefined, courses: 3, projects: 0, errors: ['timeout', 'ENOENT /home/someone', 'limit'],
+  });
+  assert.deepEqual(data, {
+    version: '2.4.1', platform: 'web', os: 'ios', lang: 'fr', screen: 'chapter', assistant: 'none',
+    courses: '2-5', projects: '0', errors: ['timeout', 'error', 'limit'],
+  });
+  assert.ok(parseFeedback({ kind: 'bug', message: 'x', data }));
+  assert.equal(collectData({ version: '2.4.1', desktop: true, agent: '', lang: 'en', from: '/home/x', assistant: 'mistral', courses: 0, projects: 0, errors: [] }).screen, 'hub');
+});
+
+await test('only the last five error codes are remembered', () => {
+  for (const code of ['limit', 'limit', 'timeout', 'invalid', 'signin', undefined, 'unavailable']) noteError(code);
+  assert.deepEqual(recentErrors(), ['timeout', 'invalid', 'signin', 'error', 'unavailable']);
+});
+
+await test('sending says whether it arrived, and never throws', async () => {
+  const feedback = { kind: 'idea' as const, message: 'x' };
+  let asked: unknown;
+  const answering = (status: number) => (async (url: string, init: unknown) => ((asked = [url, init]), new Response('{}', { status }))) as unknown as typeof fetch;
+  assert.equal(await sendFeedback(feedback, answering(201)), 'sent');
+  assert.deepEqual(asked, [FEEDBACK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(feedback), credentials: 'omit' }]);
+  assert.equal(await sendFeedback(feedback, answering(429)), 'busy');
+  assert.equal(await sendFeedback(feedback, answering(502)), 'failed');
+  assert.equal(await sendFeedback(feedback, (async () => { throw new TypeError('offline'); }) as typeof fetch), 'failed');
+});
+
+await test('the form remembers the screen it was opened from', () => {
+  assert.deepEqual(parseHash('#/feedback/course'), { name: 'feedback', from: 'course' });
+  assert.deepEqual(parseHash('#/feedback'), { name: 'feedback' });
+  assert.equal(routeToHash({ name: 'feedback', from: 'profile' }), '#/feedback/profile');
+});
+
+await test('the site lets the app reach the service and nothing else', () => {
+  const csp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8');
+  assert.match(csp, /connect-src 'self' https:\/\/retours\.chouket\.be;/);
+  assert.equal(new URL(FEEDBACK_URL).origin, 'https://retours.chouket.be');
 });
 
 console.log(`✅ Feedback: ${n} tests passed.`);

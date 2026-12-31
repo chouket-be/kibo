@@ -10,19 +10,21 @@ const RANGES = ['0', '1', '2-5', '6+'] as const;
 export type Range = (typeof RANGES)[number];
 export const band = (n: number): Range => (n <= 0 ? '0' : n === 1 ? '1' : n <= 5 ? '2-5' : '6+');
 
+export const SCREENS = [
+  'hub', 'courses', 'course-setup', 'start', 'profile', 'review', 'errors', 'import', 'schedule', 'session',
+  'course-new', 'course-edit', 'course', 'course-exam', 'course-flashcards', 'course-glossary', 'chapter',
+] as const;
+export const ASSISTANTS = ['claude', 'chatgpt', 'gemini', 'none'] as const;
 const CHOICES = {
   platform: ['web', 'desktop'],
   os: ['linux', 'mac', 'windows', 'android', 'ios', 'other'],
   lang: ['fr', 'en'],
-  screen: [
-    'hub', 'courses', 'course-setup', 'start', 'profile', 'review', 'errors', 'import', 'schedule', 'session',
-    'course-new', 'course-edit', 'course', 'course-exam', 'course-flashcards', 'course-glossary', 'chapter',
-  ],
-  assistant: ['claude', 'chatgpt', 'gemini', 'none'],
+  screen: SCREENS,
+  assistant: ASSISTANTS,
   courses: RANGES,
   projects: RANGES,
 } as const;
-const ERRORS = ['limit', 'timeout', 'invalid', 'unavailable', 'signin', 'error'] as const;
+export const ERRORS = ['limit', 'timeout', 'invalid', 'unavailable', 'signin', 'error'] as const;
 
 export type FeedbackData = { version: string; errors: (typeof ERRORS)[number][] } & {
   [K in keyof typeof CHOICES]: (typeof CHOICES)[K][number];
