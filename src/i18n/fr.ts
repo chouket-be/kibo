@@ -937,6 +937,8 @@ export const fr: TranslationDict = {
     minUnit: '{n}\u00a0min',
     enableTimer: 'Activer le compte à rebours',
     startExam: 'Démarrer l’examen blanc',
+    abandon: 'Abandonner cet examen',
+    abandonConfirm: 'Abandonner cet examen ? Tes réponses seront perdues.',
     backToCourse: 'Retour au cours',
     inProgress: 'Examen blanc en cours',
     results: 'Résultats de l’examen blanc',

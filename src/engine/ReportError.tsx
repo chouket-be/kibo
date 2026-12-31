@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RichContent } from '../components/RichContent';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { post } from './api';
@@ -79,8 +80,10 @@ export function ReportError({ courseId, chapterId, id, kind, onDone }: {
           <h3 className="kb-heading">{t.report[verdict.outcome]}</h3>
           {verdict.outcome === 'corrected' && (
             <>
-              <p className="kb-caption">{t.report.before} {verdict.before}</p>
-              <p><strong>{t.report.now} {verdict.after}</strong></p>
+              <p className="kb-caption">{t.report.before}</p>
+              <RichContent markdown={verdict.before ?? ''} />
+              <p><strong>{t.report.now}</strong></p>
+              <RichContent markdown={verdict.after ?? ''} />
             </>
           )}
           {verdict.why && <p>{verdict.why}</p>}

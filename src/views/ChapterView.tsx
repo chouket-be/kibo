@@ -125,7 +125,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         title={chapter.title}
         lead={
           <>
-            {chapter.summary}
+            <RichInline text={chapter.summary} />
             <span className="kb-meta kb-caption">
               {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
               {chapter.estimatedMinutes ? ` · ${fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}` : ''}
@@ -576,7 +576,7 @@ function StudyTab({
         <details className="kibo-disclosure">
           <summary>{t.chapter.revisionSheet}</summary>
           <div className="kibo-sheet">
-            <p className="kb-plain">{chapter.summary}</p>
+            <p className="kb-plain"><RichInline text={chapter.summary} /></p>
             {chapter.sections.map((sec) => sec.keyPoints?.length ? (
               <div key={sec.id}>
                 <strong>{sec.title}</strong>
@@ -1048,7 +1048,7 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
               {filtered.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <strong>{item.term}</strong>
+                    <strong><RichInline text={item.term} /></strong>
                     {item.badge && <> <span className="kibo-chip kibo-chip-muted">{item.badge}</span></>}
                   </td>
                   <td>

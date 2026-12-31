@@ -14,6 +14,7 @@ import { usePlan } from '../store/usePlan';
 import { isExamPast } from '../utils/examStatus';
 import { formatCountdown, known } from '../utils/examTime';
 import { levelLabel } from '../utils/mastery';
+import { prepareHref } from '../utils/prepareHref';
 import { routeToHash } from '../utils/router';
 import { downloadSynthesisPack } from '../utils/synthesisExport';
 
@@ -124,7 +125,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         {!course.chapters.length && (
           <div>
-            <a href="#/import" className="kibo-btn kibo-btn-primary">{t.course.prepareWithAgent}</a>
+            <a href={prepareHref(course, !engine.present && isCustom)} className="kibo-btn kibo-btn-primary">{t.course.prepareWithAgent}</a>
           </div>
         )}
         {course.chapters.length > 0 && (

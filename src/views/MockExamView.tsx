@@ -5,6 +5,7 @@ import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
 import { quizKey, useStudyStore } from '../store/useStudyStore';
 import type { ExamAttempt } from '../utils/mastery';
+import { examInProgress } from '../utils/examInProgress';
 import { formatTimerMMSS } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
@@ -16,6 +17,16 @@ interface ExamItem {
   question: QuizQuestion;
 }
 
+/** What is kept of an exam being taken. */
+interface Kept {
+  items: ExamItem[];
+  mcqAnswers: Record<number, number[]>;
+  tfAnswers: Record<number, boolean>;
+  shortDrafts: Record<number, string>;
+  endsAt: number;
+  useTimer: boolean;
+}
+
 interface MockExamViewProps {
   course: CourseMeta;
 }
@@ -24,18 +35,26 @@ export function MockExamView({ course }: MockExamViewProps) {
   const { t } = useI18n();
   const { state, recordQuizAnswer } = useStudyStore();
   const recorded = useRef(false);
-  const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>('setup');
+  const store = useMemo(() => examInProgress<Kept>('quiz', course.id), [course.id]);
+  // Not an exam of a chapter the course no longer has
+  const [kept] = useState(() => {
+    const found = store.load();
+    return found?.items.every((i) => course.chapters.some((c) => c.id === i.chapterId)) ? found : null;
+  });
+  const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>(kept ? 'active' : 'setup');
   const [selectedChapters, setSelectedChapters] = useState<string[]>(() => course.chapters.map((c) => c.id));
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState(20);
-  const [useTimer, setUseTimer] = useState(true);
+  const [useTimer, setUseTimer] = useState(kept?.useTimer ?? true);
 
-  const [items, setItems] = useState<ExamItem[]>([]);
-  const [mcqAnswers, setMcqAnswers] = useState<Record<number, number[]>>({});
-  const [tfAnswers, setTfAnswers] = useState<Record<number, boolean>>({});
-  const [shortDrafts, setShortDrafts] = useState<Record<number, string>>({});
+  const [items, setItems] = useState<ExamItem[]>(kept?.items ?? []);
+  const [mcqAnswers, setMcqAnswers] = useState<Record<number, number[]>>(kept?.mcqAnswers ?? {});
+  const [tfAnswers, setTfAnswers] = useState<Record<number, boolean>>(kept?.tfAnswers ?? {});
+  const [shortDrafts, setShortDrafts] = useState<Record<number, string>>(kept?.shortDrafts ?? {});
   const [shortSelfGrade, setShortSelfGrade] = useState<Record<number, { correct: boolean; attempt: ExamAttempt }>>({});
-  const [remainingSec, setRemainingSec] = useState(0);
+  // The clock runs on while the student is away, as in the exam room
+  const [endsAt, setEndsAt] = useState(kept?.endsAt ?? 0);
+  const [remainingSec, setRemainingSec] = useState(() => (kept ? Math.max(0, Math.round((kept.endsAt - Date.now()) / 1000)) : 0));
 
   const pool = useMemo(() => {
     const list: ExamItem[] = [];
@@ -54,9 +73,20 @@ export function MockExamView({ course }: MockExamViewProps) {
       setPhase('graded');
       return;
     }
-    const id = window.setInterval(() => setRemainingSec((s) => s - 1), 1000);
+    const id = window.setInterval(() => setRemainingSec(Math.max(0, Math.round((endsAt - Date.now()) / 1000))), 1000);
     return () => window.clearInterval(id);
-  }, [phase, useTimer, remainingSec]);
+  }, [phase, useTimer, remainingSec, endsAt]);
+
+  useEffect(() => {
+    if (phase === 'active') store.save({ items, mcqAnswers, tfAnswers, shortDrafts, endsAt, useTimer });
+    if (phase === 'graded') store.clear();
+  }, [store, phase, items, mcqAnswers, tfAnswers, shortDrafts, endsAt, useTimer]);
+
+  const abandon = () => {
+    if (!window.confirm(t.mockExam.abandonConfirm)) return;
+    store.clear();
+    setPhase('setup');
+  };
 
   const startExam = () => {
     const shuffled = pool.slice();
@@ -70,6 +100,7 @@ export function MockExamView({ course }: MockExamViewProps) {
     setShortDrafts({});
     setShortSelfGrade({});
     setRemainingSec(minutes * 60);
+    setEndsAt(Date.now() + minutes * 60_000);
     recorded.current = false;
     setPhase('active');
   };
@@ -387,6 +418,12 @@ export function MockExamView({ course }: MockExamViewProps) {
           );
         })}
       </div>
+
+      {phase === 'active' && (
+        <div>
+          <button type="button" className="kb-link kb-tap" onClick={abandon}>{t.mockExam.abandon}</button>
+        </div>
+      )}
     </>
   );
 }

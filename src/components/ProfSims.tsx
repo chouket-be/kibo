@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import standaloneActivitiesCss from '../styles/kibo/activities-standalone.css?inline';
 import type { ProfSim } from '../data/labs';
+import { frameSandbox } from '../utils/frameSandbox';
 import { useI18n } from '../i18n';
 import { useStudyStore } from '../store/useStudyStore';
 import { useText } from './LabsTab';
@@ -30,6 +31,18 @@ export function ProfSims({ sims }: { sims: ProfSim[] }) {
   // A sandboxed frame has an opaque origin that the service worker does not control, so the parent
   // fetches bundled self-contained pages (cached offline) and hands them over as srcDoc.
   const html = useText(active?.[2] === 'self-contained' ? `cnp3/${activeId}.html` : null);
+
+  const sandbox = frameSandbox(html ?? null);
+  // A page without scripts cannot say its height: it is read from here, again when a part opens or the screen turns
+  const watch = useRef<ResizeObserver | null>(null);
+  const measure = () => {
+    watch.current?.disconnect();
+    const body = sandbox === 'allow-same-origin' ? frame.current?.contentDocument?.body : null;
+    if (!body) return;
+    watch.current = new ResizeObserver(() => setHeight(Math.min(8000, Math.max(320, Math.ceil(body.getBoundingClientRect().height)))));
+    watch.current.observe(body);
+  };
+  useEffect(() => () => watch.current?.disconnect(), []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -68,7 +81,8 @@ export function ProfSims({ sims }: { sims: ProfSim[] }) {
         key={activeId}
         ref={frame}
         className="kb-frame"
-        sandbox="allow-scripts"
+        sandbox={sandbox}
+        onLoad={measure}
         title={active?.[1]}
         src={html === null ? `cnp3/${activeId}.html` : undefined}
         srcDoc={html === null ? undefined : themed(html ?? '', state.theme)}
