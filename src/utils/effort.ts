@@ -4,7 +4,6 @@
  */
 import type { SessionStep, StepId } from '../session/steps';
 import { ENOUGH, paceOf, summaryOf, type LearnerCard, type Level } from '../store/learner';
-import { cardKey, type StudyPersistedState, sectionKey } from '../store/state';
 import type { Chapter, CourseMeta } from '../types/course';
 
 const FACTOR: Record<Level, number> = { easy: 0.85, normal: 1, hard: 1.25 };
@@ -60,19 +59,18 @@ export function withEffort(courses: CourseMeta[], card: LearnerCard): CourseMeta
   });
 }
 
-/** Minutes of what is left to do in a session, to the nearest five. */
-export function sessionMinutes(chapter: Chapter, steps: SessionStep[], state: StudyPersistedState, now: number): number {
-  const key = [chapter.courseId, chapter.id] as const;
-  const unread = chapter.sections.length ? chapter.sections.filter((s) => !state.readSections[sectionKey(...key, s.id)]).length / chapter.sections.length : 1;
+/** Minutes of what a session holds, to the nearest five. */
+export function sessionMinutes(chapter: Chapter, steps: SessionStep[]): number {
   const exercise = { easy: 5, medium: 10, hard: 15 };
-  const usual: Record<StepId, () => number> = {
-    summary: () => (chapter.estimatedMinutes ?? 45) * unread,
-    exercises: () => (chapter.exercises.length ? chapter.exercises.slice(0, 3).reduce((a, x) => a + exercise[x.difficulty], 0) : 30),
-    cards: () => chapter.flashcards.filter((c) => (state.sm2Cards[cardKey(...key, c.id)]?.due ?? 0) <= now).length / 3,
-    quiz: () => Math.min(5, chapter.quiz.length),
+  const usual: Record<StepId, (items: string[]) => number> = {
+    summary: (items) => ((chapter.estimatedMinutes ?? 45) * items.length) / (chapter.sections.length || 1),
+    // Without any of the course, the assistant writes them
+    exercises: (items) => (items.length ? chapter.exercises.filter((x) => items.includes(x.id)).reduce((a, x) => a + exercise[x.difficulty], 0) : 30),
+    cards: (items) => items.length / 3,
+    quiz: (items) => items.length,
     recall: () => 5,
     oral: () => 10,
   };
-  const minutes = steps.filter((s) => !s.done).reduce((a, s) => a + usual[s.id](), 0) * (chapter.effort ?? 1);
+  const minutes = steps.reduce((a, s) => a + usual[s.id](s.items), 0) * (chapter.effort ?? 1);
   return Math.max(5, 5 * Math.round(minutes / 5));
 }

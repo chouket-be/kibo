@@ -3,6 +3,7 @@ import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
 import { printDocument } from '../utils/printDocument';
 import { useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import { post } from './api';
 import { useLearnerRecords } from './records';
 
@@ -13,12 +14,15 @@ export function ForYou({ courseId, chapterId, title, kicker }: { courseId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const records = useLearnerRecords(courseId, chapterId);
+  const { getCourse, getChapter, isEngineCourse } = useCourseCatalog();
 
   const write = async () => {
     setBusy(true);
     setError('');
     try {
-      setText((await post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId }, learner: records() })).markdown);
+      // The engine holds the text of the courses it prepared only
+      const own = isEngineCourse(courseId) ? {} : { course: getCourse(courseId), chapter: getChapter(courseId, chapterId) };
+      setText((await post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId }, learner: records(), ...own })).markdown);
     } catch (e) {
       setError((e as Error).message);
     }

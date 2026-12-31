@@ -436,7 +436,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/audio': (b) => audio.start(b.ref, readSent(b.learner)),
     'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
     'POST /api/summary': async (b) => {
-      const markdown = await coach.summary(b.ref, readSent(b.learner));
+      // A course of the student's own comes with its text
+      const markdown = await coach.summary(b.ref, readSent(b.learner), b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined);
       sync();
       return { markdown };
     },
@@ -446,6 +447,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/exercise/prepare': (b) => (coach.prepare(b.ref, b.context ?? {}), { ok: true }),
     'POST /api/exercise/skip': async (b) => (await coach.skip(b.id), { ok: true }),
     'POST /api/exercise/hint': async (b) => ({ hint: await coach.hint(b.id) }),
+    'POST /api/exercise/own': (b) => coach.own(b.ref, b.chapter, String(b.exercise), !!b.helped),
     'POST /api/exercise/submit': async (b) => {
       const mark = await coach.grade(b.id, String(b.answer), b.objection, pageFiles(store, b.pages));
       sync();

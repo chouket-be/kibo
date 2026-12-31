@@ -10,10 +10,6 @@ import { Assistant } from './assistant/Assistant';
 import { assistantFor } from './assistant/context';
 import { setOnScreen, useOnScreen } from './assistant/screen';
 import { AssistedMock } from './exercises/AssistedMock';
-import { setSession } from './session/current';
-import { SessionBar, SessionNext } from './session/SessionBar';
-import type { StepId } from './session/steps';
-import { useSteps } from './session/useSteps';
 import { CourseSetupView } from './views/CourseSetupView';
 import { CoursesView } from './views/CoursesView';
 import { ProfileView } from './views/ProfileView';
@@ -33,6 +29,7 @@ import { HubView } from './views/HubView';
 import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
+import { WorkSessionView } from './views/WorkSessionView';
 import { SessionFormView } from './views/SessionFormView';
 import { WebStart, WELCOMED } from './web/WebStart';
 import { WriteChapter } from './web/WriteChapter';
@@ -56,7 +53,6 @@ export function App() {
   const [removed, setRemoved] = useState<string | null>(null);
   const closeToast = useCallback(() => setRemoved(null), []);
   const entries = useEntries(route);
-  const running = useSteps(route);
   const onScreen = useOnScreen();
   // Asked to explain: the assistant listens until the student moves on
   useEffect(() => setOnScreen({ talk: undefined }), [requestedRoute]);
@@ -81,7 +77,8 @@ export function App() {
     route.name === 'course-exam' ||
     route.name === 'course-flashcards' ||
     route.name === 'course-glossary' ||
-    route.name === 'chapter'
+    route.name === 'chapter' ||
+    route.name === 'work'
       ? route.courseId
       : null;
 
@@ -115,17 +112,11 @@ export function App() {
   const assistant = engine.present
     ? assistantFor(route, {
         engine: 'courseId' in route && isEngineCourse(route.courseId),
-        title: route.name === 'chapter' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
-        step: onScreen.talk ?? running?.current?.id,
+        title: route.name === 'chapter' || route.name === 'work' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
+        step: onScreen.talk,
         exercise: onScreen.exercise,
       })
     : null;
-
-  /** Picking a step keeps it, and opens the assistant when the step is a talk with it. */
-  const pickStep = (step: StepId) => {
-    if (running) setSession({ ...running.session, step, passed: step === running.session.step ? running.session.passed : [...running.session.passed, ...(running.current && running.current.id !== step ? [running.current.id] : [])] });
-    if (step === 'recall' || step === 'oral') setAssistantOpen(true);
-  };
 
   /** Path to this screen. The main entries need none, and the last one has no link. */
   const crumbs = (): { label: string; href?: string }[] => {
@@ -144,6 +135,7 @@ export function App() {
       case 'hub':
       case 'schedule':
       case 'courses':
+      case 'work':
       case 'review':
       case 'errors':
       case 'start':
@@ -201,6 +193,13 @@ export function App() {
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
       case 'course':
         return <CourseView key={route.courseId} course={getCourse(route.courseId)} onOpenFormula={() => setFormulaOpen(true)} />;
+      case 'work': {
+        const course = getCourse(route.courseId);
+        const chapter = getChapter(route.courseId, route.chapterId);
+        // Queued chapter: nothing to work on yet
+        if (!chapter) return <CourseView key={route.courseId} course={course} onOpenFormula={() => setFormulaOpen(true)} />;
+        return <WorkSessionView key={`${route.courseId}:${route.chapterId}:${route.purpose}`} course={course} chapter={chapter} route={route} />;
+      }
       case 'course-exam':
         return engine.present && isEngineCourse(route.courseId) ? (
           <AssistedMock key={route.courseId} course={getCourse(route.courseId)} />
@@ -253,6 +252,68 @@ export function App() {
   if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
 
   if (route.name === 'start') return <main className="kibo-page kibo-start"><WebStart /></main>;
+
+  const warnings = (
+    <>
+      {workspaceStatus !== 'ok' && (
+        <div className="kibo-error" role="alert">
+          <strong>{workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}</strong>
+          <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
+          <div className="kb-row">
+            {workspaceStatus === 'conflict' && (
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void settleWorkspace('file')}>
+                {t.app.workspaceUseFile}
+              </button>
+            )}
+            <button type="button" className="kibo-btn" onClick={() => void settleWorkspace('mine')}>
+              {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
+            </button>
+          </div>
+        </div>
+      )}
+      {workspaceErrors.length > 0 && (
+        <div className="kibo-error" role="alert">
+          <strong>{t.app.workspaceInvalid}</strong>
+          <span>{t.app.workspaceInvalidBody}</span>
+          <ul>
+            {workspaceErrors.slice(0, 5).map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+          {workspaceErrors.length > 5 && <span>{fmt(t.app.workspaceMoreErrors, { n: workspaceErrors.length - 5 })}</span>}
+          <div>
+            <CopyErrorsButton errors={workspaceErrors} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+  const panel = assistant && (
+    <Assistant
+      key={assistant.ref ? `${assistant.ref.courseId}:${assistant.ref.chapterId}` : ''}
+      context={assistant}
+      open={assistantOpen}
+      onClose={() => setAssistantOpen(false)}
+    />
+  );
+
+  // A study session takes the whole window: no menu, one thing at a time
+  if (route.name === 'work')
+    return (
+      <div className="kibo-shell" data-work data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={route.courseId}>
+        <div className="kibo-workspace">
+          <main className="kibo-page">
+            {warnings}
+            {renderMain()}
+          </main>
+        </div>
+        {panel}
+        {assistant && !assistantOpen && (
+          <button type="button" className="kibo-btn kb-ask" onClick={() => setAssistantOpen(true)}>{t.assistant.ask}</button>
+        )}
+        <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />
+      </div>
+    );
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
@@ -310,52 +371,13 @@ export function App() {
 
         <main className="kibo-page">
           <HeaderSlot.Provider value={headerSlot}>
-          {workspaceStatus !== 'ok' && (
-            <div className="kibo-error" role="alert">
-              <strong>{workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}</strong>
-              <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
-              <div className="kb-row">
-                {workspaceStatus === 'conflict' && (
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void settleWorkspace('file')}>
-                    {t.app.workspaceUseFile}
-                  </button>
-                )}
-                <button type="button" className="kibo-btn" onClick={() => void settleWorkspace('mine')}>
-                  {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
-                </button>
-              </div>
-            </div>
-          )}
-          {workspaceErrors.length > 0 && (
-            <div className="kibo-error" role="alert">
-              <strong>{t.app.workspaceInvalid}</strong>
-              <span>{t.app.workspaceInvalidBody}</span>
-              <ul>
-                {workspaceErrors.slice(0, 5).map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-              {workspaceErrors.length > 5 && <span>{fmt(t.app.workspaceMoreErrors, { n: workspaceErrors.length - 5 })}</span>}
-              <div>
-                <CopyErrorsButton errors={workspaceErrors} />
-              </div>
-            </div>
-          )}
-          {running && <SessionBar running={running} onPick={pickStep} />}
+          {warnings}
           {!(workspaceErrors.length > 0 && !courses.length && route.name === 'hub') && renderMain()}
-          {running && <SessionNext running={running} onPick={pickStep} />}
           </HeaderSlot.Provider>
         </main>
       </div>
 
-      {assistant && (
-        <Assistant
-          key={assistant.ref ? `${assistant.ref.courseId}:${assistant.ref.chapterId}` : ''}
-          context={assistant}
-          open={assistantOpen}
-          onClose={() => setAssistantOpen(false)}
-        />
-      )}
+      {panel}
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <FormulaDrawer open={formulaOpen} course={formulaCourse} onClose={() => setFormulaOpen(false)} />

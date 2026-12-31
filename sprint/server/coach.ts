@@ -40,7 +40,11 @@ interface Exercise extends Ref {
   outdated?: boolean;
   /** What the chapter said when this was written. */
   from?: string;
+  /** An exercise of a course of the student's own: the sections its mark may point to. */
+  sections?: Chapter['sections'];
 }
+/** A chapter the engine does not hold, as the window sent it. */
+export interface Given { course: CourseMeta; chapter: Chapter }
 export interface PublicExercise extends Ref { id: string; kind: P.Kind; question: string; points: number; hints: string[] }
 export interface Mark {
   id: string;
@@ -76,10 +80,12 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     if (!e) throw new CoachError('invalid', 'This exercise no longer exists.');
     return e;
   };
-  const chapterOf = (r: Ref): [CourseMeta, Chapter] => {
-    const course = getCourse(r.courseId), ch = getChapter(r.courseId, r.chapterId);
-    if (!ch) throw new CoachError('invalid', 'Unknown chapter.');
-    return [course, ch];
+  const chapterOf = (r: Ref, given?: Given): [CourseMeta, Chapter] => {
+    const ch = getChapter(r.courseId, r.chapterId);
+    if (ch) return [getCourse(r.courseId), ch];
+    // Its identifiers name files
+    if (given && given.chapter.id === r.chapterId && [r.courseId, r.chapterId].every((id) => /^[\w-]+$/.test(id))) return [given.course, given.chapter];
+    throw new CoachError('invalid', 'Unknown chapter.');
   };
   const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;
 
@@ -94,8 +100,8 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }
 
   const writing = new Map<string, Promise<string>>();
-  async function summary(r: Ref, sent?: Sent): Promise<string> {
-    const [course, ch] = chapterOf(r);
+  async function summary(r: Ref, sent?: Sent, given?: Given): Promise<string> {
+    const [course, ch] = chapterOf(r, given);
     // Nothing to adapt to before the first work on the chapter
     const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
     const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
@@ -179,6 +185,20 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return pub(e);
   }
 
+  /** An exercise of the course itself, to be marked against its solution like one the assistant wrote. */
+  function own(r: Ref, chapter: Chapter, exerciseId: string, helped: boolean): { id: string } {
+    const x = chapter.exercises.find((e) => e.id === exerciseId);
+    if (!x || chapter.id !== r.chapterId || ![r.courseId, r.chapterId].every((id) => /^[\w-]+$/.test(id))) throw new CoachError('invalid', 'Unknown exercise.');
+    const id = `own-${createHash('sha1').update(`${keyOf(r)}\n${x.statement}`).digest('hex').slice(0, 12)}`;
+    put({
+      courseId: r.courseId, chapterId: r.chapterId, id, kind: 'application', question: x.statement, points: 10,
+      criteria: [{ text: 'A correct and complete answer, with its reasoning', points: 10 }], modelAnswer: x.solution,
+      // `mock` keeps it out of the exercises the assistant proposes
+      hints: [], helped, served: true, mock: 'own', sections: chapter.sections,
+    });
+    return { id };
+  }
+
   async function skip(id: string) {
     const e = get(id);
     e.answer = '';
@@ -205,7 +225,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
 
   async function grade(id: string, answer: string, objection?: string, files?: AskFile[]): Promise<Mark> {
     const e = get(id);
-    const [, ch] = chapterOf(e);
+    const ch = e.sections ? ({ sections: e.sections } as Chapter) : chapterOf(e)[1];
     const g = (await run({
       model: objection ? P.MODELS.contest : P.MODELS.grade,
       schema: P.gradeSchema,
@@ -283,6 +303,6 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }
   const item = (id: string): Exercise | undefined => bank()[id];
 
-  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped, amend, item };
+  return { adopt, retire, summary, next, prepare, skip, hint, own, grade, chat, mock, markHelped, amend, item };
 }
 export type Coach = ReturnType<typeof createCoach>;

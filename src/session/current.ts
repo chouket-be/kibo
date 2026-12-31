@@ -1,16 +1,21 @@
 import { useSyncExternalStore } from 'react';
 import type { StudyPurpose } from '../types/schedule';
-import type { StepId } from './steps';
+import type { SessionStep, StepId } from './steps';
 
 export interface Session {
   courseId: string;
   chapterId: string;
   purpose: StudyPurpose;
-  step?: StepId;
+  startedAt: number;
+  /** Fixed at the start: a right answer does not make its question disappear. */
+  steps: SessionStep[];
+  /** Sections read during the session. */
+  read: string[];
+  /** Steps the student moved on from. */
   passed: StepId[];
 }
 
-const KEY = 'kibo:session';
+const KEY = 'kibo:work';
 const listeners = new Set<() => void>();
 let current: Session | null = null;
 try {

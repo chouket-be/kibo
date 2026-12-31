@@ -18,6 +18,8 @@ const entryOf = (route: Route): Entry => {
       return route.name;
     case 'errors':
       return 'review';
+    case 'work':
+      return 'schedule';
     case 'session':
     case 'feedback':
       return 'profile';

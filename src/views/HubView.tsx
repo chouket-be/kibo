@@ -2,8 +2,7 @@ import { sessionMinutes } from '../utils/effort';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { News } from '../engine/News';
 import { fmt, useI18n } from '../i18n';
-import { setSession } from '../session/current';
-import { sessionSteps } from '../session/steps';
+import { planSession } from '../session/steps';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { usePlan } from '../store/usePlan';
@@ -52,16 +51,12 @@ export function HubView() {
 
   // The plan's chapter carries the effort this student needs
   const planned = chapter && (studyPlan.chapters.find((c) => c.courseId === chapter.courseId && c.chapter.id === chapter.id)?.chapter ?? chapter);
-  const length = planned && sessionMinutes(planned, sessionSteps(planned, purpose, state, now.getTime(), engine.present && isEngineCourse(planned.courseId)), state, now.getTime());
+  const length = planned && sessionMinutes(planned, planSession(planned, purpose, state, now.getTime(), engine.present && isEngineCourse(planned.courseId)));
   const slot = first && toMinutes(first.end) - toMinutes(first.start);
 
   const start = () => {
     if (!chapter) return;
-    const assistant = engine.present && isEngineCourse(chapter.courseId);
-    const steps = sessionSteps(chapter, purpose, state, Date.now(), assistant);
-    const step = steps.find((s) => !s.done) ?? steps[0];
-    setSession({ courseId: chapter.courseId, chapterId: chapter.id, purpose, step: step.id, passed: [] });
-    window.location.hash = routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: step.tab });
+    window.location.hash = routeToHash({ name: 'work', courseId: chapter.courseId, chapterId: chapter.id, purpose, ...(first ? { date: todayPlan.date } : {}) });
   };
 
   return (
@@ -120,7 +115,7 @@ export function HubView() {
           <ul className="kibo-course-list">
             {later.map((b) => (
               <li key={b.id} data-course={b.courseId}>
-                <a className="kb-course-name" href={studyTarget(b, getCourse(b.courseId!)).href}>{b.title}</a>
+                <a className="kb-course-name" href={studyTarget(b, getCourse(b.courseId!), todayPlan.date).href}>{b.title}</a>
                 <span className="kb-num kb-caption">{b.start}–{b.end}</span>
               </li>
             ))}
