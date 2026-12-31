@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { getChapter, getCourse } from '../src/data';
 import type { CourseId } from '../src/types/course';
 import { CoachError, type Runner } from './agents/types';
+import { fixStamp } from './knowledge';
 import type { Ref } from './coach';
 import { type Profile, profileFor, type Rating, RATINGS, type Sent } from './learner';
 import * as P from './prompts';
@@ -20,6 +21,8 @@ interface Entry {
   ready: boolean;
   feedback?: Rating;
   outdated?: boolean;
+  /** What the student had corrected or forgotten when the script was written. */
+  memory?: string;
 }
 export type Version = Pick<Entry, 'id' | 'at' | 'level' | 'label' | 'band' | 'feedback'>;
 export interface Status {
@@ -66,7 +69,9 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
   const index = () => store.readJson<Record<string, Entry>>('audio.json', {});
   const put = (e: Entry) => store.writeJson('audio.json', { ...index(), [e.id]: e });
   const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;
-  const versions = (r: Ref) => Object.values(index()).filter((e) => keyOf(e) === keyOf(r) && !e.outdated).sort((a, b) => a.at - b.at);
+  const memoryOf = (r: Ref) => fixStamp(store.fixes()[keyOf(r)]);
+  const current = (e: Entry) => !e.outdated && (e.memory ?? '') === memoryOf(e);
+  const versions = (r: Ref) => Object.values(index()).filter((e) => keyOf(e) === keyOf(r) && current(e)).sort((a, b) => a.at - b.at);
   const jobs = new Map<string, { stage: 'writing' | 'speaking' | 'error'; error?: string }>();
 
   const chapterOf = (r: Ref) => {
@@ -83,7 +88,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     if (left !== null && left < chars) throw new CoachError('invalid', `Not enough ElevenLabs credits: about ${chars} needed, ${left} left.`);
   };
 
-  async function write(r: Ref, profile: Profile): Promise<Entry> {
+  async function write(r: Ref, profile: Profile, memory: string): Promise<Entry> {
     const { course, ch } = chapterOf(r);
     let problem: string | undefined;
     for (let tries = 0; tries < 2; tries++) {
@@ -97,7 +102,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
       const at = Date.now();
       const e: Entry = {
         id: `${r.courseId}-${r.chapterId}-${at}`, courseId: r.courseId, chapterId: r.chapterId, at,
-        level: profile.level, label: profile.label, band: profile.band, script: checked.script, ready: false,
+        level: profile.level, label: profile.label, band: profile.band, script: checked.script, ready: false, memory,
       };
       put(e);
       return e;
@@ -107,12 +112,13 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
 
   const path = (id: string) => store.file(`audio/${id}.mp3`);
 
-  async function produce(r: Ref, profile: Profile, job: { stage: string }) {
+  async function produce(r: Ref, profile: Profile, memory: string, job: { stage: string }) {
     // A script whose recording failed is used again, unless the level has changed since
     const draft = versions(r).filter((e) => !e.ready && e.band === profile.band).at(-1);
-    const e = draft ?? (await write(r, profile));
+    const e = draft ?? (await write(r, profile, memory));
     job.stage = 'speaking';
     await enough(e.script.length);
+    if (memoryOf(r) !== memory) throw new CoachError('invalid', 'What the assistant knows about you has changed. Try again.');
     // Never retried by itself: a second call is a second charge
     const bytes = await narrate(e.script);
     writeFileSync(`${path(e.id)}.tmp`, bytes);
@@ -138,7 +144,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     const key = keyOf(r);
     const running = jobs.get(key);
     if (!running || running.stage === 'error') {
-      const profile = profileOf(r, sent);
+      const profile = profileOf(r, sent), memory = memoryOf(r);
       const job: { stage: 'writing' | 'speaking' | 'error'; error?: string } = { stage: 'writing' };
       // Taken before the first await: a second click finds it
       jobs.set(key, job);
@@ -148,7 +154,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
         jobs.delete(key);
         throw e;
       }
-      void produce(r, profile, job)
+      void produce(r, profile, memory, job)
         .then(() => jobs.delete(key))
         .catch((e: Error) => {
           job.stage = 'error';
@@ -176,7 +182,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     /** The newest recording of each chapter, newest first. */
     list: () => {
       const newest = new Map<string, Entry>();
-      for (const e of Object.values(index()).filter((x) => x.ready && !x.outdated).sort((a, b) => a.at - b.at)) newest.set(keyOf(e), e);
+      for (const e of Object.values(index()).filter((x) => x.ready && current(x)).sort((a, b) => a.at - b.at)) newest.set(keyOf(e), e);
       return [...newest.values()]
         .sort((a, b) => b.at - a.at)
         .map((e) => ({ id: e.id, at: e.at, label: e.label, title: `${getCourse(e.courseId).code} · ${getChapter(e.courseId, e.chapterId)?.title ?? e.chapterId}` }));

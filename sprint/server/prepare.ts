@@ -108,10 +108,13 @@ function statements(ch: Chapter): { id: string; text: string }[] {
  * The student's results are stored against ids, so an id never changes hands. What still holds is
  * kept as it is; what was retired is gone, and its number is never given again.
  */
-export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revised: boolean): Chapter {
-  const merge = <T extends { id: string }>(prefix: string, before: T[], after: T[], text: (x: T) => string): T[] => {
+export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revised: boolean, snapshot?: Chapter): Chapter {
+  const reported = snapshot && old.retired?.length ? new Set(old.retired) : undefined;
+  const merge = <T extends { id: string }>(prefix: string, before: T[], after: T[], text: (x: T) => string, seen?: T[]): T[] => {
     const kept = before.filter((x) => !retired.has(x.id));
     const known = new Set(kept.map((x) => same(text(x))));
+    // An in-flight rewrite must not give a new number to a question the student just retired.
+    if (reported && seen) for (const x of seen) if (reported.has(x.id)) known.add(same(text(x)));
     // Numbers of what the student had removed stay taken
     let n = lastNumber([...before, ...(old.retired ?? []).filter((id) => id[0] === prefix).map((id) => ({ id }))]);
     return [...kept, ...after.filter((x) => !known.has(same(text(x)))).map((x) => ({ ...x, id: `${prefix}${++n}` }))];
@@ -127,10 +130,10 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
       titles.delete(same(x.title));
       return { ...x, id: id ?? `s${++n}` };
     }),
-    glossary: merge('g', old.glossary, fresh.glossary, (x) => x.term),
-    flashcards: merge('f', old.flashcards, fresh.flashcards, (x) => x.q),
-    quiz: merge('q', old.quiz, fresh.quiz, (x) => x.q),
-    exercises: merge('e', old.exercises, fresh.exercises, (x) => x.statement),
+    glossary: merge('g', old.glossary, fresh.glossary, (x) => x.term, snapshot?.glossary),
+    flashcards: merge('f', old.flashcards, fresh.flashcards, (x) => x.q, snapshot?.flashcards),
+    quiz: merge('q', old.quiz, fresh.quiz, (x) => x.q, snapshot?.quiz),
+    exercises: merge('e', old.exercises, fresh.exercises, (x) => x.statement, snapshot?.exercises),
   };
 }
 
@@ -353,7 +356,6 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     state.doing = `Rédaction de « ${plan.title} »`;
     state.step = null;
     const old = library.written(exam.id, plan.id);
-    const replaced = !!old?.files.some((f) => !used.includes(f));
     const material = texts.join('\n\n').slice(0, MAX_MATERIAL);
     const retired = new Set<string>();
     if (old) {
@@ -387,8 +389,11 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     })) as Raw;
     const names = used.flatMap((id) => files.find((f) => f.id === id)?.name ?? []);
     const next = toChapter(raw, exam.id, plan, num, names);
-    const revised = replaced || retired.size > 0;
-    library.saveChapter(exam.id, old ? keepIds(next, old.chapter, retired, revised) : next, used);
+    const latest = library.written(exam.id, plan.id);
+    // Reports may have removed or replaced items during either provider call. Commit against the latest chapter.
+    for (const id of latest?.chapter.retired ?? []) retired.delete(id);
+    const revised = !!latest?.files.some((f) => !used.includes(f)) || retired.size > 0;
+    library.saveChapter(exam.id, latest ? keepIds(next, latest.chapter, retired, revised, old?.chapter) : next, used);
     if (retired.size) state.warnings.push(`${title} : ${retired.size} élément${retired.size > 1 ? 's' : ''} dépassé${retired.size > 1 ? 's' : ''}, retiré${retired.size > 1 ? 's' : ''}.`);
     onChapter(exam.id, plan.id, revised);
   }

@@ -10,6 +10,7 @@ import { createAudio } from '../server/audio';
 import { createCoach, stampOf } from '../server/coach';
 import { readSent } from '../server/learner';
 import { createStore } from '../server/store';
+import { chapterMastery, type Evidence } from '../src/utils/mastery';
 
 const dir = mkdtempSync(join(tmpdir(), 'sprint-records-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -150,4 +151,51 @@ test('an amended exercise gives way to its corrected version', async () => {
   assert.notEqual(next.id, 'old');
   assert.deepEqual([next.question, next.points, next.hints], ['Q', 3, []]);
   assert.equal(coach.item('old')!.outdated, true);
+});
+
+test('a failure restores no old success, and a generated exercise fills no course exercise', () => {
+  const evidence = (): Evidence => ({ readSections: {}, quizResults: {}, exercisesDone: {}, exerciseGrades: {}, sm2Cards: {}, dayFeedbacks: {}, activity: {}, dayPlans: {}, attempts: {} });
+  const ex = { title: '', source: '', difficulty: 'easy', statement: '', hints: [], solution: '' };
+  const ch = { ...chapter, flashcards: [{ id: 'f1', front: 'f', back: 'b' }], exercises: Array.from({ length: 10 }, (_, i) => ({ ...ex, id: `e${i}` })) } as never;
+  const at = Date.parse('2027-01-01T12:00:00'), later = Date.parse('2027-02-20T12:00:00');
+  const e = evidence();
+  e.quizResults['c1:ch1:q1'] = { correct: true, attempts: 1, lastAnswered: at };
+  for (let i = 0; i < 4; i++) e.exerciseGrades[`c1:ch1:e${i}`] = { grade: 'alone', at };
+  e.dayFeedbacks['2027-01-01'] = { date: '2027-01-01', dayFeeling: 50, note: '', savedAt: at, lessons: { 'c1:ch1': { score: 0 } } } as never;
+  const before = chapterMastery(ch, e, later).level;
+  e.sm2Cards['c1:ch1:f1'] = { reps: 0, lapses: 1, interval: 0, ease: 2.3, lastReviewed: later, due: 0 };
+  e.exerciseGrades['c1:ch1:e9'] = { grade: 'failed', at: later };
+  e.activity['c1:ch1'] = { '2027-02-20': 4 };
+  assert.ok(chapterMastery(ch, e, later).level <= before);
+
+  const g = evidence();
+  for (let i = 0; i < 4; i++) g.exerciseGrades[`c1:ch1:e${i}`] = { grade: 'alone', at };
+  const bare = { ...(ch as object), sections: [], quiz: [], flashcards: [] } as never;
+  assert.equal(chapterMastery(bare, g, at).level, 40);
+  g.attempts!['c1:ch1:e0'] = { score: 1, help: false, mistake: '', at };
+  assert.equal(chapterMastery(bare, g, at).level, 40);
+  g.attempts!['c1:ch1:generated'] = { score: 1, help: false, mistake: '', at };
+  assert.equal(chapterMastery(bare, g, at).level, 45);
+
+  const none = evidence();
+  none.quizResults['c1:ch1:q1'] = { correct: true, attempts: 1, lastAnswered: at };
+  assert.equal(chapterMastery({ ...(bare as object), quiz: chapter.quiz, exercises: [] } as never, none, at).level, 100);
+
+  const one = { ...(bare as object), exercises: [{ ...ex, id: 'e0' }] } as never;
+  const marked = evidence();
+  marked.exerciseGrades['c1:ch1:e0'] = { grade: 'alone', at };
+  assert.equal(chapterMastery(one, marked, at).level, 100);
+  marked.attempts!['c1:ch1:e0'] = { score: 1, help: false, mistake: '', at };
+  assert.equal(chapterMastery(one, marked, at).level, 100);
+
+  // A solution without a date fades from the last success, whatever was failed or tried since
+  const old = evidence();
+  old.exercisesDone['c1:ch1:e0'] = true;
+  old.quizResults['c1:ch1:q1'] = { correct: true, attempts: 1, lastAnswered: at };
+  old.activity['c1:ch1'] = { '2027-01-01': 3 };
+  const faded = chapterMastery(ch, old, later).level;
+  old.activity['c1:ch1']['2027-02-10'] = 3;
+  old.activity['c1:ch1']['2027-02-20'] = 3;
+  old.sm2Cards['c1:ch1:f1'] = { reps: 0, lapses: 2, interval: 0, ease: 2.1, lastReviewed: later, due: 0 };
+  assert.equal(chapterMastery(ch, old, later).level, faded);
 });

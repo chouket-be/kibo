@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { addCourse, applySetupAnswer, fillEmptyCourses } from '../src/store/catalogEdit';
 import { SAMPLE, sampleFor, serializeCatalog } from '../src/store/catalog';
-import { backupText, readBackup } from '../src/store/profile';
-import { DEFAULT_STATE, withDefaults } from '../src/store/state';
+import { backupText, DEFAULT_PROFILE, loadProfile, readBackup, restoreBackup, saveProfile } from '../src/store/profile';
+import { addToCard, EMPTY_CARD, loadCard, saveCard } from '../src/store/learner';
+import { DEFAULT_STATE, loadState } from '../src/store/state';
 import { needsHomeScreen } from '../src/utils/device';
 import { validateImportJson } from '../src/utils/importValidation';
 import { markMessage, readMark, talkMessage } from '../src/utils/assistantMessages';
@@ -11,8 +12,9 @@ import { looksScanned, withDocuments } from '../src/utils/pdfText';
 import { repairMessage, setupMessage } from '../src/utils/setupMessage';
 
 let n = 0;
-function test(name: string, run: () => void) {
-  run();
+function test(name: string, run: () => void | Promise<void>) {
+  const result = run();
+  if (result) return result.then(() => { n++; });
   n++;
 }
 
@@ -52,12 +54,87 @@ test('without an assistant, a course gets numbered chapters to plan', () => {
   assert.ok(validateImportJson(serializeCatalog(next)).ok);
 });
 
-test('a backup carries the courses, and the progress reader ignores them', () => {
+test('backups round-trip with and without a catalog', () => {
   const { term, courses } = mine();
-  const text = backupText(DEFAULT_STATE, null, undefined, { term, courses });
-  assert.equal(readBackup(text)?.catalog?.courses.length, 1);
-  assert.ok(!('catalog' in withDefaults(JSON.parse(text))));
-  assert.equal(readBackup(backupText(DEFAULT_STATE, null)), null);
+  for (const catalog of [undefined, { term, courses }]) {
+    const checked = readBackup(backupText(DEFAULT_STATE, null, undefined, catalog));
+    assert.ok(checked.ok);
+    assert.equal(checked.backup.catalog?.storageKey, catalog?.term.storageKey);
+    assert.deepEqual(checked.backup.progress, DEFAULT_STATE);
+  }
+});
+
+await test('wrong files and malformed backups do not touch any saved data', async () => {
+  const { term, courses } = mine();
+  const current = 'current-term';
+  const other = 'other-term';
+  const catalog = { term: { ...term, storageKey: other }, courses };
+  const progress = { version: 1, readSections: { a: true } };
+  const card = addToCard(EMPTY_CARD, 'test', {
+    at: Date.parse('2027-01-05T12:00:00Z'), chapter: 'algorithmique:ch1', item: 'q1', kind: 'quiz', score: 1, first: true,
+  });
+  const store = new Map([
+    [current, JSON.stringify({ version: 1, readSections: { current: true } })],
+    [other, JSON.stringify({ version: 1, readSections: { other: true } })],
+    ['catalog', JSON.stringify(SAMPLE)],
+  ]);
+  const writes: string[] = [];
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { writes.push(key); store.set(key, value); },
+    },
+  });
+  saveProfile({ ...DEFAULT_PROFILE, studies: 'Existing profile' });
+  saveCard(card);
+  const before = new Map(store);
+  writes.length = 0;
+  const writeCatalog = async (text: string) => {
+    store.set('catalog', text);
+    return { ok: true, message: '' } as const;
+  };
+  const writeProgress = () => { store.set(current, JSON.stringify(progress)); };
+  const files = [
+    null, [], {}, { version: 1 }, { ...DEFAULT_PROFILE }, card, { ...catalog, kind: 'term-bundle' },
+    ...[0, 1.5, '1'].map((version) => ({ ...progress, version, catalog })),
+    { version: 1, profile: DEFAULT_PROFILE, learner: card, catalog },
+    ...[{ readSections: [] }, { readSections: { a: 'yes' } }, { dayPlans: { '2027-01-04': {} } }].map(
+      (wrong) => ({ ...progress, ...wrong, profile: DEFAULT_PROFILE, learner: card, catalog }),
+    ),
+    ...[[], { courses, term: null }, { courses, term: { storageKey: 123 } }, { term, courses: [{}] }].map(
+      (wrong) => ({ ...progress, profile: DEFAULT_PROFILE, learner: card, catalog: wrong }),
+    ),
+    { ...progress, profile: false },
+    { ...progress, learner: [] },
+  ];
+  for (const text of ['{broken', ...files.map((file) => JSON.stringify(file))]) {
+    const result = await restoreBackup(text, current, false, writeCatalog, writeProgress);
+    assert.equal(result.ok, false, text);
+    assert.deepEqual(store, before, text);
+  }
+  assert.deepEqual(writes, []);
+
+  const newer = JSON.stringify({ ...progress, version: 99, catalog });
+  assert.deepEqual(await restoreBackup(newer, current, false, writeCatalog, writeProgress), { ok: false, reason: 'newer' });
+  assert.deepEqual(store, before);
+  store.set(other, newer);
+  const restoredProfile = { ...DEFAULT_PROFILE, studies: 'Restored profile' };
+  const valid = JSON.stringify({ ...progress, catalog, profile: restoredProfile, learner: card });
+  assert.deepEqual(await restoreBackup(valid, current, false, writeCatalog, writeProgress), { ok: false, reason: 'newer' });
+  assert.deepEqual(store, new Map(before).set(other, newer));
+  assert.deepEqual(writes, []);
+
+  store.set(other, before.get(other)!);
+  assert.deepEqual(await restoreBackup(valid, current, true, writeCatalog, writeProgress), { ok: false, reason: 'newer' });
+  assert.deepEqual(store, before);
+  assert.deepEqual(await restoreBackup(valid, current, false, writeCatalog, writeProgress), { ok: true });
+  assert.deepEqual(loadState(other).readSections, { a: true });
+  assert.equal(store.get(current), before.get(current));
+  assert.deepEqual(JSON.parse(store.get('catalog')!).courses, courses);
+  assert.deepEqual(loadProfile(), restoredProfile);
+  assert.deepEqual(loadCard(), card);
+  Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
 test('only an iPhone or iPad outside the home screen is asked to add it', () => {

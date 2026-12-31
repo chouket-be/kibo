@@ -25,19 +25,38 @@ test('a corrected line replaces the old one, and the request says to trust the s
   const fixes = correct([], 'Mixes up BFS and DFS', 'I know the difference now');
   assert.deepEqual(texts(knownLines(note, fixes)), ['Masters graph vocabulary', 'I know the difference now']);
   const asked = guidance(note, fixes);
-  assert.doesNotMatch(asked.split('\n\n')[0], /Mixes up/);
+  assert.doesNotMatch(asked, /Mixes up/);
   assert.match(asked, /trust this over the note:\n- I know the difference now/);
 });
 
-test('a forgotten line is gone and is not to come back, even when the note repeats it', () => {
+test('a forgotten line is gone and is never named again, even when the note repeats it', () => {
   const fixes = correct([], 'Mixes up BFS and DFS', null);
   assert.deepEqual(texts(knownLines(note, fixes)), ['Masters graph vocabulary']);
-  assert.match(guidance(note, fixes), /do not bring it back:\n- Mixes up BFS and DFS/);
+  assert.doesNotMatch(guidance(`${note}- Still **mixes up BFS and DFS**.\n`, fixes), /mixes up/i);
 });
 
-test('correcting a correction keeps one entry', () => {
-  const fixes = correct(correct([], 'Masters graph vocabulary', 'Only the basics'), 'Only the basics', 'Most of it');
-  assert.deepEqual(fixes, [{ was: 'Masters graph vocabulary', now: 'Most of it' }]);
+test('correcting then forgetting leaves no earlier wording behind', () => {
+  const twice = correct(correct([], 'Masters graph vocabulary', 'Only the basics'), 'Only the basics', 'Most of it');
+  const merged = `${note}- Only the basics\n- Most of it\n`;
+  assert.deepEqual(texts(knownLines(merged, twice)), ['Mixes up BFS and DFS', 'Most of it']);
+  const asked = guidance(merged, correct(twice, 'Most of it', null));
+  assert.doesNotMatch(asked, /vocabulary|basics|Most of it/);
+  assert.match(asked, /Mixes up BFS and DFS/);
+});
+
+test('going back to an earlier wording brings it back, and it can still be forgotten', () => {
+  for (const [a, b] of [['Mixes up BFS and DFS', 'Knows both now'], ['Mixes up BFS and DFS.', 'mixes up BFS and DFS'], ['Still mixes up BFS and DFS', 'mixes up BFS and DFS']]) {
+    const back = correct(correct([], a, b), b, a);
+    assert.deepEqual(texts(knownLines(`- ${a}\n`, back)), [a]);
+    assert.ok(guidance(`- ${a}\n`, back).includes(a));
+    assert.deepEqual(knownLines(`- ${a}\n- ${b}\n`, correct(back, a, null)).filter((l) => l.text === a), []);
+  }
+});
+
+test('a correction survives the cut of a long note', () => {
+  const asked = guidance(`- ${'x'.repeat(2000)}`, correct([], 'Weak on trees', 'Fine with trees now'), 1500);
+  assert.match(asked, /Fine with trees now/);
+  assert.ok(asked.length < 1600);
 });
 
 test('a note without corrections is asked as it is', () => {
@@ -71,7 +90,19 @@ test('the student reads what the assistant knows and corrects it, and the next r
   assert.deepEqual(texts(after.courses[0].chapters[0].lines), ['Masters graph vocabulary']);
 
   await call('/api/chat', { mode: 'coach', ref: { courseId: 'c1', chapterId: 'ch1' }, message: 'Help', history: [] });
-  assert.match(asked.at(-1)!.system!, /do not bring it back:\n- Mixes up BFS and DFS/);
+  assert.doesNotMatch(asked.at(-1)!.system!, /Mixes up BFS and DFS/);
+  assert.equal(createStore(data).note('c1:ch1'), '- Masters graph vocabulary\n');
+
+  await call('/api/learner/correct', { key: 'c1:ch1', was: 'Masters graph vocabulary', now: 'Only the basics' });
+  const history = [{ who: 'coach', text: 'Noted. You said: **Mixes up BFS and DFS**. Go on.' }, { who: 'me', text: 'What is a queue?' }];
+  for (const ref of [undefined, { courseId: 'c1', chapterId: 'ch1' }]) {
+    await call('/api/chat', { mode: 'coach', ref, message: 'Help', history });
+    const { system, prompt } = asked.at(-1)!;
+    assert.doesNotMatch(prompt, /Mixes up/);
+    assert.match(prompt, /What is a queue\?/);
+    if (ref) assert.match(system!, /Only the basics/);
+    else assert.doesNotMatch(system!, /Only the basics/);
+  }
 });
 
 test('the note is asked for in the language of the student, who reads it', async () => {

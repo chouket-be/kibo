@@ -91,17 +91,23 @@ export interface Mastery {
 
 const RECENT = 5;
 const EX_SCORE = { alone: 1, help: 0.6, failed: 0 } as const;
+const passed = (score: number) => score >= 0.4;
+/** One answer or solution; no date for solutions marked before the grades existed. */
+type Result = { score: number; at?: number };
+const marked = (a: Attempt): Result => ({ score: a.help ? a.score * 0.6 : a.score, at: a.at });
 
 export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   const base = `${ch.courseId}:${ch.id}`;
   const id = (x: string) => `${base}:${x}`;
   const today = dateOf(now);
   const days = new Set<string>();
-  const proofs = new Set<string>(); // days of answers and solutions: only these slow or reset forgetting
-  const prove = (ms: number) => {
-    const date = dateOf(ms);
+  const proofs = new Set<string>(); // days of successes: failures neither slow nor reset forgetting
+  const note = (r: Result) => {
+    if (r.at === undefined) return r;
+    const date = dateOf(r.at);
     days.add(date);
-    proofs.add(date);
+    if (passed(r.score)) proofs.add(date);
+    return r;
   };
   let recurring = 0;
   for (const [d, points] of Object.entries(e.activity[base] ?? {})) if (points >= 3) days.add(d);
@@ -110,58 +116,51 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
   const read = ch.sections.filter((s) => e.readSections[id(s.id)]).length;
 
   // Quiz
-  let quiz = 0, answered = 0, openErrors = 0;
+  const quiz: Result[] = [];
+  let openErrors = 0;
   for (const q of ch.quiz) {
     const r = e.quizResults[id(q.id)];
     if (!r) continue;
-    answered++;
-    prove(r.lastAnswered);
     if (isOpenError(r)) {
       openErrors++;
       if ((r.misses ?? 0) >= 2) recurring++;
     }
-    if (r.correct) quiz += r.missedAt !== undefined ? 0.5 : r.attempts === 1 ? 1 : 0.85;
+    const score = !r.correct ? 0 : r.missedAt !== undefined ? 0.5 : r.attempts === 1 ? 1 : 0.85;
+    quiz.push(note({ score, at: r.lastAnswered }));
   }
 
   // Flashcards: each card has its own forgetting curve
-  let cards = 0, seen = 0;
+  let cards = 0, seen = 0, known = 0;
   for (const c of ch.flashcards) {
     const s = e.sm2Cards[id(c.id)];
     if (!s) continue;
     seen++;
-    prove(s.lastReviewed);
+    const score = [0, 0.6, 0.85][s.reps] ?? 1;
+    note({ score, at: s.lastReviewed });
+    if (passed(score)) known++;
     if (s.lapses >= 2 && s.reps < 2) recurring++;
-    const known = [0, 0.6, 0.85][s.reps] ?? 1;
-    cards += known * Math.pow(0.9, (now - s.lastReviewed) / DAY / Math.max(0.5, s.interval));
+    cards += score * Math.pow(0.9, (now - s.lastReviewed) / DAY / Math.max(0.5, s.interval));
   }
 
-  // Exercises
-  let ex = 0, tried = 0, failedExercises = 0;
-  for (const x of ch.exercises) {
-    const g = e.exerciseGrades[id(x.id)];
-    if (g) {
-      tried++;
-      ex += EX_SCORE[g.grade];
-      if (g.grade === 'failed') failedExercises++;
-      prove(g.at);
-    } else if (e.exercisesDone[id(x.id)]) {
-      tried++;
-      ex += 0.7; // solved before the grades existed
-    }
+  // Course exercises: one result each, the latest of the student's grade and the assistant's mark
+  const attempts = e.attempts ?? {};
+  const courseKeys = new Set(ch.exercises.map((x) => id(x.id)));
+  const exercises: Result[] = [];
+  for (const key of courseKeys) {
+    const g = e.exerciseGrades[key], a = attempts[key];
+    if (a && !(g && g.at > a.at)) exercises.push(note(marked(a)));
+    else if (g) exercises.push(note({ score: EX_SCORE[g.grade], at: g.at }));
+    else if (e.exercisesDone[key]) exercises.push({ score: 0.7 }); // solved before the grades existed
   }
 
-  // Exercises written and corrected by the assistant: the last five results count, with those above
-  let exTotal = ch.exercises.length;
-  const marked = Object.entries(e.attempts ?? {}).filter(([k]) => k.startsWith(`${base}:`)).map(([, a]) => a);
-  if (marked.length) {
-    for (const a of marked) prove(a.at);
-    const recent = marked.sort((a, b) => b.at - a.at).slice(0, RECENT).map((a) => (a.help ? a.score * 0.6 : a.score));
-    ex += recent.reduce((sum, s) => sum + s, 0);
-    tried += recent.length;
-    failedExercises += recent.filter((s) => s < 0.4).length;
-    // One good answer alone does not complete a chapter
-    exTotal = Math.max(3, tried, Math.min(RECENT, exTotal));
-  }
+  // Exercises written by the assistant: the last five count, and never stand in for a course exercise
+  const mine = Object.entries(attempts).filter(([k]) => k.startsWith(`${base}:`));
+  const generated = mine.filter(([k]) => !courseKeys.has(k)).map(([, a]) => note(marked(a)))
+    .sort((a, b) => b.at! - a.at!).slice(0, RECENT);
+  exercises.push(...generated);
+  // Without course exercises, one good generated answer alone does not complete a chapter
+  const exTotal = ch.exercises.length ? ch.exercises.length + generated.length : generated.length && Math.max(3, generated.length);
+  const failedExercises = exercises.filter((r) => !passed(r.score)).length;
 
   // Sessions marked as done, and the student's own rating
   const sessionDays: string[] = [];
@@ -174,22 +173,26 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     if (l) { rating = l.score; ratedOn = d; days.add(d); }
   }
 
-  const parts: [weight: number, total: number, score: number, touched: number, forgets: boolean][] = [
-    [0.3, ch.quiz.length, quiz, answered, true],
-    [0.25, ch.flashcards.length, cards, seen, false],
-    [0.3, exTotal, ex, tried, true],
-  ];
   const past = [...days].filter((d) => d <= today).sort();
   const lastStudied = past[past.length - 1];
   const proofDays = past.filter((d) => proofs.has(d));
-  const lastProof = proofDays.at(-1);
-  const keep = lastProof ? retention(daysBetween(lastProof, today), proofDays.length) : 1;
+  const fade = (date: string | undefined) => (date ? retention(daysBetween(date, today), proofDays.length) : 1);
+  const keep = fade(proofDays.at(-1));
+  // Each success fades from its own date
+  const faded = (list: Result[]) => list.reduce((sum, r) => sum + r.score * (r.at === undefined ? keep : fade(dateOf(r.at))), 0);
+  const solved = (list: Result[]) => list.filter((r) => passed(r.score)).length;
+
+  const parts: [weight: number, total: number, score: number, succeeded: number][] = [
+    [0.3, ch.quiz.length, faded(quiz), solved(quiz)],
+    [0.25, ch.flashcards.length, cards, known],
+    [0.3, exTotal, faded(exercises), solved(exercises)],
+  ];
   let sum = 0, knowledge = 0, coverage = 0;
-  for (const [w, total, score, touched, forgets] of parts) {
+  for (const [w, total, score, succeeded] of parts) {
     if (!total) continue;
     sum += w;
-    knowledge += w * (score / total) * (forgets ? keep : 1);
-    coverage += w * (touched / total);
+    knowledge += w * (score / total);
+    coverage += w * (succeeded / total);
   }
   knowledge = (100 * knowledge) / (sum || 1);
   coverage /= sum || 1;
@@ -201,15 +204,16 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     level = Math.min(knowledge, (1 - w) * knowledge + w * rating * keep);
   }
   // Nothing to answer in the chapter: the check-in gives the level, and each later session adds a little.
-  const own = isSelfStudy(ch) && !marked.length;
+  const own = isSelfStudy(ch) && !mine.length;
   if (own) {
     const later = sessionDays.filter((d) => d > ratedOn).length;
     level = rating === undefined ? Math.min(60, 40 * later) : Math.max(rating, Math.min(60, rating + 20 * later));
     if (lastStudied) level *= retention(daysBetween(lastStudied, today), past.length);
   }
+  const answered = quiz.length, tried = exercises.length;
   const checked = answered + seen + tried > 0 || (own && rating !== undefined);
 
-  const quizAccuracy = answered ? Math.round((100 * quiz) / answered) : undefined;
+  const quizAccuracy = answered ? Math.round((100 * quiz.reduce((sum, r) => sum + r.score, 0)) / answered) : undefined;
   return {
     level: Math.round(Math.min(100, level)),
     started: checked || read + sessions > 0 || rating !== undefined,

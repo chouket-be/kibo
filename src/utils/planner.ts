@@ -127,6 +127,7 @@ const PLAN_TEXT = {
     toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} to redo`,
     recurring: (n: number) => `${n} point${n > 1 ? 's keep' : ' keeps'} coming back`,
     toCheck: 'studied, not checked yet',
+    partlyRead: 'reading started, not checked yet',
     notStarted: 'not started yet',
     levelTarget: (lv: number, target: number) => `level ${lv}%, target ${target}%`,
     multiExamNote: (n: number) => `${n} exams today: pace yourself and rest between them.`,
@@ -150,6 +151,7 @@ const PLAN_TEXT = {
     toRedo: (n: number) => `${n} question${n > 1 ? 's' : ''} à refaire`,
     recurring: (n: number) => `${n} point${n > 1 ? 's reviennent' : ' revient'} souvent`,
     toCheck: 'étudié, pas encore vérifié',
+    partlyRead: 'lecture commencée, pas encore vérifiée',
     notStarted: 'pas encore commencé',
     levelTarget: (lv: number, target: number) => `niveau ${lv}\u00a0%, objectif ${target}\u00a0%`,
     multiExamNote: (n: number) => `${n} examens aujourd’hui\u00a0: gère ton rythme et repose-toi entre les épreuves.`,
@@ -346,6 +348,7 @@ export function buildPlan(
     if (!why.length && m.openErrors) why.push(tx.toRedo(m.openErrors));
     if (!m.started) why.push(tx.notStarted);
     else if (m.checked && why.length < 2) why.push(tx.levelTarget(m.level, TARGET));
+    else if (!why.length) why.push(tx.partlyRead);
     const text = [...why.slice(0, 2), exam].filter(Boolean).join(' · ');
     return text[0].toUpperCase() + text.slice(1);
   };

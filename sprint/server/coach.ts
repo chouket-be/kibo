@@ -1,4 +1,4 @@
-import { guidance } from './knowledge';
+import { fixStamp, forgotten } from './knowledge';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -105,10 +105,12 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     // Nothing to adapt to before the first work on the chapter
     const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
     const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
-    const f = summaryFile(r), stamp = [stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), profile?.band].filter(Boolean).join(':');
+    const memory = fixStamp(store.fixes()[keyOf(r)]);
+    const f = summaryFile(r), stamp = [stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), memory, profile?.band].filter(Boolean).join(':');
     const written = existsSync(f) && existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8') : '';
     if (written === stamp || (!profile && ['weak', 'fragile', 'solid'].some((band) => written === `${stamp}:${band}`))) return readFileSync(f, 'utf8');
-    const key = keyOf(r);
+    // One asked before a correction is not handed to who asks after it
+    const key = `${keyOf(r)}:${memory}`;
     if (!writing.has(key))
       writing.set(
         key,
@@ -283,10 +285,10 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
       if (e) context += `\n\nExercise on screen: ${e.question}${e.answer !== undefined ? `\nStudent answer: ${e.answer}\nModel answer: ${e.modelAnswer}` : ''}`;
       if (o.mode === 'hints-only') markHelped(exerciseId);
     }
-    // Outside a chapter, what the student corrected still holds
-    if (!o.ref) context += Object.values(store.fixes()).map((f) => `\n\n${guidance('', f)}`).join('');
     if (o.screen) context += `\n\nStudent situation: ${o.screen}`;
-    const history = o.history.slice(-8).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
+    // An earlier turn must not bring back what was forgotten since
+    const gone = Object.values(store.fixes()).map(forgotten);
+    const history = o.history.slice(-8).filter((m) => ![m.text, ...m.text.split(/\n|(?<=[.!?])\s+/)].some((t) => gone.some((g) => g(t)))).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
     const reply = (await run({
       model: P.MODELS.chat,
       system: P.chatSystem(o.mode, head, context, text),

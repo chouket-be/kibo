@@ -452,4 +452,48 @@ test('a low check-in triggers recovery for two days, then expires', () => {
   assert.deepEqual(plan.days.slice(1, 4).map((d) => d.recoveryMode), [true, true, false]);
 });
 
+test('an undated course with a partly read chapter still gives a reason', () => {
+  const s = empty();
+  s.readSections[`${chapterKey}:${studyChapter.sections[0].id}`] = true;
+  const undated = { ...studyCourse, exam: { ...studyCourse.exam, dateIso: 'TBA' } };
+  for (const [lang, text] of [['en', /^Reading started/], ['fr', /^Lecture commencée/]] as const) {
+    const plan = buildPlan([undated], s, beforeStart, undefined, lang);
+    const block = plan.days.flatMap((d) => d.blocks).find((b) => b.kind === 'study' && b.chapterId === studyChapter.id)!;
+    assert.match(block.adaptiveReason!, text);
+  }
+});
+
+test('a failed card does not restore older successes, with or without a self-rating', () => {
+  const s = empty();
+  for (const q of studyChapter.quiz.slice(0, 3))
+    s.quizResults[`${chapterKey}:${q.id}`] = { correct: true, attempts: 1, lastAnswered: noon('2027-01-01') };
+  for (const score of [undefined, 0, 100]) {
+    const before = structuredClone(s);
+    if (score !== undefined) before.dayFeedbacks['2027-01-20'] = checkin('2027-01-20', 80, score);
+    const after = structuredClone(before);
+    after.sm2Cards[`${chapterKey}:${studyChapter.flashcards[0].id}`] = { reps: 0, lapses: 1, interval: 0, ease: 2.3, lastReviewed: noon('2027-02-20'), due: 0 };
+    after.activity[chapterKey] = { '2027-02-20': 3 };
+    assert.ok(chapterMastery(studyChapter, after, noon('2027-02-20')).level <= chapterMastery(studyChapter, before, noon('2027-02-20')).level);
+  }
+});
+
+test('a generated exercise leaves the other course exercises outstanding, and a marked course exercise counts once', () => {
+  const ex = studyChapter.exercises[0];
+  const ten = { ...studyChapter, sections: [], quiz: [], flashcards: [], exercises: Array.from({ length: 10 }, (_, i) => ({ ...ex, id: `e${i}` })) };
+  const at = noon('2027-01-01');
+  const s = empty();
+  for (let i = 0; i < 4; i++) s.exerciseGrades[`${chapterKey}:e${i}`] = { grade: 'alone', at };
+  const level = () => chapterMastery(ten, s, at).level;
+  assert.equal(level(), 40);
+  s.attempts = { [`${chapterKey}:e0`]: { score: 1, help: false, mistake: '', at } };
+  assert.equal(level(), 40);
+  s.attempts[`${chapterKey}:generated`] = { score: 1, help: false, mistake: '', at };
+  assert.equal(level(), 45);
+  const one = { ...ten, exercises: ten.exercises.slice(0, 1) };
+  s.attempts = {};
+  assert.equal(chapterMastery(one, s, at).level, 100);
+  s.attempts[`${chapterKey}:e0`] = { score: 1, help: false, mistake: '', at };
+  assert.equal(chapterMastery(one, s, at).level, 100);
+});
+
 console.log(`${n} planner tests passed`);

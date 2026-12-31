@@ -150,6 +150,80 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isString = (v: unknown): v is string => typeof v === 'string';
+const isBoolean = (v: unknown): v is boolean => typeof v === 'boolean';
+type Check = (v: unknown) => boolean;
+const recordOf = (check: Check): Check => (v) =>
+  isPlainObject(v) && Object.keys(v).every((key) => !UNSAFE_KEYS.has(key) && check(v[key]));
+const fields = (required: Record<string, Check>, optional: Record<string, Check> = {}): Check => {
+  const requiredFields = Object.entries(required);
+  const optionalFields = Object.entries(optional);
+  return (v) => isPlainObject(v) && requiredFields.every(([key, check]) => check(v[key])) &&
+    optionalFields.every(([key, check]) => !(key in v) || check(v[key]));
+};
+const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check);
+const oneOf = (...values: string[]): Check => (v) => isString(v) && values.includes(v);
+
+const BACKUP_MAP_VALUES: Record<(typeof MAP_FIELDS)[number], Check> = {
+  readSections: isBoolean,
+  quizResults: fields({ correct: isBoolean, attempts: isNumber, lastAnswered: isNumber }, { missedAt: isNumber, misses: isNumber }),
+  exercisesDone: isBoolean,
+  sm2Cards: fields({ interval: isNumber, ease: isNumber, reps: isNumber, lapses: isNumber, due: isNumber, lastReviewed: isNumber }),
+  dayFeedbacks: fields({
+    date: isString,
+    dayFeeling: isNumber,
+    lessons: recordOf(fields({ key: isString, courseId: isString, chapterId: isString, chapterTitle: isString, score: isNumber })),
+    note: isString,
+    savedAt: isNumber,
+  }, { excluded: listOf(isString) }),
+  dayModes: oneOf('normal', 'light', 'rest'),
+  exerciseGrades: fields({ grade: oneOf('alone', 'help', 'failed'), at: isNumber }),
+  activity: recordOf(isNumber),
+  attempts: fields({ score: isNumber, help: isBoolean, mistake: isString, at: isNumber }),
+  dayPlans: fields({
+    frozen: isBoolean,
+    slots: listOf(fields({ slot: isNumber, key: isString, purpose: oneOf('learn', 'practice', 'reinforce', 'review', 'oral-prep', 'exam-warmup') }, {
+      reason: isString, done: isBoolean, pinned: isBoolean,
+    })),
+  }),
+  pins: recordOf(isString),
+  highlights: fields({ sectionId: isString, start: isNumber, end: isNumber, quote: isString, note: isString, at: isNumber }),
+  chapterNotes: fields({ text: isString, at: isNumber }),
+  hidden: isBoolean,
+  stamps: isNumber,
+};
+
+const isLastVisited = fields({
+  courseId: isString, chapterId: isString, tab: isString, label: isString, timestamp: isNumber,
+}, { section: isString });
+
+const BACKUP_FIELDS: Record<string, Check> = {
+  ...Object.fromEntries(MAP_FIELDS.map((key) => [key, recordOf(BACKUP_MAP_VALUES[key])])),
+  theme: (v) => VALID_THEMES.has(v as ThemeMode) || v === 'sepia' || v === 'nordic',
+  focusMode: isBoolean,
+  readingFont: oneOf('sans', 'serif'),
+  lastVisited: (v) => v === null || isLastVisited(v),
+  reading: fields({}, {
+    size: (v) => isNumber(v) && v >= 50 && v <= 200,
+    width: (v) => VALID_WIDTHS.has(v as ReadingSettings['width']),
+    spacing: (v) => VALID_SPACINGS.has(v as ReadingSettings['spacing']),
+    stepped: isBoolean,
+  }),
+};
+
+/** Defaulting old saves is useful, but a backup must contain recognizable, correctly shaped progress. */
+export function hasBackupProgress(raw: Record<string, unknown>): boolean {
+  if ('updatedAt' in raw && !isNumber(raw.updatedAt)) return false;
+  let found = false;
+  for (const key of Object.keys(BACKUP_FIELDS)) {
+    if (!(key in raw)) continue;
+    if (!BACKUP_FIELDS[key](raw[key])) return false;
+    found = true;
+  }
+  return found;
+}
+
 function sanitizeRecord(value: unknown): Record<string, unknown> {
   if (!isPlainObject(value)) return {};
   const clean: Record<string, unknown> = {};
