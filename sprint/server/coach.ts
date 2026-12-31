@@ -11,7 +11,17 @@ import * as P from './prompts';
 import type { Store } from './store';
 
 export interface Ref { courseId: CourseId; chapterId: string }
-export interface Context { level?: number; daysLeft?: number }
+export interface Context { level?: number; daysLeft?: number; difficulty?: 'easy' | 'normal' | 'hard' }
+
+/** Mastery of the chapter under which a question is guided, and from which it is harder: a hard course has a longer learning curve. */
+const CURVE = { easy: [25, 65], normal: [40, 75], hard: [55, 85] };
+
+/** Stands in for the exercise setting while it is on « auto ». */
+function byMastery({ level = 0, difficulty = 'normal' }: Context): string {
+  const [guided, harder] = CURVE[difficulty] ?? CURVE.normal;
+  if (level < guided) return 'The student does not master this chapter yet: guide the question, step by step.';
+  return level >= harder ? 'The student masters this chapter well: ask a harder question than usual.' : '';
+}
 
 /** What stays on the server until the answer is submitted. */
 interface Exercise extends Ref {
@@ -119,7 +129,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
         model: P.MODELS.exercise,
         schema: P.exerciseSchema,
         ...P.exerciseAsk({
-          course, ch, kind, section, note: store.asked(keyOf(r)), wish: mock ? '' : wish(), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
+          course, ch, kind, section, note: store.asked(keyOf(r)), wish: mock ? '' : wish() || byMastery(ctx), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
           previous: mine.slice(-8).map((e) => e.question.slice(0, 100)),
         }),
       })) as Exo;

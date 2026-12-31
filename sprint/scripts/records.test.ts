@@ -89,3 +89,25 @@ test('a damaged field is ignored', () => {
     assert.equal(readSent(raw), undefined, JSON.stringify(raw));
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
+
+test('mastery decides how guided a question is, over a longer curve in a hard course', async () => {
+  let n = 0;
+  const promptFor = async (level: number, difficulty?: 'easy' | 'normal' | 'hard', wish = '') => {
+    const asks: Ask[] = [];
+    const run = async (ask: Ask) => (asks.push(ask), { question: 'Q ?', criteria: [{ text: 'a', points: 2 }], modelAnswer: 'r', finalValues: [] });
+    const name = `curve${n++}`;
+    const coach = createCoach(createStore(join(dir, name)), run, join(dir, name), () => '', () => wish);
+    await coach.next(ref, { level, difficulty });
+    return asks[0].prompt;
+  };
+  const guided = /guide the question/, harder = /ask a harder question/;
+  assert.match(await promptFor(10), guided);
+  assert.match(await promptFor(50, 'hard'), guided);
+  assert.doesNotMatch(await promptFor(50, 'normal'), guided);
+  assert.match(await promptFor(78, 'normal'), harder);
+  assert.doesNotMatch(await promptFor(78, 'hard'), harder);
+  assert.match(await promptFor(90, 'hard'), harder);
+  const chosen = await promptFor(10, 'hard', 'The student asks for harder questions than usual.');
+  assert.match(chosen, /asks for harder questions/);
+  assert.doesNotMatch(chosen, guided);
+});

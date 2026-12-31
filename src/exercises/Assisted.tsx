@@ -1,3 +1,5 @@
+import { useLearnerCard } from '../store/learner';
+import { courseDifficulty } from '../utils/effort';
 import { useCallback, useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
 import { RichContent, RichInline } from '../components/RichContent';
@@ -27,7 +29,8 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
   const [error, setError] = useState('');
 
   const ref = { courseId: course.id, chapterId: chapter.id };
-  const context = { level: mastery?.level ?? 0, daysLeft: daysUntil(course.exam.dateIso) };
+  const difficulty = courseDifficulty(course, useLearnerCard()).level;
+  const context = { level: mastery?.level ?? 0, daysLeft: daysUntil(course.exam.dateIso), difficulty };
 
   const run = async (label: string, job: () => Promise<void>) => {
     setBusy(label);
