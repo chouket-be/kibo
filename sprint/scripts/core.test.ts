@@ -205,3 +205,13 @@ test('slides give their words only, whatever the line breaks of the file', async
   const out = await extract('a.pptx', Buffer.from(zipSync({ 'ppt/slides/slide1.xml': strToU8(xml) })));
   assert.deepEqual(out.pages, ['Segment Routing & MPLS\nSecond line']);
 });
+
+test('a course whose exam has no date is written after those that have one', () => {
+  const data = join(dir, 'order');
+  const lib = createLibrary(data);
+  const exam = (id: string, date: string) => ({ id, code: '', title: id, date, time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] });
+  lib.saveSettings({ exams: [exam('undated', ''), exam('later', '2027-01-20'), exam('soon', '2027-01-08')] });
+  for (const id of ['undated', 'later', 'soon']) lib.saveOutline(id, { chapters: [outline], examFiles: [] });
+  const preparer = createPreparer(lib, async () => null, data, () => {});
+  assert.deepEqual(preparer.missing().map((x) => x.exam.id), ['soon', 'later', 'undated']);
+});

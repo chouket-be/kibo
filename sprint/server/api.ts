@@ -22,7 +22,7 @@ import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
-import { createPreparer } from './prepare';
+import { createPreparer, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
 import { checks } from './setup';
 import { createStore, type Store } from './store';
@@ -209,7 +209,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   function begin() {
     beginning ??= (async () => {
       unplanned = [];
-      for (const exam of [...library.settings().exams].sort((a, b) => a.date.localeCompare(b.date))) {
+      for (const exam of [...library.settings().exams].sort(nearestFirst)) {
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
