@@ -1,5 +1,7 @@
 import { COURSES } from '../data';
+import type { StepId } from '../session/steps';
 import { ChapterTab, CourseId } from '../types/course';
+import type { StudyPurpose } from '../types/schedule';
 
 export type Route =
   | { name: 'hub' }
@@ -19,9 +21,13 @@ export type Route =
   | { name: 'course-exam'; courseId: CourseId }
   | { name: 'course-flashcards'; courseId: CourseId }
   | { name: 'course-glossary'; courseId: CourseId }
-  | { name: 'chapter'; courseId: CourseId; chapterId: string; tab: ChapterTab; section?: string };
+  | { name: 'chapter'; courseId: CourseId; chapterId: string; tab: ChapterTab; section?: string }
+  /** A study session on one chapter: its programme, one of its steps, or its summary. `date`: the day it is planned. */
+  | { name: 'work'; courseId: CourseId; chapterId: string; purpose: StudyPurpose; step?: StepId | 'done'; date?: string };
 
 const VALID_COURSES = new Set<string>(COURSES.map((c) => c.id));
+const PURPOSES = new Set<string>(['learn', 'practice', 'reinforce', 'review', 'oral-prep', 'exam-warmup']);
+const STEPS = new Set<string>(['summary', 'exercises', 'cards', 'recall', 'quiz', 'oral', 'done']);
 const VALID_TABS = new Set<string>(['study', 'flashcards', 'quiz', 'exercises', 'sims', 'labs', 'glossary', 'notes']);
 
 export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
@@ -52,6 +58,11 @@ export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
     if (parts[2] === 'exam') return { name: 'course-exam', courseId };
     if (parts[2] === 'flashcards') return { name: 'course-flashcards', courseId };
     if (parts[2] === 'glossary') return { name: 'course-glossary', courseId };
+    if (parts[3] === 'session' && PURPOSES.has(parts[4])) {
+      const step = STEPS.has(parts[5]) ? (parts[5] as StepId | 'done') : undefined;
+      const date = /[?&]d=(\d{4}-\d{2}-\d{2})/.exec(hash)?.[1];
+      return { name: 'work', courseId, chapterId: parts[2], purpose: parts[4] as StudyPurpose, ...(step ? { step } : {}), ...(date ? { date } : {}) };
+    }
     const tab = (parts[3] && VALID_TABS.has(parts[3]) ? parts[3] : 'study') as ChapterTab;
     const section = /[?&]s=([\w-]+)/.exec(hash)?.[1];
     return { name: 'chapter', courseId, chapterId: parts[2], tab, ...(section ? { section } : {}) };
@@ -98,5 +109,7 @@ export function routeToHash(route: Route): string {
       return `#/course/${route.courseId}/glossary`;
     case 'chapter':
       return `#/course/${route.courseId}/${route.chapterId}/${route.tab}${route.section ? `?s=${route.section}` : ''}`;
+    case 'work':
+      return `#/course/${route.courseId}/${route.chapterId}/session/${route.purpose}${route.step ? `/${route.step}` : ''}${route.date ? `?d=${route.date}` : ''}`;
   }
 }

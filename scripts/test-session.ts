@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { assistantFor } from '../src/assistant/context';
-import { sessionSteps, stepAfter } from '../src/session/steps';
+import { planSession, stepAfter, stepDone, stillThere } from '../src/session/steps';
 import { DEFAULT_STATE, type StudyPersistedState } from '../src/store/state';
 import type { Chapter } from '../src/types/course';
 import { parseHash, routeToHash } from '../src/utils/router';
@@ -27,37 +27,103 @@ const now = Date.parse('2027-01-05T10:00:00');
 const state = (patch: Partial<StudyPersistedState> = {}): StudyPersistedState => ({ ...DEFAULT_STATE, ...patch });
 const ids = (steps: { id: string }[]) => steps.map((s) => s.id);
 
+test('what was set aside during a session leaves it, so its step can still be done', () => {
+  const steps: Parameters<typeof stillThere>[0] = [
+    { id: 'exercises', items: [] },
+    { id: 'cards', items: ['f1', 'gone'] },
+    { id: 'quiz', items: ['gone'] },
+    { id: 'recall', items: [] },
+  ];
+  assert.deepEqual(stillThere(steps, chapter), [
+    { id: 'exercises', items: [] },
+    { id: 'cards', items: ['f1'] },
+    { id: 'recall', items: [] },
+  ]);
+});
+
 test('the courses and the profile have their own address', () => {
   for (const name of ['courses', 'profile'] as const) assert.deepEqual(parseHash(routeToHash({ name })), { name });
 });
 
-test('a session to learn goes through every activity of the chapter', () => {
-  assert.deepEqual(ids(sessionSteps(chapter, 'learn', state(), now, true)), ['summary', 'exercises', 'cards', 'recall', 'quiz']);
-  assert.deepEqual(ids(sessionSteps(chapter, 'review', state(), now, true)), ['cards', 'quiz', 'exercises']);
+const at = (patch: Partial<StudyPersistedState>, purpose: Parameters<typeof planSession>[1], ch = chapter, assistant = false) =>
+  planSession(ch, purpose, state(patch), now, assistant);
+const items = (steps: { id: string; items: string[] }[], id: string) => steps.find((s) => s.id === id)?.items;
+const DAY = 86_400_000;
+const section = (id: string, exerciseIds: string[] = []) => ({ id, title: id, markdown: 'x', exerciseIds, questionIds: [`q-${id}`] });
+const question = (id: string) => ({ id, type: 'tf' as const, q: 'q', answer: true, explain: '' });
+const exercise = (id: string) => ({ id, title: id, source: 's', difficulty: 'easy' as const, statement: 'x', hints: [], solution: 'y' });
+const big: Chapter = {
+  ...chapter,
+  sections: ['a', 'b', 'c', 'd', 'e'].map((id) => section(id, id === 'c' ? ['x5'] : [])),
+  quiz: ['a', 'b', 'c', 'd', 'e'].flatMap((id) => [question(`q-${id}`)]).concat(['6', '7', '8'].map(question)),
+  exercises: ['x1', 'x2', 'x3', 'x4', 'x5'].map(exercise),
+  flashcards: Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, q: 'q', a: 'a' })),
+};
+const miss = { correct: false, attempts: 1, lastAnswered: now - DAY, missedAt: now - DAY };
+const failed = { grade: 'failed' as const, at: now - DAY };
+const card = (due: number) => ({ interval: 1, ease: 2.5, reps: 1, lapses: 0, due, lastReviewed: now - DAY });
+
+test('a session to reinforce holds the failed work, the missed questions, the weak sections and the due cards', () => {
+  const steps = at({
+    exerciseGrades: { 'c:ch1:x2': { grade: 'help', at: now - DAY }, 'c:ch1:x5': failed, 'c:ch1:x1': { grade: 'alone', at: now - DAY } },
+    quizResults: { 'c:ch1:q-b': miss, 'c:ch1:q-d': miss, 'c:ch1:q-a': { correct: true, attempts: 1, lastAnswered: now - DAY } },
+    sm2Cards: { 'c:ch1:f1': card(now - 1), 'c:ch1:f2': card(now + DAY) },
+  }, 'reinforce', big);
+  assert.deepEqual(ids(steps), ['exercises', 'quiz', 'summary', 'cards']);
+  assert.deepEqual(items(steps, 'exercises'), ['x5', 'x2']);
+  assert.deepEqual(items(steps, 'quiz'), ['q-b', 'q-d']);
+  assert.deepEqual(items(steps, 'summary'), ['b', 'c', 'd']);
+  assert.deepEqual(items(steps, 'cards'), ['f1']);
 });
 
-test('a step with nothing to do, or that needs an absent assistant, is not shown', () => {
+test('a session to learn reads the unread sections and stays short', () => {
+  const steps = at({ readSections: { 'c:ch1:a': true } }, 'learn', big);
+  assert.deepEqual(ids(steps), ['summary', 'exercises', 'cards', 'quiz']);
+  assert.deepEqual(items(steps, 'summary'), ['b', 'c', 'd', 'e']);
+  assert.equal(items(steps, 'exercises')?.length, 3);
+  assert.equal(items(steps, 'cards')?.length, 20);
+  assert.equal(items(steps, 'quiz')?.length, 5);
+});
+
+test('missed questions come first, then those never answered; every missed one is asked, up to ten', () => {
+  const some = at({ quizResults: { 'c:ch1:8': miss, 'c:ch1:q-a': { correct: true, attempts: 1, lastAnswered: now - DAY } } }, 'practice', big);
+  assert.deepEqual(items(some, 'quiz'), ['8', 'q-b', 'q-c', 'q-d', 'q-e']);
+  const all = at({ quizResults: Object.fromEntries(big.quiz.map((q) => [`c:ch1:${q.id}`, miss])) }, 'practice', big);
+  assert.equal(items(all, 'quiz')?.length, 8);
+});
+
+test('an empty step is not shown; with nothing at all, every section is offered', () => {
   const bare = { ...chapter, exercises: [], flashcards: [] };
-  assert.deepEqual(ids(sessionSteps(bare, 'learn', state(), now, false)), ['summary', 'quiz']);
-  assert.deepEqual(ids(sessionSteps(bare, 'exam-warmup', state(), now, false)), ['summary']);
+  assert.deepEqual(ids(at({}, 'practice', bare)), ['quiz']);
+  assert.deepEqual(at({}, 'exam-warmup', bare), [{ id: 'summary', items: ['s1'] }]);
 });
 
-test('a step is ticked from the results of the day, or once passed', () => {
-  const done = state({
-    readSections: { 'c:ch1:s1': true },
-    quizResults: { 'c:ch1:q1': { correct: true, attempts: 1, lastAnswered: now } },
-    exerciseGrades: { 'c:ch1:e1': { grade: 'alone', at: now - 86_400_000 * 2 } },
-    sm2Cards: { 'c:ch1:f1': { interval: 3, ease: 2.5, reps: 1, lapses: 0, due: now + 1, lastReviewed: now } },
-  });
-  const ticked = sessionSteps(chapter, 'learn', done, now, true);
-  assert.deepEqual(ticked.map((s) => s.done), [true, false, true, false, true]);
-  assert.equal(sessionSteps(chapter, 'learn', state(), now, true, ['recall'])[3].done, true);
+test('with an assistant there are always exercises, and it listens to a recall or examines', () => {
+  const bare = { ...chapter, exercises: [] };
+  assert.deepEqual(ids(at({}, 'learn', bare, true)), ['summary', 'exercises', 'cards', 'recall', 'quiz']);
+  assert.deepEqual(ids(at({}, 'oral-prep', bare, true)), ['cards', 'oral']);
 });
 
-test('after a step comes the next one not done; after the last one, nothing', () => {
-  const steps = sessionSteps(chapter, 'learn', state(), now, true, ['exercises']);
-  assert.equal(stepAfter(steps, 'summary')?.id, 'cards');
+test('a step is ticked once all it holds was worked on since the start', () => {
+  const step = { id: 'quiz' as const, items: ['q-a', 'q-b'] };
+  const answered = (atMs: number) => ({ correct: true, attempts: 1, lastAnswered: atMs });
+  const since = now - 1000;
+  assert.equal(stepDone(step, big, state({ quizResults: { 'c:ch1:q-a': answered(now), 'c:ch1:q-b': answered(now - DAY) } }), since, []), false);
+  assert.equal(stepDone(step, big, state({ quizResults: { 'c:ch1:q-a': answered(now), 'c:ch1:q-b': answered(now) } }), since, []), true);
+  assert.equal(stepDone({ id: 'summary', items: ['a'] }, big, state(), since, ['a']), true);
+});
+
+test('after a step comes the next one of the plan; after the last one, nothing', () => {
+  const steps = at({}, 'learn', chapter);
+  assert.equal(stepAfter(steps, 'summary')?.id, 'exercises');
   assert.equal(stepAfter(steps, 'quiz'), undefined);
+});
+
+test('a work session has its own address', () => {
+  const base = { name: 'work', courseId: 'c', chapterId: 'ch1', purpose: 'reinforce' } as const;
+  for (const route of [base, { ...base, step: 'quiz' as const }, { ...base, step: 'done' as const, date: '2027-01-05' }])
+    assert.deepEqual(parseHash(routeToHash(route), new Set(['c'])), route);
+  assert.equal(parseHash('#/course/c/ch1/session/nothing', new Set(['c'])).name, 'chapter');
 });
 
 test('each course of the engine has its setup address, and so has a new one', () => {
@@ -84,21 +150,20 @@ test('in a session the assistant listens to a recall, or examines', () => {
   assert.equal(assistantFor(chapterRoute('study'), { engine: false, step: 'oral' })?.mode, 'coach');
 });
 
-test('with an assistant there are always exercises, ticked from the corrected ones of the day', () => {
-  const bare = { ...chapter, exercises: [] };
-  assert.ok(ids(sessionSteps(bare, 'learn', state(), now, true)).includes('exercises'));
-  const mark = { score: 1, help: false, mistake: 'none', at: now };
-  const marked = state({ attempts: { 'c:ch1:a': mark, 'c:ch1:b': mark, 'c:ch1:d': mark, 'c:other:a': mark } });
-  assert.equal(sessionSteps(bare, 'practice', marked, now, true)[0].done, true);
-  assert.equal(sessionSteps(bare, 'practice', state({ attempts: { 'c:ch1:a': mark } }), now, true)[0].done, false);
-});
-
 test('once the exercise is marked the assistant explains, and it keeps knowing which one', () => {
   const open = assistantFor(chapterRoute('exercises'), { engine: true, exercise: { id: 'x1', marked: false } });
   assert.deepEqual([open?.mode, open?.exerciseId], ['hints-only', 'x1']);
   const marked = assistantFor(chapterRoute('exercises'), { engine: true, exercise: { id: 'x1', marked: true } });
   assert.deepEqual([marked?.mode, marked?.exerciseId], ['coach', 'x1']);
   assert.equal(assistantFor(chapterRoute('study'), { engine: true, exercise: { id: 'x1', marked: false } })?.exerciseId, undefined);
+});
+
+test('on the work page the assistant behaves as in the chapter', () => {
+  const work = (step?: 'exercises' | 'recall') => ({ name: 'work', courseId: 'c', chapterId: 'ch1', purpose: 'learn', ...(step ? { step } : {}) }) as const;
+  assert.equal(assistantFor(work(), { engine: true })?.mode, 'coach');
+  assert.equal(assistantFor(work('exercises'), { engine: true })?.mode, 'hints-only');
+  assert.equal(assistantFor(work('recall'), { engine: true })?.mode, 'recall');
+  assert.deepEqual(assistantFor(work('recall'), { engine: true })?.ref, { courseId: 'c', chapterId: 'ch1' });
 });
 
 console.log(`Session: ${n} tests passed`);

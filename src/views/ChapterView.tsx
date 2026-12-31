@@ -3,9 +3,9 @@ import { FlashcardDeck } from '../components/FlashcardDeck';
 import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
-import { getSimulator, simulatorsFor } from '../simulators/registry';
+import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
-import { HighlightArea } from '../components/Highlights';
+import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
 import { ItemActions, NotUseful } from '../components/ItemActions';
@@ -19,6 +19,7 @@ import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
 import { MarkByAssistant } from '../web/MarkByAssistant';
+import { OwnAnswer } from '../exercises/OwnAnswer';
 import { TalkAbout } from '../web/TalkAbout';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
@@ -171,10 +172,10 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </p>
       )}
 
-      {tab === 'study' && assisted && (
+      {tab === 'study' && engine.present && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
           <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
-          {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
+          {assisted && engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
         </div>
       )}
 
@@ -470,22 +471,7 @@ function StudyTab({
                 {read && <Chip tone="ok" icon="read">{t.chapter.read}</Chip>}
               </div>
 
-              <HighlightArea courseId={course.id} chapterId={chapter.id} sectionId={sec.id}>
-                <RichContent className="kb-lesson-text" markdown={style.view?.sections?.[sec.id] ?? sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
-
-                {sec.keyPoints && sec.keyPoints.length > 0 && (
-                  <details className="kibo-takeaway kb-takeaway" open>
-                    <summary>{t.chapter.keyTakeaways}</summary>
-                    <ul>
-                      {sec.keyPoints.map((kp, i) => (
-                        <li key={i}><RichInline text={kp} /></li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </HighlightArea>
-
-              {sec.simulatorIds?.map((id) => <div key={id}>{getSimulator(id)?.render()}</div>)}
+              <SectionBody chapter={chapter} section={sec} markdown={style.view?.sections?.[sec.id]} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
               {sec.exerciseIds?.map((id) => {
                 const ex = chapter.exercises.find((e) => e.id === id);
                 if (!ex) return null;
@@ -946,20 +932,24 @@ function ExercisesTab({
 
 const GRADES: ExerciseGrade[] = ['alone', 'help', 'failed'];
 
-function ExerciseCard({
+export function ExerciseCard({
   at,
   ex,
   solved,
   grade,
   onGrade,
+  answering,
 }: {
   at: { courseId: string; chapterId: string };
   ex: Chapter['exercises'][number];
   solved: boolean;
   grade?: ExerciseGrade;
   onGrade: (grade: ExerciseGrade | null) => void;
+  /** The answer area is open: the exercise is the only thing on screen. */
+  answering?: boolean;
 }) {
   const { t } = useI18n();
+  const [asked, setAsked] = useState(false);
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
   const { engine } = useCourseCatalog();
@@ -970,6 +960,19 @@ function ExerciseCard({
     help: t.chapter.gradeHelp,
     failed: t.chapter.gradeFailed,
   };
+
+  const keys = (
+    <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
+        <span className="kb-caption">{t.chapter.howDidItGo}</span>
+        <div className="kibo-keys kb-keys-fit">
+          {GRADES.map((g) => (
+            <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
+              {gradeLabels[g]}
+            </button>
+          ))}
+        </div>
+      </div>
+  );
 
   return (
     <article className="kibo-card">
@@ -1012,18 +1015,26 @@ function ExerciseCard({
         </div>
       )}
 
-      {!engine.present && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
-
-      <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
-        <span className="kb-caption">{t.chapter.howDidItGo}</span>
-        <div className="kibo-keys kb-keys-fit">
-          {GRADES.map((g) => (
-            <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
-              {gradeLabels[g]}
-            </button>
-          ))}
-        </div>
-      </div>
+      {engine.present ? (
+        <>
+          {answering || asked ? (
+            <OwnAnswer {...at} exercise={ex} helped={hintsShown > 0 || showSolution} onGrade={onGrade} />
+          ) : (
+            <div>
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setAsked(true)}>{t.work.answer}</button>
+            </div>
+          )}
+          <details className="kibo-disclosure">
+            <summary>{t.work.selfGrade}</summary>
+            {keys}
+          </details>
+        </>
+      ) : (
+        <>
+          <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />
+          {keys}
+        </>
+      )}
       <div><NotUseful {...at} id={ex.id} kind="exercise" /></div>
     </article>
   );

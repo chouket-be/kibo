@@ -249,7 +249,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
-                const target = course && studyTarget(block, course);
+                const target = course && studyTarget(block, course, day.date);
                 const blockHref = target?.href;
 
                 const savedLessonScore =
@@ -328,8 +328,11 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       {block.kind === 'study' && blockHref && (
                         <div className="kb-row">
                           <a href={blockHref} className="kb-link kb-tap">
-                            {target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
+                            {target?.work ? t.work.startSession : target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
                           </a>
+                          {target?.work && (
+                            <a href={target.chapterHref} className="kb-link kb-tap">{t.schedule.openChapter}</a>
+                          )}
                           {block.slot !== undefined && day.date <= todayStr && (
                             <button
                               type="button"

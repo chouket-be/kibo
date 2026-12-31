@@ -104,3 +104,12 @@ a.kibo-step { text-decoration: none; }
 .kb-timeline { margin: 0; padding-left: var(--cq-space-4); list-style: none; border-left: 3px solid var(--cq-accent); display: grid; gap: var(--cq-space-3); }
 .kb-slider { width: 100%; }
 .kb-order button:disabled { text-decoration: none; opacity: 0.55; }
+
+/* ---- A study session: the work alone on the page ---- */
+.kibo-shell[data-work] { grid-template-columns: minmax(0, 1fr); }
+.kibo-shell[data-work][data-assistant="open"] { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 1120px) { .kibo-shell[data-work][data-assistant="open"] { grid-template-columns: minmax(0, 1fr); } }
+.kibo-work { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--cq-space-5); width: 100%; max-width: 72ch; margin-inline: auto; padding-bottom: var(--cq-space-8); }
+.kibo-work-plan > li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.kibo-work-plan ul { margin: 0; padding-left: var(--cq-space-5); }
+.kb-ask { position: fixed; right: var(--cq-space-5); bottom: calc(var(--cq-space-5) + env(safe-area-inset-bottom)); z-index: 30; box-shadow: var(--cq-shadow-overlay); }

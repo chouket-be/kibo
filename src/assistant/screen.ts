@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 export interface OnScreen {
   exercise?: { id: string; marked: boolean };
   /** The student asked to explain the chapter in their own words. */
-  talk?: 'recall';
+  talk?: 'recall' | 'oral';
 }
 
 const listeners = new Set<() => void>();

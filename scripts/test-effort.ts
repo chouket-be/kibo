@@ -3,7 +3,6 @@ import { addToCard, EMPTY_CARD, forgetCourse, mergeCards, readCard, setLevel, ty
 import type { Chapter, CourseMeta } from '../src/types/course';
 import { courseDifficulty, sessionMinutes, withEffort } from '../src/utils/effort';
 import { chapterMinutes } from '../src/utils/mastery';
-import { DEFAULT_STATE } from '../src/store/state';
 import type { SessionStep } from '../src/session/steps';
 
 let passed = 0;
@@ -68,11 +67,11 @@ test('a choice is kept, merged, taken back and erased', () => {
   assert.equal(forgetCourse(card, 'net').levels.net, undefined);
 });
 
-test('a session is as long as what is left to do in it', () => {
-  const steps = (done: boolean): SessionStep[] => [{ id: 'summary', tab: 'study', done }, { id: 'recall', tab: 'study', done: false }];
-  assert.equal(sessionMinutes(chapter('c1'), steps(false), DEFAULT_STATE, at), 45);
-  assert.equal(sessionMinutes(chapter('c1'), steps(true), DEFAULT_STATE, at), 5);
-  assert.equal(sessionMinutes({ ...chapter('c1'), effort: 1.25 }, steps(false), DEFAULT_STATE, at), 55);
+test('a session is as long as what it holds', () => {
+  const steps = (sections: string[]): SessionStep[] => [{ id: 'summary', items: sections }, { id: 'recall', items: [] }];
+  assert.equal(sessionMinutes(chapter('c1'), steps(['s1', 's2'])), 45);
+  assert.equal(sessionMinutes(chapter('c1'), steps([])), 5);
+  assert.equal(sessionMinutes({ ...chapter('c1'), effort: 1.25 }, steps(['s1', 's2'])), 55);
 });
 
 console.log(`Effort: ${passed} tests passed`);
