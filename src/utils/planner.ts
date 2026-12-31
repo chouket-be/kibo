@@ -132,6 +132,7 @@ const PLAN_TEXT = {
     levelTarget: (lv: number, target: number) => `level ${lv}%, target ${target}%`,
     multiExamNote: (n: number) => `${n} exams today: pace yourself and rest between them.`,
     singleExamNote: 'Exam day: a short recap, then rest before the exam.',
+    singleExamNoWarmup: 'Exam day: rest before the exam if you can.',
     userChose: 'You chose this session',
     restNote: 'Rest day: the sessions move to the other days.',
     noSessionNote: 'No session was recorded for this day.',
@@ -156,6 +157,7 @@ const PLAN_TEXT = {
     levelTarget: (lv: number, target: number) => `niveau ${lv}\u00a0%, objectif ${target}\u00a0%`,
     multiExamNote: (n: number) => `${n} examens aujourd’hui\u00a0: gère ton rythme et repose-toi entre les épreuves.`,
     singleExamNote: 'Jour d’examen\u00a0: un bref rappel, puis du repos avant l’épreuve.',
+    singleExamNoWarmup: 'Jour d’examen\u00a0: repose-toi avant l’épreuve si tu peux.',
     userChose: 'Tu as choisi cette session',
     restNote: 'Jour de repos\u00a0: les sessions sont reportées sur les autres jours.',
     noSessionNote: 'Aucune session enregistrée pour cette journée.',
@@ -386,12 +388,15 @@ export function buildPlan(
       const firstExam = exams[0];
       const pool = [...sims.values()].filter((s) => s.courseId === firstExam.courseId).sort((a, b) => levelOn(a, date) - levelOn(b, date));
       const warmUp = pool.slice(0, 2).map((s) => ({ chapterId: s.chapter.id, chapterNum: s.chapter.num, title: s.chapter.title }));
+      const blocks = buildExamDayBlocks(date, exams, warmUp, lang, personal);
       return {
         ...base,
         isExamDay: true,
         examCourseId: firstExam.courseId,
-        blocks: buildExamDayBlocks(date, exams, warmUp, lang),
-        adaptiveNote: exams.length > 1 ? tx.multiExamNote(exams.length) : tx.singleExamNote,
+        blocks,
+        adaptiveNote: exams.length > 1 ? tx.multiExamNote(exams.length)
+          : personal && !blocks.some((b) => b.kind === 'study') ? tx.singleExamNoWarmup
+          : tx.singleExamNote,
       };
     }
 

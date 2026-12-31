@@ -372,6 +372,30 @@ const SE_TEXT = {
   },
 } as const;
 
+interface MinuteWindow {
+  startMin: number;
+  endMin: number;
+}
+
+function freeWindowsWithin(
+  startMin: number,
+  endMin: number,
+  occupied: MinuteWindow[],
+  padding = 0
+): MinuteWindow[] {
+  const windows: MinuteWindow[] = [];
+  let cursor = startMin;
+  for (const block of occupied) {
+    const start = block.startMin - padding;
+    const end = block.endMin + padding;
+    if (end <= cursor || start >= endMin) continue;
+    if (start > cursor) windows.push({ startMin: cursor, endMin: start });
+    cursor = Math.max(cursor, end);
+  }
+  if (cursor < endMin) windows.push({ startMin: cursor, endMin });
+  return windows;
+}
+
 /**
  * Computes study slots and fixed blocks (classes, clustered campus commutes, non-overlapping meals)
  * for a single date from a student's `PersonalScheduleConfig`.
@@ -380,7 +404,8 @@ export function computePersonalDay(
   date: string,
   mode: DayMode,
   ps: PersonalScheduleConfig,
-  lang: ScheduleLang = 'en'
+  lang: ScheduleLang = 'en',
+  exams?: ScheduleBlock[]
 ): { slots: StudySlotTemplate[]; fixedBlocks: ScheduleBlock[] } {
   const tx = SE_TEXT[lang];
   const isoDay = getIsoWeekday(date);
@@ -389,7 +414,7 @@ export function computePersonalDay(
     .slice()
     .sort((a, b) => parseClockToMin(a.start) - parseClockToMin(b.start));
 
-  const fixed: { startMin: number; endMin: number; block: ScheduleBlock }[] = [];
+  let fixed: (MinuteWindow & { block: ScheduleBlock })[] = [];
 
   matching.forEach((ev, idx) => {
     const startMin = parseClockToMin(ev.start);
@@ -542,7 +567,35 @@ export function computePersonalDay(
     }
   }
 
-  // Add protected meal windows only if they don't overlap any class or commute.
+  if (exams) {
+    const commitments = fixed.filter(({ block }) => block.kind === 'class');
+    for (const block of exams) {
+      commitments.push({ block, startMin: parseClockToMin(block.start), endMin: parseClockToMin(block.end) });
+    }
+    commitments.sort((a, b) => a.startMin - b.startMin);
+
+    // Keep commitments in place; show only the parts of generated travel not already occupied.
+    const travel: typeof fixed = [];
+    let lastTravelEnd = 0;
+    for (const { block, startMin, endMin } of fixed.sort((a, b) => a.startMin - b.startMin)) {
+      if (block.kind !== 'commute') continue;
+      const windows = freeWindowsWithin(Math.max(startMin, lastTravelEnd), endMin, commitments);
+      lastTravelEnd = Math.max(lastTravelEnd, endMin);
+      windows.forEach((window, i) => travel.push({
+        ...window,
+        block: window.startMin === startMin && window.endMin === endMin ? block : {
+          ...block,
+          id: i === 0 ? block.id : `${block.id}-${i}`,
+          start: formatMinToClock(window.startMin),
+          end: formatMinToClock(window.endMin),
+          durationMin: window.endMin - window.startMin,
+        },
+      }));
+    }
+    fixed = [...commitments, ...travel];
+  }
+
+  // Add protected meal windows only if they don't overlap a fixed block.
   (ps.meals ?? []).forEach((meal, idx) => {
     const startMin = parseClockToMin(meal.start);
     const endMin = parseClockToMin(meal.end);
@@ -570,7 +623,7 @@ export function computePersonalDay(
   }
 
   const winStart = parseClockToMin(ps.dayStart);
-  const winEnd = parseClockToMin(ps.dayEnd);
+  const dayEnd = parseClockToMin(ps.dayEnd);
   const blockMin = Math.max(30, ps.blockMin ?? 90);
   const breakMin = Math.max(0, ps.breakMin ?? 15);
   const transitionMin = Math.max(0, Math.min(30, ps.transitionMin ?? 10));
@@ -579,17 +632,9 @@ export function computePersonalDay(
   // Without a daily cap the whole day is used: the best moment has nothing to choose.
   const best = ps.maxDailyStudyMin ? ps.bestMoment : undefined;
 
-  // Build free intervals inside [winStart, winEnd], leaving `transitionMin` breathing room around every fixed block.
-  const freeWindows: { startMin: number; endMin: number }[] = [];
-  let cursor = winStart;
-  for (const f of fixed) {
-    const padStart = Math.max(0, f.startMin - transitionMin);
-    const padEnd = Math.min(23 * 60 + 59, f.endMin + transitionMin);
-    if (padEnd <= cursor || padStart >= winEnd) continue;
-    if (padStart > cursor) freeWindows.push({ startMin: cursor, endMin: Math.min(padStart, winEnd) });
-    cursor = Math.max(cursor, padEnd);
-  }
-  if (cursor < winEnd) freeWindows.push({ startMin: cursor, endMin: winEnd });
+  // Warmups use only the free time before the first exam.
+  const winEnd = exams?.length ? Math.min(dayEnd, parseClockToMin(exams[0].start) - transitionMin) : dayEnd;
+  const freeWindows = freeWindowsWithin(winStart, winEnd, fixed, transitionMin);
 
   // With a daily cap, a session starts with the best moment instead of running across its start.
   const bestStart = best ? { morning: 0, afternoon: 12 * 60, evening: 18 * 60 }[best] : 0;
@@ -664,14 +709,13 @@ export function assemblePersonalBlocks(
   lang: ScheduleLang = 'en'
 ): ScheduleBlock[] {
   const tx = SE_TEXT[lang];
-  const endMin = parseClockToMin(dayEnd);
-  const rawLatest = Math.max(endMin - 15, ...fixedBlocks.map((b) => parseClockToMin(b.end)));
-  const merged: ScheduleBlock[] = [
-    ...fixedBlocks,
-    ...studyBlocks.filter((b): b is ScheduleBlock => !!b),
-  ];
-  if (rawLatest < 23 * 60 + 59) {
-    const checkinStart = Math.max(0, rawLatest);
+  const merged: ScheduleBlock[] = [...fixedBlocks];
+  for (const block of studyBlocks) if (block) merged.push(block);
+  const checkinStart = merged.reduce(
+    (latest, block) => Math.max(latest, parseClockToMin(block.end)),
+    Math.max(0, parseClockToMin(dayEnd) - 15),
+  );
+  if (checkinStart < 23 * 60 + 59) {
     const checkinEnd = Math.min(23 * 60 + 59, checkinStart + 15);
     merged.push({
       id: `${date}-ci`,
@@ -857,7 +901,8 @@ export function buildExamDayBlocks(
   date: string,
   examsInput: ExamDayConfig | ExamDayConfig[],
   warmUp: Pick<ScheduleBlock, 'chapterId' | 'chapterNum' | 'title'>[],
-  lang: ScheduleLang = 'en'
+  lang: ScheduleLang = 'en',
+  personal?: PersonalScheduleConfig
 ): ScheduleBlock[] {
   const tx = SE_TEXT[lang];
   const exams = (Array.isArray(examsInput) ? examsInput : [examsInput]).slice().sort((a, b) => a.timeStart.localeCompare(b.timeStart));
@@ -875,6 +920,26 @@ export function buildExamDayBlocks(
       subtitle: [cfg.format, known(cfg.room)].filter(Boolean).join(' · '),
     };
   });
+
+  if (personal) {
+    const examStart = parseClockToMin(exams[0].timeStart);
+    const warmupCount = exams.length > 1 || examStart < 12 * 60 || personal.restWeekdays?.includes(getIsoWeekday(date))
+      ? 0
+      : Math.min(warmUp.length, examStart >= 15 * 60 + 30 ? 2 : 1);
+    const { slots, fixedBlocks } = computePersonalDay(date, warmupCount ? 'normal' : 'rest', personal, lang, examBlocks);
+    const studyBlocks = slots.slice(0, warmupCount).map(({ start, end, durationMin }, i): ScheduleBlock => ({
+      id: `${date}-wu${i + 1}`,
+      start,
+      end,
+      durationMin,
+      kind: 'study',
+      courseId: exams[0].courseId,
+      ...warmUp[i],
+      subtitle: i === 0 ? tx.lightFinalRecallSub : tx.quickOutlineSub,
+      purpose: 'exam-warmup',
+    }));
+    return assemblePersonalBlocks(date, fixedBlocks, studyBlocks, personal.dayEnd, lang);
+  }
 
   // Multiple exams on the same day: keep timeline crisp with all exam blocks + breaks between them
   if (exams.length > 1) {

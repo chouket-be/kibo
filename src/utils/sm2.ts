@@ -3,6 +3,22 @@ import type { Sm2Rating, Sm2State } from '../store/state';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_MS = 60 * 1000;
 
+/** Count cards in this deck, not rating actions or only the visible subset. */
+export function deckCounts(cards: readonly { key: string }[], progress: Record<string, Sm2State>, now: number) {
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  let due = 0, unseen = 0, rated = 0;
+  for (const { key } of cards) {
+    const card = progress[key];
+    if (!card) {
+      unseen++;
+      continue;
+    }
+    if (card.due <= now) due++;
+    if (card.lastReviewed >= midnight && card.lastReviewed <= now) rated++;
+  }
+  return { due, unseen, rated };
+}
+
 /** Pure SM-2 step calculation. */
 export function computeNextSm2(prev: Sm2State | undefined, rating: Sm2Rating, now = Date.now()): Sm2State {
   const ease0 = prev?.ease ?? 2.5;

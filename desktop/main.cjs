@@ -423,14 +423,17 @@ function startStaticServer(rootDir, options = {}) {
         if (pathname === '/') pathname = '/index.html';
 
         if (reqUrl.pathname.startsWith('/api/')) {
-          const state = engine.wanted();
-          relayToEngine(req, res, { state, origin: engine.origin() }, `http://${expectedHost}`);
+          // The smoke window must use its isolated server, never start the student's engine.
+          const target = options.smokeServer
+            ? { state: 'ready', origin: options.smokeServer.origin }
+            : { state: engine.wanted(), origin: engine.origin() };
+          relayToEngine(req, res, target, `http://${expectedHost}`);
           return;
         }
 
         // Serve the study folder's bundle live, so a preview needs no build
         if (pathname === '/workspace-bundle.json') {
-          const saved = readSavedConfig();
+          const saved = options.smokeServer ? {} : readSavedConfig();
           const bundlePath = saved.workspacePath ? path.join(saved.workspacePath, 'workspace-bundle.json') : null;
           if (bundlePath && fs.existsSync(bundlePath)) {
             fs.readFile(bundlePath, (err, content) => {
@@ -807,22 +810,6 @@ function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
   });
 }
 
-/** The packaged engine answers and can load the one part that is compiled. */
-async function smokeTestExam() {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-smoke-'));
-  const canvas = path.join(getResourcePath('exam'), 'node_modules/@napi-rs/canvas');
-  execFileSync(process.execPath, ['-e', `require(${JSON.stringify(canvas)}).createCanvas(2, 2)`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 20_000 });
-  const server = await startExam(data, path.join(data, 'exam.log'));
-  try {
-    const status = await fetch(`${server.origin}/api/status`);
-    if (!status.ok) throw new Error(`The engine answered HTTP ${status.status}`);
-  } finally {
-    await server.stop();
-    // Windows holds the folder a moment after the engine has ended
-    fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  }
-}
-
 async function runSmokeTest() {
   const required = [
     path.join(getResourcePath('app-dist'), 'index.html'),
@@ -836,9 +823,27 @@ async function runSmokeTest() {
     }
   }
 
-  await smokeTestExam();
+  const canvas = path.join(getResourcePath('exam'), 'node_modules/@napi-rs/canvas');
+  execFileSync(process.execPath, ['-e', `require(${JSON.stringify(canvas)}).createCanvas(2, 2)`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 20_000 });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-smoke-'));
+  try {
+    const smokeServer = await startExam(data, path.join(data, 'exam.log'));
+    try {
+      const url = await startStaticServer(getResourcePath('app-dist'), { ephemeral: true, smokeServer });
+      const status = await fetch(new URL('/api/status', url));
+      if (!status.ok) throw new Error(`The engine answered HTTP ${status.status}`);
+      await smokeTestWindow(url);
+    } finally {
+      staticServer?.close();
+      await smokeServer.stop();
+    }
+  } finally {
+    // Windows holds the folder a moment after the engine has ended
+    fs.rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}
 
-  const url = await startStaticServer(getResourcePath('app-dist'), { ephemeral: true });
+async function smokeTestWindow(url) {
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Local static server returned HTTP ${res.status}`);
@@ -1169,17 +1174,9 @@ app.whenReady().then(async () => {
   if (IS_SMOKE_TEST) {
     try {
       await runSmokeTest();
-      if (staticServer) {
-        staticServer.close();
-        staticServer = null;
-      }
       console.log('[smoke-test] PASS');
       app.exit(0);
     } catch (err) {
-      if (staticServer) {
-        staticServer.close();
-        staticServer = null;
-      }
       console.error(`[smoke-test] FAIL: ${err && err.message ? err.message : String(err)}`);
       app.exit(1);
     }
