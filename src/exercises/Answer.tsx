@@ -3,6 +3,7 @@ import { post, sendFile } from '../engine/api';
 import { Mic } from '../engine/Mic';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { Phone, type Received } from './Phone';
 import { Transcript } from './Transcript';
 import { useNotebook } from './useNotebook';
 import { Writing } from './Writing';
@@ -30,6 +31,10 @@ export function Answer({ busy, action, onSubmit, onDraft, active = true }: {
   const [error, setError] = useState('');
   const [working, setWorking] = useState('');
   const [pages, setPages] = useState<string[]>([]);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    if (!active) setPhone(false);
+  }, [active]);
   // What was read from each page, and what it is after the student's corrections
   const [read, setRead] = useState<Record<string, { seen: string; text: string }>>({});
   const input = useRef<HTMLInputElement>(null);
@@ -48,14 +53,17 @@ export function Answer({ busy, action, onSubmit, onDraft, active = true }: {
     setWorking('');
   };
 
+  const take = (got: Received) => {
+    if (got.pages) setPages((now) => [...now, ...got.pages!]);
+    if (got.text) setText((now) => (now ? `${now}\n\n${got.text}` : got.text!));
+  };
+
   const add = (files: Iterable<File>) => {
     const list = [...files];
     if (!list.length) return;
     void during(t.pages.adding, async () => {
       for (const file of list) {
-        const got = await sendFile<{ pages?: string[]; text?: string }>(`/api/pages/add?name=${encodeURIComponent(file.name)}`, file);
-        if (got.pages) setPages((now) => [...now, ...got.pages!]);
-        if (got.text) setText((now) => (now ? `${now}\n\n${got.text}` : got.text!));
+        take(await sendFile<Received>(`/api/pages/add?name=${encodeURIComponent(file.name)}`, file));
       }
     });
   };
@@ -133,9 +141,11 @@ export function Answer({ busy, action, onSubmit, onDraft, active = true }: {
           <button type="button" className="kibo-btn kibo-btn-primary" disabled={busy || !!working || !answer.trim()} onClick={submit}>{action}</button>
         )}
         <button type="button" className="kibo-btn" disabled={!!working} onClick={() => input.current?.click()}>{t.pages.add}</button>
+        <button type="button" className="kibo-btn" aria-pressed={phone} onClick={() => setPhone((now) => !now)}>{t.pages.phone}</button>
         {engine.voice && <Mic onText={(x) => setText((now) => (now ? `${now}\n${x}` : x))} onError={setError} />}
         <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { add(e.target.files ?? []); e.target.value = ''; }} />
       </div>
+      {phone && <Phone onArrive={(items) => items.forEach(take)} onClose={() => setPhone(false)} />}
       <p className="kb-caption">{t.pages.sent}</p>
       {notebook.state === 'found' && (
         <p className="kb-caption">

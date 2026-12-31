@@ -1,7 +1,7 @@
 # Receiving pages: phone, clouds, Obsidian (31/12/2026)
 
 **Goal**: a page written on paper reaches the open answer without a cable or a mail to oneself, and a student who does
-not use Google Drive can back up and follow folders. Desktop app only. Status: mock-up waiting for approval.
+not use Google Drive can back up and follow folders. Desktop app only. Mock-up approved on 31/12.
 
 **Phone**: « Depuis mon téléphone » under an answer shows a QR code. The engine keeps listening on this computer only;
 a second, separate server is opened on the local network while the panel is open (10 minutes at most). Its address holds

@@ -24,6 +24,46 @@ export function detectDrive(home = HOME): string | null {
   return null;
 }
 
+export interface Cloud { id: 'onedrive' | 'dropbox' | 'icloud'; name: string; path: string }
+
+const under = (dir: string, match: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((d) => match.test(d)) : []);
+
+/** The folders the other cloud services keep in sync on this computer. */
+export function detectClouds(home = HOME, os: string = platform()): Cloud[] {
+  const storage = join(home, 'Library/CloudStorage');
+  const icloud = os === 'darwin' ? join(home, 'Library/Mobile Documents/com~apple~CloudDocs') : os === 'win32' ? join(home, 'iCloudDrive') : '';
+  const found: Cloud[] = [];
+  const places = [home, ...(os === 'darwin' ? [storage] : [])];
+  for (const [id, match] of [['onedrive', /^OneDrive/], ['dropbox', /^Dropbox/]] as const)
+    for (const dir of places)
+      for (const name of under(dir, match)) found.push({ id, name: name.replace(/-Personal$/, '').replace(/^(OneDrive|Dropbox)-/, '$1 - '), path: join(dir, name) });
+  if (icloud) found.push({ id: 'icloud', name: 'iCloud Drive', path: icloud });
+  // macOS also leaves a link to the same folder in the home directory
+  const seen = new Set<string>();
+  return found.filter((c) => {
+    if (!statSync(c.path, { throwIfNoEntry: false })?.isDirectory()) return false;
+    const real = realpathSync(c.path);
+    return !seen.has(real) && !!seen.add(real);
+  });
+}
+
+/** The vaults Obsidian knows of on this computer. */
+export function obsidianVaults(home = HOME, os: string = platform()): { name: string; path: string }[] {
+  const configs = os === 'darwin' ? ['Library/Application Support/obsidian'] : os === 'win32' ? ['AppData/Roaming/obsidian'] : ['.config/obsidian', '.var/app/md.obsidian.Obsidian/config/obsidian'];
+  const paths = configs.flatMap((dir) => {
+    try {
+      const { vaults } = JSON.parse(readFileSync(join(home, dir, 'obsidian.json'), 'utf8')) as { vaults?: Record<string, { path?: unknown }> };
+      return Object.values(vaults ?? {}).map((v) => v.path);
+    } catch {
+      return [];
+    }
+  });
+  return [...new Set(paths)]
+    .filter((p): p is string => typeof p === 'string' && !!statSync(p, { throwIfNoEntry: false })?.isDirectory())
+    .map((path) => ({ name: basename(path), path }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
 /** A path inside the Drive, never outside it. */
 export function inside(root: string, path: string): string {
   const base = realpathSync(root);

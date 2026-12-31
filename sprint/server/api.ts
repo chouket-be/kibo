@@ -13,7 +13,7 @@ import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
-import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
+import { detectClouds, detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
 import type { Provider } from './agents/types';
 import { refusal } from '../src/utils/formats';
@@ -310,7 +310,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/setup/install': () => (provider().install(), { ok: true }),
     'POST /api/setup/signin': () => (provider().signin(), { ok: true }),
     'POST /api/setup/code': (b) => (provider().code(String(b.code)), { ok: true }),
-    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform }),
+    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform, clouds: detectClouds() }),
     'GET /api/watch': () => watcher.state(),
     'POST /api/watch/check': () => (check(), watcher.state()),
     'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
