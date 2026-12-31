@@ -31,7 +31,7 @@ export function Transcript({ ids, texts, onChange, onRemove }: { ids: string[]; 
           <button type="button" className="kibo-btn" disabled={page === ids.length - 1} onClick={() => go(page + 1)}>{t.pages.next}</button>
         </div>
       )}
-      <div className="kb-reading">
+      <div className="kb-transcript">
         <a className="kb-reading-page" href={`/api/pages/image/${ids[page]}`} target="_blank" rel="noreferrer">
           <img src={`/api/pages/image/${ids[page]}`} alt={t.pages.yours} />
         </a>
