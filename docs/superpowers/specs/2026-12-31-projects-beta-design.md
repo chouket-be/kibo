@@ -130,6 +130,6 @@ Tâches partagées entre coéquipiers, connexion aux comptes GitHub ou GitLab, i
 | 4, dossiers observés | 418 | À faire |
 | 5, assistant | 419 | À faire |
 
-Pour reprendre : partir de `origin/main` après la fusion de la PR #73. Le lot 2 ajoute les projets à la sauvegarde (`backupText` et `restoreProfile`, `src/store/profile.ts`), sans accès visible.
+Le lot 1 est dans `main` depuis la PR #82 (2.5.0). Pour reprendre : partir de `origin/main` et lire `docs/superpowers/plans/2026-12-31-after-2-5.md`. Le lot 2 ajoute les projets à la sauvegarde (`backupText` et `restoreProfile`, `src/store/profile.ts`), sans accès visible.
 
 Les maquettes étaient des liens temporaires. Elles ne sont pas gardées : les écrans décrits plus haut et le formulaire de la PR #73 font référence.
