@@ -1,6 +1,9 @@
 import { Difficulty } from './Difficulty';
 import { Chip, Glyph, PageHeader, type ChipTone, type GlyphName, type StatusName } from '../components/Kibo';
+import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
+import { post } from '../engine/api';
+import { chapterPaper, printDocument } from '../utils/printDocument';
 import { courseProfSims, LABS } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
@@ -29,7 +32,7 @@ interface CourseViewProps {
 }
 
 export function CourseView({ course, onOpenFormula }: CourseViewProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { state, getCourseStats, getChapterStats } = useStudyStore();
   const { isCustom, isEngineCourse, engine } = useCourseCatalog();
   const plan = usePlan();
@@ -50,6 +53,17 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
     tomorrow: t.common.tomorrow,
     today: t.common.today,
     done: t.common.done,
+  };
+
+  /** Each chapter as it is read: a restyled one comes from the engine. */
+  const wholeCourse = async () => {
+    const restyled = engine.present && isEngineCourse(course.id);
+    const chapters = [];
+    for (const ch of course.chapters) {
+      const view = restyled ? await post<{ sections: Record<string, string> | null }>('/api/style', { courseId: course.id, chapterId: ch.id }) : null;
+      chapters.push(chapterPaper(course, ch, view?.sections, t.common.chapterShort));
+    }
+    return printDocument(chapters, lang, t.paper, { formulas: course.formulaSheetMarkdown });
   };
 
   const num = (id: string) => course.chapters.find((c) => c.id === id)?.num ?? 0;
@@ -142,6 +156,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
               <Glyph name="sheet" />
               {t.course.synthesisPack}
             </button>
+            <PdfButton name={`${course.code} - ${course.title}`} label={t.paper.course} className="kibo-btn" icon={<Glyph name="sheet" />} build={wholeCourse} />
           </div>
         )}
       </section>
