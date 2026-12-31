@@ -34,6 +34,7 @@
       "bundle-store.cjs",
       "exam-server.cjs",
       "engine-proxy.cjs",
+      "engine-keeper.cjs",
       "updates.cjs",
       "update-mac.cjs",
       "update-key.pub",
