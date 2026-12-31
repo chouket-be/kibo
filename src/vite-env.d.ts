@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+/** Set at build time (vite.config.ts). */
+declare const __KIBO_VERSION__: string;
+
 interface AtelierDesktopBridge {
   saveCatalogBundle?: (
     jsonText: string,

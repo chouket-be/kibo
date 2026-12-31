@@ -19,6 +19,7 @@ const entryOf = (route: Route): Entry => {
     case 'errors':
       return 'review';
     case 'session':
+    case 'feedback':
       return 'profile';
     default:
       return 'courses';

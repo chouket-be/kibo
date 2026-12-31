@@ -120,6 +120,7 @@ export function ProfileView() {
         </div>
       </details>
       {!engine.present && <a className="kb-link kb-tap" href="#/start">{t.web.setup}</a>}
+      <div><a className="kb-link kb-tap" href="#/feedback/profile">{t.feedback.title}</a></div>
       <ShareKibo />
       {atRisk && (
         <ConfirmDialog

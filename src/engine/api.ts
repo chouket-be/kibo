@@ -1,7 +1,10 @@
+import { noteError } from '../utils/recentErrors';
+
 /** The engine, through Kibo's own server (desktop/engine-proxy.cjs). */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+  if (!res.ok) noteError(data.code);
   if (!res.ok) throw new Error(data.error ?? `${res.status}`);
   return data;
 }
