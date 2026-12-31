@@ -4,17 +4,30 @@
  */
 export interface Fix { was: string; now: string | null }
 
-export interface Known { text: string; corrected: boolean }
+export interface Known {
+  text: string;
+  corrected: boolean;
+  /** The heading of the note it stands under: what is mastered must not read as a weakness. */
+  under: string;
+}
 
 const BULLET = /^\s*(?:[-*•]|\d+\.)\s+/;
 const textOf = (line: string) => line.replace(BULLET, '').trim();
 const dropped = (line: string, fixes: Fix[]) => fixes.some((f) => f.was === textOf(line));
 
 export function knownLines(note: string, fixes: Fix[]): Known[] {
-  const lines = note.split('\n').filter((l) => textOf(l) && !l.startsWith('#') && !l.trimEnd().endsWith(':') && !dropped(l, fixes));
+  let under = '';
+  const lines = note.split('\n').flatMap((line) => {
+    if (!textOf(line)) return [];
+    if (line.startsWith('#') || line.trimEnd().endsWith(':')) {
+      under = textOf(line).replace(/^#+\s*|\s*:$/g, '').replace(/\*\*/g, '');
+      return [];
+    }
+    return [{ text: textOf(line), under }];
+  });
   return [
-    ...lines.map((l) => ({ text: textOf(l), corrected: false })),
-    ...fixes.flatMap((f) => (f.now ? [{ text: f.now, corrected: true }] : [])),
+    ...lines.filter((l) => !fixes.some((f) => f.was === l.text)).map((l) => ({ ...l, corrected: false })),
+    ...fixes.flatMap((f) => (f.now ? [{ text: f.now, under: lines.find((l) => l.text === f.was)?.under ?? '', corrected: true }] : [])),
   ];
 }
 
