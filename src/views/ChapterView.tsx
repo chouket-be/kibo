@@ -174,7 +174,9 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
 
       {tab === 'study' && engine.present && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
-          <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
+          <div>
+            <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
+          </div>
           {assisted && engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
         </div>
       )}

@@ -62,10 +62,15 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
     <div className="kibo-work">
       <div className="kb-row kb-split">
         <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>← {t.common.schedule}</a>
-        {session && !finished && (
-          <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
-            {t.session.quit}
-          </a>
+        {!finished && (
+          <div className="kb-row">
+            {engine.present && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
+            {session && (
+              <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+                {t.session.quit}
+              </a>
+            )}
+          </div>
         )}
       </div>
 
@@ -110,7 +115,6 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
             <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>{session ? t.work.resume : t.work.start}</button>
             <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
           </div>
-          {engine.present && <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} />}
         </>
       )}
 
@@ -193,7 +197,6 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
     const read = session.read.includes(section.id);
     return (
       <>
-        <SummaryOnDemand course={course} chapter={chapter} />
         {pager}
         <section className="kb-section">
           <h2 className="kb-heading">{section.title}</h2>
@@ -272,12 +275,6 @@ function Cards({ course, chapter, ids }: { course: CourseMeta; chapter: Chapter;
     [course.id, chapter, ids]
   );
   return <FlashcardDeck cards={cards} defaultFilter="all" />;
-}
-
-/** The synthesis the agent writes for this student. */
-function SummaryOnDemand({ course, chapter }: { course: CourseMeta; chapter: Chapter }) {
-  const { engine } = useCourseCatalog();
-  return engine.present ? <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} /> : null;
 }
 
 function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; session: Session; route: Work; chapterHref: string }) {
