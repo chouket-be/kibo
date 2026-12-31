@@ -41,6 +41,7 @@ Rangement : `src/store/projects.ts`, clé `kibo:projects:v1`, hors de la session
 - **Page d'un cours** : ses projets liés.
 - **Page d'un projet** : prochaine action, étapes, emplacements, ce qui a bougé, liste de contrôle. Nouvelles routes `project`, `project-new`, `project-edit` dans `src/utils/router.ts`.
 - **Aujourd'hui** et **Planning** : séances de projet et jour de remise.
+- Deux formats. Téléphone : une colonne et la barre du bas. Ordinateur : le menu latéral ; la page d’un projet passe sur deux colonnes dès 1000 px (action et étapes à gauche ; emplacements, liste de contrôle et assistant à droite). Les autres écrans gardent une colonne.
 - Textes dans `src/i18n/fr.ts` et `en.ts` ; composants existants du paquet Kibo.
 
 ### Planning (`src/utils/planner.ts`)
