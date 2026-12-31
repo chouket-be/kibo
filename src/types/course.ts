@@ -100,6 +100,10 @@ export interface Chapter {
   sources: string[];
   summary: string;
   estimatedMinutes?: number;
+  /** 1 (straightforward) to 5 (very demanding), from the agent that wrote the chapter. */
+  difficulty?: number;
+  /** Computed for this student, never stored: what the chapter's minutes are multiplied by. */
+  effort?: number;
   /** Optional relative exam weight used by the adaptive planner (default 1.0). */
   weight?: number;
   sections: ChapterSection[];

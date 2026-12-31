@@ -24,6 +24,7 @@ const raw = {
   title: 'x',
   summary: 's',
   estimatedMinutes: 500,
+  difficulty: 9,
   sections: [{ title: 'a', markdown: 'm', keyPoints: [], sourcePages: 'f.pdf p. 1' }],
   glossary: [],
   flashcards: [{ q: 'q', a: 'a' }],
@@ -36,6 +37,7 @@ test('a chapter gets our ids and loses its broken questions', () => {
   assert.equal(c.id, 'ch01');
   assert.equal(c.quiz.length, 1);
   assert.equal(c.estimatedMinutes, 90);
+  assert.equal(c.difficulty, 5);
   assert.match(c.sections[0].markdown, /Source : f\.pdf p\. 1/);
 });
 

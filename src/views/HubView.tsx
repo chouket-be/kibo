@@ -1,3 +1,4 @@
+import { sessionMinutes } from '../utils/effort';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { News } from '../engine/News';
 import { fmt, useI18n } from '../i18n';
@@ -16,12 +17,15 @@ import { EmptyHub } from './EmptyHub';
 import { SessionOverCard } from './SessionOverCard';
 
 /** Today: the session to do, what comes after, and what is new. */
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
 export function HubView() {
   const { t } = useI18n();
   const { courses, allChapters, termConfig, getCourse, getChapter, isSample, engine, isEngineCourse } = useCourseCatalog();
   const { active, chapters: activeChapters } = useActiveCourses();
   const { state, getDueCardKeys, getNewCardKeys } = useStudyStore();
-  const plan = usePlan().days;
+  const studyPlan = usePlan();
+  const plan = studyPlan.days;
   if (!courses.length) return <EmptyHub />;
 
   const now = new Date();
@@ -45,6 +49,11 @@ export function HubView() {
   const chapter = (first?.chapterId ? getChapter(first.courseId!, first.chapterId) : undefined) ?? (first ? undefined : visited ?? resumable[0]);
   const course = first ? getCourse(first.courseId!) : chapter && getCourse(chapter.courseId);
   const purpose: StudyPurpose = first?.purpose ?? 'learn';
+
+  // The plan's chapter carries the effort this student needs
+  const planned = chapter && (studyPlan.chapters.find((c) => c.courseId === chapter.courseId && c.chapter.id === chapter.id)?.chapter ?? chapter);
+  const length = planned && sessionMinutes(planned, sessionSteps(planned, purpose, state, now.getTime(), engine.present && isEngineCourse(planned.courseId)), state, now.getTime());
+  const slot = first && toMinutes(first.end) - toMinutes(first.start);
 
   const start = () => {
     if (!chapter) return;
@@ -80,6 +89,12 @@ export function HubView() {
                 </div>
                 <h2 className="kibo-page-title">{first?.title ?? chapter?.title}</h2>
                 {first?.adaptiveReason && <p className="kibo-page-lead">{first.adaptiveReason}</p>}
+                {length && (
+                  <div className="kb-num">
+                    ≈ {fmt(t.profile.minutes, { n: length })}
+                    {slot && length > slot ? <span className="kb-caption"> · {fmt(t.difficulty.overSlot, { n: slot })}</span> : null}
+                  </div>
+                )}
               </div>
               <div className="kb-row">
                 {chapter ? (

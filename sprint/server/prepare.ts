@@ -32,13 +32,14 @@ export const chapterSchema = {
     title: str,
     summary: str,
     estimatedMinutes: { type: 'integer' },
+    difficulty: { type: 'integer', minimum: 1, maximum: 5 },
     sections: list({ title: str, markdown: str, keyPoints: { type: 'array', items: str }, sourcePages: str }, 2),
     glossary: list({ term: str, def: str }),
     flashcards: list({ q: str, a: str }, 4),
     quiz: list({ q: str, options: { type: 'array', items: str, minItems: 2 }, answer: { type: 'integer' }, explain: str }, 4),
     exercises: list({ title: str, difficulty: { type: 'string', enum: ['easy', 'medium', 'hard'] }, statement: str, hints: { type: 'array', items: str }, solution: str }),
   },
-  required: ['title', 'summary', 'estimatedMinutes', 'sections', 'glossary', 'flashcards', 'quiz', 'exercises'],
+  required: ['title', 'summary', 'estimatedMinutes', 'difficulty', 'sections', 'glossary', 'flashcards', 'quiz', 'exercises'],
 };
 
 /** For a chapter that only gains material: no question is compulsory. */
@@ -63,6 +64,7 @@ export function toChapter(raw: Raw, courseId: string, chapter: OutlineChapter, n
     sources,
     summary: raw.summary,
     estimatedMinutes: Math.min(90, Math.max(15, raw.estimatedMinutes || 45)),
+    ...(raw.difficulty && { difficulty: Math.min(5, Math.max(1, Math.round(raw.difficulty))) }),
     sections: raw.sections.map(({ sourcePages, ...s }, i) => ({
       ...s,
       id: `s${i + 1}`,
@@ -374,7 +376,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       model: 'normal',
       schema: addition ? additionSchema : chapterSchema,
       timeoutMs: 420_000,
-      system: `You write one exam chapter for a university student who has not followed the course and is short on time. Write everything in ${LANGUAGE[exam.language]}. Use only facts from the material and be exact. 4 to 8 sections of 200 to 400 words in Markdown, each explaining how and why, with the file and page numbers it comes from in sourcePages; formulas in LaTeX between $ signs. ${questions} ${DATA}`,
+      system: `You write one exam chapter for a university student who has not followed the course and is short on time. Write everything in ${LANGUAGE[exam.language]}. Use only facts from the material and be exact. 4 to 8 sections of 200 to 400 words in Markdown, each explaining how and why, with the file and page numbers it comes from in sourcePages; formulas in LaTeX between $ signs. In difficulty, say how hard this chapter is to master for a typical student of this course, from 1 (straightforward) to 5 (very demanding); estimatedMinutes is the time to learn it, not raised again for difficulty. ${questions} ${DATA}`,
       prompt: `Course: ${exam.title}. ${used.some(isRecording) ? 'The transcripts are what the teacher said: keep their explanations and examples, and say when they announce something for the exam. ' : ''}Chapter: ${plan.title}. ${plan.description}\nExam: ${exam.oral ? 'oral' : 'written'}${exam.conditions ? `, ${exam.conditions}` : ''}.${style ? `\nPast exam questions, for the style only:\n<material>${style}\n</material>` : ''}${asked.length ? `\n<asked>\n${asked.join('\n')}\n</asked>` : ''}\n<material>\n${material}\n</material>`,
     })) as Raw;
     const names = used.flatMap((id) => files.find((f) => f.id === id)?.name ?? []);

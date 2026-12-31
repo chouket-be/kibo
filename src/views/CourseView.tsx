@@ -1,3 +1,4 @@
+import { Difficulty } from './Difficulty';
 import { Chip, Glyph, PageHeader, type ChipTone, type GlyphName, type StatusName } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { courseProfSims, LABS } from '../data/labs';
@@ -144,6 +145,8 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
           </div>
         )}
       </section>
+
+      {course.chapters.length > 0 && <Difficulty course={course} />}
 
       <details className="kibo-disclosure">
         <summary>{t.course.examDetails}</summary>
