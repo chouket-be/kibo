@@ -91,7 +91,7 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
               </div>
               {c.status !== 'done' && (
                 <p className="kb-caption kb-flat">
-                  {fmt(t.readiness.courseSummary, {
+                  {fmt(c.dated ? t.readiness.courseSummary : t.readiness.courseSummaryUndated, {
                     days: c.daysLeft,
                     need: hours(c.needMin),
                     target: TARGET,

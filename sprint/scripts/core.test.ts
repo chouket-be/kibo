@@ -171,16 +171,23 @@ test('a session follows the student from one device to another through the Drive
   lib.addSource('c1', 'a.txt', Buffer.from('a'), 'upload');
   writeFileSync(join(a, 'progress.json'), JSON.stringify(state({ q1: { correct: true, lastAnswered: 1 } })));
   writeFileSync(join(a, 'elevenlabs.key'), 'secret');
+  // Each device has its own assistant; what the student corrected follows them
+  lib.saveSettings({ agent: 'chatgpt' });
+  createLibrary(b).saveSettings({ agent: 'claude' });
+  writeFileSync(join(a, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'x', now: null }] }));
+  writeFileSync(join(b, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'y', now: 'z' }] }));
   syncSession(a, drive);
   assert.deepEqual(savedSession(drive), { courses: ['Droit'] });
   assert.ok(!existsSync(join(backupDir(drive), 'elevenlabs.key')));
   syncSession(b, drive);
   assert.equal(createLibrary(b).settings().exams[0].title, 'Droit');
   assert.equal(createLibrary(b).sources('c1').length, 1);
+  assert.equal(createLibrary(b).settings().agent, 'claude');
   writeFileSync(join(b, 'progress.json'), JSON.stringify(state({ q2: { correct: false, lastAnswered: 2 } })));
   syncSession(b, drive);
   syncSession(a, drive);
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(a, 'progress.json'), 'utf8')).quizResults).sort(), ['q1', 'q2']);
+  for (const d of [a, b]) assert.deepEqual(JSON.parse(readFileSync(join(d, 'learner.json'), 'utf8'))['c1:ch1'].map((f: { was: string }) => f.was).sort(), ['x', 'y']);
 });
 
 test('sessions stay between the chosen hours, meals free', () => {
@@ -197,4 +204,14 @@ test('slides give their words only, whatever the line breaks of the file', async
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<p:sld xmlns:a="x"><p:cSld><a:p><a:r><a:t>Segment </a:t></a:r><a:r><a:t xml:space="preserve">Routing &amp; MPLS</a:t></a:r></a:p><a:p><a:r><a:t>Second line</a:t></a:r></a:p></p:cSld></p:sld>';
   const out = await extract('a.pptx', Buffer.from(zipSync({ 'ppt/slides/slide1.xml': strToU8(xml) })));
   assert.deepEqual(out.pages, ['Segment Routing & MPLS\nSecond line']);
+});
+
+test('a course whose exam has no date is written after those that have one', () => {
+  const data = join(dir, 'order');
+  const lib = createLibrary(data);
+  const exam = (id: string, date: string) => ({ id, code: '', title: id, date, time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] });
+  lib.saveSettings({ exams: [exam('undated', ''), exam('later', '2027-01-20'), exam('soon', '2027-01-08')] });
+  for (const id of ['undated', 'later', 'soon']) lib.saveOutline(id, { chapters: [outline], examFiles: [] });
+  const preparer = createPreparer(lib, async () => null, data, () => {});
+  assert.deepEqual(preparer.missing().map((x) => x.exam.id), ['soon', 'later', 'undated']);
 });

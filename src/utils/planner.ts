@@ -16,6 +16,7 @@ import {
   makeFixedBlocks,
   ScheduleLang,
   StudySlotTemplate,
+  isTbaExamDate,
 } from './scheduleEngine';
 
 export interface PlannerState extends Evidence {
@@ -38,6 +39,8 @@ export interface CourseOutlook {
   level: number;
   projected: number;
   daysLeft: number;
+  /** False while the exam has no date: `daysLeft` then only counts to the end of the period. */
+  dated: boolean;
   /** Work left to reach the target, and time given by the plan, in minutes. */
   needMin: number;
   plannedMin: number;
@@ -116,7 +119,7 @@ const PLAN_TEXT = {
     examTomorrow: 'exam tomorrow',
     examInDays: (n: number) => `exam in ${n} days`,
     spacedReview: (gone: number, exam: string) =>
-      `Spaced review, ${gone === 1 ? '1 day' : `${gone} days`} after the last session · ${exam}`,
+      [`Spaced review, ${gone === 1 ? '1 day' : `${gone} days`} after the last session`, exam].filter(Boolean).join(' · '),
     missedOn: (d: string) => `missed on ${d}`,
     quizAt: (pct: number) => `quiz at ${pct}%`,
     failedEx: (n: number) => `${n} failed exercise${n > 1 ? 's' : ''}`,
@@ -139,7 +142,7 @@ const PLAN_TEXT = {
     examTomorrow: 'examen demain',
     examInDays: (n: number) => `examen dans ${n} jours`,
     spacedReview: (gone: number, exam: string) =>
-      `Révision espacée, ${gone === 1 ? '1 jour' : `${gone} jours`} après la dernière session · ${exam}`,
+      [`Révision espacée, ${gone === 1 ? '1 jour' : `${gone} jours`} après la dernière session`, exam].filter(Boolean).join(' · '),
     missedOn: (d: string) => `manqué le ${d}`,
     quizAt: (pct: number) => `quiz à ${pct}\u00a0%`,
     failedEx: (n: number) => `${n} exercice${n > 1 ? 's' : ''} échoué${n > 1 ? 's' : ''}`,
@@ -183,6 +186,7 @@ export function buildPlan(
   const courseById = new Map(courses.map((c) => [c.id, c]));
   const { examDates, courseExamDate } = buildExamDayMap(courses, period.end, lang);
   const examDateOf = (id: CourseId) => courseExamDate[id] ?? period.end;
+  const isDated = (id: CourseId) => !isTbaExamDate(courseById.get(id)?.exam.dateIso);
   const order = courses.map((c) => c.id).sort((a, b) => examDateOf(a).localeCompare(examDateOf(b)));
 
   const modeOf = (date: string, modes: Record<string, DayMode>): DayMode => {
@@ -326,7 +330,8 @@ export function buildPlan(
 
   const reasonOf = (s: Sim, date: string): string => {
     const left = daysBetween(date, examDateOf(s.courseId));
-    const exam = left === 1 ? tx.examTomorrow : tx.examInDays(left);
+    // Without a date, the end of the period only orders the work: it is not a countdown
+    const exam = isDated(s.courseId) ? (left === 1 ? tx.examTomorrow : tx.examInDays(left)) : '';
     if (s.planned > 0) {
       const gone = daysBetween(s.last!, date);
       return tx.spacedReview(gone, exam);
@@ -341,7 +346,7 @@ export function buildPlan(
     if (!why.length && m.openErrors) why.push(tx.toRedo(m.openErrors));
     if (!m.started) why.push(tx.notStarted);
     else if (m.checked && why.length < 2) why.push(tx.levelTarget(m.level, TARGET));
-    const text = [...why.slice(0, 2), exam].join(' · ');
+    const text = [...why.slice(0, 2), exam].filter(Boolean).join(' · ');
     return text[0].toUpperCase() + text.slice(1);
   };
 
@@ -470,7 +475,7 @@ export function buildPlan(
     const daysLeft = daysBetween(today, examDateOf(c.id));
     const needMin = list.reduce((a, x) => a + (Math.max(0, TARGET - x.mastery.level) / TARGET) * chapterMinutes(x.chapter), 0) * FORGETTING;
     return {
-      courseId: c.id, level: mean((x) => x.mastery.level), projected, daysLeft, needMin: Math.round(needMin), plannedMin: planned.get(c.id) ?? 0, atRisk,
+      courseId: c.id, level: mean((x) => x.mastery.level), projected, daysLeft, needMin: Math.round(needMin), plannedMin: planned.get(c.id) ?? 0, atRisk, dated: isDated(c.id),
       status: daysLeft < 0 ? 'done' : list.length === 0 ? 'on-track' : projected < 60 || atRisk.length > list.length / 4 ? 'late' : projected < 70 || atRisk.length ? 'tight' : 'on-track',
     };
   });

@@ -34,6 +34,15 @@ const test = (name: string, fn: () => void) => {
 const beforeStart = +new Date(`${addDays(TERM_CONFIG.period.start, -1)}T20:00:00`);
 const expectedDays = enumerateDates(TERM_CONFIG.period.start, TERM_CONFIG.period.end).length;
 
+test('a course without an exam date is planned without announcing a countdown', () => {
+  const undated = COURSES.map((c) => ({ ...c, exam: { ...c.exam, dateIso: 'TBA' } }));
+  const plan = buildPlan(undated, empty(), beforeStart);
+  const reasons = plan.days.flatMap((d) => d.blocks.flatMap((b) => (b.adaptiveReason ? [b.adaptiveReason] : [])));
+  assert.ok(reasons.length > 0);
+  assert.deepEqual(reasons.filter((r) => /exam/i.test(r) || /·\s*$/.test(r)), []);
+  assert.deepEqual([...new Set(plan.courses.map((c) => c.dated))], [false]);
+});
+
 test('check-in keeps free study on the correct day without creating a planned session', () => {
   const plan = buildPlan(COURSES, empty(), beforeStart);
   const day = { ...plan.days[0], blocks: [] };

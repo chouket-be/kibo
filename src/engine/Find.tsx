@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
@@ -36,18 +36,26 @@ export function Find() {
   );
 }
 
+/** A search outlives the screen: the student may look elsewhere while the site is read. */
+const search: {
+  /** Only a search started here adds its courses: an old result would bring back removed ones. */
+  asked: boolean;
+  dating: boolean;
+  found: PlatformCourse[];
+  doubts: { card: string; link: string; title: string; mine: string }[];
+  others: PlatformCourse[];
+} = { asked: false, dating: false, found: [], doubts: [], others: [] };
+
 function Site() {
   const { t, lang } = useI18n();
   const [state, refresh] = usePoll<Discovery>('/api/discover', 2000);
   const [link, setLink] = useState('');
   const [opened, setOpened] = useState(false);
-  const [doubts, setDoubts] = useState<{ card: string; link: string; title: string; mine: string }[]>([]);
-  const [others, setOthers] = useState<PlatformCourse[]>([]);
+  const [doubts, showDoubts] = useState(search.doubts);
+  const [others, showOthers] = useState(search.others);
+  const setDoubts = (list: typeof search.doubts) => showDoubts((search.doubts = list));
+  const setOthers = (list: PlatformCourse[]) => showOthers((search.others = list));
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
-  const found = useRef<PlatformCourse[]>([]);
-  // Only a search started here adds its courses: an old result would bring back removed ones
-  const asked = useRef(false);
-  const dating = useRef(false);
   const action = useAction();
 
   const download = async (courses: ExamSetup[]) => {
@@ -58,26 +66,26 @@ function Site() {
 
   /** The courses of the site go on the student's courses; what is not sure waits for a tick. */
   const listed = async (courses: Found[]) => {
-    found.current = courses.map((c) => ({ title: c.title, code: c.code, links: [c.link], date: '', time: '09:00', minutes: 120, oral: false, conditions: '', language: lang }));
+    search.found = courses.map((c) => ({ title: c.title, code: c.code, links: [c.link], date: '', time: '09:00', minutes: 120, oral: false, conditions: '', language: lang }));
     const before = (await get<AppState>('/api/app')).settings.exams;
     const counts = await Promise.all(before.map((e) => get<{ files: unknown[] }>(`/api/sources?course=${e.id}`).then((s) => s.files.length)));
-    const result = withPlatform(before, found.current, () => newCourse(lang), (e) => !!counts[before.findIndex((x) => x.id === e.id)]);
+    const result = withPlatform(before, search.found, () => newCourse(lang), (e) => !!counts[before.findIndex((x) => x.id === e.id)]);
     await writeExams(() => result.all);
-    setDoubts(result.doubts.map((d) => ({ ...d, mine: result.all.find((e) => e.id === d.card)!.title, title: found.current.find((c) => c.links[0] === d.link)!.title })));
+    setDoubts(result.doubts.map((d) => ({ ...d, mine: result.all.find((e) => e.id === d.card)!.title, title: search.found.find((c) => c.links[0] === d.link)!.title })));
     setOthers(result.others.filter((c) => !result.doubts.some((d) => d.link === c.links[0])));
     await download(result.fetch);
     // Asked even for none, so that the window is let go
     await post('/api/discover/dates', { links: [...new Set([...result.all.filter((e) => !e.date).flatMap((e) => e.links), ...result.doubts.map((d) => d.link)])] });
-    dating.current = true;
+    search.dating = true;
     refresh();
   };
 
   useEffect(() => {
-    if (asked.current && state?.stage === 'done') {
-      asked.current = false;
+    if (search.asked && state?.stage === 'done') {
+      search.asked = false;
       void action.run(() => listed(state.courses));
-    } else if (dating.current && state && !state.dating) {
-      dating.current = false;
+    } else if (search.dating && state && !state.dating) {
+      search.dating = false;
       void action.run(() => writeExams((all) => withDates(all, state.dates)));
     }
   }, [state]);
@@ -90,7 +98,7 @@ function Site() {
       ];
       let fetch: ExamSetup[] = [];
       await writeExams((all) => {
-        const result = accept(all, found.current, chosen, () => newCourse(lang));
+        const result = accept(all, search.found, chosen, () => newCourse(lang));
         fetch = result.fetch;
         return withDates(result.all, state?.dates ?? []);
       });
@@ -126,7 +134,7 @@ function Site() {
         <>
           <p>{t.find.goToCourses}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); asked.current = true; setOpened(false); refresh(); })}>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); search.asked = true; setOpened(false); refresh(); })}>
               {t.find.search}
             </button>
           </div>

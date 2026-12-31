@@ -14,7 +14,8 @@ export const sendFile = <T>(path: string, file: Blob) =>
 
 export async function speak(text: string): Promise<void> {
   const res = await fetch('/api/voice/tts', { method: 'POST', body: JSON.stringify({ text }) });
-  if (res.ok) await new Audio(URL.createObjectURL(await res.blob())).play();
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `${res.status}`);
+  await new Audio(URL.createObjectURL(await res.blob())).play();
 }
 
 /** A big file, with how much of it has been sent. */

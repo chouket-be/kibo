@@ -129,6 +129,9 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
   };
 }
 
+/** By exam date; a course that has none yet waits behind those that do. */
+export const nearestFirst = (a: { date: string }, b: { date: string }) => (a.date || '9999').localeCompare(b.date || '9999');
+
 export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime: () => Promise<Reset> = async () => unknownReset(), canHear = async () => true, tick = 15_000) {
   /** False while nobody connected can listen: recordings then wait, and chapters are written without them. */
   let hearing = true;
@@ -394,7 +397,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
   /** Every chosen chapter not written yet, nearest exam first. */
   const missing = () =>
     [...library.settings().exams]
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort(nearestFirst)
       .flatMap((exam) => library.outline(exam.id).chapters.filter((c) => c.include).map((plan, i) => ({ exam, plan, num: i + 1 })))
       .filter((x) => !library.isCurrent(x.exam.id, x.plan) && !(!hearing && library.isCurrent(x.exam.id, written(x.exam.id, x.plan))))
       // Chapters not written at all come before those to complete

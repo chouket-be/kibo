@@ -28,7 +28,9 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
 
   const send = async (said: string) => {
     const text = said.trim();
-    if (!text || busy) return;
+    if (!text) return;
+    // Dictated while an answer is awaited: it waits in the box
+    if (busy) return setDraft((now) => (now ? `${now} ${text}` : text));
     setMessages([...messages, { who: 'me', text }]);
     setDraft('');
     setBusy(true);
@@ -36,10 +38,12 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
     try {
       const { reply } = await post<{ reply: string }>('/api/chat', { ...context, message: text, history: messages });
       setMessages((m) => [...m, { who: 'coach', text: reply }]);
-      if (aloud) void speak(reply);
+      if (aloud) speak(reply).catch((err: Error) => setError(err.message));
     } catch (err) {
       setError((err as Error).message);
-      setDraft(text);
+      // Never said as far as the conversation goes: it goes back to the box
+      setMessages(messages);
+      setDraft((now) => (now ? `${text} ${now}` : text));
     }
     setBusy(false);
   };
@@ -81,7 +85,7 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
         <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>
           {t.assistant.send}
         </button>
-        {engine.voice && <Mic onText={(text) => void send(text)} onError={setError} />}
+        {engine.voice && open && <Mic onText={(text) => void send(text)} onError={setError} />}
       </form>
     </aside>
   );

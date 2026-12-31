@@ -25,6 +25,15 @@ export function correct(fixes: Fix[], was: string, now: string | null): Fix[] {
   return [...fixes.filter((f) => f.was !== was), { was, now: said }];
 }
 
+/** What the student answered on two devices: everything is kept, and the later list wins on the same line. */
+export function mergeFixes(older: Record<string, Fix[]>, later: Record<string, Fix[]>): Record<string, Fix[]> {
+  const keys = new Set([...Object.keys(older), ...Object.keys(later)]);
+  return Object.fromEntries([...keys].map((key) => {
+    const mine = later[key] ?? [];
+    return [key, [...(older[key] ?? []).filter((f) => !mine.some((m) => m.was === f.was)), ...mine]];
+  }));
+}
+
 /** The note as it goes into a request. */
 export function guidance(note: string, fixes: Fix[]): string {
   if (!fixes.length) return note;

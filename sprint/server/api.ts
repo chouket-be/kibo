@@ -22,7 +22,7 @@ import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
-import { createPreparer } from './prepare';
+import { createPreparer, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
 import { checks } from './setup';
 import { createStore, type Store } from './store';
@@ -153,9 +153,13 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     exams: read.text && titles.length ? await discovery.timetableText(read.text, titles) : [],
   });
 
-  function sync() {
+  /** `asked`: the student pressed the button, and is told when the copy could not be made. */
+  function sync(asked = false) {
     const root = library.settings().drive ?? null;
-    if (!root || !existsSync(root)) return;
+    if (!root || !existsSync(root)) {
+      if (asked) throw new CoachError('invalid', 'Le dossier de ta sauvegarde est introuvable. Vérifie qu’il est bien connecté.');
+      return;
+    }
     try {
       // A new device only takes a saved session when the student asks for it
       if (library.settings().exams.length) {
@@ -164,6 +168,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       exportToDrive(root, driveFiles(library, store, summaries));
     } catch (e) {
       store.log('error', { where: 'drive', message: (e as Error).message });
+      if (asked) throw new CoachError('unavailable', `La copie n’a pas pu être faite : ${(e as Error).message}`);
     }
   }
 
@@ -204,7 +209,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   function begin() {
     beginning ??= (async () => {
       unplanned = [];
-      for (const exam of [...library.settings().exams].sort((a, b) => a.date.localeCompare(b.date))) {
+      for (const exam of [...library.settings().exams].sort(nearestFirst)) {
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
@@ -336,7 +341,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       };
       return { folder, folders: listFolders(HOME, path).filter(allowed) };
     },
-    'POST /api/drive/export': () => (sync(), { ok: true }),
+    'POST /api/drive/export': () => (sync(true), { ok: true }),
     'GET /api/drive/session': () => {
       const root = library.settings().drive;
       return { session: root ? savedSession(root) : null };

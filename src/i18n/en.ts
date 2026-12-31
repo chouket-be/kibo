@@ -801,6 +801,7 @@ export const en = {
     now: 'Now',
     expectedAtExam: 'Expected at the exam',
     courseSummary: '{days} days left · {need} of work to reach {target}%, {planned} planned. {advice}',
+    courseSummaryUndated: 'Exam date to be set · {need} of work to reach {target}%, {planned} planned. {advice}',
     hoursUnit: '{n} h',
     quizPct: 'quiz {pct}%',
     toRedo: '{n} to redo',
