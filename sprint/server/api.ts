@@ -1,4 +1,4 @@
-import { correct, knownLines } from './knowledge';
+import { correct, fixStamp, forgotten, knownLines, withoutFixed } from './knowledge';
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -39,6 +39,7 @@ const HOSTS = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
 /** What goes to the Drive for one course: summaries, corrected exercises and weak points. */
 export function driveFiles(library: Library, store: Store, summaries: string) {
   const bank = store.readJson<Record<string, { courseId: string; chapterId: string; question: string; modelAnswer: string; answer?: string; outdated?: boolean }>>('exercises.json', {});
+  const fixes = store.fixes();
   return library.courses().map((c) => {
     const titles = new Map(c.chapters.map((ch) => [ch.id, `${ch.num}. ${ch.title}`]));
     const files: Record<string, string> = {};
@@ -46,8 +47,10 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
       const f = join(summaries, `${c.id}-${id}.md`);
       if (!existsSync(f)) return [];
       const ch = c.chapters.find((x) => x.id === id);
-      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8').split(':')[0] !== stampOf(ch);
-      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```kibo-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
+      const from = existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8').split(':') : null;
+      const memory = fixStamp(fixes[`${c.id}:${id}`]);
+      const stale = (ch && from && from[0] !== stampOf(ch)) || (memory && !from?.includes(memory));
+      return [`# ${title}\n\n${stale ? '_Ce résumé n’est plus à jour : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```kibo-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
     const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);
@@ -58,10 +61,12 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
         .map((e) => `## ${titles.get(e.chapterId) ?? e.chapterId}\n\n${e.question}\n\n**Ma réponse :** ${e.answer}\n\n**Correction :** ${e.modelAnswer}`)
         .join('\n\n---\n\n') || 'Le cours a été corrigé : les anciennes corrections ont été retirées.';
     const weak = [...titles].flatMap(([id, title]) => {
-      const note = store.note(`${c.id}:${id}`);
-      return note ? [`## ${title}\n\n${note}`] : [];
+      const note = store.note(`${c.id}:${id}`), mine = fixes[`${c.id}:${id}`] ?? [];
+      const text = [...mine.flatMap((f) => (f.now ? [`- ${f.now}`] : [])), withoutFixed(note, mine)].filter(Boolean).join('\n');
+      return text ? [`## ${title}\n\n${text}`] : [];
     });
-    if (weak.length) files['Points faibles'] = weak.join('\n\n');
+    // Written even when emptied, so that the Drive does not keep what was forgotten
+    if (weak.length || [...titles.keys()].some((id) => fixes[`${c.id}:${id}`]?.length)) files['Points faibles'] = weak.join('\n\n') || 'Rien à signaler.';
     files.Examen = `# ${c.title}\n\n${c.exam.dateLabel}, ${c.exam.timeLabel}\n${c.exam.format === 'Oral' ? 'Oral' : 'Écrit'}${c.exam.conditions ? ` — ${c.exam.conditions}` : ''}\n`;
     return { code: c.code, files };
   });
@@ -322,7 +327,13 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/learner/correct': (b) => {
       const key = String(b.key);
       if (!/^[\w-]+:[\w-]+$/.test(key) || typeof b.was !== 'string') throw new CoachError('invalid', 'Demande incomplète.');
-      store.saveFixes(key, correct(store.fixes()[key] ?? [], b.was, typeof b.now === 'string' ? b.now : null));
+      const fixes = correct(store.fixes()[key] ?? [], b.was, typeof b.now === 'string' ? b.now : null);
+      store.saveFixes(key, fixes);
+      // Forgotten lines are deleted from the note itself; corrected ones stay, their correction takes its heading from them
+      const note = store.note(key), gone = forgotten(fixes);
+      const left = note.split('\n').filter((l) => !gone(l)).join('\n');
+      if (left !== note) store.setNote(key, left);
+      syncSoon();
       return knowledge();
     },
     'GET /api/status': () => ({ voice: hasVoice(store) }),

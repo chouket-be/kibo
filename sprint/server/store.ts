@@ -69,8 +69,8 @@ export function createStore(dir: string) {
       writeJson('learner.json', { ...readJson('learner.json', {}), [key]: fixes });
     },
     /** The note with the student's corrections: what goes into a request. */
-    asked(key: string): string {
-      return guidance(this.note(key), this.fixes()[key] ?? []);
+    asked(key: string, max?: number): string {
+      return guidance(this.note(key), this.fixes()[key] ?? [], max);
     },
     note(key: string): string {
       const f = join(dir, 'notes', `${key.replace(/[^\w-]/g, '_')}.md`);

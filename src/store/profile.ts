@@ -1,7 +1,9 @@
-import { migrate } from './migrations';
+import { isNewer } from './migrations';
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
-import { isEmptyCard, type LearnerCard } from './learner';
-import type { StudyPersistedState } from './state';
+import { validateImportJson } from '../utils/importValidation';
+import type { ImportResult } from './courseStore';
+import { EMPTY_CARD, isEmptyCard, readCard, restoreCard, type LearnerCard } from './learner';
+import { hasBackupProgress, restoreRefused, saveState, withDefaults, type StudyPersistedState } from './state';
 
 const LS_KEY = 'kibo:profile:v1';
 
@@ -209,17 +211,8 @@ export function backupText(state: StudyPersistedState, profile: StudentProfile |
   return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
 }
 
-export function profileInBackup(text: string): StudentProfile | null {
-  try {
-    return readProfile(JSON.parse(text)?.profile);
-  } catch {
-    return null;
-  }
-}
-
 /** Saves the profile of a backup, if it has one. The answer undoes it, unless the student changed their profile since. */
-export function restoreProfile(text: string): () => void {
-  const restored = profileInBackup(text);
+export function restoreProfile(restored: StudentProfile | null): () => void {
   if (!restored) return () => {};
   const before = loadProfile();
   saveProfile(restored);
@@ -228,14 +221,72 @@ export function restoreProfile(text: string): () => void {
   };
 }
 
-/** A backup file that holds courses, or null: progress alone goes through the progress import. */
-export function readBackup(text: string): (Partial<StudyPersistedState> & { catalog?: { term: Partial<TermConfig>; courses: unknown[] } }) | null {
+export interface Backup {
+  progress: StudyPersistedState;
+  profile: StudentProfile | null;
+  learner: LearnerCard;
+  catalog?: { text: string; storageKey?: string };
+}
+
+type BackupError =
+  | { ok: false; reason: 'invalid' | 'version' | 'newer' }
+  | { ok: false; errors: string[] };
+
+export function readBackup(text: string): { ok: true; backup: Backup } | BackupError {
   try {
-    const parsed = JSON.parse(text);
-    if (!isObject(parsed) || typeof parsed.version !== 'number' || !isObject(parsed.catalog) || !Array.isArray(parsed.catalog.courses)) return null;
-    // Throws for a newer save: the progress import then says to update Kibo.
-    return migrate(parsed) as unknown as ReturnType<typeof readBackup>;
+    const raw: unknown = JSON.parse(text);
+    if (!isObject(raw)) return { ok: false, reason: 'invalid' };
+    if (typeof raw.version !== 'number' || !Number.isInteger(raw.version) || raw.version < 1) return { ok: false, reason: 'version' };
+    if (isNewer(raw)) return { ok: false, reason: 'newer' };
+    if (!hasBackupProgress(raw)) return { ok: false, reason: 'invalid' };
+
+    const profile = readProfile(raw.profile);
+    const learner = readCard(raw.learner);
+    if (('profile' in raw && !profile) || ('learner' in raw && learner === EMPTY_CARD)) {
+      return { ok: false, reason: 'invalid' };
+    }
+
+    let catalog: Backup['catalog'];
+    if ('catalog' in raw) {
+      if (!isObject(raw.catalog)) return { ok: false, reason: 'invalid' };
+      const bundleText = JSON.stringify({ ...raw.catalog, kind: 'term-bundle' });
+      const checked = validateImportJson(bundleText);
+      if (!checked.ok) return checked;
+      if (checked.bundle.kind !== 'term-bundle') return { ok: false, reason: 'invalid' };
+      catalog = { text: bundleText, storageKey: checked.bundle.term?.storageKey };
+    }
+
+    return { ok: true, backup: { progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog } };
   } catch {
-    return null;
+    return { ok: false, reason: 'invalid' };
   }
+}
+
+/** Checks the whole backup before changing the catalog, progress, profile or learner card. */
+export async function restoreBackup(
+  text: string,
+  currentKey: string,
+  saveIsNewer: boolean,
+  importCatalog: (text: string) => Promise<ImportResult>,
+  importProgress: (backup: Backup) => void,
+): Promise<{ ok: true } | BackupError | Extract<ImportResult, { ok: false }>> {
+  const checked = readBackup(text);
+  const targetKey = checked.ok ? checked.backup.catalog?.storageKey : undefined;
+  if (restoreRefused(saveIsNewer, targetKey)) return { ok: false, reason: 'newer' };
+  if (!checked.ok) return checked;
+
+  const { backup } = checked;
+  if (backup.catalog) {
+    const result = await importCatalog(backup.catalog.text);
+    if (!result.ok) return result;
+  }
+
+  if (targetKey && targetKey !== currentKey) {
+    saveState(backup.progress, targetKey);
+    restoreProfile(backup.profile);
+    restoreCard(backup.learner);
+  } else {
+    importProgress(backup);
+  }
+  return { ok: true };
 }

@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { forgotten } from './knowledge';
 import { type StudyPersistedState, withDefaults } from '../src/store/state';
 import type { Chapter } from '../src/types/course';
 import { chapterMastery, isOpenError, levelLabel } from '../src/utils/mastery';
@@ -38,6 +39,8 @@ export interface Records {
   state: StudyPersistedState;
   /** Memory note the coach keeps on this chapter. */
   note: string;
+  /** What the student asked to forget, wherever else it was recorded. */
+  gone?: (text: string) => boolean;
   log: LogLine[];
   exercises: Record<string, { courseId: string; chapterId: string }>;
   /** What the student said of earlier audios, oldest first. */
@@ -83,7 +86,8 @@ export function profileFor(store: Store, ch: Chapter, sent?: Sent, feedback: Rec
     state: sent ? { ...withDefaults(sent.state), resetAt: saved.resetAt } : saved,
     shown: sent,
     // With what the student corrected or asked to forget
-    note: store.asked(`${ch.courseId}:${ch.id}`),
+    note: store.asked(`${ch.courseId}:${ch.id}`, 1500),
+    gone: forgotten(store.fixes()[`${ch.courseId}:${ch.id}`] ?? []),
     log: readLog(store),
     exercises: store.readJson('exercises.json', {}),
     feedback,
@@ -94,7 +98,7 @@ export function profileFor(store: Store, ch: Chapter, sent?: Sent, feedback: Rec
 const cut = (s: string | undefined, n = 200) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** What the sessions say about one chapter. Code picks the facts; Claude only phrases them. */
-export function learnerProfile({ ch, state, note, log, exercises, feedback, now, shown }: Records): Profile {
+export function learnerProfile({ ch, state, note, log, exercises, feedback, now, shown, gone = () => false }: Records): Profile {
   const key = `${ch.courseId}:${ch.id}`;
   const mastery = shown ?? chapterMastery(ch, state, now);
   const { label } = levelLabel(mastery);
@@ -113,10 +117,12 @@ export function learnerProfile({ ch, state, note, log, exercises, feedback, now,
     ['Questions they asked the coach', mine(['chat']).slice(-5).map((l) => cut(l.message))],
     ['Passages they marked', Object.entries(state.highlights).filter(([k]) => k.startsWith(`${key}:`)).slice(-8).map(([, h]) => `"${cut(h.quote)}"${h.note ? ` (their note: ${cut(h.note)})` : ''}`)],
     ['How they rate their own understanding', rating === undefined ? [] : [`${rating} out of 100`]],
-    ['Memory note of the coach', note.trim() ? [cut(note, 1500)] : []],
     ['What they said of earlier audios', [...feedback.filter((f) => f.key !== key).slice(-5), ...feedback.filter((f) => f.key === key).slice(-1)].map((f) => `${f.key === key ? 'on this chapter' : 'on another chapter'}: ${RATINGS[f.rating]}`)],
   ];
-  const found = parts.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.map((i) => `- ${i}`).join('\n')}`);
+  const kept = parts.map(([title, items]): [string, string[]] => [title, items.filter((i) => !gone(i))]);
+  // Added after the filter: already cleaned, and what the student said must stay whole
+  if (note.trim()) kept.splice(-1, 0, ['Memory note of the coach', [note.replace(/\s+/g, ' ').trim()]]);
+  const found = kept.filter(([, items]) => items.length).map(([title, items]) => `${title}:\n${items.map((i) => `- ${i}`).join('\n')}`);
   const read = ch.sections.filter((s) => state.readSections[`${key}:${s.id}`]).length;
   const text = [
     `Level on this chapter: ${mastery.level}/100 (${label}). Sections read: ${read} of ${ch.sections.length}.`,

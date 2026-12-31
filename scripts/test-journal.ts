@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { createClock } from '../src/store/clock';
 import { addToCard, EMPTY_CARD, forgetCourse, forgetHabits, habitsOf, loadCard, mergeCards, paceOf, readCard, restoreCard, saveCard, summaryOf, type Entry, type LearnerCard } from '../src/store/learner';
-import { backupText } from '../src/store/profile';
-import { DEFAULT_STATE, withDefaults } from '../src/store/state';
+import { backupText, readBackup } from '../src/store/profile';
+import { DEFAULT_STATE } from '../src/store/state';
 
 const store = new Map<string, string>();
 globalThis.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } as Storage;
@@ -42,19 +42,24 @@ test('two devices merge without counting anything twice', () => {
   assert.deepEqual(mergeCards(merged, merged), merged);
 });
 
+const restoreBackupCard = (text: string) => {
+  const checked = readBackup(text);
+  assert.ok(checked.ok);
+  return restoreCard(checked.backup.learner);
+};
+
 test('the card travels in the backup, and an older backup is read as before', () => {
   const card = addToCard(EMPTY_CARD, 'laptop', entry());
   const text = backupText(DEFAULT_STATE, null, card);
-  assert.equal(withDefaults(JSON.parse(text)).version, 1);
-  restoreCard(text);
+  restoreBackupCard(text);
   assert.deepEqual(loadCard(), card);
-  restoreCard(backupText(DEFAULT_STATE, null));
+  restoreBackupCard(backupText(DEFAULT_STATE, null));
   assert.deepEqual(loadCard(), card);
 });
 
 test('restoring adds to what is there, and can be undone', () => {
   saveCard(addToCard(EMPTY_CARD, 'phone', entry()));
-  const undo = restoreCard(backupText(DEFAULT_STATE, null, addToCard(EMPTY_CARD, 'laptop', entry())));
+  const undo = restoreBackupCard(backupText(DEFAULT_STATE, null, addToCard(EMPTY_CARD, 'laptop', entry())));
   assert.equal(Object.keys(loadCard().lines).length, 2);
   undo();
   assert.deepEqual(Object.keys(loadCard().lines), ['phone|net|2027-01']);

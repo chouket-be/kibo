@@ -1,7 +1,5 @@
-import { isNewer, migrate } from './migrations';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { importEngineProgress } from '../engine/progress';
-import { useI18n } from '../i18n';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
@@ -10,7 +8,7 @@ import { useCourseCatalog } from './courseStore';
 import { createClock } from './clock';
 import { record } from './journal';
 import { loadCard, restoreCard, type Entry } from './learner';
-import { backupText, loadProfile, restoreProfile } from './profile';
+import { backupText, loadProfile, restoreProfile, type Backup } from './profile';
 import { stampChanges } from './merge';
 import {
   DEFAULT_STATE,
@@ -22,7 +20,6 @@ import {
   quizKey,
   saveState,
   sectionKey,
-  withDefaults,
   type Attempt,
   type ExerciseGrade,
   type Highlight,
@@ -113,7 +110,7 @@ export interface StudyContextValue {
   getDueCardKeys: (chapters: Chapter[]) => string[];
   getNewCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
-  importProgressJSON: (json: string) => { ok: boolean; error?: string };
+  importProgress: (backup: Backup) => void;
   /** Present after a progress import, until the student works again. */
   undoProgressImport: (() => void) | null;
   resetAllProgress: () => void;
@@ -128,7 +125,6 @@ export interface StudyContextValue {
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
-  const { lang, t } = useI18n();
   const { termConfig, isLoaded, isCustom, ownCourses, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
@@ -459,26 +455,13 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
 
-  const importProgressJSON = useCallback((json: string) => {
-    try {
-      const parsed = JSON.parse(json) as Partial<StudyPersistedState>;
-      if (saveIsNewer || (typeof parsed?.version === 'number' && isNewer(parsed))) {
-        return { ok: false, error: t.app.saveNewer };
-      }
-      if (typeof parsed.version !== 'number' || !Number.isInteger(parsed.version) || parsed.version < 1) {
-        return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
-      }
-      const converted = withDefaults(migrate(parsed as unknown as Record<string, unknown>) as Partial<StudyPersistedState>);
-      const at = Date.now();
-      const profile = restoreProfile(json);
-      const card = restoreCard(json);
-      setBeforeImport({ key: storageKey, at, state, undoProfile: () => (profile(), card()) });
-      setState({ ...converted, updatedAt: at });
-      return { ok: true };
-    } catch {
-      return { ok: false, error: lang === 'fr' ? 'Fichier JSON invalide.' : 'Invalid JSON file.' };
-    }
-  }, [lang, t, saveIsNewer, setState, state, storageKey]);
+  const importProgress = useCallback((backup: Backup) => {
+    const at = Date.now();
+    const profile = restoreProfile(backup.profile);
+    const card = restoreCard(backup.learner);
+    setBeforeImport({ key: storageKey, at, state, undoProfile: () => (profile(), card()) });
+    setState({ ...backup.progress, updatedAt: at });
+  }, [setState, state, storageKey]);
 
   // Restored as a new change, so that another device does not bring the imported answers back.
   // Not offered after new work, here or on another device: it would be erased.
@@ -536,7 +519,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       getNewCardKeys,
       exportProgressJSON,
-      importProgressJSON,
+      importProgress,
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
       resetAllProgress,
       saveIsNewer,
@@ -575,7 +558,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       getNewCardKeys,
       exportProgressJSON,
-      importProgressJSON,
+      importProgress,
       canUndoProgress,
       undoProgressImport,
       resetAllProgress,

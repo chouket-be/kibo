@@ -293,13 +293,7 @@ export function deviceId(): string {
 }
 
 /** Adds the card of a backup, if it has one. The answer undoes it. */
-export function restoreCard(backup: string): () => void {
-  let restored = EMPTY_CARD;
-  try {
-    restored = readCard(JSON.parse(backup)?.learner);
-  } catch {
-    // not a backup: nothing to add
-  }
+export function restoreCard(restored: LearnerCard): () => void {
   if (isEmptyCard(restored)) return () => {};
   const before = loadCard();
   saveCard(mergeCards(before, restored));

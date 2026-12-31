@@ -96,10 +96,15 @@ test('a conversion that fails leaves the save as it was', () => {
   });
 });
 
-test('a backup of courses from a newer Kibo is not read; an older one is converted', () => {
-  const backup = (version: number) => JSON.stringify({ version, catalog: { courses: [] } });
-  assert.equal(readBackup(backup(99)), null);
-  withStep((s) => ({ ...s, pins: { done: true } }), () => assert.deepEqual(readBackup(backup(1))?.pins, { done: true }));
+test('a backup from newer Kibo reports why it is refused; a partial older backup is converted', () => {
+  const backup = (version: number) => JSON.stringify({ version, readSections: { a: true }, theme: 'nordic' });
+  assert.deepEqual(readBackup(backup(99)), { ok: false, reason: 'newer' });
+  withStep((s) => ({ ...s, readSections: { b: true } }), () => {
+    const checked = readBackup(backup(1));
+    assert.ok(checked.ok);
+    assert.deepEqual(checked.backup.progress.readSections, { b: true });
+    assert.equal(checked.backup.progress.theme, 'dark');
+  });
 });
 
 test('exporting while blocked gives the stored save, not the empty one on screen', () => {

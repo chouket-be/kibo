@@ -11,14 +11,12 @@ import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
-import { restoreCard } from '../store/learner';
-import { readBackup, restoreProfile } from '../store/profile';
-import { restoreRefused, saveState, withDefaults } from '../store/state';
+import { restoreBackup } from '../store/profile';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
   const { isCustom, engine, termConfig, importJsonText } = useCourseCatalog();
-  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport, saveIsNewer } = useStudyStore();
+  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgress, undoProgressImport, saveIsNewer } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
 
@@ -45,32 +43,15 @@ export function ProfileView() {
     e.target.value = '';
   };
 
-  /** A backup with courses restores them first: the progress belongs to their term. */
   const applyProgress = async (txt: string, acceptedLosses: string[] = []) => {
     setPendingProgress(null);
-    const backup = readBackup(txt);
-    if (restoreRefused(saveIsNewer, backup?.catalog?.term.storageKey)) {
-      window.alert(t.app.saveNewer);
-      return;
-    }
-    if (backup?.catalog) {
-      const { term, courses } = backup.catalog;
-      const res = await importJsonText(JSON.stringify({ kind: 'term-bundle', term, courses }), acceptedLosses);
-      if (!res.ok) {
-        if ('losses' in res) setAtRisk({ text: txt, losses: res.losses });
-        else window.alert(res.errors.join(' '));
-        return;
-      }
-      // Another term: its progress is put where it will be read when the courses change.
-      if (term.storageKey && term.storageKey !== termConfig.storageKey) {
-        saveState(withDefaults(backup), term.storageKey);
-        restoreProfile(txt);
-        restoreCard(txt);
-        return;
-      }
-    }
-    const res = importProgressJSON(txt);
-    if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
+    const res = await restoreBackup(txt, termConfig.storageKey, saveIsNewer, (catalog) => importJsonText(catalog, acceptedLosses), importProgress);
+    if (res.ok) return;
+    if ('losses' in res) setAtRisk({ text: txt, losses: res.losses });
+    else if ('errors' in res) window.alert(res.errors.join(' '));
+    else if (res.reason === 'newer') window.alert(t.app.saveNewer);
+    else if (res.reason === 'version') window.alert(lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.');
+    else window.alert(t.sidebar.importError);
   };
 
   const themeLabel = t.themes[state.theme];

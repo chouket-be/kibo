@@ -79,6 +79,25 @@ test('after a revision, old corrections are no longer exported to the Drive', as
   assert.doesNotMatch(now['Résumés'], /Résumé \d/);
 });
 
+test('after something is forgotten, neither the Drive nor the cache keeps serving it', async () => {
+  load('avant');
+  const { coach: c, summaries } = coach('forgot');
+  const data = join(summaries, '..');
+  const store = createStore(data);
+  const library = { courses: () => [{ id: 'c1', code: 'C', title: 'Droit', chapters: [{ id: 'ch01', num: 1, title: 'Un', sections: [{ title: 'A', markdown: 'avant' }] }], exam: { dateLabel: '', timeLabel: '', format: 'Written', conditions: '' } }] } as never;
+  const exported = () => driveFiles(library, store, summaries)[0].files;
+  store.setNote('c1:ch01', '- Confuses dol and faute');
+  store.writeJson('audio.json', { 'c1-ch01-1': { id: 'c1-ch01-1', courseId: 'c1', chapterId: 'ch01', at: 1, label: '', ready: true, script: '' } });
+  assert.equal(await c.summary(ref), 'Résumé 1');
+  assert.match(exported()['Points faibles'], /Confuses dol/);
+  store.saveFixes('c1:ch01', [{ was: 'Confuses dol and faute', now: null }]);
+  assert.doesNotMatch(exported()['Points faibles'], /Confuses dol/);
+  assert.doesNotMatch(exported()['Résumés'], /Résumé 1/);
+  assert.equal(createAudio(store, { run: async () => '', narrate: async () => Buffer.alloc(0), credits: async () => null }).list().length, 0);
+  assert.equal(await c.summary(ref), 'Résumé 2');
+  assert.match(exported()['Résumés'], /Résumé 2/);
+});
+
 test('a recording made before a revision is no longer offered', () => {
   load('avant');
   const store = createStore(join(dir, 'audio'));

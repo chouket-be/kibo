@@ -42,7 +42,7 @@ export function WebStart() {
           <p>{t.web.which}</p>
           <AssistantChoice chosen={assistant} onChoose={(id) => { setAssistant(id); setScreen('courses'); }} />
           <button type="button" className="kb-link kb-tap" onClick={() => { setAssistant(null); keepAssistant(null); setScreen('courses'); }}>{t.web.without}</button>
-          <a className="kb-link kb-tap" href="#/profile" onClick={() => localStorage.setItem(WELCOMED, '1')}>{t.web.hasBackup}</a>
+          <a className="kb-link kb-tap" href="#/profile">{t.web.hasBackup}</a>
           <button type="button" className="kb-link kb-tap" onClick={leave}>{t.web.example}</button>
           <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://kibo.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
           <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>

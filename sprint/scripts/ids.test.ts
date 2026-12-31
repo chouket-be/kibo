@@ -6,6 +6,7 @@ import { after, test } from 'node:test';
 import type { Runner } from '../server/agents/types';
 import { createLibrary } from '../server/library';
 import { createPreparer } from '../server/prepare';
+import { createReport } from '../server/report';
 
 const dir = mkdtempSync(join(tmpdir(), 'sprint-ids-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -38,7 +39,7 @@ async function course(name: string) {
   lib.saveSettings({ exams: [exam] });
   let answer: unknown;
   const world = { wrong: [] as string[], checks: [] as string[] };
-  const run: Runner = async (ask) => verdicts(ask, world) ?? answer;
+  const run: Runner = async (ask) => verdicts(ask, world) ?? (typeof answer === 'function' ? answer() : answer);
   const changed: boolean[] = [];
   const p = createPreparer(lib, run, dir, (_c, _ch, revised) => changed.push(revised));
   const write = async (files: string[], next: unknown) => {
@@ -133,3 +134,44 @@ test('completing a chapter asks only for what is new, and none is a valid answer
   assert.equal((ask.schema as { properties: { flashcards: { minItems: number } } }).properties.flashcards.minItems, 0);
   assert.equal(lib.courses()[0].chapters[0].flashcards.length, 1);
 });
+
+for (const action of ['removal', 'correction'] as const) {
+  test(`a ${action} during generation survives the rewrite without bringing back stale questions`, async () => {
+    const { lib, write, add, world, changed } = await course(`concurrent-${action}`);
+    const a = add('original');
+    await write([a], written('un', 'deux'));
+    if (action === 'correction') world.wrong = ['Carte deux ?'];
+    let checks = 0;
+    const report = createReport({
+      library: lib,
+      run: async () => {
+        checks++;
+        return { verdict: 'corrected', why: '', source: '', fixed: { q: 'A clearer question?', a: 'Corrected answer' } };
+      },
+      coach: { item: () => undefined, amend: () => {}, markHelped: () => {} },
+      onChange: () => {},
+    });
+    const item = { courseId: 'c1', chapterId: 'ch01', id: 'f2', kind: 'card' as const };
+    let generations = 0;
+    const ch = await write([a, add('supplement')], async () => {
+      generations++;
+      await Promise.resolve();
+      if (action === 'removal') report.remove(item);
+      else assert.equal((await report.check({ ...item, note: 'Ambiguous' })).outcome, 'corrected');
+      const output = written('deux', 'trois');
+      output.flashcards[0] = { q: 'CARTE deux!', a: 'Stale answer' };
+      if (action === 'correction') output.flashcards.push({ q: 'A clearer question?', a: 'Generated answer' });
+      return output;
+    });
+    assert.deepEqual(ch.retired, ['f2']);
+    assert.deepEqual(ch.flashcards, [
+      { id: 'f1', q: 'Carte un ?', a: 'un' },
+      ...(action === 'correction' ? [{ id: 'f3', q: 'A clearer question?', a: 'Corrected answer' }] : []),
+      { id: action === 'correction' ? 'f4' : 'f3', q: 'Carte trois ?', a: 'trois' },
+    ]);
+    assert.equal(generations, 1);
+    assert.equal(checks, action === 'correction' ? 1 : 0);
+    assert.equal(world.checks.length, 1);
+    assert.deepEqual(changed, [false, false]);
+  });
+}
