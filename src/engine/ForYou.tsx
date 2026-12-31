@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RichContent } from '../components/RichContent';
 import { useI18n } from '../i18n';
 import { post } from './api';
+import { useLearnerRecords } from './records';
 
 /** A synthesis of the chapter written for this student, on request. */
 export function ForYou({ courseId, chapterId }: { courseId: string; chapterId: string }) {
@@ -9,12 +10,13 @@ export function ForYou({ courseId, chapterId }: { courseId: string; chapterId: s
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const records = useLearnerRecords(courseId, chapterId);
 
   const write = async () => {
     setBusy(true);
     setError('');
     try {
-      setText((await post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId } })).markdown);
+      setText((await post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId }, learner: records() })).markdown);
     } catch (e) {
       setError((e as Error).message);
     }

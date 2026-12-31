@@ -1,6 +1,8 @@
-import type { StudyPersistedState } from '../src/store/state';
+import { existsSync, readFileSync } from 'node:fs';
+import { type StudyPersistedState, withDefaults } from '../src/store/state';
 import type { Chapter } from '../src/types/course';
 import { chapterMastery, isOpenError, levelLabel } from '../src/utils/mastery';
+import type { Store } from './store';
 
 export const RATINGS = {
   clear: 'it was clear',
@@ -41,14 +43,60 @@ export interface Records {
   /** What the student said of earlier audios, oldest first. */
   feedback: { key: string; rating: Rating }[];
   now: number;
+  /** The level the window shows: it computes it its own way. */
+  shown?: { level: number; started: boolean };
+}
+
+/** What the window knows of one chapter. The engine's own copy of the progress never hears of it. */
+export interface Sent { level: number; started: boolean; state: Partial<StudyPersistedState> }
+
+const MAPS = ['readSections', 'quizResults', 'sm2Cards', 'highlights', 'dayFeedbacks'] as const;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Undefined when this is not what a window sends: the request then goes on without it. */
+export function readSent(raw: unknown): Sent | undefined {
+  if (!isObject(raw) || typeof raw.level !== 'number' || !Number.isFinite(raw.level) || !isObject(raw.state)) return undefined;
+  const sent = raw.state;
+  const state = Object.fromEntries(
+    MAPS.flatMap((f) => (isObject(sent[f]) ? [[f, Object.fromEntries(Object.entries(sent[f]).filter(([, v]) => v !== null && (typeof v === 'object' || typeof v === 'boolean')))]] : []))
+  ) as Partial<StudyPersistedState>;
+  return { level: Math.round(Math.min(100, Math.max(0, raw.level))), started: raw.started === true, state };
+}
+
+export function readLog(store: Store): LogLine[] {
+  if (!existsSync(store.file('log.jsonl'))) return [];
+  return readFileSync(store.file('log.jsonl'), 'utf8').split('\n').flatMap((l) => {
+    try {
+      return [JSON.parse(l) as LogLine];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** The profile of one chapter: from the records of the window when it sent them, else from the engine's progress. */
+export function profileFor(store: Store, ch: Chapter, sent?: Sent, feedback: Records['feedback'] = [], now = Date.now()): Profile {
+  const saved = withDefaults(store.readJson('progress.json', {}));
+  return learnerProfile({
+    ch,
+    // A fresh start of the engine still sets aside the older lines of its log
+    state: sent ? { ...withDefaults(sent.state), resetAt: saved.resetAt } : saved,
+    shown: sent,
+    // With what the student corrected or asked to forget
+    note: store.asked(`${ch.courseId}:${ch.id}`),
+    log: readLog(store),
+    exercises: store.readJson('exercises.json', {}),
+    feedback,
+    now,
+  });
 }
 
 const cut = (s: string | undefined, n = 200) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** What the sessions say about one chapter. Code picks the facts; Claude only phrases them. */
-export function learnerProfile({ ch, state, note, log, exercises, feedback, now }: Records): Profile {
+export function learnerProfile({ ch, state, note, log, exercises, feedback, now, shown }: Records): Profile {
   const key = `${ch.courseId}:${ch.id}`;
-  const mastery = chapterMastery(ch, state, now);
+  const mastery = shown ?? chapterMastery(ch, state, now);
   const { label } = levelLabel(mastery);
   const band: Band = !mastery.started || mastery.level < 40 ? 'weak' : mastery.level < 65 ? 'fragile' : 'solid';
 
