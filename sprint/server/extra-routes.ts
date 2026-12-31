@@ -9,6 +9,8 @@ import type { AskFile, Runner } from './agents/types';
 import { extensionOf, extract } from './extract';
 import { createHandwriting } from './handwriting';
 import { createNotebook } from './notebook';
+import { createNotion } from './notion';
+import { findPages } from './notion-pages';
 import { createLibrary } from './library';
 import { createStyles } from './style';
 import { body } from './services';
@@ -63,7 +65,7 @@ async function add(store: Store, name: string, bytes: Buffer): Promise<{ pages: 
   throw new Refused(ext === 'heic' ? 'Les photos HEIC ne sont pas lues : envoie-la en JPEG.' : refusal(name));
 }
 
-export function createExtra(store: Store, run: Runner) {
+export function createExtra(store: Store, run: Runner, notion = createNotion(join(store.dir, 'notion.json'))) {
   const writing = createHandwriting(store, run);
   const notebook = createNotebook(store);
   const styles = createStyles(store, createLibrary(store.dir), run);
@@ -77,6 +79,10 @@ export function createExtra(store: Store, run: Runner) {
       'POST /api/pages/read': async (b: Record<string, unknown>) => ({ pages: await writing.transcribe(ids(b.pages)) }),
       'POST /api/pages/correction': async (b: Record<string, unknown>) => (await writing.correction(String(b.read), String(b.text)), { ok: true }),
       'GET /api/writing': () => writing.status(),
+      'GET /api/notion': () => ({ connected: notion.connected() }),
+      'POST /api/notion/connect': () => notion.connect(),
+      'POST /api/notion/disconnect': () => (notion.disconnect(), { ok: true }),
+      'GET /api/notion/search': async (_b: Record<string, unknown>, url: URL) => ({ pages: await findPages(notion.call, url.searchParams.get('q') ?? '') }),
       'POST /api/style': view,
       'POST /api/style/apply': (b: Record<string, unknown>) => (styles.apply(String(b.courseId), b.whole ? undefined : String(b.chapterId), b.style), view(b)),
       'POST /api/style/restore': (b: Record<string, unknown>) => (styles.restore(String(b.courseId), String(b.chapterId)), view(b)),

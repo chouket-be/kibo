@@ -48,7 +48,7 @@ function setup(name: string) {
     return path;
   };
   const names = () => lib.sources('c1').map((s) => s.name).sort();
-  return { drive, lib, exam, watcher, preparer, scan, idle, put, names, calls, world };
+  return { data, drive, lib, exam, watcher, preparer, scan, idle, put, names, calls, world };
 }
 
 test('a new file is studied once it has stopped moving', async () => {
@@ -168,4 +168,15 @@ test('a folder of the computer is followed without any Drive', async () => {
   writeFileSync(join(folder, 'new.txt'), 'new and longer');
   await s.scan(2);
   assert.deepEqual(s.watcher.state().news.map((n) => [n.name, n.kind])[0], ['new.txt', 'replaced']);
+});
+
+test('a followed Notion page brings its pages into the course', async () => {
+  const { lib, scan, names, data } = setup('notion');
+  lib.saveSettings({ exams: lib.settings().exams.map((e) => ({ ...e, folders: ['notion:abc123/Essai'] })) });
+  await scan(2);
+  assert.deepEqual(names(), [], 'not read from Notion yet');
+  mkdirSync(join(data, 'notion', 'abc123'), { recursive: true });
+  writeFileSync(join(data, 'notion', 'abc123', 'Essai.md'), '# Essai\n\ntexte');
+  await scan(2);
+  assert.deepEqual(names(), ['Essai.md']);
 });

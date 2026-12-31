@@ -21,6 +21,7 @@ export function Connections() {
           <Agent />
           <Quota />
           <Drive />
+          <Notion />
           <Voice />
           <Help />
         </div>
@@ -70,6 +71,22 @@ function Drive() {
         <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">{t.links.getDrive}</a>
       )}
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </section>
+  );
+}
+
+function Notion() {
+  const { t } = useI18n();
+  const [status, reread] = usePoll<{ connected: boolean }>('/api/notion', 5000);
+  const action = useAction();
+  if (!status?.connected) return null;
+  return (
+    <section className="kb-stack kb-tight">
+      <h3 className="kb-heading">Notion</h3>
+      <p className="kb-caption">{t.links.notionOn}</p>
+      <div>
+        <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/notion/disconnect', {}); reread(); })}>{t.links.disconnect}</button>
+      </div>
     </section>
   );
 }
