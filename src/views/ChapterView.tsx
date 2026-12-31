@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FlashcardDeck } from '../components/FlashcardDeck';
 import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
@@ -8,6 +8,7 @@ import { LabsTab } from '../components/LabsTab';
 import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
+import { ReportError } from '../engine/ReportError';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
@@ -622,6 +623,7 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
       {questions.map((question) => (
         <QuizCard
           key={question.id}
+          report={<ReportError courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
           question={question}
           index={chapter.quiz.indexOf(question) + 1}
           previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
@@ -681,6 +683,7 @@ function QuizTab({
         items.map((q) => (
           <QuizCard
             key={q.id}
+            report={<ReportError courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
             question={q}
             index={chapter.quiz.indexOf(q) + 1}
             previous={quizResults[quizKey(course.id, chapter.id, q.id)]}
@@ -697,7 +700,9 @@ export function QuizCard({
   index,
   previous,
   onGrade,
+  report,
 }: {
+  report?: ReactNode;
   question: QuizQuestion;
   index: number;
   previous?: { correct: boolean; attempts: number };
@@ -888,6 +893,7 @@ export function QuizCard({
           <RichContent markdown={question.explain} />
         </div>
       )}
+      {report}
     </article>
   );
 }

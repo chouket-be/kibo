@@ -273,6 +273,14 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return out.map(pub);
   }
 
-  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped };
+  /** An exercise the student doubted: taken out of what is asked, and put back corrected when it could be. */
+  function amend(id: string, fixed: Pick<Exercise, 'question' | 'modelAnswer' | 'criteria'> | null) {
+    const old = get(id);
+    put({ ...old, outdated: true });
+    if (fixed) put({ ...old, ...fixed, id: randomUUID().slice(0, 12), points: fixed.criteria.reduce((a, c) => a + c.points, 0), hints: [], helped: false, served: false, answer: undefined, outdated: false });
+  }
+  const item = (id: string): Exercise | undefined => bank()[id];
+
+  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped, amend, item };
 }
 export type Coach = ReturnType<typeof createCoach>;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ReportError } from '../engine/ReportError';
 import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
@@ -20,6 +21,12 @@ interface FlashcardDeckProps {
   cards: DeckCard[];
   emptyMessage?: string;
   defaultFilter?: DeckFilter;
+}
+
+/** A card's key is « course:chapter:card ». */
+function Report({ cardKey }: { cardKey: string }) {
+  const [courseId, chapterId, id] = cardKey.split(':');
+  return <ReportError courseId={courseId} chapterId={chapterId} id={id} kind="card" />;
 }
 
 export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: FlashcardDeckProps) {
@@ -197,6 +204,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
           </div>
 
           {flipped ? (
+            <>
             <div className="kibo-keys kb-ratings" data-lines="2" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
               {([
                 [1, t.flashcardDeck.again],
@@ -212,6 +220,8 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
                 </button>
               ))}
             </div>
+            <Report key={current.key} cardKey={current.key} />
+            </>
           ) : (
             <div className="kibo-flashcard-actions">
               <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setFlipped(true)}>

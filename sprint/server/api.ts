@@ -15,6 +15,7 @@ import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
 import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
+import { createReport, type Item } from './report';
 import type { Provider } from './agents/types';
 import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
@@ -139,6 +140,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     sync();
   }, () => provider().resetTime(), options.run ? undefined : hears);
   const scanner = createScanner(library, runner);
+  const report = createReport({ library, run: runner, coach, onChange: reload });
   const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, onChange: reload });
   const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
   const watch = () => void watcher.scan().catch(failed);
@@ -420,6 +422,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       sync();
       return { markdown };
     },
+    'POST /api/report': (b) => report.check({ ...(b as unknown as Item), note: String(b.note ?? '') }),
+    'POST /api/report/remove': (b) => (report.remove(b as unknown as Item), { ok: true }),
     'POST /api/exercise/next': (b) => coach.next(b.ref, b.context ?? {}),
     'POST /api/exercise/prepare': (b) => (coach.prepare(b.ref, b.context ?? {}), { ok: true }),
     'POST /api/exercise/skip': async (b) => (await coach.skip(b.id), { ok: true }),
