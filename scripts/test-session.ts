@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { assistantFor } from '../src/assistant/context';
-import { planSession, stepAfter, stepDone, stillThere } from '../src/session/steps';
+import { planSession, stepAfter, stepDone, stepShown, stillThere } from '../src/session/steps';
 import { DEFAULT_STATE, type StudyPersistedState } from '../src/store/state';
 import type { Chapter } from '../src/types/course';
 import { parseHash, routeToHash } from '../src/utils/router';
@@ -39,6 +39,16 @@ test('what was set aside during a session leaves it, so its step can still be do
     { id: 'cards', items: ['f1'] },
     { id: 'recall', items: [] },
   ]);
+});
+
+test('the step emptied under the student gives way to the next one, not the first', () => {
+  const all: Parameters<typeof stillThere>[0] = [{ id: 'cards', items: ['f1'] }, { id: 'quiz', items: ['gone'] }, { id: 'recall', items: [] }];
+  const left = stillThere(all, chapter);
+  assert.equal(stepShown(all, left, 'quiz')?.id, 'recall');
+  assert.equal(stepShown(all, left, undefined)?.id, 'cards');
+  assert.equal(stepShown(all.slice(1, 2), [], 'quiz'), undefined);
+  // The agent can still write exercises once those of the chapter are all set aside
+  assert.deepEqual(stillThere([{ id: 'exercises', items: ['gone'] }], chapter, true), [{ id: 'exercises', items: [] }]);
 });
 
 test('the courses and the profile have their own address', () => {

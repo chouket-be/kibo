@@ -116,3 +116,10 @@ a.kibo-step { text-decoration: none; }
 .kibo-work-plan > li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
 .kibo-work-plan ul { margin: 0; padding-left: var(--cq-space-5); }
 .kb-ask { position: fixed; right: var(--cq-space-5); bottom: calc(var(--cq-space-5) + env(safe-area-inset-bottom)); z-index: 30; box-shadow: var(--cq-shadow-overlay); }
+
+/* carnet.css 2.13.0 sets the tablet columns after its phone rule, which squeezes every page on a phone.
+   Remove when the Kibo package puts them in order. */
+@media (max-width: 820px) {
+  .kibo-shell,
+  .kibo-shell[data-assistant="open"] { grid-template-columns: minmax(0, 1fr); }
+}

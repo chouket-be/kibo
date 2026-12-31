@@ -88,7 +88,8 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (!current) return;
+      // A window over the page takes the keys
+      if (!current || document.querySelector('dialog[open]')) return;
 
       if (e.code === 'Space') {
         e.preventDefault();

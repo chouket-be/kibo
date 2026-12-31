@@ -332,6 +332,7 @@ export function App() {
           </main>
         </div>
         {panel}
+        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         {assistant && !assistantOpen && (
           <button type="button" className="kibo-btn kb-ask" onClick={() => setAssistantOpen(true)}>
             <Glyph name="assistant" />

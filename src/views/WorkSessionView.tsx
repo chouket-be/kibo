@@ -11,7 +11,7 @@ import { Assisted } from '../exercises/Assisted';
 import { figuresFor } from '../figures';
 import { fmt, useI18n } from '../i18n';
 import { setSession, useSession, type Session } from '../session/current';
-import { markedSince, planSession, stepAfter, stepDone, stillThere, workedItems, type SessionStep, type StepId } from '../session/steps';
+import { markedSince, planSession, stepAfter, stepDone, stepShown, stillThere, workedItems, type SessionStep, type StepId } from '../session/steps';
 import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
 import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
@@ -33,14 +33,14 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
   const stored = useSession();
   const assistant = engine.present && isEngineCourse(course.id);
   const saved = stored && stored.courseId === course.id && stored.chapterId === chapter.id && stored.purpose === route.purpose ? stored : null;
-  const session = saved && { ...saved, steps: stillThere(saved.steps, chapter) };
+  const session = saved && { ...saved, steps: stillThere(saved.steps, chapter, assistant) };
 
   // Before the start, what the session would hold today
   const steps = session?.steps ?? planSession(chapter, route.purpose, state, Date.now(), assistant);
   const hrefOf = (step?: StepId | 'done') => routeToHash({ ...route, step });
   const go = (step?: StepId | 'done') => (window.location.hash = hrefOf(step));
-  const step = session && route.step && route.step !== 'done' ? steps.find((s) => s.id === route.step) ?? steps[0] : undefined;
-  const finished = session && route.step === 'done';
+  const step = saved && session && route.step && route.step !== 'done' ? stepShown(saved.steps, steps, route.step) : undefined;
+  const finished = session && (route.step === 'done' || (route.step && !step));
 
   const planned = plan.chapters.find((c) => c.courseId === course.id && c.chapter.id === chapter.id)?.chapter ?? chapter;
   const block = plan.days.find((d) => d.date === (route.date ?? getTodayDateStr()))?.blocks.find((b) => b.courseId === course.id && b.chapterId === chapter.id);
@@ -55,9 +55,9 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
   const chapterHref = routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study' });
 
   const start = () => {
-    const next = session ?? { courseId: course.id, chapterId: chapter.id, purpose: route.purpose, startedAt: Date.now(), steps, read: [], passed: [] };
+    const next = saved ?? { courseId: course.id, chapterId: chapter.id, purpose: route.purpose, startedAt: Date.now(), steps, read: [], passed: [] };
     setSession(next);
-    go(next.steps.find((s) => !next.passed.includes(s.id) && !stepDone(s, chapter, state, next.startedAt, next.read))?.id ?? next.steps[0].id);
+    go(next.steps.find((s) => !next.passed.includes(s.id) && !stepDone(s, chapter, state, next.startedAt, next.read))?.id ?? next.steps[0]?.id ?? 'done');
   };
 
   const stepGlyph: Record<StepId, GlyphName> = {
@@ -143,13 +143,13 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
 
       {step && session && (
         <>
-          <StepBody key={step.id} course={course} chapter={chapter} step={step} session={session} assisted={assistant} />
+          <StepBody key={step.id} course={course} chapter={chapter} step={step} session={saved!} assisted={assistant} />
           <div>
             <button
               type="button"
               className="kibo-btn kibo-btn-primary"
               onClick={() => {
-                setSession({ ...session, passed: [...new Set([...session.passed, step.id])] });
+                setSession({ ...saved!, passed: [...new Set([...session.passed, step.id])] });
                 go(stepAfter(steps, step.id)?.id ?? 'done');
                 window.scrollTo({ top: 0 });
               }}

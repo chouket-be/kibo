@@ -205,9 +205,16 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   /** One copy at a time. A folder of this computer is copied at once, without waiting for a turn. */
   let copying: Promise<unknown> = Promise.resolve();
+  /** The copy not started yet: it takes everything changed until it does, so one is enough. */
+  let waiting: { turn: Promise<void>; asked: boolean } | null = null;
   function sync(asked = false): Promise<void> {
     if (library.settings().drive !== google.mirror) return copySession(asked);
-    const turn = copying.then(() => copySession(asked));
+    if (waiting && (waiting.asked || !asked)) return asked ? waiting.turn : waiting.turn.catch(() => {});
+    const turn = copying.then(() => {
+      waiting = null;
+      return copySession(asked);
+    });
+    waiting = { turn, asked };
     copying = turn.catch(() => {});
     return turn;
   }

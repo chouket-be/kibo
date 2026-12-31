@@ -104,12 +104,20 @@ export function stepDone(step: SessionStep, chapter: Chapter, state: StudyPersis
 }
 
 /** Without what the student set aside since the session started. A step with nothing left goes. */
-export function stillThere(steps: SessionStep[], chapter: Chapter): SessionStep[] {
+export function stillThere(steps: SessionStep[], chapter: Chapter, assistant = false): SessionStep[] {
   const lists: Partial<Record<StepId, { id: string }[]>> = { summary: chapter.sections, exercises: chapter.exercises, quiz: chapter.quiz, cards: chapter.flashcards };
   return steps.flatMap((step) => {
     const items = step.items.filter((id) => lists[step.id]?.some((x) => x.id === id));
-    return step.items.length && !items.length ? [] : [{ ...step, items }];
+    // The assistant writes exercises as needed
+    return step.items.length && !items.length && !(assistant && step.id === 'exercises') ? [] : [{ ...step, items }];
   });
+}
+
+/** The step asked for, or the next one left when everything in it was set aside. None: the session is over. */
+export function stepShown(all: SessionStep[], left: SessionStep[], wanted?: string): SessionStep | undefined {
+  const from = all.findIndex((s) => s.id === wanted);
+  if (from < 0) return left[0];
+  return all.slice(from).flatMap((s) => left.filter((l) => l.id === s.id))[0];
 }
 
 export function stepAfter(steps: SessionStep[], current: StepId): SessionStep | undefined {

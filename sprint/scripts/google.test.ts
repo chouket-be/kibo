@@ -26,6 +26,8 @@ if (command === 'config') {
   console.error('go to the following link: http://127.0.0.1:53682/auth?state=x');
   fs.writeFileSync(config, rest.join(' '));
 } else if (command === 'copy') {
+  fs.appendFileSync(process.env.FAKE_CLOUD + '.log', 'copy\\n');
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.FAKE_DELAY || 0));
   if (!fs.existsSync(config)) process.exit(1);
   fs.mkdirSync(at(rest[0]), { recursive: true });
   fs.cpSync(at(rest[0]), at(rest[1]), { recursive: true, preserveTimestamps: true });
@@ -79,4 +81,21 @@ test('a Linux computer saves to Google Drive through rclone, and another one tak
 
   await second.call('/api/settings', { drive: false });
   assert.equal(existsSync(join(second.data, 'rclone.conf')), false, 'disconnecting forgets the access');
+});
+
+test('copies asked while one is under way do not pile up', async (t) => {
+  const { createLibrary } = await import('../server/library');
+  const one = await device(t, 'slow');
+  createLibrary(one.data).saveSettings({ step: 'done', drive: null, exams: [exam] });
+  await one.call('/api/drive/google', {});
+  await one.until(() => one.call('/api/drive'), (d) => d.connected);
+  await one.call('/api/drive/export', {});
+
+  process.env.FAKE_DELAY = '300';
+  t.after(() => delete process.env.FAKE_DELAY);
+  writeFileSync(cloud + '.log', '');
+  for (let i = 0; i < 10; i++) await one.call('/api/sync');
+  await one.call('/api/drive/export', {});
+  const copies = readFileSync(cloud + '.log', 'utf8').trim().split('\n').length;
+  assert.ok(copies <= 6, `${copies} copies`);
 });

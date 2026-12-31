@@ -378,7 +378,8 @@ function StudyTab({
     if (i < 0) return;
     setCurrent(i);
     return afterLayout(() => document.getElementById(`sec-${section}`)?.scrollIntoView());
-  }, [chapter, section]);
+    // Not on `chapter`: setting an item aside makes a new one, and the page must stay where it is
+  }, [chapter.id, section]);
 
   useEffect(() => {
     const id = chapter.sections[current]?.id;
