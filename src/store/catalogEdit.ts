@@ -191,3 +191,53 @@ export function updateSession(current: Catalog, session: { name: string; start: 
     },
   };
 }
+
+const sameName = (a: string, b: string) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base' }) === 0;
+
+/**
+ * Adds the courses of the assistant's answer to the setup. The term is the student's own answers, never touched.
+ * A course already there, by id or by name, keeps its id and what the student typed.
+ * Chapters without content are studied from the student's notes until it comes.
+ */
+export function applySetupAnswer(current: Catalog, answer: CourseMeta[]): Catalog {
+  const byNum = <T extends { num: number }>(list: T[]) => [...list].sort((a, b) => a.num - b.num);
+  let courses = current.courses;
+  for (const course of answer) {
+    const before = courses.find((c) => c.id === course.id) ?? courses.find((c) => sameName(c.title, course.title));
+    const id = before?.id ?? course.id;
+    const planned = course.plannedChapters.map((p) => ({ ...p, selfStudy: true }));
+    const chapters = course.chapters.map((ch) => ({ ...ch, courseId: id }));
+    const left = <T extends { id: string }>(old: T[] | undefined, now: T[]) => (old ?? []).filter((x) => !now.some((y) => y.id === x.id));
+    const color = COLORS[courses.length % COLORS.length];
+    const next: CourseMeta = {
+      ...before,
+      ...course,
+      id,
+      ...(before
+        ? {
+            code: before.code,
+            title: before.title,
+            professor: known(before.professor) ? before.professor : course.professor,
+            exam: examDate(before.exam) ? before.exam : course.exam,
+            professorAdviceMarkdown: before.professorAdviceMarkdown || course.professorAdviceMarkdown,
+          }
+        : {}),
+      colorVar: before?.colorVar ?? `var(--course-${color})`,
+      softColorVar: before?.softColorVar ?? `var(--course-${color}-soft)`,
+      plannedChapters: byNum([...planned, ...left(before?.plannedChapters, planned)]),
+      chapters: byNum([...chapters, ...left(before?.chapters, chapters)]),
+    };
+    courses = before ? courses.map((c) => (c === before ? next : c)) : [...courses, next];
+  }
+  return { ...current, courses: byExam(courses), isCustom: true };
+}
+
+/** Without an assistant's answer, a course needs chapters to be planned: numbered ones, renamed later. */
+export function fillEmptyCourses(current: Catalog, name: (n: number) => string): Catalog {
+  return {
+    ...current,
+    courses: current.courses.map((c) =>
+      c.plannedChapters.length ? c : { ...c, plannedChapters: newChapters(Array.from({ length: 8 }, (_, i) => name(i + 1)), []) }
+    ),
+  };
+}

@@ -2,6 +2,8 @@ import { COURSES as BUILTIN_COURSES } from '../data';
 import { TERM_CONFIG as BUILTIN_TERM, type TermConfig } from '../term.config';
 import type { CourseMeta } from '../types/course';
 import { validateImportJson } from '../utils/importValidation';
+import { addDays } from '../utils/scheduleEngine';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 
 export interface Catalog {
   term: TermConfig;
@@ -38,7 +40,18 @@ export function withTermDefaults(term: Partial<TermConfig> | undefined): TermCon
   return { ...BUILTIN_TERM, ...(term ?? {}), period: term?.period ?? BUILTIN_TERM.period };
 }
 
-export const SAMPLE: Catalog = { term: BUILTIN_TERM, courses: BUILTIN_COURSES, isCustom: false };
+/** The sample always has its exam two weeks ahead: a term already over teaches nothing. */
+export function sampleFor(today: string): Catalog {
+  const end = addDays(today, 13);
+  const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${end}T12:00:00Z`));
+  return {
+    term: { ...BUILTIN_TERM, period: { ...BUILTIN_TERM.period, start: today, end } },
+    courses: BUILTIN_COURSES.map((course) => ({ ...course, exam: { ...course.exam, dateIso: `${end}T09:00:00`, dateLabel } })),
+    isCustom: false,
+  };
+}
+
+export const SAMPLE: Catalog = sampleFor(getTodayDateStr());
 
 export function serializeCatalog({ term, courses }: Pick<Catalog, 'term' | 'courses'>): string {
   return JSON.stringify({ kind: 'term-bundle', term, courses }, null, 2);

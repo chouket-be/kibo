@@ -114,7 +114,7 @@ const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
-  const { termConfig, isLoaded, engine, getChapter, getCourse } = useCourseCatalog();
+  const { termConfig, isLoaded, isCustom, ownCourses, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
   const [activeKey, setActiveKey] = useState(storageKey);
@@ -417,7 +417,10 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [state.sm2Cards]
   );
 
-  const exportProgressJSON = useCallback(() => backupText(state, loadProfile(), loadCard()), [state]);
+  const exportProgressJSON = useCallback(
+    () => backupText(state, loadProfile(), loadCard(), isCustom ? { term: termConfig, courses: ownCourses } : undefined),
+    [state, isCustom, termConfig, ownCourses]
+  );
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
 
