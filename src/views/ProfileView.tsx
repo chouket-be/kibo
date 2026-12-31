@@ -12,12 +12,12 @@ import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 import { restoreCard } from '../store/learner';
 import { readBackup, restoreProfile } from '../store/profile';
-import { saveState, withDefaults } from '../store/state';
+import { restoreRefused, saveState, withDefaults } from '../store/state';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
   const { isCustom, engine, termConfig, importJsonText } = useCourseCatalog();
-  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport } = useStudyStore();
+  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport, saveIsNewer } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
 
@@ -48,6 +48,10 @@ export function ProfileView() {
   const applyProgress = async (txt: string, acceptedLosses: string[] = []) => {
     setPendingProgress(null);
     const backup = readBackup(txt);
+    if (restoreRefused(saveIsNewer, backup?.catalog?.term.storageKey)) {
+      window.alert(t.app.saveNewer);
+      return;
+    }
     if (backup?.catalog) {
       const { term, courses } = backup.catalog;
       const res = await importJsonText(JSON.stringify({ kind: 'term-bundle', term, courses }), acceptedLosses);

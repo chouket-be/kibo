@@ -488,6 +488,8 @@ export const fr: TranslationDict = {
     privacy: 'Tes données et ta sécurité',
   },
   app: {
+    saveNoRoom: 'Il n’y a plus de place pour copier ton ancienne progression\u00a0: tes nouvelles réponses ne sont pas enregistrées.',
+    saveNewer: 'Ta progression vient d’une version plus récente de Kibo. Mets Kibo à jour\u00a0: rien n’a été modifié.',
     opening: 'Ouverture de tes cours…',
     menu: 'Menu',
     workspaceConflict: 'Deux versions de tes cours',

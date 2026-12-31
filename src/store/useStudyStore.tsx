@@ -1,3 +1,4 @@
+import { isNewer, migrate } from './migrations';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { importEngineProgress } from '../engine/progress';
 import { useI18n } from '../i18n';
@@ -15,6 +16,9 @@ import {
   DEFAULT_STATE,
   exerciseKey,
   loadState,
+  exportText,
+  storedIsNewer,
+  copyMissing,
   quizKey,
   saveState,
   sectionKey,
@@ -108,12 +112,18 @@ export interface StudyContextValue {
   /** Present after a progress import, until the student works again. */
   undoProgressImport: (() => void) | null;
   resetAllProgress: () => void;
+  /** The stored progress is from a newer Kibo: nothing is read, written or synced. */
+  saveIsNewer: boolean;
+  /** The progress saved online is from a newer Kibo: it is left there. */
+  syncIsNewer: boolean;
+  /** No room to copy the older progress aside: new work is not stored. */
+  saveBlocked: boolean;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const { termConfig, isLoaded, isCustom, ownCourses, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
@@ -150,12 +160,14 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [clock, getCourse]
   );
 
+  const saveIsNewer = useMemo(() => storedIsNewer(storageKey), [storageKey, state]);
+
   // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
-  const { syncStatus, syncUser, syncNow, syncOff } = useCloudSync(
+  const { syncStatus, syncUser, syncNow, syncOff, syncIsNewer } = useCloudSync(
     state,
     setRawState,
     storageKey,
-    isLoaded && activeKey === storageKey
+    isLoaded && activeKey === storageKey && !saveIsNewer
   );
 
   useEffect(() => {
@@ -168,9 +180,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     saveState(state, storageKey);
   }, [state, storageKey]);
 
+  const saveBlocked = useMemo(() => copyMissing(storageKey), [storageKey, state]);
+
   // What was done in the desktop engine joins the progress; the progress from before is copied aside once
   useEffect(() => {
-    if (!isLoaded || activeKey !== storageKey || !engine.progress) return;
+    if (!isLoaded || activeKey !== storageKey || !engine.progress || saveIsNewer) return;
     const ids = engine.courses.map((c) => c.id);
     setRawState((prev) => {
       const next = importEngineProgress(prev, engine.progress, ids);
@@ -178,7 +192,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       if (next !== prev && prev.updatedAt && !localStorage.getItem(aside)) saveState(prev, aside);
       return next;
     });
-  }, [engine, isLoaded, activeKey, storageKey]);
+  }, [engine, isLoaded, activeKey, storageKey, saveIsNewer]);
 
   // Apply theme & reading preferences on <html> (keep @chouket-be/tokens polarity aligned)
   useEffect(() => {
@@ -418,8 +432,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const exportProgressJSON = useCallback(
-    () => backupText(state, loadProfile(), loadCard(), isCustom ? { term: termConfig, courses: ownCourses } : undefined),
-    [state, isCustom, termConfig, ownCourses]
+    () => exportText(storageKey, () => backupText(state, loadProfile(), loadCard(), isCustom ? { term: termConfig, courses: ownCourses } : undefined)),
+    [storageKey, state, isCustom, termConfig, ownCourses]
   );
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
@@ -427,19 +441,23 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const importProgressJSON = useCallback((json: string) => {
     try {
       const parsed = JSON.parse(json) as Partial<StudyPersistedState>;
-      if (parsed.version !== 1) {
+      if (saveIsNewer || (typeof parsed?.version === 'number' && isNewer(parsed))) {
+        return { ok: false, error: t.app.saveNewer };
+      }
+      if (typeof parsed.version !== 'number' || !Number.isInteger(parsed.version) || parsed.version < 1) {
         return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
       }
+      const converted = withDefaults(migrate(parsed as unknown as Record<string, unknown>) as Partial<StudyPersistedState>);
       const at = Date.now();
       const profile = restoreProfile(json);
       const card = restoreCard(json);
       setBeforeImport({ key: storageKey, at, state, undoProfile: () => (profile(), card()) });
-      setState({ ...withDefaults(parsed), updatedAt: at });
+      setState({ ...converted, updatedAt: at });
       return { ok: true };
     } catch {
       return { ok: false, error: lang === 'fr' ? 'Fichier JSON invalide.' : 'Invalid JSON file.' };
     }
-  }, [lang, setState, state, storageKey]);
+  }, [lang, t, saveIsNewer, setState, state, storageKey]);
 
   // Restored as a new change, so that another device does not bring the imported answers back.
   // Not offered after new work, here or on another device: it would be erased.
@@ -496,6 +514,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       importProgressJSON,
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
       resetAllProgress,
+      saveIsNewer,
+      syncIsNewer,
+      saveBlocked,
     }),
     [
       state,
@@ -533,6 +554,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       canUndoProgress,
       undoProgressImport,
       resetAllProgress,
+      saveIsNewer,
     ]
   );
 

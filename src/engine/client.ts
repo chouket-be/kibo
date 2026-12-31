@@ -27,6 +27,15 @@ export const engineChanged = () => window.dispatchEvent(new Event(CHANGED));
 const STARTING_MS = 1000;
 
 /** Null while the engine starts; NO_ENGINE when this computer has none. */
+/** Progress of the engine that cannot be read is left out: its courses still show. */
+export function engineProgress(data: Partial<StudyPersistedState> | null): StudyPersistedState | null {
+  try {
+    return data ? withDefaults(data) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function read(): Promise<Engine | null> {
   const res = await fetch('/api/app', { cache: 'no-store' });
   if (res.status === 503) return null;
@@ -36,7 +45,7 @@ async function read(): Promise<Engine | null> {
   const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
   const status = await fetch('/api/status', { cache: 'no-store' });
   const voice = status.ok && !!((await status.json()) as { voice?: boolean }).voice;
-  return { present: true, known: true, voice, assistant: app.settings.agent ?? 'gemini', courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
+  return { present: true, known: true, voice, assistant: app.settings.agent ?? 'gemini', courses: app.courses, periodStart: app.settings.periodStart, progress: engineProgress(data) };
 }
 
 /** The engine of the desktop app, read again now and then: chapters are written while the window is open. */
