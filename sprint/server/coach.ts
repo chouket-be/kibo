@@ -233,9 +233,12 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }): Promise<string> {
     let head = `Courses: ${COURSES.map((c) => `${c.code} on ${c.exam.dateIso.slice(0, 10)}`).join(', ')}.`;
     let context = '';
+    let text = '';
     if (o.ref) {
       const [course, ch] = chapterOf(o.ref);
       head = P.chapterHead(course, ch);
+      // Drawings say nothing as code, and cost a lot of the request
+      text = ch.sections.map((s) => `## ${s.title}\n${s.markdown.replace(/<svg[\s\S]*?<\/svg>/g, '')}`).join('\n\n').slice(0, 60_000);
       context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.asked(keyOf(o.ref)) || 'nothing recorded'}`;
     }
     if (o.exerciseId) {
@@ -249,7 +252,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     const history = o.history.slice(-8).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
     const reply = (await run({
       model: P.MODELS.chat,
-      system: P.chatSystem(o.mode, head, context),
+      system: P.chatSystem(o.mode, head, context, text),
       prompt: `${history ? `<history>\n${history}\n</history>\n` : ''}Student: ${o.message}`,
     })) as string;
     store.log('chat', { mode: o.mode, key: o.ref ? keyOf(o.ref) : '', message: o.message, reply });

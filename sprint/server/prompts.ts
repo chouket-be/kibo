@@ -123,15 +123,20 @@ export const noteAsk = (previous: string, event: string) => ({
   prompt: `Current note:\n${previous || '(empty)'}\n\n<history>\n${event}\n</history>`,
 });
 
+const CITE =
+  'The text of the chapter is in <course>, section by section, a section usually ending with its « Source » line (file and pages). After what you take from a section, give its source in parentheses, copied as written, for example (Cours 4.pdf, p. 6); for a section without that line, give its title. Never invent a file or a page. When the course does not hold the answer, say so first, in the language of the student (in French: « Je n’ai pas trouvé ça dans ton cours »), then you may answer from general knowledge, saying that it is not from the course.';
+
 export type ChatMode = 'coach' | 'hints-only' | 'recall' | 'oral';
-export const chatSystem = (mode: ChatMode, head: string, context: string): string => {
+/** `text`: the chapter's sections, when the question is about one. */
+export const chatSystem = (mode: ChatMode, head: string, context: string, text = ''): string => {
   const role: Record<ChatMode, string> = {
     coach: 'You are the study coach of a student short on time. Answer directly and briefly, with an example when it helps. End with a one-line check question only when it is useful.',
     'hints-only': 'The student is in the middle of an unaided exercise. Never give the result, the method in full or the answer to the question. Help with one hint or one question at a time, at most 60 words.',
     recall: 'The student explains the chapter from memory. Say in a short list what was right, what was wrong and which key points are missing. Then ask them to fill the biggest hole.',
     oral: 'You are the examiner of a 20-minute oral exam. Ask ONE question at a time and wait. Push with a follow-up when an answer is vague. No praise, no lecture. When the student says they are finished, give a mark out of 20, three weaknesses and what to revise.',
   };
-  return `${role[mode]} ${PROFILE} ${head} Answer in the language of the student. ${MATHS} ${DATA}\n<course>\n${context}\n</course>`;
+  const cite = text && mode !== 'oral' ? ` ${CITE}` : '';
+  return `${role[mode]} ${PROFILE} ${head} Answer in the language of the student. ${MATHS}${cite} ${DATA}\n<course>\n${text ? `${text}\n\n` : ''}${context}\n</course>`;
 };
 
 export const audioSchema = { type: 'object', properties: { script: { type: 'string' } }, required: ['script'] };
