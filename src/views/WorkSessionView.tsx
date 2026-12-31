@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
 import { FlashcardDeck } from '../components/FlashcardDeck';
+import { ActivityGlyph, Glyph, type GlyphName, StatusIcon } from '../components/Kibo';
+import { KiboMark } from '../components/KiboMark';
 import { RichInline } from '../components/RichContent';
 import { SectionBody } from '../components/SectionBody';
 import { ForYou } from '../engine/ForYou';
@@ -57,13 +59,31 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
     go(next.steps.find((s) => !next.passed.includes(s.id) && !stepDone(s, chapter, state, next.startedAt, next.read))?.id ?? next.steps[0].id);
   };
 
+  const stepGlyph: Record<StepId, GlyphName> = {
+    summary: 'sheet',
+    exercises: 'exercises',
+    quiz: 'quiz',
+    cards: 'flashcards',
+    recall: 'assistant',
+    oral: 'assistant',
+  };
+
   return (
     <div className="kibo-work">
       <div className="kb-row kb-split">
-        <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>← {t.common.schedule}</a>
+        <div className="kb-row">
+          <a href="#/" className="kb-brand-mini" aria-label="Kibo">
+            <KiboMark height={20} label="" />
+          </a>
+          <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>
+            <Glyph name="back" />
+            <span>{t.common.schedule}</span>
+          </a>
+        </div>
         {session && !finished && (
           <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
-            {t.session.quit}
+            <Glyph name="close" />
+            <span>{t.session.quit}</span>
           </a>
         )}
       </div>
@@ -87,8 +107,8 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
             const done = session.passed.includes(s.id) || stepDone(s, chapter, state, session.startedAt, session.read);
             return (
               <a key={s.id} className="kibo-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
-                {done ? '✓ ' : ''}
-                {t.session[s.id]}
+                {done ? <StatusIcon name="corrected" /> : <Glyph name={stepGlyph[s.id]} />}
+                <span>{t.session[s.id]}</span>
               </a>
             );
           })}
@@ -106,7 +126,10 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
             ))}
           </ol>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>{session ? t.work.resume : t.work.start}</button>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>
+              {session ? <Glyph name="resume" /> : <ActivityGlyph name="play" />}
+              <span>{session ? t.work.resume : t.work.start}</span>
+            </button>
             <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
           </div>
           {engine.present && <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} />}
@@ -126,7 +149,8 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
                 window.scrollTo({ top: 0 });
               }}
             >
-              {stepAfter(steps, step.id) ? fmt(t.session.next, { step: t.session[stepAfter(steps, step.id)!.id].toLowerCase() }) : t.session.finish}
+              <span>{stepAfter(steps, step.id) ? fmt(t.session.next, { step: t.session[stepAfter(steps, step.id)!.id].toLowerCase() }) : t.session.finish}</span>
+              <Glyph name="next" />
             </button>
           </div>
         </>
@@ -166,9 +190,15 @@ function Pager({ index, total, onMove }: { index: number; total: number; onMove:
   if (total < 2) return null;
   return (
     <div className="kb-row kb-split">
-      <button type="button" className="kb-link kb-touch" disabled={index === 0} onClick={() => onMove(index - 1)}>{t.common.previous}</button>
+      <button type="button" className="kb-link kb-touch" disabled={index === 0} onClick={() => onMove(index - 1)}>
+        <Glyph name="prev" />
+        <span>{t.common.previous}</span>
+      </button>
       <span className="kb-caption">{fmt(t.work.position, { i: index + 1, n: total })}</span>
-      <button type="button" className="kb-link kb-touch" disabled={index === total - 1} onClick={() => onMove(index + 1)}>{t.common.next}</button>
+      <button type="button" className="kb-link kb-touch" disabled={index === total - 1} onClick={() => onMove(index + 1)}>
+        <span>{t.common.next}</span>
+        <Glyph name="next" />
+      </button>
     </div>
   );
 }
@@ -206,7 +236,8 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
                 if (index < step.items.length - 1) setIndex(index + 1);
               }}
             >
-              {read ? t.chapter.read : index < step.items.length - 1 ? t.chapter.readNextSection : t.chapter.markRead}
+              <Glyph name="read" />
+              <span>{read ? t.chapter.read : index < step.items.length - 1 ? t.chapter.readNextSection : t.chapter.markRead}</span>
             </button>
           </div>
         </section>
@@ -258,7 +289,10 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
   const talk = step.id;
   return (
     <div>
-      <button type="button" className="kibo-btn" onClick={() => setOnScreen({ talk })}>{talk === 'oral' ? t.work.oral : t.work.recall}</button>
+      <button type="button" className="kibo-btn" onClick={() => setOnScreen({ talk })}>
+        <Glyph name="assistant" />
+        <span>{talk === 'oral' ? t.work.oral : t.work.recall}</span>
+      </button>
     </div>
   );
 }
@@ -303,14 +337,19 @@ function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; s
       <ul className="kibo-course-list kibo-work-plan">
         {lines.map((l) => (
           <li key={l.id}>
-            <span className="kibo-entry-num">{l.worked ? '✓' : '·'}</span>
+            <span className="kibo-entry-num">
+              <StatusIcon name={l.worked ? 'corrected' : 'todo'} />
+            </span>
             <span>{l.text}</span>
           </li>
         ))}
       </ul>
       <p className="kb-caption">{worked ? t.work.marked : t.work.nothing}</p>
       <div className="kb-row">
-        <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>{t.work.back}</a>
+        <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+          <Glyph name="back" />
+          <span>{t.work.back}</span>
+        </a>
         <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
       </div>
     </>

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { AssistantChoice, type AssistantId, Handoff, keepAssistant, savedAssistant } from '../assistant/Handoff';
+import { Glyph, StatusIcon } from '../components/Kibo';
+import { KiboMark } from '../components/KiboMark';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { addCourse, fillEmptyCourses, removeCourse } from '../store/catalogEdit';
@@ -24,16 +26,25 @@ export function WebStart() {
 
   return (
     <div className="kb-stack">
+      <div className="kb-brand-bar">
+        <KiboMark height={26} label="" />
+        <span className="kibo-wordmark">Kibo</span>
+      </div>
       <h1 className="kb-heading">{screen === 'assistant' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
       {screen === 'assistant' && (
         <>
-          {needsHomeScreen(navigator, isOnHomeScreen()) && <p className="kibo-callout kibo-tip">{t.web.homeScreen}</p>}
+          {needsHomeScreen(navigator, isOnHomeScreen()) && (
+            <p className="kibo-callout kibo-tip">
+              <StatusIcon name="tip" />
+              <span>{t.web.homeScreen}</span>
+            </p>
+          )}
           <p>{t.web.which}</p>
           <AssistantChoice chosen={assistant} onChoose={(id) => { setAssistant(id); setScreen('courses'); }} />
           <button type="button" className="kb-link kb-tap" onClick={() => { setAssistant(null); keepAssistant(null); setScreen('courses'); }}>{t.web.without}</button>
           <a className="kb-link kb-tap" href="#/profile" onClick={() => localStorage.setItem(WELCOMED, '1')}>{t.web.hasBackup}</a>
           <button type="button" className="kb-link kb-tap" onClick={leave}>{t.web.example}</button>
-          <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://kibo.chouket.be/" target="_blank" rel="noreferrer">{t.web.download}</a></p>
+          <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://kibo.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
           <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
       )}
@@ -72,7 +83,10 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
         {mine.map((c) => (
           <li key={c.id} className="kb-row kb-split">
             <span><strong>{c.title}</strong> <span className="kb-caption">{c.exam.dateIso === 'TBA' ? '' : c.exam.dateLabel}</span></span>
-            <button type="button" className="kb-link kb-tap" aria-label={fmt(t.web.removeNamed, { name: c.title })} onClick={() => void editCatalog((current) => removeCourse(current, c.id))}>{t.web.remove}</button>
+            <button type="button" className="kb-link kb-tap" aria-label={fmt(t.web.removeNamed, { name: c.title })} onClick={() => void editCatalog((current) => removeCourse(current, c.id))}>
+              <Glyph name="delete" />
+              <span>{t.web.remove}</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -85,7 +99,12 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
           <span className="kibo-label">{t.web.examDate}</span>
           <input className="kibo-input" type="date" min={getTodayDateStr()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <div><button type="submit" className="kibo-btn">{t.hub.addCourse}</button></div>
+        <div>
+          <button type="submit" className="kibo-btn">
+            <Glyph name="plus" />
+            <span>{t.hub.addCourse}</span>
+          </button>
+        </div>
       </form>
       {/* After a first course only: a timetable alone would turn the sample into the student's desk. */}
       {mine.length > 0 && (
@@ -96,8 +115,14 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
       )}
       {notice && <div className={notice.ok ? 'kibo-confirm' : 'kibo-error'} role={notice.ok ? 'status' : 'alert'}>{notice.text}</div>}
       <div className="kb-row kb-split">
-        <button type="button" className="kb-link kb-tap" onClick={back}>{t.start.back}</button>
-        <button type="button" className="kibo-btn kibo-btn-primary" disabled={!mine.length} onClick={next}>{t.web.next}</button>
+        <button type="button" className="kb-link kb-tap" onClick={back}>
+          <Glyph name="back" />
+          <span>{t.start.back}</span>
+        </button>
+        <button type="button" className="kibo-btn kibo-btn-primary" disabled={!mine.length} onClick={next}>
+          <span>{t.web.next}</span>
+          <Glyph name="next" />
+        </button>
       </div>
     </>
   );
@@ -132,7 +157,10 @@ function Prepare({ assistant, back, done }: { assistant: AssistantId | null; bac
         <p>{t.web.noAssistant}</p>
       )}
       <div className="kb-row kb-split">
-        <button type="button" className="kb-link kb-tap" onClick={back}>{t.web.back}</button>
+        <button type="button" className="kb-link kb-tap" onClick={back}>
+          <Glyph name="back" />
+          <span>{t.web.back}</span>
+        </button>
         <button type="button" className={assistant ? 'kb-link kb-tap' : 'kibo-btn kibo-btn-primary'} onClick={() => void finish()}>
           {assistant ? t.web.later : t.web.seeWeek}
         </button>

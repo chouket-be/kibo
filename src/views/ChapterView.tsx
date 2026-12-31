@@ -138,11 +138,15 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
           <nav className="kibo-tabs" aria-label={t.chapter.chapterSectionsAria}>
             {groups
               .filter((g) => g.views.length)
-              .map((g) => (
-                <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
-                  <span>{g.label}</span>
-                </a>
-              ))}
+              .map((g) => {
+                const glyph: GlyphName = g.id === 'read' ? 'read' : g.id === 'practise' ? 'exercises' : 'notes';
+                return (
+                  <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
+                    <Glyph name={glyph} />
+                    <span>{g.label}</span>
+                  </a>
+                );
+              })}
           </nav>
         }
       />
@@ -433,6 +437,7 @@ function StudyTab({
                 name={`${course.code} - ${chapter.title}`}
                 label={t.paper.open}
                 className="kb-link kb-touch"
+                icon={<Glyph name="sheet" />}
                 build={() => printDocument([chapterPaper(course, chapter, style.view?.sections, t.common.chapterShort)], lang, t.paper)}
               />
               {style.view && (
@@ -508,7 +513,8 @@ function StudyTab({
                     className={read ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'}
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
-                    {read ? t.chapter.markUnread : t.chapter.markRead}
+                    <Glyph name="read" />
+                    <span>{read ? t.chapter.markUnread : t.chapter.markRead}</span>
                   </button>
                 )}
               </div>
@@ -582,10 +588,26 @@ function StudyTab({
         <details className="kibo-disclosure">
           <summary>{t.chapter.nextPractice}</summary>
           <div className="kb-stack">
-            {chapter.flashcards.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
-            {chapter.quiz.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'quiz')}>{t.chapter.tabQuiz}</a>}
-            <a className="kb-link kb-touch" href="#/review">{t.app.dailyReview}</a>
-            <a className="kb-link kb-touch" href={routeToHash({ name: 'course-exam', courseId: course.id })}>{t.course.mockExam}</a>
+            {chapter.flashcards.length > 0 && (
+              <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>
+                <Glyph name="flashcards" />
+                <span>{t.chapter.tabFlashcards}</span>
+              </a>
+            )}
+            {chapter.quiz.length > 0 && (
+              <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'quiz')}>
+                <Glyph name="quiz" />
+                <span>{t.chapter.tabQuiz}</span>
+              </a>
+            )}
+            <a className="kb-link kb-touch" href="#/review">
+              <Glyph name="review" />
+              <span>{t.app.dailyReview}</span>
+            </a>
+            <a className="kb-link kb-touch" href={routeToHash({ name: 'course-exam', courseId: course.id })}>
+              <Glyph name="mock-exam" />
+              <span>{t.course.mockExam}</span>
+            </a>
           </div>
         </details>
       </aside>
@@ -798,7 +820,8 @@ export function QuizCard({
                   setLocalOk(null);
                 }}
               >
-                {t.chapter.tryAgain}
+                <Glyph name="refresh" />
+                <span>{t.chapter.tryAgain}</span>
               </button>
             )}
           </div>
@@ -827,7 +850,8 @@ export function QuizCard({
                 setLocalOk(null);
               }}
             >
-              {t.common.reset}
+              <ActivityGlyph name="reset" />
+              <span>{t.common.reset}</span>
             </button>
           )}
         </div>
@@ -856,10 +880,12 @@ export function QuizCard({
               {localOk === null && (
                 <div className="kb-row">
                   <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => selfGrade(true)}>
-                    {t.chapter.iGotIt}
+                    <StatusIcon name="corrected" />
+                    <span>{t.chapter.iGotIt}</span>
                   </button>
                   <button type="button" className="kibo-btn" onClick={() => selfGrade(false)}>
-                    {t.chapter.reviewAgain}
+                    <StatusIcon name="revisit" />
+                    <span>{t.chapter.reviewAgain}</span>
                   </button>
                 </div>
               )}

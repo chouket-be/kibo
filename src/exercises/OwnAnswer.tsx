@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
+import { Glyph } from '../components/Kibo';
 import { post } from '../engine/api';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -53,7 +54,10 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
         <>
           <MarkView mark={mark} answer={answer} />
           <div>
-            <button type="button" className="kb-link kb-touch" onClick={() => setMark(null)}>{t.chapter.tryAgain}</button>
+            <button type="button" className="kb-link kb-touch" onClick={() => setMark(null)}>
+              <Glyph name="refresh" />
+              <span>{t.chapter.tryAgain}</span>
+            </button>
           </div>
         </>
       ) : (

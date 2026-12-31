@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { savedAssistant } from '../assistant/Handoff';
-import { PageHeader } from '../components/Kibo';
+import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { MAX_MESSAGE, type Feedback } from '../utils/feedback';
@@ -49,7 +49,12 @@ export function FeedbackView({ from }: { from?: string }) {
       <>
         <PageHeader title={x.title} />
         <p role="status">{x.sent}</p>
-        <div><a className="kb-link kb-tap" href="#/profile">{x.back}</a></div>
+        <div>
+          <a className="kb-link kb-tap" href="#/profile">
+            <Glyph name="back" />
+            <span>{x.back}</span>
+          </a>
+        </div>
       </>
     );
 

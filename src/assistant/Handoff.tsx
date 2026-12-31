@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Glyph, StatusIcon } from '../components/Kibo';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { useI18n } from '../i18n';
 import { assistantUrl } from '../utils/assistantUrl';
 import { looksScanned, pdfText, withDocuments } from '../utils/pdfText';
@@ -32,7 +34,8 @@ export function AssistantChoice({ chosen, onChoose }: { chosen: AssistantId | nu
     <div className="kb-row">
       {(Object.keys(ASSISTANTS) as AssistantId[]).map((id) => (
         <button key={id} type="button" className="kibo-btn" aria-pressed={chosen === id} onClick={() => { keepAssistant(id); onChoose(id); }}>
-          {ASSISTANTS[id].name}
+          <ServiceLogo name={id} />
+          <span>{ASSISTANTS[id].name}</span>
         </button>
       ))}
     </div>
@@ -103,9 +106,17 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
       )}
       {reading && <p className="kb-caption" role="status">{t.web.reading}</p>}
       {!reading && files.length > 0 && <p className="kb-caption" role="status">{t.web.joined} {files.map((f) => f.name).join(', ')}</p>}
-      {attach.length > 0 && <p className="kibo-callout kibo-tip">{say(t.web.scanned)} {attach.join(', ')}</p>}
+      {attach.length > 0 && (
+        <p className="kibo-callout kibo-tip">
+          <StatusIcon name="tip" />
+          <span>{say(t.web.scanned)} {attach.join(', ')}</span>
+        </p>
+      )}
       <div>
-        <button type="button" className={asked ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} disabled={reading} onClick={() => copy(withDocuments(message, files, lang))}>{say(t.web.ask)}</button>
+        <button type="button" className={asked ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} disabled={reading} onClick={() => copy(withDocuments(message, files, lang))}>
+          <ServiceLogo name={assistant} />
+          <span>{say(t.web.ask)}</span>
+        </button>
       </div>
       {byHand !== null && (
         <label className="kibo-field">
@@ -116,7 +127,10 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
       {asked && (
         <>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void paste()}>{t.web.paste}</button>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void paste()}>
+              <Glyph name="import" />
+              <span>{t.web.paste}</span>
+            </button>
           </div>
           <textarea
             className="kibo-input kb-paste"
@@ -142,7 +156,10 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
       {errors && (
         <div className="kibo-error" role="alert">
           <p>{say(t.web.unreadable)}</p>
-          <button type="button" className="kibo-btn" onClick={() => copy(repairMessage(errors, lang))}>{t.web.repair}</button>
+          <button type="button" className="kibo-btn" onClick={() => copy(repairMessage(errors, lang))}>
+            <Glyph name="refresh" />
+            <span>{t.web.repair}</span>
+          </button>
         </div>
       )}
     </div>

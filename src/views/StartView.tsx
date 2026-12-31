@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Glyph } from '../components/Kibo';
+import { KiboMark } from '../components/KiboMark';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { Agent } from '../engine/Agent';
 import { post } from '../engine/api';
@@ -35,6 +38,10 @@ export function StartView() {
 
   return (
     <div className="kb-stack">
+      <div className="kb-brand-bar">
+        <KiboMark height={26} label="" />
+        <span className="kibo-wordmark">Kibo</span>
+      </div>
       <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
       {screen === 'agent' && (
         <>
@@ -51,7 +58,10 @@ export function StartView() {
           <Courses app={app} onWritten={reread} onFilled={(id, has) => setFilled((now) => (now[id] === has ? now : { ...now, [id]: has }))} />
           <Find />
           <div className="kb-row kb-split">
-            <button type="button" className="kb-link kb-tap" onClick={() => go('agent')}>{t.start.back}</button>
+            <button type="button" className="kb-link kb-tap" onClick={() => go('agent')}>
+              <Glyph name="back" />
+              <span>{t.start.back}</span>
+            </button>
             <button
               type="button"
               className="kibo-btn kibo-btn-primary"
@@ -96,7 +106,10 @@ function OtherComputer() {
       <div className="kb-stack kb-tight">
         {!drive.connected && (
           <div>
-            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>{t.start.useDrive}</button>
+            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>
+              <ServiceLogo name="drive" />
+              <span>{t.start.useDrive}</span>
+            </button>
           </div>
         )}
         {drive.connected && found?.session && (
@@ -149,7 +162,10 @@ function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () =>
         }}
       >
         <input className="kibo-input kb-grow" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.start.courseName} aria-label={t.start.courseName} />
-        <button type="submit" className="kibo-btn" disabled={action.busy}>{t.hub.addCourse}</button>
+        <button type="submit" className="kibo-btn" disabled={action.busy}>
+          <Glyph name="plus" />
+          <span>{t.hub.addCourse}</span>
+        </button>
       </form>
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
     </section>
@@ -198,14 +214,20 @@ function Prepare({ app }: { app: AppState }) {
       {s.running && s.pausedUntil && (
         <div className="kb-row">
           <span>{t.start.limit}</span>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare/retry', {}))}>{t.start.retry}</button>
+          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare/retry', {}))}>
+            <Glyph name="refresh" />
+            <span>{t.start.retry}</span>
+          </button>
         </div>
       )}
       {s.running && !s.pausedUntil && <p className="kb-caption">{s.doing}</p>}
       {s.errors.map((e) => <div key={e.title} className="kibo-error">{e.title} : {e.message}</div>)}
       {!s.running && !ready && (
         <div>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>{t.start.retry}</button>
+          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>
+            <Glyph name="refresh" />
+            <span>{t.start.retry}</span>
+          </button>
         </div>
       )}
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}

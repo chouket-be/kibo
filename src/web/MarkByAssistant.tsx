@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Handoff } from '../assistant/Handoff';
+import { Glyph } from '../components/Kibo';
 import { MarkView } from '../exercises/MarkView';
 import type { Mark } from '../exercises/types';
 import { useI18n } from '../i18n';
@@ -22,7 +23,12 @@ export function MarkByAssistant({ courseId, chapterId, exercise, help }: { cours
   };
   return (
     <details className="kibo-disclosure">
-      <summary>{t.web.mark}</summary>
+      <summary>
+        <span className="kb-row">
+          <Glyph name="assistant" />
+          <span>{t.web.mark}</span>
+        </span>
+      </summary>
       <div className="kb-stack">
         <label className="kibo-field">
           <span className="kibo-label">{t.exercise.yourAnswer}</span>

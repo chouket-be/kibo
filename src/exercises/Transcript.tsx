@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { renderLine } from './transcriptLine';
 
@@ -26,9 +27,15 @@ export function Transcript({ ids, texts, onChange, onRemove }: { ids: string[]; 
     <div className="kb-stack kb-tight">
       {ids.length > 1 && (
         <div className="kb-row">
-          <button type="button" className="kibo-btn" disabled={page === 0} onClick={() => go(page - 1)}>{t.pages.previous}</button>
+          <button type="button" className="kibo-btn" disabled={page === 0} onClick={() => go(page - 1)}>
+            <Glyph name="prev" />
+            <span>{t.pages.previous}</span>
+          </button>
           <span className="kb-caption">{fmt(t.pages.page, { i: page + 1, n: ids.length })}</span>
-          <button type="button" className="kibo-btn" disabled={page === ids.length - 1} onClick={() => go(page + 1)}>{t.pages.next}</button>
+          <button type="button" className="kibo-btn" disabled={page === ids.length - 1} onClick={() => go(page + 1)}>
+            <span>{t.pages.next}</span>
+            <Glyph name="next" />
+          </button>
         </div>
       )}
       <div className="kb-reading">
@@ -67,7 +74,10 @@ export function Transcript({ ids, texts, onChange, onRemove }: { ids: string[]; 
       <p className="kb-caption">{t.pages.check}</p>
       <div className="kb-row">
         <button type="button" className="kb-link kb-tap" onClick={() => { commit(); setPlain((v) => !v); }}>{plain ? t.pages.formatted : t.pages.asText}</button>
-        <button type="button" className="kb-link kb-tap" onClick={() => { setEditing(null); onRemove(ids[page]); }}>{t.pages.remove}</button>
+        <button type="button" className="kb-link kb-tap" onClick={() => { setEditing(null); onRemove(ids[page]); }}>
+          <Glyph name="delete" />
+          <span>{t.pages.remove}</span>
+        </button>
       </div>
     </div>
   );

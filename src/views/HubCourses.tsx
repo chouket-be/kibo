@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Glyph } from '../components/Kibo';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
@@ -67,7 +68,10 @@ export function HubCourses({ titled = true, children }: { titled?: boolean; chil
       )}
       {children}
       <div>
-        <a href={engine.present ? '#/setup/new' : '#/add-course'} className="kb-link">+ {t.hub.addCourse}</a>
+        <a href={engine.present ? '#/setup/new' : '#/add-course'} className="kb-link">
+          <Glyph name="plus" />
+          <span>{t.hub.addCourse}</span>
+        </a>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
 import { printDocument } from '../utils/printDocument';
@@ -37,13 +38,14 @@ export function ForYou({ courseId, chapterId, title, kicker }: { courseId: strin
             <RichContent markdown={text} />
           </div>
           <div className="kb-row">
-            <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
+            <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" icon={<Glyph name="sheet" />} build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
           </div>
         </>
       ) : (
         <div>
           <button type="button" className="kibo-btn" disabled={busy} onClick={() => void write()}>
-            {busy ? t.assistant.thinking : t.exercise.forYou}
+            <Glyph name="assistant" />
+            <span>{busy ? t.assistant.thinking : t.exercise.forYou}</span>
           </button>
         </div>
       )}

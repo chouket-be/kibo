@@ -3,6 +3,7 @@ import { Lab } from '../data/labs';
 import { useI18n } from '../i18n';
 import { Chip, Glyph } from './Kibo';
 import { RichContent, RichInline } from './RichContent';
+import { ServiceLogo } from './ServiceLogo';
 
 interface Cell { t: 'md' | 'code'; s: string; o?: { img?: string; text?: string }[]; fold?: string; k?: 'setup' | 'data' | 'fold' | 'todo' | 'solution' | 'plot' }
 
@@ -103,7 +104,8 @@ function LabView({ lab }: { lab: Lab }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            {t.labs.profOriginal}
+            <ServiceLogo name="colab" />
+            <span>{t.labs.profOriginal}</span>
           </a>
         )}
       </div>

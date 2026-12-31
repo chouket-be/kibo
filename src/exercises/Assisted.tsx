@@ -2,6 +2,7 @@ import { useLearnerCard } from '../store/learner';
 import { courseDifficulty } from '../utils/effort';
 import { useCallback, useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
+import { ActivityGlyph, Glyph } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
 import { post } from '../engine/api';
 import { ReportError } from '../engine/ReportError';
@@ -80,7 +81,10 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
           {/* With a question on screen, its own buttons try again: reloading would erase the answer */}
           {!ex && (
             <div>
-              <button type="button" className="kibo-btn" onClick={load}>{t.app.workspaceRetry}</button>
+              <button type="button" className="kibo-btn" onClick={load}>
+                <Glyph name="refresh" />
+                <span>{t.app.workspaceRetry}</span>
+              </button>
             </div>
           )}
         </div>
@@ -91,7 +95,10 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
           <div className="kb-row kb-split">
             <span className="kb-caption">{t.exercise.kind[ex.kind] ?? ex.kind}</span>
             <span className="kb-row">
-              <a className="kb-link kb-tap" href={theory}>{mark?.sectionId ? t.exercise.readMissed : t.exercise.theory}</a>
+              <a className="kb-link kb-tap" href={theory}>
+                <Glyph name="syllabus" />
+                <span>{mark?.sectionId ? t.exercise.readMissed : t.exercise.theory}</span>
+              </a>
               {!mark && (
                 <>
                   <button
@@ -105,10 +112,12 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
                       })
                     }
                   >
-                    {t.exercise.hint}
+                    <ActivityGlyph name="hint" />
+                    <span>{t.exercise.hint}</span>
                   </button>
                   <button type="button" className="kb-link kb-tap" disabled={!!busy} onClick={() => void run(t.exercise.writing, async () => post('/api/exercise/skip', { id: ex.id })).then(load)}>
-                    {t.exercise.skip}
+                    <span>{t.exercise.skip}</span>
+                    <Glyph name="next" />
                   </button>
                 </>
               )}
@@ -124,7 +133,10 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
             <>
               <MarkView mark={mark} answer={answer} />
               <div>
-                <button type="button" className="kibo-btn kibo-btn-primary" onClick={load}>{t.exercise.next}</button>
+                <button type="button" className="kibo-btn kibo-btn-primary" onClick={load}>
+                  <span>{t.exercise.next}</span>
+                  <Glyph name="next" />
+                </button>
               </div>
               <details className="kibo-disclosure">
                 <summary>{t.exercise.disagree}</summary>

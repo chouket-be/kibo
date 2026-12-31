@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
+import { ActivityGlyph } from './Kibo';
 
 interface UndoToastProps {
   text: string;
@@ -29,7 +30,8 @@ export function UndoToast({ text, onUndo, onClose }: UndoToastProps) {
       <span className="kb-toast-text">{failed ? t.courseForm.notRestored : text}</span>
       {!failed && onUndo && (
         <button type="button" className="kb-link kb-tap" onClick={() => void onUndo().then((done) => (done ? onClose() : setFailed(true)))}>
-          {t.sidebar.undoProgress}
+          <ActivityGlyph name="reset" />
+          <span>{t.sidebar.undoProgress}</span>
         </button>
       )}
     </div>

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Glyph } from '../components/Kibo';
+import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
 import type { Preparing } from './setup';
@@ -81,7 +83,8 @@ export function News() {
         <div className="kb-row kb-split">
           <span>{t.start.limit}</span>
           <button type="button" className="kibo-btn" disabled={busy} onClick={() => void run(async () => { await post('/api/prepare/retry', {}); reprepare(); })}>
-            {t.start.retry}
+            <Glyph name="refresh" />
+            <span>{t.start.retry}</span>
           </button>
         </div>
       )}
@@ -100,9 +103,12 @@ export function News() {
       {/* Google Docs are only shortcuts in the Drive: the student's own session has to fetch them. */}
       {google.map((g) => (
         <div key={g.courseId} className="kb-row kb-split">
-          <span>
-            {fmt(t.news.google, { title: g.title, n: g.count })}
-            {opened === g.courseId && <span className="kb-caption"> {t.news.googleSignIn}</span>}
+          <span className="kb-row">
+            <ServiceLogo name="drive" />
+            <span>
+              {fmt(t.news.google, { title: g.title, n: g.count })}
+              {opened === g.courseId && <span className="kb-caption"> {t.news.googleSignIn}</span>}
+            </span>
           </span>
           <button
             type="button"

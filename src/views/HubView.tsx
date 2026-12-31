@@ -1,5 +1,5 @@
 import { sessionMinutes } from '../utils/effort';
-import { Glyph, PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
 import { News } from '../engine/News';
 import { fmt, useI18n } from '../i18n';
 import { planSession } from '../session/steps';
@@ -66,7 +66,10 @@ export function HubView() {
       {isSample && (
         <div className="kibo-sync-strip">
           <span>{t.hub.sampleNotice}</span>
-          <a className="kb-link" href="#/import">{t.hub.sampleImport}</a>
+          <a className="kb-link" href="#/import">
+            <Glyph name="import" />
+            <span>{t.hub.sampleImport}</span>
+          </a>
         </div>
       )}
 
@@ -93,7 +96,10 @@ export function HubView() {
               </div>
               <div className="kb-row">
                 {chapter ? (
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>{t.session.start}</button>
+                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>
+                    <ActivityGlyph name="play" />
+                    <span>{t.session.start}</span>
+                  </button>
                 ) : (
                   <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'course', courseId: course.id })}>{t.schedule.openCourseSyllabus}</a>
                 )}

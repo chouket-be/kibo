@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { Glyph } from './Kibo';
 
 /** Shares the address of the public page, and nothing about the student. */
 export function ShareKibo() {
@@ -17,7 +18,10 @@ export function ShareKibo() {
   };
   return (
     <div>
-      <button type="button" className="kb-link kb-tap" onClick={() => void share()}>{t.share.action}</button>
+      <button type="button" className="kb-link kb-tap" onClick={() => void share()}>
+        <Glyph name="export" />
+        <span>{t.share.action}</span>
+      </button>
       <span role="status" className="kb-caption">{copied ? ` ${t.share.copied}` : ''}</span>
     </div>
   );

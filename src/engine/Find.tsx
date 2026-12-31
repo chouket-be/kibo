@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
@@ -27,7 +28,12 @@ export function Find() {
   const { t } = useI18n();
   return (
     <details className="kibo-disclosure">
-      <summary>{t.find.title}</summary>
+      <summary>
+        <span className="kb-row">
+          <Glyph name="search" />
+          <span>{t.find.title}</span>
+        </span>
+      </summary>
       <div className="kb-stack">
         <Site />
         <Timetable />
@@ -135,7 +141,8 @@ function Site() {
           <p>{t.find.goToCourses}</p>
           <div>
             <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); search.asked = true; setOpened(false); refresh(); })}>
-              {t.find.search}
+              <Glyph name="search" />
+              <span>{t.find.search}</span>
             </button>
           </div>
         </>
@@ -212,7 +219,10 @@ function Timetable() {
 
   return (
     <section className="kb-stack kb-tight">
-      <h2 className="kb-heading">{t.find.timetable}</h2>
+      <h2 className="kb-heading kb-row">
+        <Glyph name="planning" />
+        <span>{t.find.timetable}</span>
+      </h2>
       <form
         className="kb-row"
         onSubmit={(e) => {
@@ -224,7 +234,8 @@ function Timetable() {
         <button type="submit" className="kibo-btn" disabled={action.busy}>{t.find.read}</button>
       </form>
       <label className="kibo-drop">
-        {t.find.file}
+        <Glyph name="upload" />
+        <span>{t.find.file}</span>
         <input type="file" multiple hidden accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" onChange={(e) => { readFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
       </label>
       {page && (
@@ -252,7 +263,10 @@ function Timetable() {
       {titles.length > 0 && others.map((g) => (
         <div key={g.key} className="kb-row kb-split">
           <span>{g.title} <span className="kb-caption">· {g.dates.map((d) => day(d.date)).join(' / ')}</span></span>
-          <button type="button" className="kb-link kb-tap" onClick={() => save((all) => [...all, cardFor(g, blank())])}>{t.hub.addCourse}</button>
+          <button type="button" className="kb-link kb-tap" onClick={() => save((all) => [...all, cardFor(g, blank())])}>
+            <Glyph name="plus" />
+            <span>{t.hub.addCourse}</span>
+          </button>
         </div>
       ))}
       {calendar?.following && (
