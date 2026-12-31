@@ -2,7 +2,12 @@
 
 export type Step = (old: Record<string, unknown>) => Record<string, unknown>;
 
-/** One step per change of format: the first turns version 1 into 2, the next 2 into 3. */
+/**
+ * One step per change of format: the first turns version 1 into 2, the next 2 into 3. To add one:
+ * - write it for partial saves too (old files and the desktop engine's progress miss fields);
+ * - add new fields to `ALLOWED_STATE_KEYS` and `MAP_STATE_FIELDS` in `functions/api/sync.ts`;
+ * - add a file of the released version in `scripts/fixtures/`.
+ */
 export const MIGRATIONS: Step[] = [];
 
 export const SAVE_VERSION = MIGRATIONS.length + 1;

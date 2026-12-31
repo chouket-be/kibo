@@ -7,7 +7,10 @@ faire. Conception approuvée le 31/12.
 - Une sauvegarde ancienne est convertie au chargement, à l'import et à la synchronisation.
 - L'ancienne sauvegarde est copiée avant conversion.
 - Une sauvegarde venue d'un Kibo plus récent n'est jamais modifiée : Kibo demande de se mettre à jour.
-- Un ancien format n'écrase jamais un plus récent (serveur, dossier partagé entre deux ordinateurs).
+- Un ancien format n'écrase jamais un plus récent sur le serveur de synchronisation.
+
+**Application de bureau** : la progression de Kibo est gardée par la fenêtre, comme sur le web. Le dossier partagé
+ne contient que l'ancienne progression du moteur, que Kibo lit sans l'écrire : il n'est pas modifié.
 
 **Hors champ** : le profil, la carte de l'étudiant et les cours (formats à part) ; la sauvegarde d'Atelier ; les
 versions de Kibo déjà installées, qui n'auront pas ces protections.

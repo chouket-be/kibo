@@ -103,6 +103,9 @@ Also, with a step pushed onto `MIGRATIONS` for the test and popped after: `loadS
 
 ### Task 4: Desktop engine
 
+**Dropped during execution (31/12):** the engine has its own format (`sprint/src/store`) and `desktop/engine-proxy.cjs`
+closes `PUT /api/sync` to Kibo. Only the note on how to add a version is kept.
+
 **Files:** Modify `sprint/server/api.ts` (`PUT /api/sync`), `sprint/server/store.ts` (`saveProgress`),
 `sprint/server/backup.ts` (progress merge). Test: `sprint/scripts/save-version.test.ts`, run as the other tests there.
 
