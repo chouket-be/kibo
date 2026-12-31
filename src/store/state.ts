@@ -234,7 +234,11 @@ export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState
     const raw = localStorage.getItem(storageKey);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<StudyPersistedState>;
-    keepBeforeConversion(storageKey, raw, parsed);
+    try {
+      keepBeforeConversion(storageKey, raw, parsed);
+    } catch {
+      // No room: the progress is shown, `mayReplace` keeps refusing to write without the copy
+    }
     return withDefaults(parsed);
   } catch {
     return DEFAULT_STATE;
@@ -250,6 +254,22 @@ export function storedIsNewer(storageKey: string): boolean {
     return false;
   }
 }
+
+/** An older save whose copy could not be made: nothing is written over it, and the student is told. */
+export function copyMissing(storageKey: string): boolean {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return false;
+    const from = versionOf(JSON.parse(raw));
+    return from <= MIGRATIONS.length && !localStorage.getItem(`${storageKey}:before-v${from}`);
+  } catch {
+    return false;
+  }
+}
+
+/** A backup must not restore courses or profile when its progress would then be refused. */
+export const restoreRefused = (saveIsNewer: boolean, otherKey: string | undefined): boolean =>
+  saveIsNewer || (!!otherKey && storedIsNewer(otherKey));
 
 /** A newer save is exported as stored: what is on screen does not hold it. */
 export const exportText = (storageKey: string, fallback: () => string): string =>

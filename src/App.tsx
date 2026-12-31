@@ -40,7 +40,7 @@ import { WriteChapter } from './web/WriteChapter';
 export function App() {
   const { t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
-  const { state, toggleFocusMode, saveIsNewer } = useStudyStore();
+  const { state, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -310,9 +310,9 @@ export function App() {
 
         <main className="kibo-page">
           <HeaderSlot.Provider value={headerSlot}>
-          {saveIsNewer && (
+          {(saveIsNewer || syncIsNewer || saveBlocked) && (
             <div className="kibo-error" role="alert">
-              <strong>{t.app.saveNewer}</strong>
+              <strong>{saveBlocked ? t.app.saveNoRoom : t.app.saveNewer}</strong>
             </div>
           )}
           {workspaceStatus !== 'ok' && (

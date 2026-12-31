@@ -1,13 +1,22 @@
 // The saved format changes one step at a time; a save from a newer Kibo is never touched.
 import assert from 'node:assert/strict';
 import { isNewer, migrate, MIGRATIONS, type Step } from '../src/store/migrations';
+import { engineProgress } from '../src/engine/client';
 import { readBackup } from '../src/store/profile';
-import { DEFAULT_STATE, exportText, loadState, saveState, storedIsNewer } from '../src/store/state';
+import { DEFAULT_STATE, copyMissing, exportText, loadState, restoreRefused, saveState, storedIsNewer } from '../src/store/state';
 
 const store = new Map<string, string>();
+/** No room left for a second copy of the progress. */
+let full = false;
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
-  value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, text: string) => void store.set(key, text) },
+  value: {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, text: string) => {
+      if (full && key.includes(':before-')) throw new Error('quota');
+      store.set(key, text);
+    },
+  },
 });
 
 let n = 0;
@@ -86,6 +95,38 @@ test('exporting while blocked gives the stored save, not the empty one on screen
   store.set('k', JSON.stringify(DEFAULT_STATE));
   assert.equal(storedIsNewer('k'), false);
   assert.equal(exportText('k', () => 'screen'), 'screen');
+});
+
+test('a backup is refused before anything is restored when a newer save would stay', () => {
+  store.set('other', JSON.stringify({ version: 99 }));
+  assert.equal(restoreRefused(true, undefined), true);
+  assert.equal(restoreRefused(false, 'other'), true);
+  assert.equal(restoreRefused(false, 'empty'), false);
+  assert.equal(restoreRefused(false, undefined), false);
+});
+
+test('with no room for the copy, progress is still shown, the save stays and it is said', () => {
+  const old = JSON.stringify({ version: 1, readSections: { a: true } });
+  store.set('k', old);
+  withStep((s) => s, () => {
+    full = true;
+    try {
+      assert.deepEqual(loadState('k').readSections, { a: true });
+      saveState(DEFAULT_STATE, 'k');
+      assert.equal(store.get('k'), old);
+      assert.equal(copyMissing('k'), true);
+    } finally {
+      full = false;
+    }
+    loadState('k');
+    assert.equal(copyMissing('k'), false);
+  });
+});
+
+test('engine progress that cannot be read is left out, not an error', () => {
+  assert.equal(engineProgress({ version: 99 }), null);
+  assert.equal(engineProgress(null), null);
+  assert.equal(engineProgress({ version: 1, readSections: { a: true } })?.readSections.a, true);
 });
 
 console.log(`Migrations: ${n} tests passed`);

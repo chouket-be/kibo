@@ -486,6 +486,7 @@ export const en = {
     privacy: 'Your data and security',
   },
   app: {
+    saveNoRoom: 'There is no room left to copy your older progress: your new answers are not saved.',
     saveNewer: 'Your progress comes from a newer version of Kibo. Update Kibo: nothing has been changed.',
     opening: 'Opening your courses…',
     menu: 'Menu',

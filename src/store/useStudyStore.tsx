@@ -18,6 +18,7 @@ import {
   loadState,
   exportText,
   storedIsNewer,
+  copyMissing,
   quizKey,
   saveState,
   sectionKey,
@@ -113,6 +114,10 @@ export interface StudyContextValue {
   resetAllProgress: () => void;
   /** The stored progress is from a newer Kibo: nothing is read, written or synced. */
   saveIsNewer: boolean;
+  /** The progress saved online is from a newer Kibo: it is left there. */
+  syncIsNewer: boolean;
+  /** No room to copy the older progress aside: new work is not stored. */
+  saveBlocked: boolean;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
@@ -158,7 +163,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const saveIsNewer = useMemo(() => storedIsNewer(storageKey), [storageKey, state]);
 
   // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
-  const { syncStatus, syncUser, syncNow, syncOff } = useCloudSync(
+  const { syncStatus, syncUser, syncNow, syncOff, syncIsNewer } = useCloudSync(
     state,
     setRawState,
     storageKey,
@@ -174,6 +179,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     }
     saveState(state, storageKey);
   }, [state, storageKey]);
+
+  const saveBlocked = useMemo(() => copyMissing(storageKey), [storageKey, state]);
 
   // What was done in the desktop engine joins the progress; the progress from before is copied aside once
   useEffect(() => {
@@ -508,6 +515,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
       resetAllProgress,
       saveIsNewer,
+      syncIsNewer,
+      saveBlocked,
     }),
     [
       state,
