@@ -34,6 +34,7 @@ import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 import { SessionFormView } from './views/SessionFormView';
 import { WebStart, WELCOMED } from './web/WebStart';
+import { WriteChapter } from './web/WriteChapter';
 
 export function App() {
   const { t } = useI18n();
@@ -148,7 +149,8 @@ export function App() {
     const course = { label: activeCourse.code, href: routeToHash({ name: 'course', courseId: activeCourse.id }) };
     if (route.name === 'chapter') {
       const ch = getChapter(route.courseId, route.chapterId);
-      return [courses, course, { label: ch ? `${ch.num}. ${ch.title}` : route.chapterId }];
+      const planned = activeCourse.plannedChapters.find((p) => p.id === route.chapterId);
+      return [courses, course, { label: ch ? `${ch.num}. ${ch.title}` : planned ? `${planned.num}. ${planned.title}` : route.chapterId }];
     }
     const labels = {
       'course-edit': t.courseForm.edit,
@@ -205,6 +207,8 @@ export function App() {
         const course = getCourse(route.courseId);
         const chapter = getChapter(route.courseId, route.chapterId);
         if (!chapter) {
+          const planned = course.plannedChapters.find((p) => p.id === route.chapterId);
+          if (!engine.present && planned && isCustom) return <WriteChapter key={planned.id} course={course} chapter={planned} />;
           return (
             <div className="kibo-empty">
               <p>{fmt(t.app.chapterQueued, { id: route.chapterId })}</p>

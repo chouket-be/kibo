@@ -5,30 +5,10 @@ import { CopyErrorsButton } from '../components/CopyErrorsButton';
 import { Glyph, PageHeader, StatusIcon } from '../components/Kibo';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
+import { chapterMessage } from '../utils/assistantMessages';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
-import type { CourseMeta } from '../types/course';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
-
-function buildChapterPromptText(template: string, noneYet: string, course: CourseMeta): string {
-  const existingIds = course.chapters.map((ch) => ch.id);
-  const nextNum = course.chapters.length ? Math.max(...course.chapters.map((c) => c.num)) + 1 : 0;
-  const nextId = `ch${String(nextNum).padStart(2, '0')}`;
-  const queued = course.plannedChapters.find((p) => !existingIds.includes(p.id));
-  const targetId = queued ? queued.id : nextId;
-  const targetNum = queued ? queued.num : nextNum;
-  const targetTitle = queued ? queued.title : `Lecture ${targetNum}`;
-
-  return fmt(template, {
-    code: course.code,
-    title: course.title,
-    courseId: course.id,
-    existingIds: existingIds.length ? existingIds.join(', ') : noneYet,
-    targetId,
-    targetNum,
-    targetTitle,
-  });
-}
 
 function Manual({ closed, label, children }: { closed: boolean; label: string; children: React.ReactNode }) {
   if (!closed) return <>{children}</>;
@@ -41,7 +21,7 @@ function Manual({ closed, label, children }: { closed: boolean; label: string; c
 }
 
 export function ImportView() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
@@ -60,10 +40,13 @@ export function ImportView() {
   const skeletonPrompt = isCustom
     ? t.importView.promptSkeleton.replace(/"storageKey": "[^"]*"/, () => `"storageKey": ${JSON.stringify(termConfig.storageKey)}`)
     : t.importView.promptSkeleton;
-  const chapterPrompt = useMemo(
-    () => (selectedCourse ? buildChapterPromptText(t.importView.promptChapter, t.importView.noneYet, selectedCourse) : ''),
-    [selectedCourse, t.importView.promptChapter, t.importView.noneYet]
-  );
+  const chapterPrompt = useMemo(() => {
+    if (!selectedCourse) return '';
+    const written = new Set(selectedCourse.chapters.map((ch) => ch.id));
+    const num = selectedCourse.chapters.length ? Math.max(...selectedCourse.chapters.map((c) => c.num)) + 1 : 0;
+    const target = selectedCourse.plannedChapters.find((p) => !written.has(p.id)) ?? { id: `ch${String(num).padStart(2, '0')}`, num, title: `Lecture ${num}` };
+    return chapterMessage(t.importView.promptChapter, t.importView.noneYet, selectedCourse, target, lang);
+  }, [selectedCourse, t.importView.promptChapter, t.importView.noneYet, lang]);
   const canCaptureLms = typeof window !== 'undefined' && typeof window.atelierInstaller?.openCapture === 'function';
 
   const copyText = async (key: string, text: string) => {

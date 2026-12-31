@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ASSISTANTS, type AssistantId, Handoff, keepAssistant, savedAssistant } from '../assistant/Handoff';
+import { AssistantChoice, type AssistantId, Handoff, keepAssistant, savedAssistant } from '../assistant/Handoff';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { addCourse, fillEmptyCourses, removeCourse } from '../store/catalogEdit';
@@ -29,13 +29,7 @@ export function WebStart() {
         <>
           {needsHomeScreen(navigator, isOnHomeScreen()) && <p className="kibo-callout kibo-tip">{t.web.homeScreen}</p>}
           <p>{t.web.which}</p>
-          <div className="kb-row">
-            {(Object.keys(ASSISTANTS) as AssistantId[]).map((id) => (
-              <button key={id} type="button" className="kibo-btn" aria-pressed={assistant === id} onClick={() => { setAssistant(id); keepAssistant(id); setScreen('courses'); }}>
-                {ASSISTANTS[id].name}
-              </button>
-            ))}
-          </div>
+          <AssistantChoice chosen={assistant} onChoose={(id) => { setAssistant(id); setScreen('courses'); }} />
           <button type="button" className="kb-link kb-tap" onClick={() => { setAssistant(null); keepAssistant(null); setScreen('courses'); }}>{t.web.without}</button>
           <a className="kb-link kb-tap" href="#/profile" onClick={() => localStorage.setItem(WELCOMED, '1')}>{t.web.hasBackup}</a>
           <button type="button" className="kb-link kb-tap" onClick={leave}>{t.web.example}</button>
@@ -130,7 +124,7 @@ function Prepare({ assistant, back, done }: { assistant: AssistantId | null; bac
     <>
       {assistant ? (
         <Handoff
-          assistant={assistant}
+          documents
           message={setupMessage(ownCourses.map((c) => c.title), termConfig.period, loadProfile()?.blockMin ?? 60, lang)}
           onAnswer={take}
         />
