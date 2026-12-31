@@ -5,6 +5,7 @@ import type { ExamSetup, SourceFile, WatchState } from '../src/types/setup';
 import { collect, localFolder, type DriveFiles } from './drive';
 import { readJson, writeJson } from './json';
 import type { Library } from './library';
+import { followed, mirrorDir } from './notion-pages';
 import { HOME } from './paths';
 import type { createPreparer } from './prepare';
 
@@ -29,12 +30,14 @@ export interface Watched {
   quota: () => Promise<number | null>;
   /** Takes what another device has already done before looking. */
   before?: () => void;
+  /** Copies the followed Notion pages before they are looked at. Returns what it could not read. */
+  mirror?: (folders: string[]) => Promise<string[]>;
   onChange?: () => void;
   /** Where the folders of the computer live. */
   home?: string;
 }
 
-export function createWatcher({ library, preparer, quota, before, onChange, home = HOME }: Watched) {
+export function createWatcher({ library, preparer, quota, before, mirror, onChange, home = HOME }: Watched) {
   const path = join(library.data, 'drive-manifest.json');
   const load = (): Manifest => ({ files: {}, google: {}, todo: [], news: [], ...readJson<Partial<Manifest>>(path, {}) });
   const status: Pick<WatchState, 'waiting' | 'error' | 'left' | 'checking'> = { checking: false, waiting: null, error: undefined, left: [] };
@@ -70,8 +73,12 @@ export function createWatcher({ library, preparer, quota, before, onChange, home
       let found: DriveFiles, base: string;
       // A full path is a folder of the computer, the others are inside the Drive
       const local = isAbsolute(folder);
+      const page = followed(folder);
       try {
-        if (local) {
+        if (page) {
+          base = mirrorDir(library.data, page);
+          found = collect(base, '', 500, true);
+        } else if (local) {
           localFolder(folder, library.data, home);
           base = realpathSync(folder);
           found = collect(base, '', 500, true);
@@ -80,13 +87,13 @@ export function createWatcher({ library, preparer, quota, before, onChange, home
           found = collect(base, folder);
         }
       } catch {
-        left.push(`${folder} : dossier introuvable${local ? '' : ' dans le Drive'}`);
+        left.push(page ? `${folder.slice(folder.indexOf('/') + 1)} : page Notion pas encore lue` : `${folder} : dossier introuvable${local ? '' : ' dans le Drive'}`);
         continue;
       }
       left.push(...found.left);
       for (const file of found.files) {
         const path = relative(base, file).split(sep).join('/');
-        take(m, exam.id, `${exam.id}/${local ? `${folder}/` : ''}${path}`, file, settle);
+        take(m, exam.id, `${exam.id}/${local || page ? `${folder}/` : ''}${path}`, file, settle);
       }
       for (const doc of found.google) {
         const key = `${exam.id} ${doc.url}`;
@@ -158,8 +165,9 @@ export function createWatcher({ library, preparer, quota, before, onChange, home
       status.checking = true;
       const m = load(), left: string[] = [];
       try {
+        const unread = (await mirror?.(library.settings().exams.flatMap((e) => e.folders))) ?? [];
         for (const exam of library.settings().exams) look(m, exam, drive, true, left);
-        status.left = left;
+        status.left = [...unread, ...left];
         writeJson(path, m);
         await study(m);
       } finally {

@@ -10,6 +10,8 @@ import { detectClouds, localFolder, obsidianVaults } from './drive';
 import { extensionOf, extract } from './extract';
 import { createHandwriting } from './handwriting';
 import { createNotebook } from './notebook';
+import { createNotion } from './notion';
+import { findPages } from './notion-pages';
 import { createLibrary } from './library';
 import { HOME } from './paths';
 import { createPhone } from './phone';
@@ -82,7 +84,7 @@ function places(data: string) {
   };
 }
 
-export function createExtra(store: Store, run: Runner) {
+export function createExtra(store: Store, run: Runner, notion = createNotion(join(store.dir, 'notion.json'))) {
   const writing = createHandwriting(store, run);
   const notebook = createNotebook(store);
   const styles = createStyles(store, createLibrary(store.dir), run);
@@ -101,6 +103,10 @@ export function createExtra(store: Store, run: Runner) {
       'GET /api/phone': (_b: Record<string, unknown>, url: URL) => phone.look(url.searchParams.get('id') ?? ''),
       'POST /api/phone/close': (b: Record<string, unknown>) => (phone.close(String(b.id)), { ok: true }),
       'GET /api/folders/places': () => places(store.dir),
+      'GET /api/notion': () => ({ connected: notion.connected() }),
+      'POST /api/notion/connect': () => notion.connect(),
+      'POST /api/notion/disconnect': () => (notion.disconnect(), { ok: true }),
+      'GET /api/notion/search': async (_b: Record<string, unknown>, url: URL) => ({ pages: await findPages(notion.call, url.searchParams.get('q') ?? '') }),
       'POST /api/style': view,
       'POST /api/style/apply': (b: Record<string, unknown>) => (styles.apply(String(b.courseId), b.whole ? undefined : String(b.chapterId), b.style), view(b)),
       'POST /api/style/restore': (b: Record<string, unknown>) => (styles.restore(String(b.courseId), String(b.chapterId)), view(b)),
