@@ -84,6 +84,8 @@ export interface StudyPersistedState {
   pins: Pins;
   highlights: Record<string, Highlight>; // `${courseId}:${chapterId}:${id}`
   chapterNotes: Record<string, { text: string; at: number }>; // `${courseId}:${chapterId}`
+  /** Set aside as not useful, `${courseId}:${chapterId}:${itemId}:${kind}` */
+  hidden: Record<string, boolean>;
   /** Time of the changes that have no time of their own, to merge two devices: `${field}|${key}` */
   stamps: Record<string, number>;
   reading: ReadingSettings;
@@ -111,6 +113,7 @@ export const DEFAULT_STATE: StudyPersistedState = {
   pins: {},
   highlights: {},
   chapterNotes: {},
+  hidden: {},
   stamps: {},
   reading: { size: 100, width: 'normal', spacing: 'normal', stepped: true },
   lastVisited: null,
@@ -133,6 +136,7 @@ const MAP_FIELDS = [
   'pins',
   'highlights',
   'chapterNotes',
+  'hidden',
   'stamps',
 ] as const;
 

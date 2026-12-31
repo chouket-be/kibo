@@ -3,7 +3,7 @@ import type { StudyPersistedState } from './useStudyStore';
 /** Fields merged entry by entry between two devices. */
 const MAPS = [
   'readSections', 'quizResults', 'exercisesDone', 'exerciseGrades', 'sm2Cards', 'dayFeedbacks', 'dayModes', 'dayPlans', 'pins',
-  'highlights', 'chapterNotes', 'attempts',
+  'highlights', 'chapterNotes', 'attempts', 'hidden',
 ] as const;
 type AnyMap = Record<string, unknown>;
 

@@ -198,6 +198,12 @@ export const en = {
     true: 'True',
     false: 'False',
   },
+  setAside: {
+    notUseful: 'Not useful',
+    done: 'Removed from your revision.',
+    count: 'Hidden: {n}',
+    show: 'Show again',
+  },
   report: {
     open: 'Report a mistake',
     what: 'What is wrong? (optional)',
@@ -1207,11 +1213,12 @@ Target chapter: id="{targetId}", num={targetNum}, title="{targetTitle}"
 QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
 The course must stand alone. Never direct students back to slides: include statements, LaTeX formulas and solutions, and recreate useful figures with captions, axes, units and explanations. Keep references in "sources".
 Write the full syllabus as progressive teaching sections, not a digest. Explain each idea, work through examples and summarize key points. If an original document has a stable HTTPS URL provided by the student, use "[Title and pages](URL)" in "sources". Never invent links or include credentials or temporary access links.
-1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
+1. EXHAUSTIVE COVERAGE: The lesson text covers 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
 2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
 3. QUANTITY TARGETS (scale to source density):
    - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
-   - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
+   - Light/intro chapter: no minimum. Only what there is to examine, nothing if there is nothing.
+   - Questions, cards and exercises are about the subject the exam examines, never about how the course is organised (grading and weights, dates, exam conditions, tutorials, attendance, teaching goals, slide numbers): those facts stay in the text.
 4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
 5. Link sections to this chapter’s questionIds and exerciseIds. Only use installed simulator IDs, listed in simulatorIds on both the chapter and the relevant section. Include a worked alternative for print. Never embed executable code.
 

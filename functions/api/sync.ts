@@ -35,6 +35,7 @@ interface SyncStatePayload {
   dayFeedbacks?: Record<string, unknown>;
   dayModes?: Record<string, unknown>;
   exerciseGrades?: Record<string, unknown>;
+  hidden?: Record<string, unknown>;
   activity?: Record<string, unknown>;
   dayPlans?: Record<string, unknown>;
   pins?: Record<string, unknown>;
@@ -69,6 +70,7 @@ const MAP_STATE_FIELDS = [
   'pins',
   'highlights',
   'chapterNotes',
+  'hidden',
   'stamps',
 ] as const;
 
