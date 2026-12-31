@@ -82,7 +82,8 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
               {h.note && <p className="kibo-annotation kb-note">{h.note}</p>}
               <div>
                 <button type="button" className="kb-link kb-touch" aria-label={t.notes.removeAria} onClick={() => saveHighlight(key, null)}>
-                  {t.common.remove}
+                  <Glyph name="delete" />
+                  <span>{t.common.remove}</span>
                 </button>
               </div>
             </div>

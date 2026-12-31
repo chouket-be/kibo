@@ -114,7 +114,7 @@ export const en = {
     assistant: 'Assistant: {value}',
     counts: 'Courses: {courses} · Projects: {projects}',
     errors: 'Latest errors: {value}',
-    screens: { hub: 'Today', courses: 'Courses', 'course-setup': 'Course preparation', start: 'Setup', profile: 'Profile', review: 'Review', errors: 'Errors', import: 'Import', schedule: 'Schedule', session: 'Session', 'course-new': 'New course', 'course-edit': 'Course editing', course: 'Course page', 'course-exam': 'Mock exam', 'course-flashcards': 'Flashcards', 'course-glossary': 'Glossary', chapter: 'Chapter' },
+    screens: { hub: 'Today', courses: 'Courses', 'course-setup': 'Course preparation', start: 'Setup', profile: 'Profile', review: 'Review', errors: 'Errors', import: 'Import', schedule: 'Schedule', session: 'Session', 'course-new': 'New course', 'course-edit': 'Course editing', course: 'Course page', 'course-exam': 'Mock exam', 'course-flashcards': 'Flashcards', 'course-glossary': 'Glossary', chapter: 'Chapter', work: 'Study session' },
     assistants: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', none: 'none' },
     send: 'Send',
     sending: 'Sending…',
@@ -135,7 +135,7 @@ export const en = {
   },
   session: {
     steps: 'Steps of the session',
-    summary: 'Summary',
+    summary: 'Sections',
     exercises: 'Exercises',
     cards: 'Cards',
     recall: 'Explain',
@@ -148,6 +148,30 @@ export const en = {
     other: 'Choose something else',
     later: 'Next',
     done: 'Done for today',
+  },
+  work: {
+    start: 'Start',
+    resume: 'Resume',
+    startSession: 'Start the session',
+    whole: 'Open the whole chapter',
+    exercises: '{n} to do',
+    sections: '{n} to read',
+    questions: '{n} to answer',
+    cards: '{n} to review',
+    talk: 'With your assistant',
+    recall: 'Explain to your assistant',
+    oral: 'Begin the oral',
+    position: '{i} of {n}',
+    answer: 'Answer',
+    selfGrade: 'Grade myself, without marking',
+    done: 'Session finished',
+    doneExercises: 'Exercises worked on: {n} of {total}',
+    doneQuiz: 'Questions right: {n} of {total}',
+    doneSummary: 'Sections read: {n} of {total}',
+    doneCards: 'Cards reviewed: {n} of {total}',
+    marked: 'The session is marked as done in the planning.',
+    nothing: 'Nothing was worked on: the session is still to do.',
+    back: 'Back to the planning',
   },
   assistant: {
     ask: 'Ask',
@@ -197,6 +221,12 @@ export const en = {
     formulas: 'Formulas',
     true: 'True',
     false: 'False',
+  },
+  setAside: {
+    notUseful: 'Not useful',
+    done: 'Removed from your revision.',
+    count: 'Hidden: {n}',
+    show: 'Show again',
   },
   report: {
     open: 'Report a mistake',
@@ -306,7 +336,7 @@ export const en = {
     stop: 'Stop',
     transcribing: 'Transcribing…',
     noMic: 'The microphone is not available.',
-    forYou: 'Summary written for me',
+    forYou: 'Read the summary',
     listen: 'Listen',
     newVersion: 'New version',
     recording: 'Recording (one to two minutes)…',
@@ -467,6 +497,8 @@ export const en = {
     saved: 'Saved.',
     folder: 'Use this folder',
     getDrive: 'Install Google Drive for desktop',
+    getRclone: 'For Google Drive, install rclone first',
+    allow: 'Allow in the browser',
     backup: 'Backup',
     backupNote: 'Kibo keeps a copy of your work there.',
     otherFolder: 'Another folder',
@@ -486,6 +518,8 @@ export const en = {
     privacy: 'Your data and security',
   },
   app: {
+    saveNoRoom: 'There is no room left to copy your older progress: your new answers are not saved.',
+    saveNewer: 'Your progress comes from a newer version of Kibo. Update Kibo: nothing has been changed.',
     opening: 'Opening your courses…',
     menu: 'Menu',
     workspaceConflict: 'Two versions of your courses',
@@ -583,7 +617,7 @@ export const en = {
   },
   commandPalette: {
     dialogAria: 'Search study platform',
-    placeholder: 'Search courses, chapters, sections, glossary, flashcards…',
+    placeholder: 'Course, chapter, notion…',
     noMatches: 'No matches for “{query}”.',
     badgeCourse: 'Course',
     badgeSimulator: 'Simulator',
@@ -1207,11 +1241,12 @@ Target chapter: id="{targetId}", num={targetNum}, title="{targetTitle}"
 QUALITY & RIGOR BAR (must match or exceed the attached slides/TDs):
 The course must stand alone. Never direct students back to slides: include statements, LaTeX formulas and solutions, and recreate useful figures with captions, axes, units and explanations. Keep references in "sources".
 Write the full syllabus as progressive teaching sections, not a digest. Explain each idea, work through examples and summarize key points. If an original document has a stable HTTPS URL provided by the student, use "[Title and pages](URL)" in "sources". Never invent links or include credentials or temporary access links.
-1. EXHAUSTIVE COVERAGE: Cover 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
+1. EXHAUSTIVE COVERAGE: The lesson text covers 100% of every slide, page, figure, table, formula, algorithm, and TD problem in the attached material. Never skip edge cases or summarize superficially. Reconstruct pseudocode/diagrams cleanly in Markdown or ASCII/code blocks.
 2. SCIENTIFIC HONESTY: Never fabricate formulas, numbers, or references. Cite exact filenames/pages in "sources". Explicitly label any answer not printed in the sources as "[Derived solution]" and any helpful extra intuition beyond the slides as "[Beyond slides]".
 3. QUANTITY TARGETS (scale to source density):
    - Dense chapter (20+ slides or with TD/lab): 25–40 flashcards, 25–45 quiz questions (mix single/multi "mcq", "tf", and "short"), 8–15 exercises (reproduce ALL TD/sheet problems with progressive hints + full step-by-step derivations), 15–30 glossary terms.
-   - Light/intro chapter: 12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
+   - Light/intro chapter: no minimum. Only what there is to examine, nothing if there is nothing.
+   - Questions, cards and exercises are about the subject the exam examines, never about how the course is organised (grading and weights, dates, exam conditions, tutorials, attendance, teaching goals, slide numbers): those facts stay in the text.
 4. EXPLANATIONS THAT TEACH: Every quiz "explain" must state WHY the correct answer holds AND briefly explain why tempting distractors fail. Every exercise solution must show intermediate algebraic/logical steps and units.
 5. Link sections to this chapter’s questionIds and exerciseIds. Only use installed simulator IDs, listed in simulatorIds on both the chapter and the relevant section. Include a worked alternative for print. Never embed executable code.
 

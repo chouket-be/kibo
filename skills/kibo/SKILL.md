@@ -76,11 +76,12 @@ Read `<workspace>/kibo/SCHEMA.md` before writing course data.
 1. Extract text from PDFs (`pdftotext -layout`), PPTX/DOCX, and notebooks; inspect diagram/formula pages visually (`pdftoppm` + image viewing) so diagrams, tables, and pseudocode are accurate.
 2. Map every TD/exercise sheet/lab file to exactly one owning chapter (split multi-chapter sheets by problem number).
 3. Author available chapters (in parallel subagents if supported, one per chapter, following `SCHEMA.md`):
-   - **Exhaustive coverage:** cover 100% of every slide, page, figure, table, formula, algorithm, and TD/lab problem (never summarize superficially).
+   - **Exhaustive coverage:** the lesson text covers 100% of every slide, page, figure, table, formula, algorithm, and TD/lab problem (never summarize superficially).
+   - **Relevant questions only:** flashcards, quiz and exercises are about the subject the exam examines. Never about how the course is organised (grading and weights, dates, exam conditions, tutorials, attendance, teaching goals, slide numbers): those facts stay in the text.
    - Link each section to its own practice with `questionIds`, `exerciseIds` and `simulatorIds`: IDs already in the same chapter (simulators must also be in the chapter's `simulatorIds`).
    - Write the full syllabus in progressive sections with explanations, worked examples and key points. Keep revision sheets separate. In `sources`, link original documents only when a verified stable HTTPS address is provided, using `[Document and pages](URL)`. Never guess links or export signed URLs.
    - **Dense chapters:** 25–40 flashcards, 25–45 quiz questions (mix `mcq` single/multi, `tf`, `short` — explain why distractors fail), 8–15 exercises with progressive hints & full step-by-step solutions with units, 15–30 glossary terms.
-   - **Light/intro chapters:** ~12–20 flashcards, 12–20 quiz questions, 4–6 exercises, 10–15 glossary terms.
+   - **Light/intro chapters:** only as many items as there is subject matter to examine, none if there is none. No minimum.
    - **Scientific honesty:** never fabricate formulas or constants; cite exact slide/page numbers in `sources`; explicitly label `[Derived solution]` and `[Beyond slides]`.
    - Use the 10 valid callout tags (`:::def`, `:::theorem`, `:::algo`, `:::example`, `:::intuition`, `:::warn`, `:::exam`, `:::code`, `:::note`, `:::tip`).
    - Build interactive React simulators in `src/simulators/<courseId>/` (reusing `src/simulators/kit.tsx`) and inline SVG figures in `src/figures/<courseId>.ts` where they add genuine intuition.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chip, ChipTone, Glyph, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
+import { Chip, ChipTone, Glyph, GlyphName, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
 import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
@@ -143,6 +143,12 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     ['trends', t.schedule.tabTrends],
   ];
 
+  const tabGlyph: Record<'daily' | 'readiness' | 'trends', GlyphName> = {
+    daily: 'planning',
+    readiness: 'bilan',
+    trends: 'progress',
+  };
+
   return (
     <>
       <PageHeader
@@ -152,7 +158,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
           <div className="kibo-tabs" role="tablist">
             {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" className="kibo-tab" aria-selected={viewTab === id} onClick={() => setViewTab(id)}>
-                {label}
+                <Glyph name={tabGlyph[id]} />
+                <span>{label}</span>
                 {id === 'trends' && loggedDays.length > 0 && <span className="kibo-nav-count">{loggedDays.length}</span>}
               </button>
             ))}
@@ -235,7 +242,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                 </div>
                 {day.date === todayStr && day.mode !== 'rest' && (
                   <button type="button" className="kb-link kb-tap" onClick={() => replanDay(day.date)} title={t.schedule.replanTitle}>
-                    {t.schedule.replanToday}
+                    <Glyph name="refresh" />
+                    <span>{t.schedule.replanToday}</span>
                   </button>
                 )}
               </div>
@@ -249,7 +257,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
-                const target = course && studyTarget(block, course);
+                const target = course && studyTarget(block, course, day.date);
                 const blockHref = target?.href;
 
                 const savedLessonScore =
@@ -328,8 +336,11 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       {block.kind === 'study' && blockHref && (
                         <div className="kb-row">
                           <a href={blockHref} className="kb-link kb-tap">
-                            {target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
+                            {target?.work ? t.work.startSession : target?.authored ? t.schedule.openChapter : t.schedule.openCourseSyllabus}
                           </a>
+                          {target?.work && (
+                            <a href={target.chapterHref} className="kb-link kb-tap">{t.schedule.openChapter}</a>
+                          )}
                           {block.slot !== undefined && day.date <= todayStr && (
                             <button
                               type="button"
@@ -341,7 +352,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                           )}
                           {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
                             <button type="button" className="kb-link kb-tap" onClick={() => pinSession(day.date, block.slot!, FREE_SLOT)}>
-                              {t.common.remove}
+                              <Glyph name="delete" />
+                              <span>{t.common.remove}</span>
                             </button>
                           )}
                           {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
@@ -368,7 +380,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             {day.freed?.map((free) => (
               <div key={free.slot}>
                 <button type="button" className="kibo-btn" onClick={() => pinSession(day.date, free.slot, null)}>
-                  {fmt(t.schedule.restore, { start: free.start, end: free.end })}
+                  <Glyph name="refresh" />
+                  <span>{fmt(t.schedule.restore, { start: free.start, end: free.end })}</span>
                 </button>
               </div>
             ))}
@@ -462,7 +475,8 @@ function SessionEditor({
           </button>
         ) : (
           <button type="button" className="kibo-btn" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
-            {t.schedule.keepItHere}
+            <Glyph name="pin" />
+            <span>{t.schedule.keepItHere}</span>
           </button>
         )}
         <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onClose}>

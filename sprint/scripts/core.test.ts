@@ -217,3 +217,8 @@ test('a course whose exam has no date is written after those that have one', () 
   const preparer = createPreparer(lib, async () => null, data, () => {});
   assert.deepEqual(preparer.missing().map((x) => x.exam.id), ['soon', 'later', 'undated']);
 });
+
+test('a chapter with nothing to examine is accepted without questions', () => {
+  const c = toChapter({ ...(raw as object), flashcards: [], quiz: [], exercises: [] } as never, 'c1', outline, 0, []);
+  assert.deepEqual([c.flashcards, c.quiz, c.exercises], [[], [], []]);
+});

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ReportError } from '../engine/ReportError';
+import { ItemActions } from './ItemActions';
 import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
+import { Glyph, StatusIcon } from './Kibo';
 import { RichContent } from './RichContent';
 
 export interface DeckCard {
@@ -24,9 +25,9 @@ interface FlashcardDeckProps {
 }
 
 /** A card's key is « course:chapter:card ». */
-function Report({ cardKey }: { cardKey: string }) {
+function Report({ cardKey, onHidden }: { cardKey: string; onHidden: () => void }) {
   const [courseId, chapterId, id] = cardKey.split(':');
-  return <ReportError courseId={courseId} chapterId={chapterId} id={id} kind="card" />;
+  return <ItemActions courseId={courseId} chapterId={chapterId} id={id} kind="card" onHidden={onHidden} />;
 }
 
 export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: FlashcardDeckProps) {
@@ -87,7 +88,8 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (!current) return;
+      // A window over the page takes the keys
+      if (!current || document.querySelector('dialog[open]')) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -149,14 +151,18 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               setFlipped(false);
             }}
           >
-            {t.flashcardDeck.shuffle}
+            <Glyph name="refresh" />
+            <span>{t.flashcardDeck.shuffle}</span>
           </button>
         </div>
       </div>
 
       {!current ? (
         <div className="kibo-empty">
-          <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
+          <span className="kb-row">
+            <StatusIcon name="mastered" />
+            <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
+          </span>
           <div>
             <button
               type="button"
@@ -220,7 +226,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
                 </button>
               ))}
             </div>
-            <Report key={current.key} cardKey={current.key} />
+            <Report key={current.key} cardKey={current.key} onHidden={() => setFlipped(false)} />
             </>
           ) : (
             <div className="kibo-flashcard-actions">

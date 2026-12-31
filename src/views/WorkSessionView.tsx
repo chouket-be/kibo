@@ -1,0 +1,357 @@
+import { useEffect, useMemo, useState } from 'react';
+import { setOnScreen } from '../assistant/screen';
+import { FlashcardDeck } from '../components/FlashcardDeck';
+import { ActivityGlyph, Glyph, type GlyphName, StatusIcon } from '../components/Kibo';
+import { KiboMark } from '../components/KiboMark';
+import { RichInline } from '../components/RichContent';
+import { SectionBody } from '../components/SectionBody';
+import { ForYou } from '../engine/ForYou';
+import { ItemActions } from '../components/ItemActions';
+import { Assisted } from '../exercises/Assisted';
+import { figuresFor } from '../figures';
+import { fmt, useI18n } from '../i18n';
+import { setSession, useSession, type Session } from '../session/current';
+import { markedSince, planSession, stepAfter, stepDone, stepShown, stillThere, workedItems, type SessionStep, type StepId } from '../session/steps';
+import { useCourseCatalog } from '../store/courseStore';
+import { usePlan } from '../store/usePlan';
+import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
+import type { Chapter, CourseMeta } from '../types/course';
+import type { StudyPurpose } from '../types/schedule';
+import { sessionMinutes } from '../utils/effort';
+import { routeToHash, type Route } from '../utils/router';
+import { getTodayDateStr, lessonKey } from '../utils/scheduleEngine';
+import { ExerciseCard, QuizCard } from './ChapterView';
+
+type Work = Extract<Route, { name: 'work' }>;
+
+/** One study session on one chapter: its programme, then one thing at a time, then what was done. */
+export function WorkSessionView({ course, chapter, route }: { course: CourseMeta; chapter: Chapter; route: Work }) {
+  const { t } = useI18n();
+  const { engine, isEngineCourse } = useCourseCatalog();
+  const { state } = useStudyStore();
+  const plan = usePlan();
+  const stored = useSession();
+  const assistant = engine.present && isEngineCourse(course.id);
+  const saved = stored && stored.courseId === course.id && stored.chapterId === chapter.id && stored.purpose === route.purpose ? stored : null;
+  const session = saved && { ...saved, steps: stillThere(saved.steps, chapter, assistant) };
+
+  // Before the start, what the session would hold today
+  const steps = session?.steps ?? planSession(chapter, route.purpose, state, Date.now(), assistant);
+  const hrefOf = (step?: StepId | 'done') => routeToHash({ ...route, step });
+  const go = (step?: StepId | 'done') => (window.location.hash = hrefOf(step));
+  const step = saved && session && route.step && route.step !== 'done' ? stepShown(saved.steps, steps, route.step) : undefined;
+  const finished = session && (route.step === 'done' || (route.step && !step));
+
+  const planned = plan.chapters.find((c) => c.courseId === course.id && c.chapter.id === chapter.id)?.chapter ?? chapter;
+  const block = plan.days.find((d) => d.date === (route.date ?? getTodayDateStr()))?.blocks.find((b) => b.courseId === course.id && b.chapterId === chapter.id);
+  const purposes: Record<StudyPurpose, string> = {
+    learn: t.schedule.purposeLearn,
+    practice: t.schedule.purposePractice,
+    reinforce: t.schedule.purposeReinforce,
+    review: t.schedule.purposeReview,
+    'oral-prep': t.schedule.purposeOral,
+    'exam-warmup': t.schedule.purposeWarmup,
+  };
+  const chapterHref = routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study' });
+
+  const start = () => {
+    const next = saved ?? { courseId: course.id, chapterId: chapter.id, purpose: route.purpose, startedAt: Date.now(), steps, read: [], passed: [] };
+    setSession(next);
+    go(next.steps.find((s) => !next.passed.includes(s.id) && !stepDone(s, chapter, state, next.startedAt, next.read))?.id ?? next.steps[0]?.id ?? 'done');
+  };
+
+  const stepGlyph: Record<StepId, GlyphName> = {
+    summary: 'sheet',
+    exercises: 'exercises',
+    quiz: 'quiz',
+    cards: 'flashcards',
+    recall: 'assistant',
+    oral: 'assistant',
+  };
+
+  return (
+    <div className="kibo-work">
+      <div className="kb-row kb-split">
+        <div className="kb-row">
+          <a href="#/" className="kibo-brand-mini" aria-label="Kibo">
+            <KiboMark height={20} label="" />
+          </a>
+          <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>
+            <Glyph name="back" />
+            <span>{t.common.schedule}</span>
+          </a>
+        </div>
+        {!finished && (
+          <div className="kb-row">
+            {engine.present && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
+            {session && (
+              <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+                <Glyph name="close" />
+                <span>{t.session.quit}</span>
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+
+      <header className="kb-stack kb-tight">
+        <h1 className={step ? 'kb-heading' : 'kibo-page-title'}>
+          {chapter.title} <span className="kb-caption">{course.code}</span>
+        </h1>
+        {!step && !finished && (
+          <p className="kibo-page-lead">
+            {purposes[route.purpose]}
+            {block ? ` · ${block.start}–${block.end}` : ''} · ≈ {fmt(t.profile.minutes, { n: sessionMinutes(planned, steps) })}
+          </p>
+        )}
+        {!step && !finished && block?.adaptiveReason && <p className="kb-caption">{block.adaptiveReason}</p>}
+      </header>
+
+      {step && session && (
+        <nav className="kibo-tabs" aria-label={t.session.steps}>
+          {steps.map((s) => {
+            const done = session.passed.includes(s.id) || stepDone(s, chapter, state, session.startedAt, session.read);
+            return (
+              <a key={s.id} className="kibo-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
+                {done ? <StatusIcon name="corrected" /> : <Glyph name={stepGlyph[s.id]} />}
+                <span>{t.session[s.id]}</span>
+              </a>
+            );
+          })}
+        </nav>
+      )}
+
+      {!step && !finished && (
+        <>
+          <ol className="kibo-course-list kibo-work-plan">
+            {steps.map((s, i) => (
+              <li key={s.id}>
+                <span className="kibo-entry-num">{i + 1}</span>
+                <StepSummary step={s} chapter={chapter} />
+              </li>
+            ))}
+          </ol>
+          <div className="kb-row">
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>
+              {session ? <Glyph name="resume" /> : <ActivityGlyph name="play" />}
+              <span>{session ? t.work.resume : t.work.start}</span>
+            </button>
+            <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
+          </div>
+        </>
+      )}
+
+      {step && session && (
+        <>
+          <StepBody key={step.id} course={course} chapter={chapter} step={step} session={saved!} assisted={assistant} />
+          <div>
+            <button
+              type="button"
+              className="kibo-btn kibo-btn-primary"
+              onClick={() => {
+                setSession({ ...saved!, passed: [...new Set([...session.passed, step.id])] });
+                go(stepAfter(steps, step.id)?.id ?? 'done');
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              <span>{stepAfter(steps, step.id) ? fmt(t.session.next, { step: t.session[stepAfter(steps, step.id)!.id].toLowerCase() }) : t.session.finish}</span>
+              <Glyph name="next" />
+            </button>
+          </div>
+        </>
+      )}
+
+      {finished && <Summary chapter={chapter} session={session} route={route} chapterHref={chapterHref} />}
+    </div>
+  );
+}
+
+/** What one step of the programme holds. */
+function StepSummary({ step, chapter }: { step: SessionStep; chapter: Chapter }) {
+  const { t } = useI18n();
+  const count = { summary: t.work.sections, exercises: t.work.exercises, quiz: t.work.questions, cards: t.work.cards, recall: t.work.talk, oral: t.work.talk }[step.id];
+  const names =
+    step.id === 'summary' ? step.items.map((id) => chapter.sections.find((s) => s.id === id)?.title)
+    : step.id === 'exercises' ? step.items.map((id) => chapter.exercises.find((x) => x.id === id)?.title)
+    : [];
+  return (
+    <span className="kb-stack kb-tight">
+      <strong>{t.session[step.id]}</strong>
+      <span className="kb-caption">{step.items.length ? fmt(count, { n: step.items.length }) : t.work.talk}</span>
+      {names.length > 0 && (
+        <ul>
+          {names.map((name, i) => (
+            <li key={i}><RichInline text={name ?? ''} /></li>
+          ))}
+        </ul>
+      )}
+    </span>
+  );
+}
+
+/** Previous and next inside a step. */
+function Pager({ index, total, onMove }: { index: number; total: number; onMove: (i: number) => void }) {
+  const { t } = useI18n();
+  if (total < 2) return null;
+  return (
+    <div className="kb-row kb-split">
+      <button type="button" className="kb-link kb-touch" disabled={index === 0} onClick={() => onMove(index - 1)}>
+        <Glyph name="prev" />
+        <span>{t.common.previous}</span>
+      </button>
+      <span className="kb-caption">{fmt(t.work.position, { i: index + 1, n: total })}</span>
+      <button type="button" className="kb-link kb-touch" disabled={index === total - 1} onClick={() => onMove(index + 1)}>
+        <span>{t.common.next}</span>
+        <Glyph name="next" />
+      </button>
+    </div>
+  );
+}
+
+function StepBody({ course, chapter, step, session, assisted }: { course: CourseMeta; chapter: Chapter; step: SessionStep; session: Session; assisted: boolean }) {
+  const { t } = useI18n();
+  const { state, recordQuizAnswer, gradeExercise, toggleSectionRead } = useStudyStore();
+  // Opens on the first item not yet worked on
+  const [wanted, setIndex] = useState(() => {
+    const worked = workedItems(step, chapter, state, session.startedAt, session.read);
+    return Math.max(0, step.items.findIndex((id) => !worked.includes(id)));
+  });
+  // Setting the last item aside leaves the position past the end
+  const index = Math.max(0, Math.min(wanted, step.items.length - 1));
+  const id = step.items[index];
+  const pager = <Pager index={index} total={step.items.length} onMove={setIndex} />;
+
+  if (step.id === 'summary') {
+    const section = chapter.sections.find((s) => s.id === id);
+    if (!section) return null;
+    const read = session.read.includes(section.id);
+    return (
+      <>
+        {pager}
+        <section className="kb-section">
+          <h2 className="kb-heading">{section.title}</h2>
+          <SectionBody chapter={chapter} section={section} figures={figuresFor(course.id, chapter.id, section.id)} simHref={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'sims' })} />
+          <div>
+            <button
+              type="button"
+              className="kibo-btn"
+              disabled={read}
+              onClick={() => {
+                if (!state.readSections[`${course.id}:${chapter.id}:${section.id}`]) toggleSectionRead(course.id, chapter.id, section.id);
+                setSession({ ...session, read: [...session.read, section.id] });
+                if (index < step.items.length - 1) setIndex(index + 1);
+              }}
+            >
+              <Glyph name="read" />
+              <span>{read ? t.chapter.read : index < step.items.length - 1 ? t.chapter.readNextSection : t.chapter.markRead}</span>
+            </button>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  if (step.id === 'exercises') {
+    const exercise = chapter.exercises.find((x) => x.id === id);
+    const key = exercise && exerciseKey(course.id, chapter.id, exercise.id);
+    return (
+      <>
+        {pager}
+        {exercise && (
+          <ExerciseCard
+            key={exercise.id}
+            answering
+            at={{ courseId: course.id, chapterId: chapter.id }}
+            ex={exercise}
+            solved={!!state.exercisesDone[key!]}
+            grade={state.exerciseGrades[key!]?.grade}
+            onGrade={(grade) => gradeExercise(course.id, chapter.id, exercise.id, grade)}
+          />
+        )}
+        {assisted && index >= step.items.length - 1 && <Assisted course={course} chapter={chapter} />}
+      </>
+    );
+  }
+
+  if (step.id === 'quiz') {
+    const question = chapter.quiz.find((q) => q.id === id);
+    if (!question) return null;
+    return (
+      <>
+        {pager}
+        <QuizCard
+          key={question.id}
+          question={question}
+          index={index + 1}
+          report={<ItemActions courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
+          onGrade={(ok) => recordQuizAnswer(course.id, chapter.id, question.id, ok)}
+        />
+      </>
+    );
+  }
+
+  if (step.id === 'cards') return <Cards course={course} chapter={chapter} ids={step.items} />;
+
+  const talk = step.id;
+  return (
+    <div>
+      <button type="button" className="kibo-btn" onClick={() => setOnScreen({ talk })}>
+        <Glyph name="assistant" />
+        <span>{talk === 'oral' ? t.work.oral : t.work.recall}</span>
+      </button>
+    </div>
+  );
+}
+
+function Cards({ course, chapter, ids }: { course: CourseMeta; chapter: Chapter; ids: string[] }) {
+  const cards = useMemo(
+    () => ids.flatMap((id) => chapter.flashcards.filter((c) => c.id === id)).map((c) => ({ key: cardKey(course.id, chapter.id, c.id), q: c.q, a: c.a, tag: c.tag })),
+    [course.id, chapter, ids]
+  );
+  return <FlashcardDeck cards={cards} defaultFilter="all" />;
+}
+
+function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; session: Session; route: Work; chapterHref: string }) {
+  const { t } = useI18n();
+  const { state, setSessionsDone } = useStudyStore();
+  const key = [chapter.courseId, chapter.id] as const;
+  const lines = session.steps
+    .filter((s) => s.items.length)
+    .map((s) => {
+      const worked = workedItems(s, chapter, state, session.startedAt, session.read);
+      const n = s.id === 'quiz' ? worked.filter((id) => state.quizResults[quizKey(...key, id)]?.correct).length : worked.length;
+      const text = { summary: t.work.doneSummary, exercises: t.work.doneExercises, quiz: t.work.doneQuiz, cards: t.work.doneCards }[s.id as 'summary' | 'exercises' | 'quiz' | 'cards'];
+      return { id: s.id, worked: worked.length, text: fmt(text, { n, total: s.items.length }) };
+    });
+  const worked = lines.some((l) => l.worked > 0) || markedSince(chapter, state, session.startedAt) > 0;
+  const date = route.date ?? getTodayDateStr();
+
+  useEffect(() => {
+    // Done ahead of its day, a session stays planned
+    if (worked && date <= getTodayDateStr()) setSessionsDone(date, { [lessonKey(chapter.courseId, chapter.id)]: true });
+  }, [worked, date, chapter.courseId, chapter.id, setSessionsDone]);
+
+  return (
+    <>
+      <h2 className="kb-heading">{t.work.done}</h2>
+      <ul className="kibo-course-list kibo-work-plan">
+        {lines.map((l) => (
+          <li key={l.id}>
+            <span className="kibo-entry-num">
+              <StatusIcon name={l.worked ? 'corrected' : 'todo'} />
+            </span>
+            <span>{l.text}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="kb-caption">{worked ? t.work.marked : t.work.nothing}</p>
+      <div className="kb-row">
+        <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+          <Glyph name="back" />
+          <span>{t.work.back}</span>
+        </a>
+        <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
+      </div>
+    </>
+  );
+}

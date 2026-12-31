@@ -1,3 +1,4 @@
+import { migrate } from './migrations';
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
 import { isEmptyCard, type LearnerCard } from './learner';
 import type { StudyPersistedState } from './state';
@@ -231,7 +232,9 @@ export function restoreProfile(text: string): () => void {
 export function readBackup(text: string): (Partial<StudyPersistedState> & { catalog?: { term: Partial<TermConfig>; courses: unknown[] } }) | null {
   try {
     const parsed = JSON.parse(text);
-    return isObject(parsed) && parsed.version === 1 && isObject(parsed.catalog) && Array.isArray(parsed.catalog.courses) ? parsed : null;
+    if (!isObject(parsed) || typeof parsed.version !== 'number' || !isObject(parsed.catalog) || !Array.isArray(parsed.catalog.courses)) return null;
+    // Throws for a newer save: the progress import then says to update Kibo.
+    return migrate(parsed) as unknown as ReturnType<typeof readBackup>;
   } catch {
     return null;
   }

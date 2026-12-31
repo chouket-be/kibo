@@ -60,17 +60,14 @@ test('check-in keeps free study on the correct day without creating a planned se
   assert.deepEqual(repeated.map(l => [l.key, l.done, l.planned]), [[key, true, true]]);
 });
 
-test('session links open the planned activity, falling back to the syllabus for queued chapters', () => {
+test('a planned block leads to its study session, or to the syllabus for queued chapters', () => {
   const course = COURSES[0];
   const chapterId = course.chapters[0].id;
-  const block = { id: 'a', title: 'Practice', kind: 'study' as const, chapterId, start: '11:00', end: '12:00', durationMin: 60 };
-  for (const [purpose, tab] of [['practice', 'exercises'], ['reinforce', 'quiz'], ['review', 'flashcards'], ['learn', 'study']] as const) {
-    assert.equal(studyTarget({ ...block, purpose }, course).href, `#/course/${course.id}/${chapterId}/${tab}`);
-  }
-  const quizOnly = { ...course, chapters: [{ ...course.chapters[0], exercises: [], flashcards: [] }] };
-  assert.equal(studyTarget({ ...block, purpose: 'practice' }, quizOnly).href, `#/course/${course.id}/${chapterId}/quiz`);
-  const readingOnly = { ...course, chapters: [{ ...quizOnly.chapters[0], quiz: [] }] };
-  assert.equal(studyTarget({ ...block, purpose: 'review' }, readingOnly).href, `#/course/${course.id}/${chapterId}/study`);
+  const block = { id: 'a', title: 'Practice', kind: 'study' as const, chapterId, start: '11:00', end: '12:00', durationMin: 60, purpose: 'reinforce' as const };
+  assert.equal(studyTarget(block, course, '2027-01-05').href, `#/course/${course.id}/${chapterId}/session/reinforce?d=2027-01-05`);
+  assert.equal(studyTarget(block, course).chapterHref, `#/course/${course.id}/${chapterId}/study`);
+  const notes = { ...course, chapters: [{ ...course.chapters[0], sections: [], exercises: [], flashcards: [], quiz: [] }] };
+  assert.equal(studyTarget(block, notes).href, `#/course/${course.id}/${chapterId}/study`);
   assert.equal(studyTarget({ ...block, chapterId: 'not-authored' }, course).href, `#/course/${course.id}`);
 });
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { get, post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -62,7 +63,10 @@ export function Phone({ onArrive, onClose }: { onArrive: (items: Received[]) => 
       )}
       <p className="kb-caption">{t.pages.phoneNote}</p>
       <div>
-        <button type="button" className="kb-link kb-tap" onClick={onClose}>{t.common.close}</button>
+        <button type="button" className="kb-link kb-tap" onClick={onClose}>
+          <Glyph name="close" />
+          <span>{t.common.close}</span>
+        </button>
       </div>
     </div>
   );

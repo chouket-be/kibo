@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
@@ -138,7 +138,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       <PageHeader
         title={t.app.mockExam}
         lead={course.shortTitle || course.title}
-        actions={questions && !marks ? <span className="kibo-timer">{formatTimerMMSS(left)}</span> : undefined}
+        actions={questions && !marks ? <span className="kibo-timer-row kibo-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
       />
       {error && <div className="kibo-error" role="alert">{error}</div>}
       {busy && <p className="kb-caption" role="status">{busy}</p>}
@@ -146,7 +146,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         <section className="kibo-card">
           <p>{fmt(t.exercise.mockIntro, { n: count, min: minutes })}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void start()}>{t.session.start}</button>
+            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void start()}>
+              <ActivityGlyph name="play" />
+              <span>{t.session.start}</span>
+            </button>
           </div>
         </section>
       )}
@@ -156,7 +159,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
             {questions.map((x, i) => (
               <button key={x.id} type="button" aria-pressed={i === at} onClick={() => go(i)}>
                 {i + 1}
-                {answers[x.id] ? ' ✓' : ''}
+                {answers[x.id] && <StatusIcon name="corrected" />}
               </button>
             ))}
           </div>
@@ -166,7 +169,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
             <>
               <p className="kibo-callout kibo-note">{answers[q.id]}</p>
               <div>
-                <button type="button" className="kibo-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>{t.exercise.redo}</button>
+                <button type="button" className="kibo-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>
+                  <Glyph name="refresh" />
+                  <span>{t.exercise.redo}</span>
+                </button>
               </div>
             </>
           )}
@@ -206,7 +212,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
           {marks.length < questions!.length && (
             <div className="kb-row">
               <span>{fmt(t.exercise.mockUnmarked, { n: questions!.length - marks.length })}</span>
-              <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>{t.app.workspaceRetry}</button>
+              <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>
+                <Glyph name="refresh" />
+                <span>{t.app.workspaceRetry}</span>
+              </button>
             </div>
           )}
           {marks.map((m) => {

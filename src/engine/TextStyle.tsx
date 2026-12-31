@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
 
@@ -66,7 +67,10 @@ export function TextStyle({ style, onClose }: { style: ReturnType<typeof useText
           <p className="kb-caption">{t.style.kept}</p>
           <div className="kb-row">
             <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void run()}>{t.style.rewrite}</button>
-            <button type="button" className="kibo-btn" onClick={() => setConfirm(false)}>{t.style.back}</button>
+            <button type="button" className="kibo-btn" onClick={() => setConfirm(false)}>
+              <Glyph name="back" />
+              <span>{t.style.back}</span>
+            </button>
           </div>
         </>
       ) : (
@@ -81,7 +85,10 @@ export function TextStyle({ style, onClose }: { style: ReturnType<typeof useText
           <div className="kb-row">
             {/* Back to usual writes nothing: no need to ask */}
             <button type="button" className="kibo-btn kibo-btn-primary" disabled={!changed} onClick={() => (usual ? void run() : setConfirm(true))}>{t.style.go}</button>
-            <button type="button" className="kibo-btn" onClick={onClose}>{t.style.close}</button>
+            <button type="button" className="kibo-btn" onClick={onClose}>
+              <Glyph name="close" />
+              <span>{t.style.close}</span>
+            </button>
           </div>
         </>
       )}

@@ -21,6 +21,10 @@ const MATHS = 'Write formulas in LaTeX between $ signs.';
 const PROFILE =
   'The student prepares this exam on a short deadline and discovers the course now: assume the general basics of their field and nothing specific to this course. Define each new term at its first use.';
 
+/** What a question may be about. */
+export const RELEVANT =
+  'Ask only about the subject the exam examines. Never ask about how the course is organised: grading and weights, dates, exam conditions, tutorials and attendance, teaching goals, or where something is in the slides. Such facts belong in the text, not in a question.';
+
 export const LANGUAGE = { fr: 'French', en: 'English', nl: 'Dutch' } as const;
 
 export const styleOf = (course: CourseMeta): string =>
@@ -68,7 +72,7 @@ export const exerciseSchema = {
 export const exerciseAsk = (o: {
   course: CourseMeta; ch: Chapter; kind: Kind; section: Chapter['sections'][number]; note: string; wish?: string; level: number; daysLeft: number; previous: string[];
 }) => ({
-  system: `You write ONE exam exercise for a master student, to be answered in writing. Aim it at the recorded weak points. It must be solvable from the course text alone and must not repeat a previous question. ${PROFILE} When the level on the chapter is below 30, lead from understanding to applying: first what a notion means and why it exists, then its use. criteria is the marking grid: 2 to 5 precise, checkable items whose points add up to the value of the question (1 to 6). finalValues lists the final numeric results in the order asked, and is empty when the answer is not numeric. A choice question is answered by letters and a one-line justification. ${MATHS} ${DATA}`,
+  system: `You write ONE exam exercise for a master student, to be answered in writing. Aim it at the recorded weak points. It must be solvable from the course text alone and must not repeat a previous question. ${PROFILE} When the level on the chapter is below 30, lead from understanding to applying: first what a notion means and why it exists, then its use. criteria is the marking grid: 2 to 5 precise, checkable items whose points add up to the value of the question (1 to 6). finalValues lists the final numeric results in the order asked, and is empty when the answer is not numeric. A choice question is answered by letters and a one-line justification. ${RELEVANT} ${MATHS} ${DATA}`,
   prompt: `${chapterHead(o.course, o.ch)}
 Type wanted: ${o.kind}. Student level on this chapter: ${o.level}/100. Days before the exam: ${o.daysLeft}.
 What the student gets wrong: ${o.note || 'nothing recorded yet'}${o.wish ? `\n${o.wish}` : ''}

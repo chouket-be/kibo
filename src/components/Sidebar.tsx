@@ -18,6 +18,8 @@ const entryOf = (route: Route): Entry => {
       return route.name;
     case 'errors':
       return 'review';
+    case 'work':
+      return 'schedule';
     case 'session':
     case 'feedback':
       return 'profile';
@@ -48,11 +50,10 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
   const entries = useEntries(route);
 
   return (
-    <aside className="kibo-sidebar" data-cq-theme="dark" aria-label={t.sidebar.primaryNav}>
+    <aside className="kibo-sidebar" aria-label={t.sidebar.primaryNav}>
       <a href="#/" className="kibo-brand" style={{ textDecoration: 'none' }}>
         <KiboMark height={26} label="" />
         <span className="kibo-wordmark">{termConfig.appName}</span>
-        <img className="kibo-bookmark" src="./kibo/kibo-bookmark.svg" alt="" />
       </a>
       <nav className="kibo-nav">
         {entries.map((e) => (

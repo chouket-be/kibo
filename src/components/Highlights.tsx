@@ -2,6 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { Highlight, useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
+import { Glyph } from './Kibo';
 
 /* The text is never changed: the browser paints the passages (CSS Custom Highlight API). */
 
@@ -157,7 +158,8 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
             {t.highlights.highlight}
           </button>
           <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => add(true)}>
-            {t.highlights.addNote}
+            <Glyph name="notes" />
+            <span>{t.highlights.addNote}</span>
           </button>
         </div>
       )}
@@ -192,7 +194,8 @@ function NoteEditor({ x, y, note, onSave, onDelete }: { x: number; y: number; no
           {t.common.save}
         </button>
         <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onDelete}>
-          {t.highlights.removeHighlight}
+          <Glyph name="delete" />
+          <span>{t.highlights.removeHighlight}</span>
         </button>
       </div>
     </div>

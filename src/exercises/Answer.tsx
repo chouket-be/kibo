@@ -1,4 +1,5 @@
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { post, sendFile } from '../engine/api';
 import { Mic } from '../engine/Mic';
 import { fmt, useI18n } from '../i18n';
@@ -120,7 +121,10 @@ export function Answer({ busy, action, onSubmit, onDraft, initial, active = true
           {fresh.map((id, i) => (
             <li key={id}>
               <img src={`/api/pages/image/${id}`} alt={fmt(t.pages.page, { i: i + 1, n: fresh.length })} />
-              <button type="button" className="kb-link kb-tap" onClick={() => remove(id)}>{t.pages.remove}</button>
+              <button type="button" className="kb-link kb-tap" onClick={() => remove(id)}>
+                <Glyph name="delete" />
+                <span>{t.pages.remove}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -142,7 +146,10 @@ export function Answer({ busy, action, onSubmit, onDraft, initial, active = true
         ) : (
           <button type="button" className="kibo-btn kibo-btn-primary" disabled={busy || !!working || !answer.trim()} onClick={submit}>{action}</button>
         )}
-        <button type="button" className="kibo-btn" disabled={!!working} onClick={() => input.current?.click()}>{t.pages.add}</button>
+        <button type="button" className="kibo-btn" disabled={!!working} onClick={() => input.current?.click()}>
+          <Glyph name="upload" />
+          <span>{t.pages.add}</span>
+        </button>
         <button type="button" className="kibo-btn" aria-pressed={phone} onClick={() => setPhone((now) => !now)}>{t.pages.phone}</button>
         {engine.voice && <Mic onText={(x) => setText((now) => (now ? `${now}\n${x}` : x))} onError={setError} />}
         <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { add(e.target.files ?? []); e.target.value = ''; }} />

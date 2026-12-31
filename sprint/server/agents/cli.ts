@@ -58,7 +58,7 @@ export function connector(name: string) {
   const state: SetupState = { running: null, url: null, needsCode: false, error: null };
   let child: ChildProcess | null = null;
 
-  function follow(c: ChildProcess, kind: 'install' | 'signin') {
+  function follow(c: ChildProcess, kind: 'install' | 'signin', done?: () => void) {
     child = c;
     Object.assign(state, { running: kind, url: null, needsCode: false, error: null });
     const failure = kind === 'install' ? `L’installation de ${name} a échoué.` : 'La connexion n’a pas abouti.';
@@ -66,7 +66,7 @@ export function connector(name: string) {
     const watch = (d: Buffer) => {
       out = (out + d.toString()).slice(-4000);
       if (kind !== 'signin') return;
-      state.url = out.match(/https:\/\/[^\s"'\x1b]+/)?.[0] ?? state.url;
+      state.url = out.match(/(?:https:\/\/|http:\/\/127\.0\.0\.1:\d+\/auth)[^\s"'\x1b]*/)?.[0] ?? state.url;
       state.needsCode = /authorization code|paste|enter the code/i.test(out);
     };
     c.stdout?.on('data', watch);
@@ -77,6 +77,7 @@ export function connector(name: string) {
       if (child !== c) return;
       child = null;
       Object.assign(state, { running: null, needsCode: false, error: code === 0 ? null : failure });
+      if (code === 0) done?.();
     });
   }
 
@@ -84,9 +85,9 @@ export function connector(name: string) {
     install([shell, args]: [string, string[]], env: NodeJS.ProcessEnv = {}) {
       if (!state.running) follow(spawn(shell, args, { stdio: 'pipe', windowsHide: true, env: { ...process.env, ...env } }), 'install');
     },
-    signin(binary: string, args: string[], env?: NodeJS.ProcessEnv) {
+    signin(binary: string, args: string[], env?: NodeJS.ProcessEnv, done?: () => void) {
       child?.kill();
-      follow(spawn(binary, args, { stdio: 'pipe', env }), 'signin');
+      follow(spawn(binary, args, { stdio: 'pipe', env }), 'signin', done);
     },
     code: (value: string) => void child?.stdin?.write(`${value.trim()}\n`),
     state: () => ({ ...state }),

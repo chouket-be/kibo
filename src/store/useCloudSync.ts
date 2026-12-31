@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mergeStates } from './merge';
+import { isNewer } from './migrations';
 import { withDefaults, type StudyPersistedState, type SyncStatus } from './state';
 
 interface SyncGetResponse {
@@ -32,9 +33,10 @@ export function useCloudSync(
   setRawState: React.Dispatch<React.SetStateAction<StudyPersistedState>>,
   storageKey: string,
   isLoaded: boolean
-): { syncStatus: SyncStatus; syncUser: string | null; syncNow: () => Promise<void>; syncOff: boolean } {
+): { syncStatus: SyncStatus; syncUser: string | null; syncNow: () => Promise<void>; syncOff: boolean; syncIsNewer: boolean } {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncUser, setSyncUser] = useState<string | null>(null);
+  const [syncIsNewer, setSyncIsNewer] = useState(false);
   const cloudReadyRef = useRef(false);
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
@@ -59,6 +61,7 @@ export function useCloudSync(
       prevObservedUpdatedAtRef.current = latestStateRef.current.updatedAt;
       setSyncStatus('idle');
       setSyncUser(null);
+      setSyncIsNewer(false);
     }
   }, [storageKey]);
 
@@ -80,6 +83,14 @@ export function useCloudSync(
     const myEpoch = epochRef.current;
     const endpoint = `/api/sync?key=${encodeURIComponent(myKey)}`;
     const isStale = () => epochRef.current !== myEpoch || activeKeyRef.current !== myKey;
+    // Saved online by a later Kibo: say so, and stop asking until this one is updated
+    const newerOnline = (data: unknown) => {
+      if (!data || !isNewer(data)) return false;
+      permanentErrorRef.current = true;
+      setSyncIsNewer(true);
+      setSyncStatus('local');
+      return true;
+    };
 
     setSyncStatus('syncing');
     try {
@@ -96,6 +107,8 @@ export function useCloudSync(
       const json = (await res.json()) as SyncGetResponse;
       if (isStale()) return;
       if (!res.ok || !json.ok) throw new Error('sync refused');
+
+      if (newerOnline(json.data)) return;
 
       cloudReadyRef.current = true;
       setSyncUser(json.user ?? null);
@@ -137,7 +150,7 @@ export function useCloudSync(
 
         if (put.status === 409) {
           const conflict = (await put.json().catch(() => null)) as SyncPutResponse | null;
-          if (isStale()) return;
+          if (isStale() || newerOnline(conflict?.data)) return;
           const conflictRemote = conflict?.data ? withDefaults(conflict.data) : null;
           if (conflictRemote) {
             const remerged = mergeStates(latestStateRef.current, conflictRemote);
@@ -213,5 +226,5 @@ export function useCloudSync(
   }, [isLoaded, state.updatedAt, syncStatus, syncNow]);
 
   // Read at render: every change of this mark comes with a change of status.
-  return { syncStatus, syncUser, syncNow, syncOff: permanentErrorRef.current };
+  return { syncStatus, syncUser, syncNow, syncOff: permanentErrorRef.current, syncIsNewer };
 }

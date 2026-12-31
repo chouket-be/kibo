@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { get, post, sendFile } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 
@@ -37,7 +38,10 @@ export function Writing() {
             <p>{t.pages.copy}</p>
             <p className="kibo-callout kibo-note kb-sheet">{status.sheet.text}</p>
             <div className="kb-row">
-              <button type="button" className="kibo-btn" disabled={busy} onClick={() => file.current?.click()}>{t.pages.photo}</button>
+              <button type="button" className="kibo-btn" disabled={busy} onClick={() => file.current?.click()}>
+                <Glyph name="upload" />
+                <span>{t.pages.photo}</span>
+              </button>
               {busy && <span className="kb-caption" role="status">{t.pages.reading}</span>}
             </div>
             <input ref={file} type="file" hidden accept="image/png,image/jpeg,application/pdf" onChange={(e) => { const [f] = e.target.files ?? []; if (f) void send(f); e.target.value = ''; }} />

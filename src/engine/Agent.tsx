@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Glyph, StatusIcon } from '../components/Kibo';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
@@ -54,7 +55,10 @@ export function Agent({ onReady }: { onReady?: () => void }) {
       </div>
       {s.id === 'claude' && <p className="kb-caption">{t.start.claudeWarning}</p>}
       {s.signedIn ? (
-        <p role="status">{fmt(t.start.connected, { name })}</p>
+        <p role="status" className="kb-row">
+          <StatusIcon name="corrected" />
+          <span>{fmt(t.start.connected, { name })}</span>
+        </p>
       ) : s.running === 'install' ? (
         <p className="kb-caption" role="status">{fmt(t.start.installing, { name })}</p>
       ) : (
@@ -67,7 +71,8 @@ export function Agent({ onReady }: { onReady?: () => void }) {
               call(s.installed ? '/api/setup/signin' : '/api/setup/install');
             }}
           >
-            {fmt(t.start.connect, { name })}
+            <ServiceLogo name={s.id} />
+            <span>{fmt(t.start.connect, { name })}</span>
           </button>
         </div>
       )}
@@ -88,14 +93,20 @@ export function Agent({ onReady }: { onReady?: () => void }) {
           <p className="kb-caption">{s.plan === 'free' ? t.start.freePlan : t.start.billed}</p>
           {s.id !== 'gemini' && (
             <div>
-              <button type="button" className="kibo-btn" onClick={() => call('/api/settings', { agent: 'gemini' })}>{t.start.useGemini}</button>
+              <button type="button" className="kibo-btn" onClick={() => call('/api/settings', { agent: 'gemini' })}>
+                <ServiceLogo name="gemini" />
+                <span>{t.start.useGemini}</span>
+              </button>
             </div>
           )}
         </>
       )}
       {s.signedIn && onReady && (
         <div>
-          <button type="button" className="kibo-btn kibo-btn-primary" onClick={onReady}>{t.start.next}</button>
+          <button type="button" className="kibo-btn kibo-btn-primary" onClick={onReady}>
+            <span>{t.start.next}</span>
+            <Glyph name="next" />
+          </button>
         </div>
       )}
       {(action.error || s.error) && <div className="kibo-error" role="alert">{s.error ?? action.error}</div>}

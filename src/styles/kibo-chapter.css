@@ -27,6 +27,8 @@
 .rich-content :is(p, ul, ol, pre, figure, blockquote) { margin-block: 0; }
 .rich-content :is(h1, h2, h3, h4) { margin-block: var(--cq-space-2) 0; }
 .kb-table { min-width: 0; overflow-x: auto; }
+/* The text may cut anywhere; in a cell that squeezes a column down to one letter. */
+.rich-content.kibo-syllabus :is(th, td) { overflow-wrap: break-word; }
 .rich-content pre.kibo-code { display: block; }
 .rich-content .katex-display { margin-block: 0; }
 .kb-lesson-text.rich-content.kibo-syllabus { gap: var(--cq-space-5); font-size: var(--cq-size-reading); line-height: var(--read-leading, 1.65); }
@@ -119,7 +121,7 @@
 .kb-print { display: none; }
 @page { size: A4; margin: 18mm 16mm; }
 @media print {
-  body.kb-printing { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.kb-printing { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.kb-printing > :not(.kb-print) { display: none !important; }
   body.kb-printing > .kb-print { display: block; }
   .kb-print { font-size: 11pt; }

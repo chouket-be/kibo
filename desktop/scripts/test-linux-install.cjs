@@ -1,0 +1,153 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const { installLinuxAppImage } = require('../linux-install.cjs');
+const desktopPkg = require('../package.json');
+
+function makeTempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-linux-install-'));
+}
+
+test('installs AppImage, icon and .desktop entry into XDG_DATA_HOME', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    const sourceAppImage = path.join(dir, 'Downloads', 'Kibo.AppImage');
+    const sourceIcon = path.join(dir, 'icon.png');
+    fs.mkdirSync(path.dirname(sourceAppImage), { recursive: true });
+    fs.writeFileSync(sourceAppImage, 'fake-appimage-v1');
+    fs.writeFileSync(sourceIcon, 'fake-png-bytes');
+
+    const res = installLinuxAppImage({
+      appImagePath: sourceAppImage,
+      iconSourcePath: sourceIcon,
+      xdgDataHome,
+      runUpdateDb: false,
+    });
+
+    assert.equal(res.installed, true);
+    const expectedAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const expectedIcon = path.join(xdgDataHome, 'kibo', 'icon.png');
+    const expectedHicolor = path.join(xdgDataHome, 'icons', 'hicolor', '512x512', 'apps', 'be.chouket.kibo.png');
+    const expectedDesktop = path.join(xdgDataHome, 'applications', 'be.chouket.kibo.desktop');
+
+    assert.equal(res.targetAppImage, expectedAppImage);
+    assert.equal(res.iconPath, expectedIcon);
+    assert.equal(res.desktopFile, expectedDesktop);
+
+    assert.equal(fs.readFileSync(expectedAppImage, 'utf8'), 'fake-appimage-v1');
+    assert.equal(fs.statSync(expectedAppImage).mode & 0o777, 0o755);
+    assert.equal(fs.readFileSync(expectedIcon, 'utf8'), 'fake-png-bytes');
+    assert.equal(fs.readFileSync(expectedHicolor, 'utf8'), 'fake-png-bytes');
+
+    const entry = fs.readFileSync(expectedDesktop, 'utf8');
+    assert.match(entry, /^\[Desktop Entry\]/m);
+    assert.match(entry, new RegExp(`^Exec="${expectedAppImage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" %U$`, 'm'));
+    assert.match(entry, new RegExp(`^Icon=${expectedIcon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
+    assert.match(entry, /^StartupWMClass=kibo-desktop$/m);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('is idempotent when launched from installed targetAppImage', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    const targetAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const sourceIcon = path.join(dir, 'icon.png');
+    fs.mkdirSync(path.dirname(targetAppImage), { recursive: true });
+    fs.writeFileSync(targetAppImage, 'installed-binary');
+    fs.writeFileSync(sourceIcon, 'icon-bytes');
+
+    const res = installLinuxAppImage({
+      appImagePath: targetAppImage,
+      iconSourcePath: sourceIcon,
+      xdgDataHome,
+      runUpdateDb: false,
+    });
+
+    assert.equal(res.installed, true);
+    assert.equal(fs.readFileSync(targetAppImage, 'utf8'), 'installed-binary');
+    assert.ok(fs.existsSync(res.desktopFile));
+    assert.ok(fs.existsSync(res.iconPath));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('updates installed AppImage when a newer AppImage is launched elsewhere', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    const targetAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const newerAppImage = path.join(dir, 'Downloads', 'Kibo.AppImage');
+    fs.mkdirSync(path.dirname(targetAppImage), { recursive: true });
+    fs.mkdirSync(path.dirname(newerAppImage), { recursive: true });
+    fs.writeFileSync(targetAppImage, 'old');
+    fs.writeFileSync(newerAppImage, 'newer-version-payload');
+
+    const res = installLinuxAppImage({
+      appImagePath: newerAppImage,
+      xdgDataHome,
+      runUpdateDb: false,
+    });
+
+    assert.equal(res.installed, true);
+    assert.equal(fs.readFileSync(targetAppImage, 'utf8'), 'newer-version-payload');
+    assert.equal(fs.statSync(targetAppImage).mode & 0o777, 0o755);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an older AppImage opened later does not replace the installed newer one', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    const target = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const open = (name, version) => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, name);
+      return installLinuxAppImage({ appImagePath: file, version, xdgDataHome, runUpdateDb: false });
+    };
+
+    open('Kibo-2.10.0.AppImage', '2.10.0');
+    assert.equal(open('Kibo-2.9.1.AppImage', '2.9.1').installed, true);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.10.0.AppImage');
+
+    open('Kibo-2.11.0.AppImage', '2.11.0');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.11.0.AppImage');
+
+    // A copy the student removed comes back, whatever was written about it
+    fs.rmSync(target);
+    open('Kibo-2.9.1.AppImage', '2.9.1');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.9.1.AppImage');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('no-ops safely when appImagePath is empty or missing', () => {
+  const dir = makeTempDir();
+  try {
+    assert.deepEqual(installLinuxAppImage({ appImagePath: '', xdgDataHome: dir, runUpdateDb: false }), {
+      installed: false,
+      reason: 'no-appimage',
+    });
+    assert.deepEqual(installLinuxAppImage({ appImagePath: path.join(dir, 'missing.AppImage'), xdgDataHome: dir, runUpdateDb: false }), {
+      installed: false,
+      reason: 'no-appimage',
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('desktop/package.json bundles linux-install.cjs, build/icon.png and sets StartupWMClass', () => {
+  assert.ok(desktopPkg.build.files.includes('linux-install.cjs'));
+  assert.ok(desktopPkg.build.files.includes('build/icon.png'));
+  assert.equal(desktopPkg.build.linux.desktop.entry.StartupWMClass, 'kibo-desktop');
+});

@@ -39,6 +39,8 @@
       "updates.cjs",
       "update-mac.cjs",
       "update-key.pub",
+      "linux-install.cjs",
+      "build/icon.png",
       "resources/calendar-reader.mjs",
       "resources/kibo/**/*",
       "saved-setup.cjs",
@@ -74,7 +76,8 @@
       "desktop": {
         "entry": {
           "Name": "Kibo",
-          "Comment": "Open-core interactive exam study desk"
+          "Comment": "Open-core interactive exam study desk",
+          "StartupWMClass": "kibo-desktop"
         }
       }
     },

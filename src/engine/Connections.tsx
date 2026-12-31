@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ServiceLogo } from '../components/ServiceLogo';
+import { Glyph } from '../components/Kibo';
+import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { Agent } from './Agent';
 import { get, post } from './api';
 import { engineChanged } from './client';
+import { type Google, GoogleDrive } from './GoogleDrive';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
 
@@ -39,7 +41,7 @@ function Quota() {
 
 function Drive() {
   const { t } = useI18n();
-  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string; clouds: { name: string; path: string }[] }>('/api/drive', 3000);
+  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string; clouds: { name: string; path: string }[]; google: Google | null }>('/api/drive', 3000);
   const [folder, setFolder] = useState('');
   const [other, setOther] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -52,9 +54,12 @@ function Drive() {
       <h3 className="kb-heading">{t.links.backup}</h3>
       {drive.connected ? (
         <>
-          <p>{drive.connected}</p>
+          <p>{drive.google?.connected ? 'Google Drive' : drive.connected}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>{t.links.save}</button>
+            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>
+              <Glyph name="upload" />
+              <span>{t.links.save}</span>
+            </button>
             <button type="button" className="kb-link kb-tap" onClick={() => send('/api/settings', { drive: false })}>{t.links.disconnect}</button>
             {saved && <span className="kb-caption" role="status">{t.links.saved}</span>}
           </div>
@@ -64,14 +69,31 @@ function Drive() {
           <p className="kb-caption">{t.links.backupNote}</p>
           {!none && (
             <div className="kb-row">
-              {drive.detected && <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>Google Drive</button>}
-              {drive.clouds.map((c) => (
-                <button key={c.path} type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { folder: c.path })}>{c.name}</button>
-              ))}
+              {drive.detected && (
+                <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>
+                  <ServiceLogo name="drive" />
+                  <span>Google Drive</span>
+                </button>
+              )}
+              {drive.clouds.map((c) => {
+                const logo = cloudLogoFor(c.name);
+                return (
+                  <button key={c.path} type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { folder: c.path })}>
+                    {logo && <ServiceLogo name={logo} />}
+                    <span>{c.name}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
-          {none && drive.os !== 'linux' && <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">{t.links.getDrive}</a>}
-          {other || (none && drive.os === 'linux') ? (
+          {drive.google && <GoogleDrive google={drive.google} onAsked={reread} />}
+          {none && drive.os !== 'linux' && (
+            <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">
+              <ServiceLogo name="drive" />
+              <span>{t.links.getDrive}</span>
+            </a>
+          )}
+          {other ? (
             <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/settings', { folder: folder.trim() }); }}>
               <input className="kibo-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
               <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.folder}</button>
@@ -95,7 +117,10 @@ function Notion() {
   if (!status?.connected) return null;
   return (
     <section className="kb-stack kb-tight">
-      <h3 className="kb-heading">Notion</h3>
+      <h3 className="kb-heading kb-row">
+        <ServiceLogo name="notion" />
+        <span>Notion</span>
+      </h3>
       <p className="kb-caption">{t.links.notionOn}</p>
       <div>
         <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/notion/disconnect', {}); reread(); })}>{t.links.disconnect}</button>
@@ -150,7 +175,10 @@ function Help() {
   const action = useAction();
   return (
     <div className="kb-row">
-      <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/watch/check', {}); setDone(t.links.checking); })}>{t.links.check}</button>
+      <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/watch/check', {}); setDone(t.links.checking); })}>
+        <Glyph name="refresh" />
+        <span>{t.links.check}</span>
+      </button>
       <button
         type="button"
         className="kb-link kb-tap"
@@ -160,7 +188,8 @@ function Help() {
           setDone(t.links.copied);
         })}
       >
-        {t.links.diagnostic}
+        <Glyph name="copy" />
+        <span>{t.links.diagnostic}</span>
       </button>
       {done && <span className="kb-caption" role="status">{done}</span>}
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}

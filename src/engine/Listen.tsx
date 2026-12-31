@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityGlyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
 import { useLearnerRecords } from './records';
@@ -75,7 +76,8 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
       )}
       <div className="kb-row">
         <button type="button" className="kibo-btn" disabled={busy || running} onClick={() => void make()}>
-          {running ? t.exercise.recording : latest ? t.exercise.newVersion : t.exercise.listen}
+          {!running && <ActivityGlyph name="play" />}
+          <span>{running ? t.exercise.recording : latest ? t.exercise.newVersion : t.exercise.listen}</span>
         </button>
         <span className="kb-caption">
           {fmt(t.exercise.cost, { min: s.minutes, chars: s.chars.toLocaleString(t.locale) })}

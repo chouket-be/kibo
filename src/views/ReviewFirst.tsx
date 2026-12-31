@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { useCourseCatalog } from '../store/courseStore';
@@ -55,7 +56,10 @@ export function ReviewFirst({ complete = false }: { complete?: boolean }) {
                   <strong>{x.chapter.title}</strong>
                   <span className="kb-caption">{why(x.reason)}</span>
                 </div>
-                <a className="kibo-btn" href={href(x)}>{t.review.again}</a>
+                <a className="kibo-btn" href={href(x)}>
+                  <Glyph name="revisit" />
+                  <span>{t.review.again}</span>
+                </a>
               </li>
             );
           })}

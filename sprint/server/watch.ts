@@ -29,7 +29,7 @@ export interface Watched {
   /** Percent left of the five-hour window; null when it cannot be read. */
   quota: () => Promise<number | null>;
   /** Takes what another device has already done before looking. */
-  before?: () => void;
+  before?: () => void | Promise<void>;
   /** Copies the followed Notion pages before they are looked at. Returns what it could not read. */
   mirror?: (folders: string[]) => Promise<string[]>;
   onChange?: () => void;
@@ -158,7 +158,7 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
 
   const scan = () =>
     exclusive(async () => {
-      before?.();
+      await before?.();
       const drive = root();
       // Until the setup is finished, the student is the one choosing
       if (library.settings().step !== 'done') return;

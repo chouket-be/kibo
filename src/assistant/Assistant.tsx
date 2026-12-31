@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { RichContent } from '../components/RichContent';
 import { post, speak } from '../engine/api';
 import { Mic } from '../engine/Mic';
@@ -14,7 +15,7 @@ interface Message {
 /** The conversation with the assistant, beside the screen. It knows what is shown. */
 export function Assistant({ context, open, onClose }: { context: AssistantContext; open: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const { engine } = useCourseCatalog();
+  const { engine, getCourse, getChapter } = useCourseCatalog();
   const [aloud, setAloud] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -36,7 +37,9 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
     setBusy(true);
     setError('');
     try {
-      const { reply } = await post<{ reply: string }>('/api/chat', { ...context, message: text, history: messages });
+      const { own, ...shown } = context;
+      const sent = own && shown.ref ? { course: getCourse(shown.ref.courseId), chapter: getChapter(shown.ref.courseId, shown.ref.chapterId) } : {};
+      const { reply } = await post<{ reply: string }>('/api/chat', { ...shown, ...sent, message: text, history: messages });
       setMessages((m) => [...m, { who: 'coach', text: reply }]);
       if (aloud) speak(reply).catch((err: Error) => setError(err.message));
     } catch (err) {
@@ -53,9 +56,13 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
   return (
     <aside className="kibo-assistant" aria-label={t.assistant.title} hidden={!open}>
       <div className="kb-row kb-split">
-        <h2 className="kb-heading">{t.assistant.title}</h2>
+        <h2 className="kb-heading kb-row">
+          <Glyph name="assistant" />
+          <span>{t.assistant.title}</span>
+        </h2>
         <button type="button" className="kb-link kb-tap" onClick={onClose}>
-          {t.assistant.close}
+          <Glyph name="close" />
+          <span>{t.assistant.close}</span>
         </button>
       </div>
       {note && <p className="kb-caption">{note}</p>}

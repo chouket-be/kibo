@@ -1,14 +1,17 @@
-/* Minimal layout helpers complementing the Kibo 2.12.0 package styles.
+/* Minimal layout helpers complementing the Kibo 2.13.0 package styles.
    Only tokens from @chouket-be/tokens and @chouket-be/identity/kibo. */
 
 /* ---- Layout utilities ---- */
 .kb-stack { display: grid; gap: var(--cq-space-4); min-width: 0; }
 .kb-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-space-3); min-width: 0; }
 .kb-split { justify-content: space-between; }
-.kb-heading { margin: 0; font-family: var(--cq-font-display); font-weight: 400; font-size: var(--cq-size-heading); line-height: var(--cq-leading-title); letter-spacing: -0.02em; }
+.kb-heading { margin: 0; font-family: var(--cq-font-body); font-weight: 600; font-size: 1.25rem; line-height: var(--cq-leading-title); letter-spacing: -0.015em; }
 .kb-caption { font-size: var(--cq-size-caption); color: var(--cq-muted); }
 .kb-num { font-family: var(--cq-font-mono); font-variant-numeric: tabular-nums; }
 .kb-link { color: var(--cq-action); text-underline-offset: 3px; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.kb-link:has(> svg) { display: inline-flex; align-items: center; gap: var(--cq-space-2); }
+.kb-link > .kb-icon { width: 17px; height: 17px; }
+.kb-link > .kibo-chip-icon { width: 16px; height: 16px; flex: none; }
 .kb-header-body { display: grid; gap: var(--cq-space-3); padding-bottom: var(--cq-space-5); }
 .kb-header-body:has(> .kibo-tabs:last-child) { padding-bottom: 0; }
 .kb-header-body:empty { display: none; }
@@ -18,7 +21,8 @@
 
 /* ---- Overlay positioning ---- */
 .kb-scrim { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--cq-brand-night) 45%, transparent); animation: var(--cq-move-scrim); }
-.kb-drawer-right { inset: 0 0 0 auto; width: min(560px, 100vw); border-right: 0; border-left: var(--cq-border-thin) solid var(--cq-line); }
+/* Above the scrim (60): the package puts drawers at 40. */
+.kb-drawer-right { z-index: 61; inset: 0 0 0 auto; width: min(560px, 100vw); border-right: 0; border-left: var(--cq-border-thin) solid var(--cq-line); }
 .kb-menu { position: absolute; right: 0; top: calc(100% + var(--cq-space-2)); z-index: 50; width: min(360px, calc(100vw - 32px)); display: grid; gap: var(--cq-space-4); padding: var(--cq-space-5); animation: var(--cq-move-open); }
 .kb-toast { inset: auto auto var(--cq-space-6) 50%; z-index: 70; translate: -50% 0; width: max-content; }
 
@@ -33,6 +37,7 @@
 .kb-sidebar-foot { margin-top: auto; padding-top: var(--cq-space-4); display: grid; gap: var(--cq-space-1); }
 
 /* ---- Phone helpers ---- */
+.kb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kb-phone-only { display: none; }
 @media (min-width: 821px) { .kb-phone-row { display: none; } }
 @media (max-width: 820px) {
@@ -55,37 +60,45 @@
   .kibo-shell .kibo-assistant { position: fixed; inset: 0 0 0 auto; z-index: 40; width: min(360px, 100%); height: auto; }
 }
 
+/* The package hides the assistant in focus mode; asked for, it must show. */
+.kibo-shell[data-focus="true"] .kibo-assistant:not([hidden]) { display: flex; }
+@media (min-width: 1121px) {
+  .kibo-shell[data-focus="true"][data-assistant="open"] { grid-template-columns: minmax(0, 1fr) 340px; }
+}
+/* A narrow column: the question takes its own line, above the buttons. */
+.kibo-shell .kibo-assistant form > .kibo-input { flex-basis: 100%; }
+
 /* Steps of a session are links. */
 a.kibo-step { text-decoration: none; }
 
 /* ---- Pages written by hand ---- */
 .kb-thumbs { display: flex; flex-wrap: wrap; gap: var(--cq-space-3); margin: 0; padding: 0; list-style: none; }
 .kb-thumbs li { display: grid; justify-items: center; gap: var(--cq-space-1); }
-.kb-thumbs img { height: 112px; max-width: 160px; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: 8px; }
-.kb-qr { width: 190px; height: 190px; border-radius: 8px; }
-.kb-reading { display: grid; gap: var(--cq-space-4); min-width: 0; }
-.kb-reading-page img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: 8px; }
+.kb-thumbs img { height: 112px; max-width: 160px; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-panel); }
+.kb-qr { width: 190px; height: 190px; border-radius: var(--cq-radius-panel); }
+.kb-transcript { display: grid; gap: var(--cq-space-4); min-width: 0; }
+.kb-reading-page img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-panel); }
 .kb-reading-text { display: grid; gap: 2px; align-content: start; min-width: 0; max-height: 60vh; overflow: auto; }
-.kb-line { display: block; width: 100%; text-align: start; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; padding-block: 6px; cursor: text; overflow-wrap: anywhere; }
+.kb-line { display: block; width: 100%; text-align: start; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--cq-radius-control); padding-block: 6px; cursor: text; overflow-wrap: anywhere; }
 .kb-line:hover, .kb-line:focus-visible { background: color-mix(in srgb, var(--cq-action) 8%, transparent); }
 .kb-line.title { font-weight: 700; }
 .kb-line.drawing { font-style: italic; color: var(--cq-muted); }
-.kb-line mark { background: color-mix(in srgb, #e8b400 38%, transparent); color: inherit; border-radius: 3px; }
-.kb-pen-orange { color: light-dark(#b45309, #fdba74); }
-.kb-pen-red { color: light-dark(#c62828, #ffaca9); }
-.kb-pen-blue { color: light-dark(#1d4ed8, #93c5fd); }
-.kb-pen-green { color: light-dark(#2e7d32, #a4ce78); }
-.kb-pen-purple, .kb-pen-pink { color: light-dark(#8e24aa, #d8b4fe); }
-.kb-pen-brown, .kb-pen-yellow { color: light-dark(#795548, #e6c98a); }
+.kb-line mark { background: var(--cq-warning-soft); color: inherit; border-radius: var(--cq-radius-control); }
+.kb-pen-orange { color: var(--cq-chart-2); }
+.kb-pen-red { color: var(--cq-danger); }
+.kb-pen-blue { color: var(--cq-chart-5); }
+.kb-pen-green { color: var(--cq-chart-4); }
+.kb-pen-purple, .kb-pen-pink { color: var(--cq-chart-3); }
+.kb-pen-brown, .kb-pen-yellow { color: var(--cq-warning); }
 .kb-pen-grey, .kb-pen-gray { color: var(--cq-muted); }
 .kb-sheet { white-space: pre-line; }
-@media (min-width: 900px) { .kb-reading { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 900px) { .kb-transcript { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* The first setup: one column, no navigation around it */
 .kibo-start { max-width: 44rem; margin: 0 auto; padding-block: var(--cq-space-6, 2rem); }
 
 /* Figures and interaction of a restyled text */
-.kb-block { display: grid; gap: var(--cq-space-3); margin: 0; padding: var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-line); border-radius: 12px; }
+.kb-block { display: grid; gap: var(--cq-space-3); margin: 0; padding: var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-soft); }
 .kb-block svg { width: 100%; max-width: 28rem; }
 .kb-flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-space-2); margin: 0; padding: 0; list-style: none; }
 .kb-flow li { display: flex; align-items: center; gap: var(--cq-space-2); }
@@ -94,3 +107,19 @@ a.kibo-step { text-decoration: none; }
 .kb-timeline { margin: 0; padding-left: var(--cq-space-4); list-style: none; border-left: 3px solid var(--cq-accent); display: grid; gap: var(--cq-space-3); }
 .kb-slider { width: 100%; }
 .kb-order button:disabled { text-decoration: none; opacity: 0.55; }
+
+/* ---- A study session: the work alone on the page ---- */
+.kibo-shell[data-work] { grid-template-columns: minmax(0, 1fr); }
+.kibo-shell[data-work][data-assistant="open"] { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 1120px) { .kibo-shell[data-work][data-assistant="open"] { grid-template-columns: minmax(0, 1fr); } }
+.kibo-work { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--cq-space-5); width: 100%; max-width: 72ch; margin-inline: auto; padding-bottom: var(--cq-space-8); }
+.kibo-work-plan > li { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.kibo-work-plan ul { margin: 0; padding-left: var(--cq-space-5); }
+.kb-ask { position: fixed; right: var(--cq-space-5); bottom: calc(var(--cq-space-5) + env(safe-area-inset-bottom)); z-index: 30; box-shadow: var(--cq-shadow-overlay); }
+
+/* carnet.css 2.13.0 sets the tablet columns after its phone rule, which squeezes every page on a phone.
+   Remove when the Kibo package puts them in order. */
+@media (max-width: 820px) {
+  .kibo-shell,
+  .kibo-shell[data-assistant="open"] { grid-template-columns: minmax(0, 1fr); }
+}

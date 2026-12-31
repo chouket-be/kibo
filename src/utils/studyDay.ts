@@ -1,26 +1,21 @@
 import type { StudyPersistedState } from '../store/state';
-import type { ChapterTab, CourseMeta } from '../types/course';
-import type { DailySchedule, ScheduleBlock, StudyPurpose } from '../types/schedule';
+import type { CourseMeta } from '../types/course';
+import type { DailySchedule, ScheduleBlock } from '../types/schedule';
 import { dateOf } from './mastery';
 import type { StudyPlan } from './planner';
 import { routeToHash } from './router';
 import { lessonKey } from './scheduleEngine';
+import { isSelfStudy } from './selfStudy';
 
-const startTab: Record<StudyPurpose, ChapterTab> = {
-  learn: 'study', practice: 'exercises', reinforce: 'quiz', review: 'flashcards',
-  'oral-prep': 'study', 'exam-warmup': 'flashcards',
-};
-
-export function studyTarget(block: ScheduleBlock, course: CourseMeta) {
+/** Where a planned block leads: its study session, or the course when Kibo holds no chapter for it. */
+export function studyTarget(block: ScheduleBlock, course: CourseMeta, date?: string) {
   const chapter = course.chapters.find((ch) => ch.id === block.chapterId);
-  if (!chapter) return { href: routeToHash({ name: 'course', courseId: course.id }), authored: false };
-  let tab = block.purpose ? startTab[block.purpose] : 'study';
-  if ((tab === 'exercises' && !chapter.exercises.length) ||
-      (tab === 'quiz' && !chapter.quiz.length) ||
-      (tab === 'flashcards' && !chapter.flashcards.length)) {
-    tab = chapter.quiz.length ? 'quiz' : chapter.exercises.length ? 'exercises' : chapter.flashcards.length ? 'flashcards' : 'study';
-  }
-  return { href: routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab }), authored: true };
+  if (!chapter) return { href: routeToHash({ name: 'course', courseId: course.id }), authored: false, work: false };
+  const chapterHref = routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study' });
+  // Nothing to work on in Kibo: the chapter itself, for the notes
+  if (isSelfStudy(chapter)) return { href: chapterHref, authored: true, work: false };
+  const href = routeToHash({ name: 'work', courseId: course.id, chapterId: chapter.id, purpose: block.purpose ?? 'learn', ...(date ? { date } : {}) });
+  return { href, authored: true, work: true, chapterHref };
 }
 
 interface CheckinLesson {

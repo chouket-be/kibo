@@ -116,7 +116,7 @@ export const fr: TranslationDict = {
     assistant: 'Assistant : {value}',
     counts: 'Cours : {courses} · Projets : {projects}',
     errors: 'Dernières erreurs : {value}',
-    screens: { hub: 'Aujourd’hui', courses: 'Cours', 'course-setup': 'Préparation d’un cours', start: 'Configuration', profile: 'Profil', review: 'Réviser', errors: 'Erreurs', import: 'Import', schedule: 'Planning', session: 'Session', 'course-new': 'Nouveau cours', 'course-edit': 'Modification d’un cours', course: 'Page d’un cours', 'course-exam': 'Examen blanc', 'course-flashcards': 'Flashcards', 'course-glossary': 'Glossaire', chapter: 'Chapitre' },
+    screens: { hub: 'Aujourd’hui', courses: 'Cours', 'course-setup': 'Préparation d’un cours', start: 'Configuration', profile: 'Profil', review: 'Réviser', errors: 'Erreurs', import: 'Import', schedule: 'Planning', session: 'Session', 'course-new': 'Nouveau cours', 'course-edit': 'Modification d’un cours', course: 'Page d’un cours', 'course-exam': 'Examen blanc', 'course-flashcards': 'Flashcards', 'course-glossary': 'Glossaire', chapter: 'Chapitre', work: 'Séance de travail' },
     assistants: { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', none: 'aucun' },
     send: 'Envoyer',
     sending: 'Envoi…',
@@ -137,7 +137,7 @@ export const fr: TranslationDict = {
   },
   session: {
     steps: 'Étapes de la séance',
-    summary: 'Résumé',
+    summary: 'Sections',
     exercises: 'Exercices',
     cards: 'Cartes',
     recall: 'Expliquer',
@@ -150,6 +150,30 @@ export const fr: TranslationDict = {
     other: 'Choisir autre chose',
     later: 'Ensuite',
     done: 'Fini pour aujourd’hui',
+  },
+  work: {
+    start: 'Commencer',
+    resume: 'Reprendre',
+    startSession: 'Commencer la séance',
+    whole: 'Ouvrir le chapitre entier',
+    exercises: '{n} à faire',
+    sections: '{n} à lire',
+    questions: '{n} à répondre',
+    cards: '{n} à revoir',
+    talk: 'Avec ton assistant',
+    recall: 'Expliquer à ton assistant',
+    oral: 'Commencer l’oral',
+    position: '{i} sur {n}',
+    answer: 'Répondre',
+    selfGrade: 'Noter moi-même, sans correction',
+    done: 'Séance terminée',
+    doneExercises: 'Exercices travaillés : {n} sur {total}',
+    doneQuiz: 'Questions réussies : {n} sur {total}',
+    doneSummary: 'Sections lues : {n} sur {total}',
+    doneCards: 'Cartes revues : {n} sur {total}',
+    marked: 'La séance est marquée faite dans le planning.',
+    nothing: 'Rien n’a été travaillé : la séance reste à faire.',
+    back: 'Retour au planning',
   },
   assistant: {
     ask: 'Demander',
@@ -199,6 +223,12 @@ export const fr: TranslationDict = {
     formulas: 'Formulaire',
     true: 'Vrai',
     false: 'Faux',
+  },
+  setAside: {
+    notUseful: 'Pas utile',
+    done: 'Retiré de tes révisions.',
+    count: 'Masqués : {n}',
+    show: 'Réafficher',
   },
   report: {
     open: 'Signaler une erreur',
@@ -308,7 +338,7 @@ export const fr: TranslationDict = {
     stop: 'Arrêter',
     transcribing: 'Transcription…',
     noMic: 'Le micro n’est pas accessible.',
-    forYou: 'Résumé écrit pour moi',
+    forYou: 'Lire le résumé',
     listen: 'Écouter',
     newVersion: 'Nouvelle version',
     recording: 'Enregistrement (une à deux minutes)…',
@@ -469,6 +499,8 @@ export const fr: TranslationDict = {
     saved: 'Sauvegardé.',
     folder: 'Utiliser ce dossier',
     getDrive: 'Installer Google Drive pour ordinateur',
+    getRclone: 'Pour Google Drive, installe d’abord rclone',
+    allow: 'Autoriser dans le navigateur',
     backup: 'Sauvegarde',
     backupNote: 'Kibo y garde une copie de ton travail.',
     otherFolder: 'Un autre dossier',
@@ -488,6 +520,8 @@ export const fr: TranslationDict = {
     privacy: 'Tes données et ta sécurité',
   },
   app: {
+    saveNoRoom: 'Il n’y a plus de place pour copier ton ancienne progression\u00a0: tes nouvelles réponses ne sont pas enregistrées.',
+    saveNewer: 'Ta progression vient d’une version plus récente de Kibo. Mets Kibo à jour\u00a0: rien n’a été modifié.',
     opening: 'Ouverture de tes cours…',
     menu: 'Menu',
     workspaceConflict: 'Deux versions de tes cours',
@@ -585,7 +619,7 @@ export const fr: TranslationDict = {
   },
   commandPalette: {
     dialogAria: 'Rechercher dans Kibo',
-    placeholder: 'Rechercher cours, chapitres, sections, glossaire, flashcards…',
+    placeholder: 'Cours, chapitre, notion…',
     noMatches: 'Aucun résultat pour «\u00a0{query}\u00a0».',
     badgeCourse: 'Cours',
     badgeSimulator: 'Simulateur',
@@ -1209,11 +1243,12 @@ Chapitre cible : id="{targetId}", num={targetNum}, title="{targetTitle}"
 EXIGENCE DE QUALITÉ ET RIGUEUR (au moins au niveau des slides/TD joints) :
 Le cours doit se suffire à lui-même. Ne renvoie jamais l’étudiant aux diapositives : inclus les énoncés, formules LaTeX et corrections, et recrée les figures utiles avec légende, axes, unités et explication. Garde les références dans "sources".
 Rédige le syllabus complet en sections progressives, pas une synthèse. Explique chaque notion, déroule des exemples et dégage les points clés. Si l’étudiant fournit une adresse HTTPS stable pour un original, utilise "[Titre et pages](URL)" dans "sources". N’invente aucun lien et n’inclus ni identifiants ni liens d’accès temporaires.
-1. COUVERTURE EXHAUSTIVE : couvre 100 % des slides, pages, figures, tableaux, formules, algorithmes et exercices de TD joints. Ne saute aucun cas limite et ne résume pas superficiellement. Reconstruis proprement le pseudocode et les schémas en Markdown ou blocs de code.
+1. COUVERTURE EXHAUSTIVE : le texte du cours couvre 100 % des slides, pages, figures, tableaux, formules, algorithmes et exercices de TD joints. Ne saute aucun cas limite et ne résume pas superficiellement. Reconstruis proprement le pseudocode et les schémas en Markdown ou blocs de code.
 2. HONNÊTETÉ SCIENTIFIQUE : n’invente jamais de formules, chiffres ou références. Cite les fichiers et pages exacts dans "sources". Indique explicitement "[Derived solution]" pour toute réponse absente des sources et "[Beyond slides]" pour toute intuition utile au-delà des slides.
 3. OBJECTIFS DE QUANTITÉ (à adapter à la densité des sources) :
    - Chapitre dense (20+ slides ou avec TD/labo) : 25–40 flashcards, 25–45 questions de quiz (mélanger "mcq" simple/multiple, "tf" et "short"), 8–15 exercices (reproduire TOUS les problèmes de TD avec indices progressifs + résolutions détaillées), 15–30 termes de glossaire.
-   - Chapitre léger/introductif : 12–20 flashcards, 12–20 questions de quiz, 4–6 exercices, 10–15 termes de glossaire.
+   - Chapitre léger/introductif : aucun minimum. Seulement ce qu’il y a de matière à examiner, rien s’il n’y en a pas.
+   - Les questions, cartes et exercices portent sur la matière examinée, jamais sur l’organisation du cours (notes et pondérations, dates, conditions d’examen, TP, présences, objectifs, numéros de diapo) : ces informations restent dans le texte.
 4. EXPLICATIONS PÉDAGOGIQUES : chaque champ "explain" doit expliquer POURQUOI la bonne réponse est vraie ET pourquoi les pièges courants sont faux. Chaque solution d’exercice doit montrer les étapes intermédiaires et les unités.
 5. Relie chaque section aux questionIds et exerciseIds de ce chapitre. Utilise uniquement des simulateurs installés, listés dans simulatorIds au niveau du chapitre et de la section concernée. Prévois un exemple résolu pour l’impression. N’intègre jamais de code exécutable.
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Chip, PageHeader } from '../components/Kibo';
+import { Chip, Glyph, PageHeader } from '../components/Kibo';
 import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -9,7 +9,7 @@ import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
 import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
-import { ReportError } from '../engine/ReportError';
+import { ItemActions } from '../components/ItemActions';
 import { QuizCard } from './ChapterView';
 import { ReviewTabs } from './ReviewTabs';
 
@@ -93,13 +93,14 @@ export function ErrorsView() {
               })}>
                 {code(x.chapter)} · {x.chapter.title}
               </a>
-              <QuizCard question={x.question} index={i + 1} report={<ReportError courseId={x.chapter.courseId} chapterId={x.chapter.id} id={x.question.id} kind="quiz" />} onGrade={(ok) => recordQuizAnswer(x.chapter.courseId, x.chapter.id, x.question.id, ok)} />
+              <QuizCard question={x.question} index={i + 1} report={<ItemActions courseId={x.chapter.courseId} chapterId={x.chapter.id} id={x.question.id} kind="quiz" />} onGrade={(ok) => recordQuizAnswer(x.chapter.courseId, x.chapter.id, x.question.id, ok)} />
             </div>
           ))}
           {answered > 0 && live.questions.length > 0 && (
             <div>
               <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
-                {fmt(t.errors.nextQuestions, { n: live.questions.length })}
+                <span>{fmt(t.errors.nextQuestions, { n: live.questions.length })}</span>
+                <Glyph name="next" />
               </button>
             </div>
           )}

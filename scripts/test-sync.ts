@@ -115,7 +115,33 @@ run('isValidStatePayload whitelists top-level keys and requires plain objects fo
   assert.equal(isValidStatePayload({ version: 1, readSections: [] }), false);
   assert.equal(isValidStatePayload({ version: 1, quizResults: 'bad' }), false);
   assert.equal(isValidStatePayload({ version: 1, theme: 'neon' }), false);
-  assert.equal(isValidStatePayload({ version: 2 }), false);
+  assert.equal(isValidStatePayload({ version: 2 }), true);
+  for (const version of [0, 1.5, '1', undefined]) assert.equal(isValidStatePayload({ version }), false, String(version));
+});
+
+run('a save of a newer format is returned and never replaced by an older one', async () => {
+  const kv = makeKv();
+  const env = { STUDY_SYNC: kv };
+  const put = (state: object, baseUpdatedAt?: number) => onRequestPut({
+    request: new Request('https://kibo.example/api/sync?key=t', { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ state, baseUpdatedAt }) }),
+    env,
+  });
+  assert.equal((await put({ ...empty, updatedAt: 1000 })).status, 200);
+  assert.equal((await put({ ...empty, version: 2, updatedAt: 2000 }, 1000)).status, 200);
+  const kept = kv.store.get('study-state:student@example.com:t');
+
+  const got = await (await onRequestGet({ request: new Request('https://kibo.example/api/sync?key=t', { headers: authHeaders() }), env })).json() as { data: { version: number }; warning?: string };
+  assert.equal(got.warning, undefined);
+  assert.equal(got.data.version, 2);
+
+  for (const base of [2000, undefined]) {
+    const res = await put({ ...empty, updatedAt: 3000 }, base);
+    assert.equal(res.status, 409);
+    const body = await res.json() as { error: string; data: { version: number } };
+    assert.equal(body.error, 'newer_version');
+    assert.equal(body.data.version, 2);
+  }
+  assert.equal(kv.store.get('study-state:student@example.com:t'), kept);
 });
 
 run('sync GET/PUT namespaces keys in KV and handles corrupted remote JSON', async () => {

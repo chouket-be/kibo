@@ -3,12 +3,13 @@ import { FlashcardDeck } from '../components/FlashcardDeck';
 import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
-import { getSimulator, simulatorsFor } from '../simulators/registry';
+import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
-import { HighlightArea } from '../components/Highlights';
+import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
-import { ReportError } from '../engine/ReportError';
+import { ItemActions, NotUseful } from '../components/ItemActions';
+import { hiddenIn } from '../store/hidden';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
@@ -18,6 +19,7 @@ import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
 import { MarkByAssistant } from '../web/MarkByAssistant';
+import { OwnAnswer } from '../exercises/OwnAnswer';
 import { TalkAbout } from '../web/TalkAbout';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
@@ -50,6 +52,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
     gradeExercise,
     setLastVisited,
     getChapterStats,
+    showItems,
   } = useStudyStore();
 
   const [bookmark, setBookmark] = useState(() => {
@@ -108,6 +111,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   const group = groups.find((g) => g.tabs.includes(tab)) ?? groups[0];
   const hrefOf = (id: ChapterTab) => routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: id });
 
+  const hiddenHere = hiddenIn(state.hidden, course.id, chapter.id);
   const deckCards = useMemo(
     () =>
       chapter.flashcards.map((c) => ({
@@ -137,11 +141,15 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
           <nav className="kibo-tabs" aria-label={t.chapter.chapterSectionsAria}>
             {groups
               .filter((g) => g.views.length)
-              .map((g) => (
-                <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
-                  <span>{g.label}</span>
-                </a>
-              ))}
+              .map((g) => {
+                const glyph: GlyphName = g.id === 'read' ? 'read' : g.id === 'practise' ? 'exercises' : 'notes';
+                return (
+                  <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
+                    <Glyph name={glyph} />
+                    <span>{g.label}</span>
+                  </a>
+                );
+              })}
           </nav>
         }
       />
@@ -162,10 +170,18 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </div>
       )}
 
-      {tab === 'study' && assisted && (
+      {hiddenHere.length > 0 && (
+        <p className="kb-caption kb-narrow">
+          {fmt(t.setAside.count, { n: hiddenHere.length })} · <button type="button" className="kb-link kb-tap" onClick={() => showItems(hiddenHere)}>{t.setAside.show}</button>
+        </p>
+      )}
+
+      {tab === 'study' && engine.present && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
-          <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
-          {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
+          <div>
+            <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
+          </div>
+          {assisted && engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
         </div>
       )}
 
@@ -362,7 +378,8 @@ function StudyTab({
     if (i < 0) return;
     setCurrent(i);
     return afterLayout(() => document.getElementById(`sec-${section}`)?.scrollIntoView());
-  }, [chapter, section]);
+    // Not on `chapter`: setting an item aside makes a new one, and the page must stay where it is
+  }, [chapter.id, section]);
 
   useEffect(() => {
     const id = chapter.sections[current]?.id;
@@ -432,6 +449,7 @@ function StudyTab({
                 name={`${course.code} - ${chapter.title}`}
                 label={t.paper.open}
                 className="kb-link kb-touch"
+                icon={<Glyph name="sheet" />}
                 build={() => printDocument([chapterPaper(course, chapter, style.view?.sections, t.common.chapterShort)], lang, t.paper)}
               />
               {style.view && (
@@ -461,22 +479,7 @@ function StudyTab({
                 {read && <Chip tone="ok" icon="read">{t.chapter.read}</Chip>}
               </div>
 
-              <HighlightArea courseId={course.id} chapterId={chapter.id} sectionId={sec.id}>
-                <RichContent className="kb-lesson-text" markdown={style.view?.sections?.[sec.id] ?? sec.markdown} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
-
-                {sec.keyPoints && sec.keyPoints.length > 0 && (
-                  <details className="kibo-takeaway kb-takeaway" open>
-                    <summary>{t.chapter.keyTakeaways}</summary>
-                    <ul>
-                      {sec.keyPoints.map((kp, i) => (
-                        <li key={i}><RichInline text={kp} /></li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </HighlightArea>
-
-              {sec.simulatorIds?.map((id) => <div key={id}>{getSimulator(id)?.render()}</div>)}
+              <SectionBody chapter={chapter} section={sec} markdown={style.view?.sections?.[sec.id]} figures={sectionFigures[sec.id]} simHref={chapterHref(chapter.id, 'sims')} />
               {sec.exerciseIds?.map((id) => {
                 const ex = chapter.exercises.find((e) => e.id === id);
                 if (!ex) return null;
@@ -522,7 +525,8 @@ function StudyTab({
                     className={read ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'}
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
-                    {read ? t.chapter.markUnread : t.chapter.markRead}
+                    <Glyph name="read" />
+                    <span>{read ? t.chapter.markUnread : t.chapter.markRead}</span>
                   </button>
                 )}
               </div>
@@ -570,7 +574,12 @@ function StudyTab({
             }}
           >
             <span className="kb-nav-text">{i + 1}. {sec.title}</span>
-            {isRead(sec.id) && <span className="kibo-nav-note"><Chip tone="ok" icon="read">{t.chapter.read}</Chip></span>}
+            {isRead(sec.id) && (
+              <span className="kibo-nav-note" title={t.chapter.read}>
+                <Glyph name="read" />
+                <span className="kb-sr">{t.chapter.read}</span>
+              </span>
+            )}
           </a>
         ))}
         <details className="kibo-disclosure">
@@ -596,10 +605,26 @@ function StudyTab({
         <details className="kibo-disclosure">
           <summary>{t.chapter.nextPractice}</summary>
           <div className="kb-stack">
-            {chapter.flashcards.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>{t.chapter.tabFlashcards}</a>}
-            {chapter.quiz.length > 0 && <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'quiz')}>{t.chapter.tabQuiz}</a>}
-            <a className="kb-link kb-touch" href="#/review">{t.app.dailyReview}</a>
-            <a className="kb-link kb-touch" href={routeToHash({ name: 'course-exam', courseId: course.id })}>{t.course.mockExam}</a>
+            {chapter.flashcards.length > 0 && (
+              <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'flashcards')}>
+                <Glyph name="flashcards" />
+                <span>{t.chapter.tabFlashcards}</span>
+              </a>
+            )}
+            {chapter.quiz.length > 0 && (
+              <a className="kb-link kb-touch" href={chapterHref(chapter.id, 'quiz')}>
+                <Glyph name="quiz" />
+                <span>{t.chapter.tabQuiz}</span>
+              </a>
+            )}
+            <a className="kb-link kb-touch" href="#/review">
+              <Glyph name="review" />
+              <span>{t.app.dailyReview}</span>
+            </a>
+            <a className="kb-link kb-touch" href={routeToHash({ name: 'course-exam', courseId: course.id })}>
+              <Glyph name="mock-exam" />
+              <span>{t.course.mockExam}</span>
+            </a>
           </div>
         </details>
       </aside>
@@ -616,14 +641,15 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
     if (!list.length || chapter.sections.find((s) => s.id === sectionId)?.questionIds) return list;
     return [list.find((q) => !state.quizResults[quizKey(course.id, chapter.id, q.id)]?.correct) ?? list[0]];
   });
-  if (!questions.length) return null;
+  const shown = questions.filter((q) => chapter.quiz.some((x) => x.id === q.id));
+  if (!shown.length) return null;
   return (
     <details className="kibo-check kb-practice kb-quick">
       <summary>{t.chapter.checkUnderstanding}</summary>
-      {questions.map((question) => (
+      {shown.map((question) => (
         <QuizCard
           key={question.id}
-          report={<ReportError courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
+          report={<ItemActions courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
           question={question}
           index={chapter.quiz.indexOf(question) + 1}
           previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
@@ -683,7 +709,7 @@ function QuizTab({
         items.map((q) => (
           <QuizCard
             key={q.id}
-            report={<ReportError courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
+            report={<ItemActions courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
             question={q}
             index={chapter.quiz.indexOf(q) + 1}
             previous={quizResults[quizKey(course.id, chapter.id, q.id)]}
@@ -812,7 +838,8 @@ export function QuizCard({
                   setLocalOk(null);
                 }}
               >
-                {t.chapter.tryAgain}
+                <Glyph name="refresh" />
+                <span>{t.chapter.tryAgain}</span>
               </button>
             )}
           </div>
@@ -841,7 +868,8 @@ export function QuizCard({
                 setLocalOk(null);
               }}
             >
-              {t.common.reset}
+              <ActivityGlyph name="reset" />
+              <span>{t.common.reset}</span>
             </button>
           )}
         </div>
@@ -870,10 +898,12 @@ export function QuizCard({
               {localOk === null && (
                 <div className="kb-row">
                   <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => selfGrade(true)}>
-                    {t.chapter.iGotIt}
+                    <StatusIcon name="corrected" />
+                    <span>{t.chapter.iGotIt}</span>
                   </button>
                   <button type="button" className="kibo-btn" onClick={() => selfGrade(false)}>
-                    {t.chapter.reviewAgain}
+                    <StatusIcon name="revisit" />
+                    <span>{t.chapter.reviewAgain}</span>
                   </button>
                 </div>
               )}
@@ -931,20 +961,24 @@ function ExercisesTab({
 
 const GRADES: ExerciseGrade[] = ['alone', 'help', 'failed'];
 
-function ExerciseCard({
+export function ExerciseCard({
   at,
   ex,
   solved,
   grade,
   onGrade,
+  answering,
 }: {
   at: { courseId: string; chapterId: string };
   ex: Chapter['exercises'][number];
   solved: boolean;
   grade?: ExerciseGrade;
   onGrade: (grade: ExerciseGrade | null) => void;
+  /** The answer area is open: the exercise is the only thing on screen. */
+  answering?: boolean;
 }) {
   const { t } = useI18n();
+  const [asked, setAsked] = useState(false);
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
   const { engine } = useCourseCatalog();
@@ -955,6 +989,19 @@ function ExerciseCard({
     help: t.chapter.gradeHelp,
     failed: t.chapter.gradeFailed,
   };
+
+  const keys = (
+    <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
+        <span className="kb-caption">{t.chapter.howDidItGo}</span>
+        <div className="kibo-keys kb-keys-fit">
+          {GRADES.map((g) => (
+            <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
+              {gradeLabels[g]}
+            </button>
+          ))}
+        </div>
+      </div>
+  );
 
   return (
     <article className="kibo-card">
@@ -997,18 +1044,27 @@ function ExerciseCard({
         </div>
       )}
 
-      {!engine.present && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
-
-      <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
-        <span className="kb-caption">{t.chapter.howDidItGo}</span>
-        <div className="kibo-keys kb-keys-fit">
-          {GRADES.map((g) => (
-            <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
-              {gradeLabels[g]}
-            </button>
-          ))}
-        </div>
-      </div>
+      {engine.present ? (
+        <>
+          {answering || asked ? (
+            <OwnAnswer {...at} exercise={ex} helped={hintsShown > 0 || showSolution} onGrade={onGrade} />
+          ) : (
+            <div>
+              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setAsked(true)}>{t.work.answer}</button>
+            </div>
+          )}
+          <details className="kibo-disclosure">
+            <summary>{t.work.selfGrade}</summary>
+            {keys}
+          </details>
+        </>
+      ) : (
+        <>
+          <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />
+          {keys}
+        </>
+      )}
+      <div><NotUseful {...at} id={ex.id} kind="exercise" /></div>
     </article>
   );
 }

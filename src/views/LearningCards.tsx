@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { eraseCourse, eraseHabits } from '../store/journal';
@@ -95,7 +96,10 @@ function Card({ name, color, question, onErase, children }: { name: string; colo
         </>
       ) : (
         <div>
-          <button type="button" className="kb-link kb-tap" onClick={() => setAsking(true)} aria-label={fmt(t.learning.eraseAria, { name })}>{t.learning.erase}</button>
+          <button type="button" className="kb-link kb-tap" onClick={() => setAsking(true)} aria-label={fmt(t.learning.eraseAria, { name })}>
+            <Glyph name="delete" />
+            <span>{t.learning.erase}</span>
+          </button>
         </div>
       )}
     </div>

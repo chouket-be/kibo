@@ -12,7 +12,7 @@ export const band = (n: number): Range => (n <= 0 ? '0' : n === 1 ? '1' : n <= 5
 
 export const SCREENS = [
   'hub', 'courses', 'course-setup', 'start', 'profile', 'review', 'errors', 'import', 'schedule', 'session',
-  'course-new', 'course-edit', 'course', 'course-exam', 'course-flashcards', 'course-glossary', 'chapter',
+  'course-new', 'course-edit', 'course', 'course-exam', 'course-flashcards', 'course-glossary', 'chapter', 'work',
 ] as const;
 export const ASSISTANTS = ['claude', 'chatgpt', 'gemini', 'none'] as const;
 const CHOICES = {

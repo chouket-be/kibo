@@ -4,6 +4,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { useLinkReader } from '../store/useCalendarLinks';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Glyph, StatusIcon } from './Kibo';
+import { ServiceLogo } from './ServiceLogo';
 
 /** Calendars followed by link: add, refresh, remove. A link is never shown again once added. */
 export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
@@ -46,12 +47,21 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
 
   return (
     <section className="kibo-card">
-      <h2 className="kb-heading">{c.title}</h2>
+      <h2 className="kb-heading kb-row">
+        <Glyph name="planning" />
+        <span>{c.title}</span>
+      </h2>
       {!readable ? (
         <p className="kibo-page-lead">{c.failures.unavailable}</p>
       ) : (
       <>
       <p className="kibo-page-lead">{c.lead}</p>
+      <div className="kibo-service-strip kb-caption">
+        <span className="kibo-service-tag">
+          <ServiceLogo name="googlecalendar" />
+          <span>Google Calendar</span>
+        </span>
+      </div>
       <form className="kb-stack" onSubmit={(e) => void add(e)}>
         <label className="kibo-field">
           <span className="kibo-label">{c.link}</span>

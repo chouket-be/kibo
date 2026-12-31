@@ -26,7 +26,7 @@ interface SyncUser {
 }
 
 interface SyncStatePayload {
-  version: 1;
+  version: number;
   updatedAt?: number;
   readSections?: Record<string, unknown>;
   quizResults?: Record<string, unknown>;
@@ -35,6 +35,7 @@ interface SyncStatePayload {
   dayFeedbacks?: Record<string, unknown>;
   dayModes?: Record<string, unknown>;
   exerciseGrades?: Record<string, unknown>;
+  hidden?: Record<string, unknown>;
   activity?: Record<string, unknown>;
   dayPlans?: Record<string, unknown>;
   pins?: Record<string, unknown>;
@@ -69,6 +70,7 @@ const MAP_STATE_FIELDS = [
   'pins',
   'highlights',
   'chapterNotes',
+  'hidden',
   'stamps',
 ] as const;
 
@@ -163,8 +165,11 @@ export function authorize(context: PagesContext): { kv: KVNamespace; user: SyncU
   return { kv: context.env.STUDY_SYNC, user };
 }
 
+/** The number of the format of a save. The server does not convert: it only compares. */
+const isVersion = (value: unknown): boolean => Number.isInteger(value) && (value as number) >= 1;
+
 export function isValidStatePayload(value: unknown): value is SyncStatePayload {
-  if (!isPlainObject(value) || value.version !== 1) return false;
+  if (!isPlainObject(value) || !isVersion(value.version)) return false;
   for (const key of Object.keys(value)) {
     if (!ALLOWED_STATE_KEYS.has(key)) return false;
   }
@@ -186,7 +191,7 @@ function parseStoredState(raw: string | null): { data: SyncStatePayload | null; 
   if (!raw) return { data: null, corrupted: false };
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (!isPlainObject(parsed) || parsed.version !== 1) {
+    if (!isPlainObject(parsed) || !isVersion(parsed.version)) {
       return { data: null, corrupted: true };
     }
     return { data: parsed as unknown as SyncStatePayload, corrupted: false };
@@ -273,7 +278,7 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
     isPlainObject(body) ? body.state : undefined;
 
   if (!isValidStatePayload(candidate)) {
-    return json({ ok: false, error: 'Invalid state payload (expected version: 1)' }, 400);
+    return json({ ok: false, error: 'Invalid state payload' }, 400);
   }
 
   const rawBaseUpdatedAt = isPlainObject(body) ? body.baseUpdatedAt : undefined;
@@ -290,9 +295,12 @@ export async function onRequestPut(context: PagesContext): Promise<Response> {
   const record: SyncStatePayload = { ...candidate, updatedAt };
 
   try {
+    const existing = parseStoredState(await auth.kv.get(auth.user.key));
+    // A device that has not updated yet must not replace what a newer one saved.
+    if (existing.data && existing.data.version > candidate.version) {
+      return json({ ok: false, error: 'newer_version', data: existing.data }, 409);
+    }
     if (baseUpdatedAt !== undefined) {
-      const existingRaw = await auth.kv.get(auth.user.key);
-      const existing = parseStoredState(existingRaw);
       const remoteUpdatedAt =
         typeof existing.data?.updatedAt === 'number' && Number.isFinite(existing.data.updatedAt)
           ? existing.data.updatedAt

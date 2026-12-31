@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AssistantChoice, ASSISTANTS, savedAssistant, sendTo } from '../assistant/Handoff';
+import { Glyph } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import type { Chapter } from '../types/course';
 import { talkMessage } from '../utils/assistantMessages';
@@ -18,13 +19,24 @@ export function TalkAbout({ chapter }: { chapter: Chapter }) {
   };
   return (
     <details className="kibo-disclosure">
-      <summary>{t.web.talk}</summary>
+      <summary>
+        <span className="kb-row">
+          <Glyph name="assistant" />
+          <span>{t.web.talk}</span>
+        </span>
+      </summary>
       <div className="kb-stack kb-tight">
         <AssistantChoice chosen={assistant} onChoose={setAssistant} />
         {assistant && (
           <div className="kb-row">
-            <button type="button" className="kibo-btn" onClick={() => send('ask')}>{t.web.askQuestion}</button>
-            <button type="button" className="kibo-btn" onClick={() => send('oral')}>{t.web.oral}</button>
+            <button type="button" className="kibo-btn" onClick={() => send('ask')}>
+              <Glyph name="assistant" />
+              <span>{t.web.askQuestion}</span>
+            </button>
+            <button type="button" className="kibo-btn" onClick={() => send('oral')}>
+              <Glyph name="assistant" />
+              <span>{t.web.oral}</span>
+            </button>
           </div>
         )}
         <span role="status" className="kb-caption">{notice}</span>
