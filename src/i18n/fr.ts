@@ -200,6 +200,12 @@ export const fr: TranslationDict = {
     true: 'Vrai',
     false: 'Faux',
   },
+  setAside: {
+    notUseful: 'Pas utile',
+    done: 'Retiré de tes révisions.',
+    count: 'Masqués : {n}',
+    show: 'Réafficher',
+  },
   report: {
     open: 'Signaler une erreur',
     what: 'Qu’est-ce qui cloche ? (facultatif)',
@@ -1211,11 +1217,12 @@ Chapitre cible : id="{targetId}", num={targetNum}, title="{targetTitle}"
 EXIGENCE DE QUALITÉ ET RIGUEUR (au moins au niveau des slides/TD joints) :
 Le cours doit se suffire à lui-même. Ne renvoie jamais l’étudiant aux diapositives : inclus les énoncés, formules LaTeX et corrections, et recrée les figures utiles avec légende, axes, unités et explication. Garde les références dans "sources".
 Rédige le syllabus complet en sections progressives, pas une synthèse. Explique chaque notion, déroule des exemples et dégage les points clés. Si l’étudiant fournit une adresse HTTPS stable pour un original, utilise "[Titre et pages](URL)" dans "sources". N’invente aucun lien et n’inclus ni identifiants ni liens d’accès temporaires.
-1. COUVERTURE EXHAUSTIVE : couvre 100 % des slides, pages, figures, tableaux, formules, algorithmes et exercices de TD joints. Ne saute aucun cas limite et ne résume pas superficiellement. Reconstruis proprement le pseudocode et les schémas en Markdown ou blocs de code.
+1. COUVERTURE EXHAUSTIVE : le texte du cours couvre 100 % des slides, pages, figures, tableaux, formules, algorithmes et exercices de TD joints. Ne saute aucun cas limite et ne résume pas superficiellement. Reconstruis proprement le pseudocode et les schémas en Markdown ou blocs de code.
 2. HONNÊTETÉ SCIENTIFIQUE : n’invente jamais de formules, chiffres ou références. Cite les fichiers et pages exacts dans "sources". Indique explicitement "[Derived solution]" pour toute réponse absente des sources et "[Beyond slides]" pour toute intuition utile au-delà des slides.
 3. OBJECTIFS DE QUANTITÉ (à adapter à la densité des sources) :
    - Chapitre dense (20+ slides ou avec TD/labo) : 25–40 flashcards, 25–45 questions de quiz (mélanger "mcq" simple/multiple, "tf" et "short"), 8–15 exercices (reproduire TOUS les problèmes de TD avec indices progressifs + résolutions détaillées), 15–30 termes de glossaire.
-   - Chapitre léger/introductif : 12–20 flashcards, 12–20 questions de quiz, 4–6 exercices, 10–15 termes de glossaire.
+   - Chapitre léger/introductif : aucun minimum. Seulement ce qu’il y a de matière à examiner, rien s’il n’y en a pas.
+   - Les questions, cartes et exercices portent sur la matière examinée, jamais sur l’organisation du cours (notes et pondérations, dates, conditions d’examen, TP, présences, objectifs, numéros de diapo) : ces informations restent dans le texte.
 4. EXPLICATIONS PÉDAGOGIQUES : chaque champ "explain" doit expliquer POURQUOI la bonne réponse est vraie ET pourquoi les pièges courants sont faux. Chaque solution d’exercice doit montrer les étapes intermédiaires et les unités.
 5. Relie chaque section aux questionIds et exerciseIds de ce chapitre. Utilise uniquement des simulateurs installés, listés dans simulatorIds au niveau du chapitre et de la section concernée. Prévois un exemple résolu pour l’impression. N’intègre jamais de code exécutable.
 

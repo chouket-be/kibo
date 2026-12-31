@@ -101,6 +101,11 @@ export interface StudyContextValue {
   saveDayFeedback: (date: string, feedback: DayFeedback) => void;
   setDayMode: (date: string, mode: DayMode) => void;
   setLastVisited: (info: Omit<LastVisited, 'timestamp'>) => void;
+  hideItem: (key: string) => void;
+  showItems: (keys: string[]) => void;
+  /** The last item set aside, to offer to take it back. */
+  justHidden: string | null;
+  clearJustHidden: () => void;
   getChapterStats: (chapter: Chapter) => ChapterStats;
   getCourseStats: (course: CourseMeta) => CourseStats;
   /** Storage key of the progress in `state`: it changes once the progress of a loaded catalog is there. */
@@ -411,6 +416,22 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     });
   }, [setState]);
 
+  const [justHidden, setJustHidden] = useState<string | null>(null);
+  const hideItem = useCallback(
+    (key: string) => {
+      setState((prev) => ({ ...prev, hidden: { ...prev.hidden, [key]: true }, updatedAt: Date.now() }));
+      setJustHidden(key);
+    },
+    [setState]
+  );
+  const showItems = useCallback(
+    (keys: string[]) => {
+      setState((prev) => ({ ...prev, hidden: Object.fromEntries(Object.entries(prev.hidden).filter(([key]) => !keys.includes(key))), updatedAt: Date.now() }));
+    },
+    [setState]
+  );
+  const clearJustHidden = useCallback(() => setJustHidden(null), []);
+
   const getChapterStats = useCallback(
     (chapter: Chapter) => computeChapterStats(chapter, state),
     [state.readSections, state.quizResults, state.exercisesDone, state.sm2Cards]
@@ -498,6 +519,10 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       setReading,
       saveHighlight,
       saveChapterNote,
+      hideItem,
+      showItems,
+      justHidden,
+      clearJustHidden,
       freezeDay,
       setSessionsDone,
       pinSession,
@@ -555,6 +580,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       undoProgressImport,
       resetAllProgress,
       saveIsNewer,
+      syncIsNewer,
+      saveBlocked,
+      hideItem,
+      showItems,
+      justHidden,
+      clearJustHidden,
     ]
   );
 

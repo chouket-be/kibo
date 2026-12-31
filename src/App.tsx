@@ -40,7 +40,7 @@ import { WriteChapter } from './web/WriteChapter';
 export function App() {
   const { t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
-  const { state, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked } = useStudyStore();
+  const { state, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, justHidden, showItems, clearJustHidden } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -368,6 +368,9 @@ export function App() {
       <div role="status">
         {removed !== null && (
           <UndoToast key={removed} text={fmt(t.courseForm.removed, { title: removed })} onUndo={undoImport} onClose={closeToast} />
+        )}
+        {justHidden !== null && (
+          <UndoToast key={justHidden} text={t.setAside.done} onUndo={async () => (showItems([justHidden]), true)} onClose={clearJustHidden} />
         )}
       </div>
 

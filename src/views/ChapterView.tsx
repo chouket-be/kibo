@@ -8,7 +8,8 @@ import { LabsTab } from '../components/LabsTab';
 import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
-import { ReportError } from '../engine/ReportError';
+import { ItemActions, NotUseful } from '../components/ItemActions';
+import { hiddenIn } from '../store/hidden';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
@@ -50,6 +51,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
     gradeExercise,
     setLastVisited,
     getChapterStats,
+    showItems,
   } = useStudyStore();
 
   const [bookmark, setBookmark] = useState(() => {
@@ -108,6 +110,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   const group = groups.find((g) => g.tabs.includes(tab)) ?? groups[0];
   const hrefOf = (id: ChapterTab) => routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: id });
 
+  const hiddenHere = hiddenIn(state.hidden, course.id, chapter.id);
   const deckCards = useMemo(
     () =>
       chapter.flashcards.map((c) => ({
@@ -160,6 +163,12 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
             </button>
           )}
         </div>
+      )}
+
+      {hiddenHere.length > 0 && (
+        <p className="kb-caption kb-narrow">
+          {fmt(t.setAside.count, { n: hiddenHere.length })} · <button type="button" className="kb-link kb-tap" onClick={() => showItems(hiddenHere)}>{t.setAside.show}</button>
+        </p>
       )}
 
       {tab === 'study' && assisted && (
@@ -621,14 +630,15 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
     if (!list.length || chapter.sections.find((s) => s.id === sectionId)?.questionIds) return list;
     return [list.find((q) => !state.quizResults[quizKey(course.id, chapter.id, q.id)]?.correct) ?? list[0]];
   });
-  if (!questions.length) return null;
+  const shown = questions.filter((q) => chapter.quiz.some((x) => x.id === q.id));
+  if (!shown.length) return null;
   return (
     <details className="kibo-check kb-practice kb-quick">
       <summary>{t.chapter.checkUnderstanding}</summary>
-      {questions.map((question) => (
+      {shown.map((question) => (
         <QuizCard
           key={question.id}
-          report={<ReportError courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
+          report={<ItemActions courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
           question={question}
           index={chapter.quiz.indexOf(question) + 1}
           previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
@@ -688,7 +698,7 @@ function QuizTab({
         items.map((q) => (
           <QuizCard
             key={q.id}
-            report={<ReportError courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
+            report={<ItemActions courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
             question={q}
             index={chapter.quiz.indexOf(q) + 1}
             previous={quizResults[quizKey(course.id, chapter.id, q.id)]}
@@ -1014,6 +1024,7 @@ function ExerciseCard({
           ))}
         </div>
       </div>
+      <div><NotUseful {...at} id={ex.id} kind="exercise" /></div>
     </article>
   );
 }

@@ -6,7 +6,7 @@ import { DEFAULT_STATE, type StudyPersistedState } from '../store/state';
  * replace the student's own, so they stay where they are.
  */
 const PER_COURSE = [
-  'readSections', 'quizResults', 'exercisesDone', 'exerciseGrades', 'sm2Cards', 'activity', 'attempts', 'highlights', 'chapterNotes',
+  'readSections', 'quizResults', 'exercisesDone', 'exerciseGrades', 'sm2Cards', 'activity', 'attempts', 'highlights', 'chapterNotes', 'hidden',
 ] as const;
 
 /**

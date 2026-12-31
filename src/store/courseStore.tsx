@@ -160,7 +160,7 @@ export interface CourseCatalogValue {
   editCatalog: (make: (current: Catalog) => Catalog | null) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
 }
 
-const CourseContext = createContext<CourseCatalogValue | null>(null);
+export const CourseContext = createContext<CourseCatalogValue | null>(null);
 
 export function CourseProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
