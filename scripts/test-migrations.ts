@@ -1,0 +1,74 @@
+// The saved format changes one step at a time; a save from a newer Kibo is never touched.
+import assert from 'node:assert/strict';
+import { isNewer, migrate, MIGRATIONS, type Step } from '../src/store/migrations';
+import { DEFAULT_STATE, loadState, saveState } from '../src/store/state';
+
+const store = new Map<string, string>();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, text: string) => void store.set(key, text) },
+});
+
+let n = 0;
+const test = (name: string, fn: () => void) => {
+  store.clear();
+  try {
+    fn();
+    n++;
+  } catch (err) {
+    console.error('FAIL', name, (err as Error).message);
+    process.exitCode = 1;
+  }
+};
+/** As if this Kibo had one more format than the released one. */
+const withStep = (step: Step, fn: () => void) => {
+  MIGRATIONS.push(step);
+  try {
+    fn();
+  } finally {
+    MIGRATIONS.pop();
+  }
+};
+
+test('steps run in order, and no version means 1', () => {
+  const steps: Step[] = [(s) => ({ ...s, renamed: s.old }), (s) => ({ ...s, twice: s.renamed })];
+  assert.deepEqual(migrate({ version: 1, old: 'a' }, steps), { version: 3, old: 'a', renamed: 'a', twice: 'a' });
+  assert.equal(migrate({ old: 'a' }, steps).version, 3);
+});
+
+test('a newer save is recognised and not converted', () => {
+  assert.equal(isNewer({ version: 2 }, []), true);
+  assert.equal(isNewer({ version: 1 }, []), false);
+  assert.throws(() => migrate({ version: 2 }, []));
+});
+
+test('a newer save is never written over', () => {
+  const newer = JSON.stringify({ version: 99, readSections: { a: true } });
+  store.set('k', newer);
+  assert.deepEqual(loadState('k'), DEFAULT_STATE);
+  saveState(DEFAULT_STATE, 'k');
+  assert.equal(store.get('k'), newer);
+});
+
+test('the text from before a conversion is kept once', () => {
+  const old = JSON.stringify({ version: 1, readSections: { a: true } });
+  store.set('k', old);
+  withStep((s) => ({ ...s, readSections: { b: true } }), () => {
+    assert.deepEqual(loadState('k').readSections, { b: true });
+    saveState(loadState('k'), 'k');
+    loadState('k');
+    assert.equal(store.get('k:before-v1'), old);
+    assert.equal(JSON.parse(store.get('k')!).version, 2);
+  });
+});
+
+test('a conversion that fails leaves the save as it was', () => {
+  const old = JSON.stringify({ version: 1, readSections: { a: true } });
+  store.set('k', old);
+  withStep(() => { throw new Error('broken'); }, () => {
+    saveState(loadState('k'), 'k');
+    assert.equal(store.get('k'), old);
+  });
+});
+
+console.log(`Migrations: ${n} tests passed`);

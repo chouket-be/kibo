@@ -1,3 +1,4 @@
+import { isNewer, migrate, MIGRATIONS, SAVE_VERSION, versionOf } from './migrations';
 import { TERM_CONFIG } from '../term.config';
 import type { CourseId } from '../types/course';
 import type { DayFeedback, DayMode, DayPlan, Pins } from '../types/schedule';
@@ -69,7 +70,7 @@ export interface LastVisited {
 }
 
 export interface StudyPersistedState {
-  version: 1;
+  version: number;
   updatedAt: number;
   readSections: Record<string, boolean>; // `${courseId}:${chapterId}:${sectionId}`
   quizResults: Record<string, QuizResult>; // `${courseId}:${chapterId}:${questionId}`
@@ -96,7 +97,7 @@ export interface StudyPersistedState {
 export const STORAGE_KEY = TERM_CONFIG.storageKey;
 
 export const DEFAULT_STATE: StudyPersistedState = {
-  version: 1,
+  version: SAVE_VERSION,
   updatedAt: 0,
   readSections: {},
   quizResults: {},
@@ -166,9 +167,10 @@ export const cardKey = (courseId: CourseId, chapterId: string, cId: string) =>
 /** Backfills fields missing from older saves, drops unknown/unsafe keys, and checks value shapes. */
 export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersistedState {
   if (!isPlainObject(saved)) return DEFAULT_STATE;
-  const raw = saved as Record<string, unknown>;
+  const raw = migrate(saved as Record<string, unknown>);
   const out: StudyPersistedState = {
     ...DEFAULT_STATE,
+    version: MIGRATIONS.length + 1,
     reading: { ...DEFAULT_STATE.reading },
   };
 
@@ -220,20 +222,49 @@ export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersiste
   return out;
 }
 
+/** Keeps the text of an older save before anything converted replaces it. */
+function keepBeforeConversion(storageKey: string, raw: string, saved: unknown): void {
+  const from = versionOf(saved);
+  const aside = `${storageKey}:before-v${from}`;
+  if (from <= MIGRATIONS.length && !localStorage.getItem(aside)) localStorage.setItem(aside, raw);
+}
+
 export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState {
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<StudyPersistedState>;
+    keepBeforeConversion(storageKey, raw, parsed);
     return withDefaults(parsed);
   } catch {
     return DEFAULT_STATE;
   }
 }
 
+/** False when the stored save must stay as it is: from a newer Kibo, or older and impossible to convert. */
+function mayReplace(storageKey: string): boolean {
+  const raw = localStorage.getItem(storageKey);
+  if (!raw) return true;
+  let saved: unknown;
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    return true;
+  }
+  if (!isPlainObject(saved) || versionOf(saved) === MIGRATIONS.length + 1) return true;
+  if (isNewer(saved)) return false;
+  try {
+    migrate(saved);
+  } catch {
+    return false;
+  }
+  keepBeforeConversion(storageKey, raw, saved);
+  return true;
+}
+
 export function saveState(state: StudyPersistedState, storageKey: string = STORAGE_KEY): void {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    if (mayReplace(storageKey)) localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }
