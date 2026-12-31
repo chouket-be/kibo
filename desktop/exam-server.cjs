@@ -48,7 +48,7 @@ async function startExamServer({ execPath, serverFile, dataDir, logFile, port = 
     if (await fetch(`${origin}/api/status`).then((r) => r.ok, () => false)) return { origin, stop };
     await new Promise((r) => setTimeout(r, 200));
   }
-  stop();
+  await stop();
   throw new Error(`Le moteur de Kibo ne répond pas. Journal : ${logFile}`);
 }
 

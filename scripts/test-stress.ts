@@ -415,6 +415,104 @@ test('personal: same campus 5h gap emits 0 mid-day commute, different campuses e
   assertNoStudyFixedOverlap(diffPlan.days, 'inter-campus');
 });
 
+test('personal: a Sunday exam keeps the work shift and skips warmup when no study slot fits', () => {
+  const date = '2027-01-24';
+  const courses = [makeCourse('job', 'JOB101', date, [
+    makeChapter('job', 'ch1', 1),
+    makeChapter('job', 'ch2', 2),
+  ], { timeLabel: '16:30 – 18:30' })];
+  const { days: [{ blocks }] } = buildPlan(courses, emptyState(), +new Date('2027-01-23T12:00:00'), {
+    period: { start: date, end: date, label: 'Sunday exam' },
+    personalSchedule: {
+      dayStart: '10:00',
+      dayEnd: '20:30',
+      commuteMin: 0,
+      meals: [{ start: '18:00', end: '19:00', title: 'Dinner' }],
+      busyEvents: [{ day: 7, start: '10:00', end: '16:00', title: 'Work shift', location: 'other' }],
+    },
+  });
+  assert.deepEqual(blocks.filter((b) => b.kind === 'study'), []);
+  assert.deepEqual(blocks.filter((b) => b.kind === 'class' || b.kind === 'exam').map((b) => [b.kind, b.start, b.end]), [
+    ['class', '10:00', '16:00'],
+    ['exam', '16:30', '18:30'],
+  ]);
+  assert.ok(!blocks.some((b) => b.kind === 'meal'));
+});
+
+test('personal: exam warmup fits before campus travel and leaves the transition clear', () => {
+  const date = '2027-01-24';
+  const courses = [makeCourse('travel', 'TRV101', date, [
+    makeChapter('travel', 'ch1', 1),
+    makeChapter('travel', 'ch2', 2),
+  ], { timeLabel: '16:30 – 18:30' })];
+  const { days } = buildPlan(courses, emptyState(), +new Date('2027-01-23T12:00:00'), {
+    period: { start: date, end: date, label: 'Campus exam day' },
+    personalSchedule: {
+      dayStart: '09:00',
+      dayEnd: '13:00',
+      commuteMin: 10,
+      commuteByCampus: { North: 40 },
+      transitionMin: 10,
+      busyEvents: [{ day: date, start: '11:10', end: '12:00', title: 'Campus appointment', location: 'campus', campus: 'North' }],
+    },
+  });
+  assertNoStudyFixedOverlap(days, 'exam travel');
+  const blocks = days[0].blocks;
+  assert.deepEqual(blocks.filter((b) => b.kind === 'study').map((b) => [b.purpose, b.start, b.end]), [
+    ['exam-warmup', '09:00', '10:20'],
+  ]);
+  assert.deepEqual(blocks.filter((b) => b.kind === 'commute').map((b) => [b.start, b.end]), [
+    ['10:30', '11:10'],
+    ['12:00', '12:40'],
+  ]);
+});
+
+test('personal: multiple exams and fixed events stay put while flexible blocks avoid them', () => {
+  const date = '2027-01-24';
+  const courses = [
+    makeCourse('first', 'FST101', date, [], { timeLabel: '09:00 – 13:00' }),
+    makeCourse('second', 'SND101', date, [], { timeLabel: '10:00 – 11:00' }),
+  ];
+  const { days: [{ blocks }] } = buildPlan(courses, emptyState(), +new Date('2027-01-23T12:00:00'), {
+    period: { start: date, end: date, label: 'Two exams' },
+    personalSchedule: {
+      dayStart: '08:00',
+      dayEnd: '13:30',
+      commuteMin: 30,
+      busyEvents: [{ day: date, start: '13:20', end: '14:00', title: 'Campus appointment', location: 'campus' }],
+    },
+  });
+  assert.deepEqual(blocks.filter((b) => b.kind === 'exam' || b.kind === 'class').map((b) => [b.courseId ?? b.kind, b.start, b.end]), [
+    ['first', '09:00', '13:00'],
+    ['second', '10:00', '11:00'],
+    ['class', '13:20', '14:00'],
+  ]);
+  for (const [i, block] of blocks.entries()) {
+    if (block.kind === 'exam' || block.kind === 'class') continue;
+    assert.ok(blocks.every((other, j) => i === j || !blocksOverlap(block, other)), `${block.id} overlaps another block`);
+  }
+  assert.deepEqual(blocks.filter((b) => b.kind === 'commute').map((b) => [b.start, b.end]), [
+    ['13:00', '13:20'],
+    ['14:00', '14:30'],
+  ]);
+  assert.deepEqual(blocks.filter((b) => b.kind === 'checkin').map((b) => [b.start, b.end]), [['14:30', '14:45']]);
+});
+
+test('personal: check-in follows late study, including exact adjacency and no room at midnight', () => {
+  for (const [dayStart, dayEnd, studyEnd, checkinStart] of [
+    ['19:10', '20:30', '20:30', '20:30'],
+    ['19:10', '20:45', '20:30', '20:30'],
+    ['22:39', '23:59', '23:59', undefined],
+  ] as const) {
+    const { days: [{ blocks }] } = buildPlan(baseCourseForPersonal(), emptyState(), +new Date('2027-01-03T20:00:00'), {
+      period: { start: '2027-01-04', end: '2027-01-04', label: 'Late study' },
+      personalSchedule: { dayStart, dayEnd, commuteMin: 0, maxDailyStudyMin: 80, busyEvents: [] },
+    });
+    assert.deepEqual(blocks.filter((b) => b.kind === 'study').map((b) => [b.start, b.end]), [[dayStart, studyEnd]]);
+    assert.equal(blocks.find((b) => b.kind === 'checkin')?.start, checkinStart);
+  }
+});
+
 test('personal: very late event 22:30-23:55 with dayEnd 21:30 -> check-in never overlaps and end <= 23:59', () => {
   const plan = buildPlan(baseCourseForPersonal(), emptyState(), +new Date('2027-01-03T20:00:00'), {
     period: { start: '2027-01-04', end: '2027-01-04', label: 'Very late' },

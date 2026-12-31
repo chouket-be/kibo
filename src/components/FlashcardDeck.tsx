@@ -3,6 +3,7 @@ import { ItemActions } from './ItemActions';
 import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
+import { deckCounts } from '../utils/sm2';
 import { Glyph, StatusIcon } from './Kibo';
 import { RichContent } from './RichContent';
 
@@ -34,14 +35,18 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
   const { t } = useI18n();
   const { state, rateCard } = useStudyStore();
   const [picked, setFilter] = useState<DeckFilter | null>(null);
-  // A deck asked to open on due cards shows the new ones when nothing is due. Read at each render
-  // until the student picks or rates: saved progress can arrive after the deck.
-  const onlyNew = defaultFilter === 'due' && !cards.some((c) => isDue(state.sm2Cards[c.key]))
-    && cards.some((c) => !state.sm2Cards[c.key]);
+  const [day, setDay] = useState(() => Date.now());
+  useEffect(() => {
+    const midnight = new Date().setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(() => setDay(Date.now()), midnight - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [day]);
+  const { due, unseen, rated } = useMemo(() => deckCounts(cards, state.sm2Cards, Date.now()), [cards, state.sm2Cards, day]);
+  // Saved progress can arrive after the deck. Follow it until the student picks or rates.
+  const onlyNew = defaultFilter === 'due' && !due && unseen > 0;
   const filter = picked ?? (onlyNew ? 'unseen' : defaultFilter);
   const [flipped, setFlipped] = useState(false);
   const [shuffleSeed, setShuffleSeed] = useState(0);
-  const [sessionDone, setSessionDone] = useState(0);
   const [index, setIndex] = useState(0);
 
   const filtered = useMemo(() => {
@@ -62,7 +67,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
       }
     }
     return list;
-  }, [cards, filter, state.sm2Cards, shuffleSeed]);
+  }, [cards, filter, state.sm2Cards, shuffleSeed, day]);
 
   const current = filtered.length ? filtered[index % filtered.length] : undefined;
   const sm2State = current ? state.sm2Cards[current.key] : undefined;
@@ -74,7 +79,6 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
       rateCard(current.key, rating);
       setFilter(filter);
       setFlipped(false);
-      setSessionDone((n) => n + 1);
       if (filter === 'all') {
         setIndex((i) => (i + 1) % Math.max(1, filtered.length));
       } else {
@@ -103,21 +107,14 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
     return () => window.removeEventListener('keydown', onKey);
   }, [current, flipped, handleRate]);
 
-  const dueCount = useMemo(() => {
-    const now = Date.now();
-    return cards.filter((c) => isDue(state.sm2Cards[c.key], now)).length;
-  }, [cards, state.sm2Cards]);
-
-  const unseenCount = useMemo(() => cards.filter((c) => !state.sm2Cards[c.key]).length, [cards, state.sm2Cards]);
-
   if (!cards.length) {
     return <div className="kibo-empty">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
   }
 
   const filters: [DeckFilter, string, number][] = [
-    ['due', t.flashcardDeck.due, dueCount],
+    ['due', t.flashcardDeck.due, due],
     ['all', t.flashcardDeck.all, cards.length],
-    ['unseen', t.flashcardDeck.unseen, unseenCount],
+    ['unseen', t.flashcardDeck.unseen, unseen],
   ];
 
   return (
@@ -141,7 +138,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
         </div>
 
         <div className="kb-row">
-          <span className="kb-caption">{fmt(t.flashcardDeck.ratedToday, { n: sessionDone })}</span>
+          <span className="kb-caption">{fmt(t.flashcardDeck.ratedToday, { n: rated })}</span>
           <button
             type="button"
             className="kibo-btn"

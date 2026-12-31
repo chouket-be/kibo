@@ -4,6 +4,7 @@ import { planSession, stepAfter, stepDone, stepShown, stillThere } from '../src/
 import { DEFAULT_STATE, type StudyPersistedState } from '../src/store/state';
 import type { Chapter } from '../src/types/course';
 import { parseHash, routeToHash } from '../src/utils/router';
+import { computeNextSm2, deckCounts } from '../src/utils/sm2';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -26,6 +27,20 @@ const chapter: Chapter = {
 const now = Date.parse('2027-01-05T10:00:00');
 const state = (patch: Partial<StudyPersistedState> = {}): StudyPersistedState => ({ ...DEFAULT_STATE, ...patch });
 const ids = (steps: { id: string }[]) => steps.map((s) => s.id);
+
+test('deck totals survive a reload and count each reviewed card once per local day', () => {
+  const midnight = new Date(2027, 2, 28).getTime();
+  const next = new Date(2027, 2, 29).getTime();
+  const cards = ['a', 'b', 'c'].map((key) => ({ key }));
+  const saved = JSON.parse(JSON.stringify({
+    a: computeNextSm2(undefined, 3, midnight - 1),
+    b: computeNextSm2(computeNextSm2(undefined, 3, midnight), 1, midnight + 1),
+    other: computeNextSm2(undefined, 2, midnight),
+  }));
+  assert.deepEqual(deckCounts(cards, saved, midnight + 2), { due: 0, unseen: 1, rated: 1 });
+  assert.equal(deckCounts(cards, saved, next - 1).rated, 1);
+  assert.equal(deckCounts(cards, saved, next).rated, 0);
+});
 
 test('what was set aside during a session leaves it, so its step can still be done', () => {
   const steps: Parameters<typeof stillThere>[0] = [
