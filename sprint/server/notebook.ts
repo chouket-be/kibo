@@ -5,13 +5,11 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { platform } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { getDocumentProxy } from 'unpdf';
 import { renderPages } from './agents/pages';
-import { detectDrive } from './drive';
-import { HOME } from './paths';
+import { detectClouds, detectDrive } from './drive';
 import type { Store } from './store';
 
 const exec = promisify(execFile);
@@ -24,9 +22,7 @@ const SEARCH_AGAIN = 5 * 60_000;
 
 /** The folders of the cloud services on this computer, the one the student chose for Kibo first. */
 function cloudRoots(chosen: string | null): string[] {
-  const under = (dir: string, match: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((d) => match.test(d)).map((d) => join(dir, d)) : []);
-  const mac = platform() === 'darwin' ? under(join(HOME, 'Library/CloudStorage'), /^(OneDrive|Dropbox)/) : [];
-  return [...new Set([chosen, detectDrive(), ...under(HOME, /^(OneDrive|Dropbox)/), ...mac].filter((r): r is string => !!r && existsSync(r)))];
+  return [...new Set([chosen, detectDrive(), ...detectClouds().map((c) => c.path)].filter((r): r is string => !!r && existsSync(r)))];
 }
 
 interface Found { key: string; stamp: string; modified: number; get: (to: string) => Promise<string> }

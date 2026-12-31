@@ -1,12 +1,14 @@
 import { useState } from 'react';
+import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
+import { printDocument } from '../utils/printDocument';
 import { useI18n } from '../i18n';
 import { post } from './api';
 import { useLearnerRecords } from './records';
 
 /** A synthesis of the chapter written for this student, on request. */
-export function ForYou({ courseId, chapterId }: { courseId: string; chapterId: string }) {
-  const { t } = useI18n();
+export function ForYou({ courseId, chapterId, title, kicker }: { courseId: string; chapterId: string; title: string; kicker: string }) {
+  const { t, lang } = useI18n();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,9 +28,14 @@ export function ForYou({ courseId, chapterId }: { courseId: string; chapterId: s
   return (
     <div className="kb-stack kb-tight">
       {text ? (
-        <div className="kibo-card">
-          <RichContent markdown={text} />
-        </div>
+        <>
+          <div className="kibo-card">
+            <RichContent markdown={text} />
+          </div>
+          <div className="kb-row">
+            <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
+          </div>
+        </>
       ) : (
         <div>
           <button type="button" className="kibo-btn" disabled={busy} onClick={() => void write()}>

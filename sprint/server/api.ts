@@ -13,8 +13,9 @@ import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
-import { detectDrive, exportToDrive, listFolders, localFolder } from './drive';
+import { detectClouds, detectDrive, exportToDrive, listFolders, localFolder } from './drive';
 import { createProvider } from './agents';
+import { createReport, type Item } from './report';
 import type { Provider } from './agents/types';
 import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
@@ -27,6 +28,8 @@ import { createPreparer, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
 import { checks } from './setup';
 import { createStore, type Store } from './store';
+import { createNotion } from './notion';
+import { followed, mirrorDir, mirrorPage } from './notion-pages';
 import { createWatcher } from './watch';
 
 const MAX_FILE = 3 * 1024 ** 3;
@@ -128,7 +131,22 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       }),
     };
   }
-  const extra = createExtra(store, runner);
+  const notion = createNotion(join(data, 'notion.json'));
+  const extra = createExtra(store, runner, notion);
+  /** The followed Notion pages, copied again. A page that cannot be read keeps its last copy. */
+  const mirror = async (folders: string[]) => {
+    const left: string[] = [];
+    for (const folder of folders) {
+      const id = followed(folder);
+      if (!id) continue;
+      try {
+        await mirrorPage(notion.call, id, mirrorDir(data, id));
+      } catch (e) {
+        left.push(`${folder.slice(folder.indexOf('/') + 1)} : ${(e as Error).message}`);
+      }
+    }
+    return left;
+  };
   const audio = createAudio(store, { run: runner, ...(options.voice ?? { narrate: (text) => narrate(store, text), credits: () => creditsLeft(store) }) });
   const preparer = createPreparer(library, runner, work, (courseId, chapterId, revised) => {
     if (revised) {
@@ -139,7 +157,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     sync();
   }, () => provider().resetTime(), options.run ? undefined : hears);
   const scanner = createScanner(library, runner);
-  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, onChange: reload });
+  const report = createReport({ library, run: runner, coach, onChange: reload });
+  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, mirror, onChange: reload });
   const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
   const watch = () => void watcher.scan().catch(failed);
   /** Two looks a moment apart: a file still being copied moves between them. */
@@ -196,8 +215,9 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   /** Copies the chosen Drive folders into the course, then asks for its chapters. */
   async function outline(courseId: string, redo: boolean) {
     const exam = examOf(courseId);
-    const root = exam.folders.some((f) => !isAbsolute(f)) ? driveRoot() : null;
+    const root = exam.folders.some((f) => !isAbsolute(f) && !followed(f)) ? driveRoot() : null;
     const result = await watcher.exclusive(async () => {
+      await mirror(exam.folders);
       if (exam.folders.length) watcher.take(exam, root);
       return preparer.outline(exam, redo);
     });
@@ -310,7 +330,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/setup/install': () => (provider().install(), { ok: true }),
     'POST /api/setup/signin': () => (provider().signin(), { ok: true }),
     'POST /api/setup/code': (b) => (provider().code(String(b.code)), { ok: true }),
-    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform }),
+    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform, clouds: detectClouds() }),
     'GET /api/watch': () => watcher.state(),
     'POST /api/watch/check': () => (check(), watcher.state()),
     'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
@@ -420,6 +440,8 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       sync();
       return { markdown };
     },
+    'POST /api/report': (b) => report.check({ ...(b as unknown as Item), note: String(b.note ?? '') }),
+    'POST /api/report/remove': (b) => (report.remove(b as unknown as Item), { ok: true }),
     'POST /api/exercise/next': (b) => coach.next(b.ref, b.context ?? {}),
     'POST /api/exercise/prepare': (b) => (coach.prepare(b.ref, b.context ?? {}), { ok: true }),
     'POST /api/exercise/skip': async (b) => (await coach.skip(b.id), { ok: true }),

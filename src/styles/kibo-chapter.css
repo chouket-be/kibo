@@ -115,6 +115,24 @@
 @media screen { .kb-later { display: none; } }
 .kb-frame { width: 100%; border: var(--cq-border-thin) solid var(--cq-hair); border-radius: var(--cq-radius-soft); background: var(--cq-canvas); }
 
+/* The pages of a PDF: kept out of the screen, alone on paper */
+.kb-print { display: none; }
+@page { size: A4; margin: 18mm 16mm; }
+@media print {
+  body.kb-printing { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.kb-printing > :not(.kb-print) { display: none !important; }
+  body.kb-printing > .kb-print { display: block; }
+  .kb-print { font-size: 11pt; }
+  .kb-print h1, .kb-print h2, .kb-print h3 { break-after: avoid; }
+  .kb-print h3 { margin-bottom: var(--cq-space-2); }
+  .kb-print header { border-bottom: var(--cq-border-strong) solid var(--cq-hair); margin-bottom: var(--cq-space-4); }
+  .kb-print .kibo-callout, .kb-print figure, .kb-print table, .kb-print li, .kb-print .kb-paper-item { break-inside: avoid; }
+  /* A grid broken over pages leaves blank ones: plain blocks, spaced by hand */
+  .kb-print > .rich-content, .kb-print :is(article, section) { display: block; }
+  .kb-print :is(article, section, .kb-paper-item) > * + * { margin-top: var(--cq-space-3); }
+  .kb-paper-chapter + .kb-paper-chapter, .kb-paper-part, .kb-paper-answers { break-before: page; }
+}
+
 @media print {
   .kb-toc, .kb-section-foot, .kb-practice, .sim-panel .predict, .sim-panel input { display: none !important; }
   .kb-study-main, .kb-section { display: block; }

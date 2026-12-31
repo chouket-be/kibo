@@ -7,6 +7,7 @@ export type Route =
   | { name: 'course-setup'; setupId: string }
   | { name: 'start' }
   | { name: 'profile' }
+  | { name: 'feedback'; from?: string }
   | { name: 'review' }
   | { name: 'errors' }
   | { name: 'import' }
@@ -32,6 +33,7 @@ export function parseHash(hash: string, validCourseIds?: Set<string>): Route {
   if (parts[0] === 'setup' && parts[1]) return { name: 'course-setup', setupId: parts[1] };
   if (parts[0] === 'start') return { name: 'start' };
   if (parts[0] === 'profile') return { name: 'profile' };
+  if (parts[0] === 'feedback') return parts[1] ? { name: 'feedback', from: parts[1] } : { name: 'feedback' };
   if (parts[0] === 'review') return { name: 'review' };
   if (parts[0] === 'errors') return { name: 'errors' };
   if (parts[0] === 'import') return { name: 'import' };
@@ -70,6 +72,8 @@ export function routeToHash(route: Route): string {
       return '#/start';
     case 'profile':
       return '#/profile';
+    case 'feedback':
+      return route.from ? `#/feedback/${route.from}` : '#/feedback';
     case 'review':
       return '#/review';
     case 'errors':

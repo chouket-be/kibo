@@ -1,15 +1,20 @@
 /** What the later steps add to the engine, so that `api.ts` does not move for each of them. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { refusal } from '../src/utils/formats';
 import { renderPages } from './agents/pages';
 import type { AskFile, Runner } from './agents/types';
+import { detectClouds, localFolder, obsidianVaults } from './drive';
 import { extensionOf, extract } from './extract';
 import { createHandwriting } from './handwriting';
 import { createNotebook } from './notebook';
+import { createNotion } from './notion';
+import { findPages } from './notion-pages';
 import { createLibrary } from './library';
+import { HOME } from './paths';
+import { createPhone } from './phone';
 import { createStyles } from './style';
 import { body } from './services';
 import { sniff, type Store } from './store';
@@ -63,10 +68,27 @@ async function add(store: Store, name: string, bytes: Buffer): Promise<{ pages: 
   throw new Refused(ext === 'heic' ? 'Les photos HEIC ne sont pas lues : envoie-la en JPEG.' : refusal(name));
 }
 
-export function createExtra(store: Store, run: Runner) {
+/** The places a course may follow without browsing for them. */
+function places(data: string) {
+  const allowed = (path: string) => {
+    try {
+      localFolder(path, data);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    clouds: detectClouds().filter((c) => allowed(c.path)).map((c) => ({ name: c.name, path: relative(HOME, c.path).split(sep).join('/') })),
+    vaults: obsidianVaults().filter((v) => allowed(v.path)),
+  };
+}
+
+export function createExtra(store: Store, run: Runner, notion = createNotion(join(store.dir, 'notion.json'))) {
   const writing = createHandwriting(store, run);
   const notebook = createNotebook(store);
   const styles = createStyles(store, createLibrary(store.dir), run);
+  const phone = createPhone((name, bytes) => add(store, name, bytes));
   const view = (b: Record<string, unknown>) => styles.view(String(b.courseId), String(b.chapterId));
   const ids = (pages: unknown) => (Array.isArray(pages) ? pages.map(String) : []);
   const json = (res: ServerResponse, status: number, value: unknown) =>
@@ -77,6 +99,14 @@ export function createExtra(store: Store, run: Runner) {
       'POST /api/pages/read': async (b: Record<string, unknown>) => ({ pages: await writing.transcribe(ids(b.pages)) }),
       'POST /api/pages/correction': async (b: Record<string, unknown>) => (await writing.correction(String(b.read), String(b.text)), { ok: true }),
       'GET /api/writing': () => writing.status(),
+      'POST /api/phone/open': (b: Record<string, unknown>) => phone.open(String(b.title ?? '').slice(0, 120), String(b.lang)),
+      'GET /api/phone': (_b: Record<string, unknown>, url: URL) => phone.look(url.searchParams.get('id') ?? ''),
+      'POST /api/phone/close': (b: Record<string, unknown>) => (phone.close(String(b.id)), { ok: true }),
+      'GET /api/folders/places': () => places(store.dir),
+      'GET /api/notion': () => ({ connected: notion.connected() }),
+      'POST /api/notion/connect': () => notion.connect(),
+      'POST /api/notion/disconnect': () => (notion.disconnect(), { ok: true }),
+      'GET /api/notion/search': async (_b: Record<string, unknown>, url: URL) => ({ pages: await findPages(notion.call, url.searchParams.get('q') ?? '') }),
       'POST /api/style': view,
       'POST /api/style/apply': (b: Record<string, unknown>) => (styles.apply(String(b.courseId), b.whole ? undefined : String(b.chapterId), b.style), view(b)),
       'POST /api/style/restore': (b: Record<string, unknown>) => (styles.restore(String(b.courseId), String(b.chapterId)), view(b)),

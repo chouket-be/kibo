@@ -21,6 +21,7 @@ export function Connections() {
           <Agent />
           <Quota />
           <Drive />
+          <Notion />
           <Voice />
           <Help />
         </div>
@@ -38,15 +39,17 @@ function Quota() {
 
 function Drive() {
   const { t } = useI18n();
-  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string }>('/api/drive', 3000);
+  const [drive, reread] = usePoll<{ detected: string | null; connected: string | null; os: string; clouds: { name: string; path: string }[] }>('/api/drive', 3000);
   const [folder, setFolder] = useState('');
+  const [other, setOther] = useState(false);
   const [saved, setSaved] = useState(false);
   const action = useAction();
   const send = (path: string, body: unknown) => void action.run(async () => { await post(path, body); reread(); });
   if (!drive) return null;
+  const none = !drive.detected && !drive.clouds.length;
   return (
     <section className="kb-stack kb-tight">
-      <h3 className="kb-heading kb-row"><ServiceLogo name="drive" /> Google Drive</h3>
+      <h3 className="kb-heading">{t.links.backup}</h3>
       {drive.connected ? (
         <>
           <p>{drive.connected}</p>
@@ -56,20 +59,47 @@ function Drive() {
             {saved && <span className="kb-caption" role="status">{t.links.saved}</span>}
           </div>
         </>
-      ) : drive.detected ? (
-        <div>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>{t.links.connect}</button>
-        </div>
-      ) : drive.os === 'linux' ? (
-        // Google has no Drive app for Linux: a folder kept in sync by other means
-        <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/settings', { folder: folder.trim() }); }}>
-          <input className="kibo-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
-          <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.folder}</button>
-        </form>
       ) : (
-        <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">{t.links.getDrive}</a>
+        <>
+          <p className="kb-caption">{t.links.backupNote}</p>
+          {!none && (
+            <div className="kb-row">
+              {drive.detected && <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>Google Drive</button>}
+              {drive.clouds.map((c) => (
+                <button key={c.path} type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { folder: c.path })}>{c.name}</button>
+              ))}
+            </div>
+          )}
+          {none && drive.os !== 'linux' && <a className="kb-link kb-tap" href="https://www.google.com/drive/download/" target="_blank" rel="noreferrer">{t.links.getDrive}</a>}
+          {other || (none && drive.os === 'linux') ? (
+            <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/settings', { folder: folder.trim() }); }}>
+              <input className="kibo-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
+              <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.folder}</button>
+            </form>
+          ) : (
+            <div>
+              <button type="button" className="kb-link kb-tap" onClick={() => setOther(true)}>{t.links.otherFolder}</button>
+            </div>
+          )}
+        </>
       )}
       {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+    </section>
+  );
+}
+
+function Notion() {
+  const { t } = useI18n();
+  const [status, reread] = usePoll<{ connected: boolean }>('/api/notion', 5000);
+  const action = useAction();
+  if (!status?.connected) return null;
+  return (
+    <section className="kb-stack kb-tight">
+      <h3 className="kb-heading">Notion</h3>
+      <p className="kb-caption">{t.links.notionOn}</p>
+      <div>
+        <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/notion/disconnect', {}); reread(); })}>{t.links.disconnect}</button>
+      </div>
     </section>
   );
 }

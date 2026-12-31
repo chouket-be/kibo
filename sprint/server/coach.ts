@@ -11,7 +11,17 @@ import * as P from './prompts';
 import type { Store } from './store';
 
 export interface Ref { courseId: CourseId; chapterId: string }
-export interface Context { level?: number; daysLeft?: number }
+export interface Context { level?: number; daysLeft?: number; difficulty?: 'easy' | 'normal' | 'hard' }
+
+/** Mastery of the chapter under which a question is guided, and from which it is harder: a hard course has a longer learning curve. */
+const CURVE = { easy: [25, 65], normal: [40, 75], hard: [55, 85] };
+
+/** Stands in for the exercise setting while it is on « auto ». */
+function byMastery({ level = 0, difficulty = 'normal' }: Context): string {
+  const [guided, harder] = CURVE[difficulty] ?? CURVE.normal;
+  if (level < guided) return 'The student does not master this chapter yet: guide the question, step by step.';
+  return level >= harder ? 'The student masters this chapter well: ask a harder question than usual.' : '';
+}
 
 /** What stays on the server until the answer is submitted. */
 interface Exercise extends Ref {
@@ -119,7 +129,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
         model: P.MODELS.exercise,
         schema: P.exerciseSchema,
         ...P.exerciseAsk({
-          course, ch, kind, section, note: store.asked(keyOf(r)), wish: mock ? '' : wish(), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
+          course, ch, kind, section, note: store.asked(keyOf(r)), wish: mock ? '' : wish() || byMastery(ctx), level: ctx.level ?? 0, daysLeft: ctx.daysLeft ?? 10,
           previous: mine.slice(-8).map((e) => e.question.slice(0, 100)),
         }),
       })) as Exo;
@@ -223,9 +233,12 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }): Promise<string> {
     let head = `Courses: ${COURSES.map((c) => `${c.code} on ${c.exam.dateIso.slice(0, 10)}`).join(', ')}.`;
     let context = '';
+    let text = '';
     if (o.ref) {
       const [course, ch] = chapterOf(o.ref);
       head = P.chapterHead(course, ch);
+      // Drawings say nothing as code, and cost a lot of the request
+      text = ch.sections.map((s) => `## ${s.title}\n${s.markdown.replace(/<svg[\s\S]*?<\/svg>/g, '')}`).join('\n\n').slice(0, 60_000);
       context = `${P.keyPointsOf(ch)}\n\nWhat the student gets wrong: ${store.asked(keyOf(o.ref)) || 'nothing recorded'}`;
     }
     if (o.exerciseId) {
@@ -239,7 +252,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     const history = o.history.slice(-8).map((m) => `${m.who === 'me' ? 'Student' : 'You'}: ${m.text}`).join('\n');
     const reply = (await run({
       model: P.MODELS.chat,
-      system: P.chatSystem(o.mode, head, context),
+      system: P.chatSystem(o.mode, head, context, text),
       prompt: `${history ? `<history>\n${history}\n</history>\n` : ''}Student: ${o.message}`,
     })) as string;
     store.log('chat', { mode: o.mode, key: o.ref ? keyOf(o.ref) : '', message: o.message, reply });
@@ -260,6 +273,14 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return out.map(pub);
   }
 
-  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped };
+  /** An exercise the student doubted: taken out of what is asked, and put back corrected when it could be. */
+  function amend(id: string, fixed: Pick<Exercise, 'question' | 'modelAnswer' | 'criteria'> | null) {
+    const old = get(id);
+    put({ ...old, outdated: true });
+    if (fixed) put({ ...old, ...fixed, id: randomUUID().slice(0, 12), points: fixed.criteria.reduce((a, c) => a + c.points, 0), hints: [], helped: false, served: false, answer: undefined, outdated: false });
+  }
+  const item = (id: string): Exercise | undefined => bank()[id];
+
+  return { adopt, retire, summary, next, prepare, skip, hint, grade, chat, mock, markHelped, amend, item };
 }
 export type Coach = ReturnType<typeof createCoach>;

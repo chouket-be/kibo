@@ -2,6 +2,7 @@ import { DragEvent, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageHeader } from '../components/Kibo';
 import { Downloads } from '../engine/Downloads';
+import { NotionPages, notionTitle } from '../engine/NotionPages';
 import { useAction } from '../engine/useAction';
 import { writeExams } from '../engine/write';
 import { get, post, upload } from '../engine/api';
@@ -103,7 +104,11 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
       {saved && (
         <>
           <Documents exam={saved} />
-          <Folders exam={saved} onChange={(folders) => void action.run(() => keep({ folders }))} />
+          <Folders exam={saved} onChange={(folders) => void action.run(async () => {
+            await keep({ folders });
+            // A Notion page is read now rather than at the next look
+            if (folders.some((f) => notionTitle(f) !== null)) await post('/api/watch/check', {});
+          })} />
           <Website exam={saved} save={(links) => keep({ links })} />
           <Prepare exam={saved} prepare={app.prepare} />
           <Remove title={saved.title} only={app.settings.exams.length === 1} onRemove={() => action.run(async () => {
@@ -168,6 +173,10 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
   const { t } = useI18n();
   const [drive] = usePoll<{ connected: string | null }>('/api/drive', 30_000);
   const [from, setFrom] = useState<'' | 'folders' | 'drive/folders'>('');
+  const [places] = usePoll<{ clouds: { name: string; path: string }[]; vaults: { name: string; path: string }[] }>('/api/folders/places', 30_000);
+  const [obsidian, setObsidian] = useState(false);
+  const follow = (folder: string) => onChange([...new Set([...exam.folders, folder])]);
+  const [notion, setNotion] = useState(false);
   const [at, setAt] = useState({ path: '', folder: '', folders: [] as string[] });
   const action = useAction();
   const open = (source: 'folders' | 'drive/folders', path: string) =>
@@ -183,7 +192,7 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
       <div className="kb-stack">
         {exam.folders.map((f) => (
           <div key={f} className="kb-row kb-split">
-            <span>{f}</span>
+            <span>{notionTitle(f) === null ? f : `Notion : ${notionTitle(f)}`}</span>
             <button type="button" className="kb-link kb-tap" onClick={() => onChange(exam.folders.filter((x) => x !== f))}>{t.common.remove}</button>
           </div>
         ))}
@@ -191,6 +200,11 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
           <div className="kb-row">
             <button type="button" className="kibo-btn" onClick={() => void open('folders', '')}>{t.setup.fromComputer}</button>
             {drive?.connected && <button type="button" className="kibo-btn" onClick={() => void open('drive/folders', '')}>{t.setup.fromDrive}</button>}
+            {places?.clouds.map((c) => (
+              <button key={c.path} type="button" className="kibo-btn" onClick={() => void open('folders', c.path)}>{c.name}</button>
+            ))}
+            {!!places?.vaults.length && <button type="button" className="kibo-btn" aria-pressed={obsidian} onClick={() => setObsidian((now) => !now)}>Obsidian</button>}
+            <button type="button" className="kibo-btn" aria-pressed={notion} onClick={() => setNotion((now) => !now)}>Notion</button>
           </div>
         ) : (
           <>
@@ -198,7 +212,7 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
             <div className="kb-row">
               {at.path && (
                 <>
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { onChange([...new Set([...exam.folders, at.folder])]); setFrom(''); }}>{t.setup.take}</button>
+                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { follow(at.folder); setFrom(''); }}>{t.setup.take}</button>
                   <button type="button" className="kb-link kb-tap" onClick={() => void open(from, at.path.split('/').slice(0, -1).join('/'))}>{t.common.back}</button>
                 </>
               )}
@@ -211,6 +225,18 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
             ))}
           </>
         )}
+        {!from && obsidian && (
+          <div className="kb-stack kb-tight">
+            <span className="kb-caption">{t.setup.vaults}</span>
+            {places?.vaults.filter((x) => !exam.folders.includes(x.path)).map((x) => (
+              <div key={x.path} className="kb-row kb-split">
+                <span>{x.name}</span>
+                <button type="button" className="kibo-btn" onClick={() => follow(x.path)}>{t.setup.follow}</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {!from && notion && <NotionPages search={exam.title} taken={exam.folders} onFollow={(f) => onChange([...exam.folders, f])} onClose={() => setNotion(false)} />}
         {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
       </div>
     </details>

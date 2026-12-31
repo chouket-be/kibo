@@ -89,3 +89,57 @@ test('a damaged field is ignored', () => {
     assert.equal(readSent(raw), undefined, JSON.stringify(raw));
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
+
+test('mastery decides how guided a question is, over a longer curve in a hard course', async () => {
+  let n = 0;
+  const promptFor = async (level: number, difficulty?: 'easy' | 'normal' | 'hard', wish = '') => {
+    const asks: Ask[] = [];
+    const run = async (ask: Ask) => (asks.push(ask), { question: 'Q ?', criteria: [{ text: 'a', points: 2 }], modelAnswer: 'r', finalValues: [] });
+    const name = `curve${n++}`;
+    const coach = createCoach(createStore(join(dir, name)), run, join(dir, name), () => '', () => wish);
+    await coach.next(ref, { level, difficulty });
+    return asks[0].prompt;
+  };
+  const guided = /guide the question/, harder = /ask a harder question/;
+  assert.match(await promptFor(10), guided);
+  assert.match(await promptFor(50, 'hard'), guided);
+  assert.doesNotMatch(await promptFor(50, 'normal'), guided);
+  assert.match(await promptFor(78, 'normal'), harder);
+  assert.doesNotMatch(await promptFor(78, 'hard'), harder);
+  assert.match(await promptFor(90, 'hard'), harder);
+  const chosen = await promptFor(10, 'hard', 'The student asks for harder questions than usual.');
+  assert.match(chosen, /asks for harder questions/);
+  assert.doesNotMatch(chosen, guided);
+});
+
+test('a question on a chapter is answered from its text, with the page of each passage', async () => {
+  const { coach, asks } = setup('chat');
+  const section = chapter.sections[0];
+  const before = section.markdown;
+  section.markdown = 'Le préfixe le plus long gagne. <svg><path d="M0 0"/></svg>\n\n*Source : Cours 4.pdf, p. 6*';
+  try {
+    for (const mode of ['coach', 'hints-only', 'recall'] as const) {
+      await coach.chat({ mode, ref, message: 'Quelle route ?', history: [] });
+      const { system } = asks.at(-1)!;
+      assert.match(system!, /<course>[\s\S]*## a\nLe préfixe le plus long gagne\.[\s\S]*\*Source : Cours 4\.pdf, p\. 6\*[\s\S]*<\/course>/);
+      assert.match(system!, /Je n’ai pas trouvé ça dans ton cours/);
+      assert.doesNotMatch(system!, /<svg/);
+    }
+    await coach.chat({ mode: 'oral', ref, message: 'Prêt.', history: [] });
+    assert.doesNotMatch(asks.at(-1)!.system!, /pas trouvé/, 'the examiner asks, they do not cite');
+    await coach.chat({ mode: 'coach', message: 'Que réviser ?', history: [] });
+    assert.doesNotMatch(asks.at(-1)!.system!, /pas trouvé/, 'without a chapter there is no text to cite');
+  } finally {
+    section.markdown = before;
+  }
+});
+
+test('an amended exercise gives way to its corrected version', async () => {
+  const { store, coach } = setup('amend');
+  store.writeJson('exercises.json', { old: { ...ref, id: 'old', kind: 'application', question: 'Q', points: 2, criteria: [{ text: 'a', points: 2 }], modelAnswer: 'a', hints: ['h'], helped: true, served: true, from: stampOf(chapter as never) } });
+  coach.amend('old', { question: 'Q', modelAnswer: 'b', criteria: [{ text: 'b', points: 3 }] });
+  const next = await coach.next(ref, {});
+  assert.notEqual(next.id, 'old');
+  assert.deepEqual([next.question, next.points, next.hints], ['Q', 3, []]);
+  assert.equal(coach.item('old')!.outdated, true);
+});

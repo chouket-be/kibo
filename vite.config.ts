@@ -26,8 +26,15 @@ async function answerCalendar(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
+/** The tag of a release, or the latest version whose news are written: what a feedback is about. */
+const version =
+  /^v(\d+\.\d+\.\d+)$/.exec(process.env.GITHUB_REF_NAME ?? '')?.[1] ??
+  /id="v(\d+\.\d+\.\d+)"/.exec(readFileSync(new URL('./landing/nouveautes.html', import.meta.url), 'utf8'))?.[1] ??
+  '0.0.0';
+
 export default defineConfig({
   base: './',
+  define: { __KIBO_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     {

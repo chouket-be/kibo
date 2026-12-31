@@ -203,9 +203,9 @@ export function lighten(profile: StudentProfile): StudentProfile | null {
 }
 
 /** The backup file: the progress, with the profile and the learner card beside it when there are any. */
-export function backupText(state: StudyPersistedState, profile: StudentProfile | null, learner?: LearnerCard): string {
+export function backupText(state: StudyPersistedState, profile: StudentProfile | null, learner?: LearnerCard, courses?: object): string {
   const card = learner && !isEmptyCard(learner) ? learner : undefined;
-  return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}) }, null, 2);
+  return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
 }
 
 export function profileInBackup(text: string): StudentProfile | null {
@@ -225,4 +225,14 @@ export function restoreProfile(text: string): () => void {
   return () => {
     if (JSON.stringify(loadProfile()) === JSON.stringify(restored)) saveProfile(before);
   };
+}
+
+/** A backup file that holds courses, or null: progress alone goes through the progress import. */
+export function readBackup(text: string): (Partial<StudyPersistedState> & { catalog?: { term: Partial<TermConfig>; courses: unknown[] } }) | null {
+  try {
+    const parsed = JSON.parse(text);
+    return isObject(parsed) && parsed.version === 1 && isObject(parsed.catalog) && Array.isArray(parsed.catalog.courses) ? parsed : null;
+  } catch {
+    return null;
+  }
 }

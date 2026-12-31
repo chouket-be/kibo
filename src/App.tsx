@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot } from './components/Kibo';
@@ -28,11 +28,14 @@ import { CourseFormView } from './views/CourseFormView';
 import { CourseView } from './views/CourseView';
 import { CourseFlashcardsView, CourseGlossaryView, GlobalReviewView } from './views/GlobalReviewView';
 import { ErrorsView } from './views/ErrorsView';
+import { FeedbackView } from './views/FeedbackView';
 import { HubView } from './views/HubView';
 import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 import { SessionFormView } from './views/SessionFormView';
+import { WebStart, WELCOMED } from './web/WebStart';
+import { WriteChapter } from './web/WriteChapter';
 
 export function App() {
   const { t } = useI18n();
@@ -43,6 +46,9 @@ export function App() {
   // The catalog can change under an open course; its route is only parsed again after this render.
   const route: Route =
     'courseId' in requestedRoute && !validIds.has(requestedRoute.courseId) ? { name: 'hub' } : requestedRoute;
+  // A feedback opened from the profile is about what the student was doing before
+  const lastScreen = useRef<Route['name']>('hub');
+  if (route.name !== 'profile' && route.name !== 'feedback') lastScreen.current = route.name;
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -129,6 +135,8 @@ export function App() {
         return [courses, { label: t.app.importPrompts }];
       case 'session':
         return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
+      case 'feedback':
+        return [{ label: t.nav.profile, href: '#/profile' }, { label: t.feedback.title }];
       case 'course-new':
         return [courses, { label: t.courseForm.addTitle }];
       case 'course-setup':
@@ -147,7 +155,8 @@ export function App() {
     const course = { label: activeCourse.code, href: routeToHash({ name: 'course', courseId: activeCourse.id }) };
     if (route.name === 'chapter') {
       const ch = getChapter(route.courseId, route.chapterId);
-      return [courses, course, { label: ch ? `${ch.num}. ${ch.title}` : route.chapterId }];
+      const planned = activeCourse.plannedChapters.find((p) => p.id === route.chapterId);
+      return [courses, course, { label: ch ? `${ch.num}. ${ch.title}` : planned ? `${planned.num}. ${planned.title}` : route.chapterId }];
     }
     const labels = {
       'course-edit': t.courseForm.edit,
@@ -172,6 +181,8 @@ export function App() {
       case 'start':
       case 'profile':
         return <ProfileView />;
+      case 'feedback':
+        return <FeedbackView from={route.from && route.from !== 'profile' ? route.from : lastScreen.current} />;
       case 'review':
         return <GlobalReviewView />;
       case 'errors':
@@ -204,6 +215,8 @@ export function App() {
         const course = getCourse(route.courseId);
         const chapter = getChapter(route.courseId, route.chapterId);
         if (!chapter) {
+          const planned = course.plannedChapters.find((p) => p.id === route.chapterId);
+          if (!engine.present && planned && isCustom) return <WriteChapter key={planned.id} course={course} chapter={planned} />;
           return (
             <div className="kibo-empty">
               <p>{fmt(t.app.chapterQueued, { id: route.chapterId })}</p>
@@ -227,11 +240,19 @@ export function App() {
     }
   };
 
+  // A new student in the browser starts with the setup; anyone with work or a link stays where they are.
+  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !localStorage.getItem(WELCOMED);
+  useEffect(() => {
+    if (newcomer && ['', '#', '#/'].includes(window.location.hash)) window.location.hash = '#/start';
+  }, [newcomer]);
+
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
   if ((isSample || route.name === 'start') && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
   // The first setup takes the whole window: the rest of Kibo has nothing to show yet
   if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
+
+  if (route.name === 'start') return <main className="kibo-page kibo-start"><WebStart /></main>;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>

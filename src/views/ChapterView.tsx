@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FlashcardDeck } from '../components/FlashcardDeck';
 import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
 import { RichContent, RichInline } from '../components/RichContent';
@@ -8,12 +8,17 @@ import { LabsTab } from '../components/LabsTab';
 import { HighlightArea } from '../components/Highlights';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
+import { ReportError } from '../engine/ReportError';
 import { fmt, useI18n } from '../i18n';
 import { setOnScreen } from '../assistant/screen';
+import { PdfButton } from '../components/PdfButton';
+import { chapterPaper, printDocument } from '../utils/printDocument';
 import { ForYou } from '../engine/ForYou';
 import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
+import { MarkByAssistant } from '../web/MarkByAssistant';
+import { TalkAbout } from '../web/TalkAbout';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
@@ -159,8 +164,14 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
 
       {tab === 'study' && assisted && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
-          <ForYou courseId={course.id} chapterId={chapter.id} />
+          <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
           {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
+        </div>
+      )}
+
+      {tab === 'study' && !engine.present && (
+        <div className="kb-narrow">
+          <TalkAbout key={`${course.id}:${chapter.id}`} chapter={chapter} />
         </div>
       )}
 
@@ -324,7 +335,7 @@ function StudyTab({
   prevChapter: Chapter | null;
   nextChapter: Chapter | null;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { state, toggleSectionRead, setReading, gradeExercise } = useStudyStore();
   const stepped = state.reading.stepped;
   const last = chapter.sections.length - 1;
@@ -417,6 +428,12 @@ function StudyTab({
           <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
             <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
             <span className="kb-row">
+              <PdfButton
+                name={`${course.code} - ${chapter.title}`}
+                label={t.paper.open}
+                className="kb-link kb-touch"
+                build={() => printDocument([chapterPaper(course, chapter, style.view?.sections, t.common.chapterShort)], lang, t.paper)}
+              />
               {style.view && (
                 <button type="button" className="kb-link kb-touch" aria-expanded={styling} onClick={() => setStyling((o) => !o)}>{t.style.open}</button>
               )}
@@ -467,7 +484,7 @@ function StudyTab({
                 return (
                   <details key={id} className="kibo-disclosure kb-practice">
                     <summary>{t.chapter.tabExercises} · {ex.title}</summary>
-                    <ExerciseCard ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
+                    <ExerciseCard at={{ courseId: course.id, chapterId: chapter.id }} ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
                       onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
                   </details>
                 );
@@ -606,6 +623,7 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
       {questions.map((question) => (
         <QuizCard
           key={question.id}
+          report={<ReportError courseId={course.id} chapterId={chapter.id} id={question.id} kind="quiz" />}
           question={question}
           index={chapter.quiz.indexOf(question) + 1}
           previous={state.quizResults[quizKey(course.id, chapter.id, question.id)]}
@@ -665,6 +683,7 @@ function QuizTab({
         items.map((q) => (
           <QuizCard
             key={q.id}
+            report={<ReportError courseId={course.id} chapterId={chapter.id} id={q.id} kind="quiz" />}
             question={q}
             index={chapter.quiz.indexOf(q) + 1}
             previous={quizResults[quizKey(course.id, chapter.id, q.id)]}
@@ -681,7 +700,9 @@ export function QuizCard({
   index,
   previous,
   onGrade,
+  report,
 }: {
+  report?: ReactNode;
   question: QuizQuestion;
   index: number;
   previous?: { correct: boolean; attempts: number };
@@ -872,6 +893,7 @@ export function QuizCard({
           <RichContent markdown={question.explain} />
         </div>
       )}
+      {report}
     </article>
   );
 }
@@ -895,6 +917,7 @@ function ExercisesTab({
         return (
           <ExerciseCard
             key={ex.id}
+            at={{ courseId: course.id, chapterId: chapter.id }}
             ex={ex}
             solved={!!state.exercisesDone[key]}
             grade={state.exerciseGrades[key]?.grade}
@@ -909,11 +932,13 @@ function ExercisesTab({
 const GRADES: ExerciseGrade[] = ['alone', 'help', 'failed'];
 
 function ExerciseCard({
+  at,
   ex,
   solved,
   grade,
   onGrade,
 }: {
+  at: { courseId: string; chapterId: string };
   ex: Chapter['exercises'][number];
   solved: boolean;
   grade?: ExerciseGrade;
@@ -922,6 +947,7 @@ function ExerciseCard({
   const { t } = useI18n();
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
+  const { engine } = useCourseCatalog();
 
   const diffLabel = ex.difficulty === 'hard' ? t.chapter.diffHard : ex.difficulty === 'medium' ? t.chapter.diffMedium : t.chapter.diffEasy;
   const gradeLabels: Record<ExerciseGrade, string> = {
@@ -970,6 +996,8 @@ function ExerciseCard({
           <RichContent markdown={ex.solution} />
         </div>
       )}
+
+      {!engine.present && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
 
       <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
         <span className="kb-caption">{t.chapter.howDidItGo}</span>

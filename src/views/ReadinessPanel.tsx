@@ -1,3 +1,4 @@
+import { ReviewFirst } from './ReviewFirst';
 import { Chip, ChipTone, StatusName } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -104,6 +105,8 @@ export function ReadinessPanel({ plan }: { plan: StudyPlan }) {
           );
         })}
       </div>
+
+      <ReviewFirst complete />
 
       <p className="kibo-page-lead">{t.readiness.explanation}</p>
 

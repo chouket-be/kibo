@@ -9,6 +9,8 @@ export interface Engine {
   known: boolean;
   /** A voice service is connected: dictating and listening are possible. */
   voice: boolean;
+  /** The assistant the student chose. */
+  assistant?: string;
   courses: CourseMeta[];
   periodStart: string;
   /** What was done in the engine, to add to Kibo's. */
@@ -29,12 +31,12 @@ async function read(): Promise<Engine | null> {
   const res = await fetch('/api/app', { cache: 'no-store' });
   if (res.status === 503) return null;
   if (!res.ok || !res.headers.get('content-type')?.includes('json')) return NO_ENGINE;
-  const app = (await res.json()) as { courses: CourseMeta[]; settings: { periodStart: string } };
+  const app = (await res.json()) as { courses: CourseMeta[]; settings: { periodStart: string; agent?: string } };
   const saved = await fetch('/api/engine/progress', { cache: 'no-store' });
   const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
   const status = await fetch('/api/status', { cache: 'no-store' });
   const voice = status.ok && !!((await status.json()) as { voice?: boolean }).voice;
-  return { present: true, known: true, voice, courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
+  return { present: true, known: true, voice, assistant: app.settings.agent ?? 'gemini', courses: app.courses, periodStart: app.settings.periodStart, progress: data ? withDefaults(data) : null };
 }
 
 /** The engine of the desktop app, read again now and then: chapters are written while the window is open. */

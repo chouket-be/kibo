@@ -13,7 +13,9 @@ const { freshFolder, startScreen, afterReset, setAside } = require('./saved-setu
 const { startExamServer } = require('./exam-server.cjs');
 const { relayToEngine } = require('./engine-proxy.cjs');
 const { keepEngine } = require('./engine-keeper.cjs');
+const { studyCopy } = require('./app-dist.cjs');
 const { startUpdates } = require('./updates.cjs');
+const { savePdf } = require('./save-pdf.cjs');
 
 /** A link of the app: its window cannot do this itself. */
 const RESET_URL = 'kibo://reset';
@@ -374,10 +376,8 @@ function resolveAppDistDir() {
   const saved = readSavedConfig();
   // A copy of the app built in the study folder is older than the engine: it would not know it
   if (!hasEngineData() && saved.workspacePath && typeof saved.workspacePath === 'string') {
-    const customDist = path.join(saved.workspacePath, 'dist');
-    if (fs.existsSync(path.join(customDist, 'index.html'))) {
-      return customDist;
-    }
+    const copy = studyCopy(saved.workspacePath, getResourcePath('template'));
+    if (copy) return copy;
   }
   return getResourcePath('app-dist');
 }
@@ -899,6 +899,18 @@ ipcMain.handle('atelier:open-capture', (event) => {
   assertSender(event, (ev) => isAppSender(ev));
   openCaptureWindow();
   return true;
+});
+
+ipcMain.handle('atelier:save-pdf', (event, name) => {
+  assertSender(event, isAppSender);
+  const window = BrowserWindow.fromWebContents(event.sender);
+  return savePdf({
+    contents: event.sender,
+    name,
+    dir: app.getPath('documents'),
+    ask: (defaultPath) => dialog.showSaveDialog(window, { defaultPath, filters: [{ name: 'PDF', extensions: ['pdf'] }] }),
+    write: (file, data) => fs.promises.writeFile(file, data),
+  });
 });
 
 ipcMain.handle('atelier:read-calendar', async (event, url) => {

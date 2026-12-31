@@ -7,7 +7,10 @@ import { buildCourseSynthesisMarkdown } from '../src/utils/synthesisExport';
 import { sourceLink } from '../src/utils/sourceLink';
 import { questionsBySection } from '../src/utils/sectionQuestions';
 import type { Chapter } from '../src/types/course';
-import { chooseCatalog } from '../src/store/catalog';
+import {
+  chooseCatalog,
+  SAMPLE,
+} from '../src/store/catalog';
 import { buildPlan } from '../src/utils/planner';
 
 let n = 0;
@@ -377,7 +380,8 @@ test('an unreadable workspace file reports its errors and never shows the sample
 
 test('without a workspace file or saved courses, the sample is shown and marked as such', () => {
   const got = chooseCatalog(null, null);
-  assert.deepEqual([got.courses, got.isCustom], [COURSES, false]);
+  assert.deepEqual([got.courses, got.isCustom], [SAMPLE.courses, false]);
+  assert.deepEqual(got.courses.map((c) => c.id), COURSES.map((c) => c.id));
 });
 
 console.log(`${n} import tests passed`);
