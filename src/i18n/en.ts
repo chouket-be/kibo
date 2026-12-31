@@ -583,7 +583,7 @@ export const en = {
   },
   commandPalette: {
     dialogAria: 'Search study platform',
-    placeholder: 'Search courses, chapters, sections, glossary, flashcards…',
+    placeholder: 'Course, chapter, notion…',
     noMatches: 'No matches for “{query}”.',
     badgeCourse: 'Course',
     badgeSimulator: 'Simulator',

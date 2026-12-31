@@ -585,7 +585,7 @@ export const fr: TranslationDict = {
   },
   commandPalette: {
     dialogAria: 'Rechercher dans Kibo',
-    placeholder: 'Rechercher cours, chapitres, sections, glossaire, flashcards…',
+    placeholder: 'Cours, chapitre, notion…',
     noMatches: 'Aucun résultat pour «\u00a0{query}\u00a0».',
     badgeCourse: 'Cours',
     badgeSimulator: 'Simulateur',

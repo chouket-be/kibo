@@ -570,7 +570,12 @@ function StudyTab({
             }}
           >
             <span className="kb-nav-text">{i + 1}. {sec.title}</span>
-            {isRead(sec.id) && <span className="kibo-nav-note"><Chip tone="ok" icon="read">{t.chapter.read}</Chip></span>}
+            {isRead(sec.id) && (
+              <span className="kibo-nav-note" title={t.chapter.read}>
+                <Glyph name="read" />
+                <span className="kb-sr">{t.chapter.read}</span>
+              </span>
+            )}
           </a>
         ))}
         <details className="kibo-disclosure">

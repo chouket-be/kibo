@@ -31,7 +31,7 @@
 /* ---- Search palette positioning ---- */
 .kb-palette { position: fixed; inset: 8dvh 0 auto; z-index: 61; width: min(640px, calc(100vw - 24px)); max-height: 80dvh; margin-inline: auto; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .kb-palette-head { flex-wrap: nowrap; padding: var(--cq-space-3); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
-.kb-results { overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: 2px; padding: var(--cq-space-2); }
+.kb-results { grid-auto-rows: max-content; overflow-y: auto; min-height: 0; display: grid; align-content: start; gap: 2px; padding: var(--cq-space-2); }
 .kb-result-text { flex: 1; min-width: 0; display: grid; }
 .kb-result-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-result-text > span { font-size: var(--cq-size-caption); }
