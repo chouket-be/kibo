@@ -21,7 +21,7 @@ export function LearningCards() {
   return (
     <section className="kb-stack kb-tight kb-measure">
       <h2 className="kb-heading">{t.learning.title}</h2>
-      {isEmptyCard(card) && <p className="kibo-empty">{t.learning.nothing}</p>}
+      {!habits.answers && !summaryOf(card).length && <p className="kibo-empty">{t.learning.nothing}</p>}
 
       {habits.answers > 0 && (
         <Card name={t.learning.general} question={t.learning.eraseHabits} onErase={() => erase(eraseHabits())}>

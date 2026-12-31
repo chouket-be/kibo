@@ -2,6 +2,8 @@
  * What Kibo learns about the student, kept apart from the term so that it follows them from one to the next.
  * Totals per device, course and month: a device only writes its own lines, so merging never counts twice.
  */
+import { useMemo, useSyncExternalStore } from 'react';
+
 const LS_KEY = 'kibo:learner:v1';
 const DEVICE_KEY = 'kibo:device';
 
@@ -34,6 +36,7 @@ export interface Totals {
   mistakes: Record<string, number>;
 }
 
+export type Level = 'easy' | 'normal' | 'hard';
 export type Moment = 'morning' | 'afternoon' | 'evening';
 const MOMENTS: Moment[] = ['morning', 'afternoon', 'evening'];
 
@@ -61,9 +64,11 @@ export interface LearnerCard {
   habits: Record<string, Habits>; // `${device}|${YYYY-MM}`
   /** Kept here: a course of an earlier term is no longer in the catalog. */
   names: Record<string, CourseName>;
+  /** Difficulty the student set for a course; none while on « auto ». */
+  levels: Record<string, Level>;
 }
 
-export const EMPTY_CARD: LearnerCard = { version: 1, lines: {}, habits: {}, names: {} };
+export const EMPTY_CARD: LearnerCard = { version: 1, lines: {}, habits: {}, names: {}, levels: {} };
 const HABIT_COUNTS = ['answers', 'right', 'exercises', 'helped', 'quick', 'quickRight'] as const;
 const NO_HABITS = (): Habits => ({ answers: 0, right: 0, moments: { morning: [0, 0], afternoon: [0, 0], evening: [0, 0] }, days: [], exercises: 0, helped: 0, quick: 0, quickRight: 0, mistakes: {} });
 /** Under this, nothing is said: chance would speak. */
@@ -108,7 +113,7 @@ export function addToCard(card: LearnerCard, device: string, e: Entry, name?: Co
   const timed = !!e.seconds && e.seconds > 0;
   const mistake = e.mistake && e.mistake !== 'none' ? e.mistake : undefined;
   return {
-    version: 1,
+    ...card,
     habits: { ...card.habits, [habit]: addHabit(card.habits[habit] ?? NO_HABITS(), e, mistake) },
     names: name ? { ...card.names, [courseId]: name } : card.names,
     lines: {
@@ -132,13 +137,20 @@ export function mergeCards(a: LearnerCard, b: LearnerCard): LearnerCard {
   for (const [key, line] of Object.entries(b.lines)) if (!lines[key] || line.answers > lines[key].answers) lines[key] = line;
   const habits = { ...a.habits };
   for (const [key, h] of Object.entries(b.habits)) if (!habits[key] || h.answers > habits[key].answers) habits[key] = h;
-  return { version: 1, lines, habits, names: { ...b.names, ...a.names } };
+  return { version: 1, lines, habits, names: { ...b.names, ...a.names }, levels: { ...b.levels, ...a.levels } };
 }
 
 export function forgetCourse(card: LearnerCard, courseId: string): LearnerCard {
   const names = { ...card.names };
   delete names[courseId];
-  return { ...card, names, lines: Object.fromEntries(Object.entries(card.lines).filter(([key]) => key.split('|')[1] !== courseId)) };
+  return { ...setLevel(card, courseId, undefined), names, lines: Object.fromEntries(Object.entries(card.lines).filter(([key]) => key.split('|')[1] !== courseId)) };
+}
+
+export function setLevel(card: LearnerCard, courseId: string, level: Level | undefined): LearnerCard {
+  const levels = { ...card.levels };
+  if (level) levels[courseId] = level;
+  else delete levels[courseId];
+  return { ...card, levels };
 }
 
 export const forgetHabits = (card: LearnerCard): LearnerCard => ({ ...card, habits: {} });
@@ -234,10 +246,11 @@ export function readCard(raw: unknown): LearnerCard {
   const names = Object.entries(isObject(raw.names) ? raw.names : {}).flatMap(([id, n]): [string, CourseName][] =>
     isObject(n) && typeof n.code === 'string' && typeof n.title === 'string' ? [[id, { code: n.code, title: n.title }]] : []
   );
-  return { version: 1, lines: Object.fromEntries(lines), habits: Object.fromEntries(habits), names: Object.fromEntries(names) };
+  const levels = Object.entries(isObject(raw.levels) ? raw.levels : {}).filter((e): e is [string, Level] => ['easy', 'normal', 'hard'].includes(e[1] as string));
+  return { version: 1, lines: Object.fromEntries(lines), habits: Object.fromEntries(habits), names: Object.fromEntries(names), levels: Object.fromEntries(levels) };
 }
 
-export const isEmptyCard = (card: LearnerCard) => !Object.keys(card.lines).length && !Object.keys(card.habits).length;
+export const isEmptyCard = (card: LearnerCard) => [card.lines, card.habits, card.levels].every((part) => !Object.keys(part).length);
 
 export function loadCard(): LearnerCard {
   try {
@@ -254,6 +267,20 @@ export function saveCard(card: LearnerCard | null): void {
   } catch {
     // Storage full: the card misses an answer, the progress is what matters
   }
+  listeners.forEach((tell) => tell());
+}
+
+const listeners = new Set<() => void>();
+const watch = (tell: () => void) => {
+  listeners.add(tell);
+  return () => void listeners.delete(tell);
+};
+const text = () => (typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_KEY));
+
+/** The card, read again each time it is saved. */
+export function useLearnerCard(): LearnerCard {
+  const saved = useSyncExternalStore(watch, text, () => null);
+  return useMemo(() => loadCard(), [saved]);
 }
 
 export function deviceId(): string {

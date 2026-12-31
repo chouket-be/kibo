@@ -321,6 +321,16 @@ export const fr: TranslationDict = {
     eraseCourse: 'Effacer ce que Kibo a appris sur ce cours\u00a0? Ta progression reste.',
     eraseHabits: 'Effacer ce que Kibo a appris de tes habitudes\u00a0? Ta progression et les cartes des cours restent.',
   },
+  difficulty: {
+    title: 'Difficulté de ce cours pour toi',
+    auto: 'Auto',
+    levels: { easy: 'Facile', normal: 'Normal', hard: 'Difficile' },
+    chosen: { easy: 'Moins de temps par chapitre.', normal: 'La durée habituelle.', hard: 'Plus de temps par chapitre, donc plus de place dans ton planning.' },
+    fromResults: 'Auto\u00a0: {level} ({rate}\u00a0% réussis du premier coup).',
+    fromAgent: 'Auto\u00a0: {level}, d’après la préparation du cours.',
+    unknown: 'Auto\u00a0: pas encore d’avis, la durée habituelle.',
+    overSlot: 'plus long que ton créneau de {n}\u00a0min',
+  },
   profile: {
     knows: 'Ce que ton assistant sait de toi',
     nothing: 'Rien pour le moment : il apprend de tes exercices corrigés.',

@@ -231,7 +231,7 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
 
 /** Minutes of work to bring a chapter from zero to the target. */
 export const chapterMinutes = (ch: Chapter): number =>
-  Math.round((ch.estimatedMinutes ?? 45) * 1.5 + ch.quiz.length * 1.5 + ch.exercises.length * 8 + ch.flashcards.length);
+  Math.round(((ch.estimatedMinutes ?? 45) * 1.5 + ch.quiz.length * 1.5 + ch.exercises.length * 8 + ch.flashcards.length) * (ch.effort ?? 1));
 
 /**
  * Weight of a chapter at the exam. Falls back to passed weights, then TERM_CONFIG.chapterWeights, then 1.

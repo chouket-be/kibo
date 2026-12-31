@@ -319,6 +319,16 @@ export const en = {
     eraseCourse: 'Erase what Kibo learned about this course? Your progress stays.',
     eraseHabits: 'Erase what Kibo learned about your habits? Your progress and the course cards stay.',
   },
+  difficulty: {
+    title: 'How hard this course is for you',
+    auto: 'Auto',
+    levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    chosen: { easy: 'Less time per chapter.', normal: 'The usual time.', hard: 'More time per chapter, so more room in your plan.' },
+    fromResults: 'Auto: {level} ({rate}% right at the first try).',
+    fromAgent: 'Auto: {level}, from the way the course was prepared.',
+    unknown: 'Auto: no opinion yet, the usual time.',
+    overSlot: 'longer than your {n} min slot',
+  },
   profile: {
     knows: 'What your assistant knows about you',
     nothing: 'Nothing yet: it learns from your corrected exercises.',
