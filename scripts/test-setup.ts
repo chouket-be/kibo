@@ -6,6 +6,7 @@ import { DEFAULT_STATE, withDefaults } from '../src/store/state';
 import { needsHomeScreen } from '../src/utils/device';
 import { validateImportJson } from '../src/utils/importValidation';
 import { markMessage, readMark, talkMessage } from '../src/utils/assistantMessages';
+import { assistantUrl } from '../src/utils/assistantUrl';
 import { looksScanned, withDocuments } from '../src/utils/pdfText';
 import { repairMessage, setupMessage } from '../src/utils/setupMessage';
 
@@ -79,6 +80,12 @@ test('documents follow the message, and a scan is recognised', () => {
   assert.ok(looksScanned('[p. 1]\n3'));
   assert.ok(!looksScanned('mot '.repeat(100)));
   assert.match(talkMessage(SAMPLE.courses[0].chapters[0], 'oral', 'en'), /# .+\n\n## /);
+});
+
+test('a short message travels in the address where the assistant reads it', () => {
+  assert.equal(assistantUrl('https://claude.ai/new', 'claude', 'a & b'), 'https://claude.ai/new?q=a%20%26%20b');
+  assert.equal(assistantUrl('https://gemini.google.com/app', 'gemini', 'a'), 'https://gemini.google.com/app');
+  assert.equal(assistantUrl('https://chatgpt.com/', 'chatgpt', 'é'.repeat(2000)), 'https://chatgpt.com/');
 });
 
 console.log(`Setup: ${n} tests passed`);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { assistantUrl } from '../utils/assistantUrl';
 import { looksScanned, pdfText, withDocuments } from '../utils/pdfText';
 import { repairMessage } from '../utils/setupMessage';
 
@@ -22,7 +23,7 @@ export function keepAssistant(id: AssistantId | null): void {
 /** Copies the message and opens the assistant. Not awaited: the new tab must open within the same click. */
 export function sendTo(id: AssistantId, message: string): Promise<void> {
   const copied = navigator.clipboard.writeText(message);
-  window.open(ASSISTANTS[id].url, '_blank', 'noopener');
+  window.open(assistantUrl(ASSISTANTS[id].url, id, message), '_blank', 'noopener');
   return copied;
 }
 
