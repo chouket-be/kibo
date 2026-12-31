@@ -26,6 +26,9 @@ As in the first version: no menu, no tab bar, one centred column, the steps as p
 "Ask" in the corner. The summary written by the agent opens from the programme and from the reading step, for the
 student's own courses too: the window sends the text of the chapter.
 
+The summary is read in a window over the page, opened from any step, as in Sprint: closed with its button, Escape or
+a click beside it, and opened again at the same line.
+
 ## Answering an exercise
 
 The pages, files, Goodnotes notebook, phone and dictation of `Answer` only exist on exercises the agent writes. A
