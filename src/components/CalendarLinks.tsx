@@ -56,8 +56,8 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
       ) : (
       <>
       <p className="kibo-page-lead">{c.lead}</p>
-      <div className="kb-service-strip kb-caption">
-        <span className="kb-service-tag">
+      <div className="kibo-service-strip kb-caption">
+        <span className="kibo-service-tag">
           <ServiceLogo name="googlecalendar" />
           <span>Google Calendar</span>
         </span>

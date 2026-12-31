@@ -250,7 +250,7 @@ export function App() {
   if (!isLoaded) return null;
   if ((isSample || route.name === 'start') && !engine.known) {
     return (
-      <div className="kibo-empty kb-opening" role="status">
+      <div className="kibo-empty kibo-opening" role="status">
         <KiboMark height={28} label="" />
         <p>{t.app.opening}</p>
       </div>
@@ -340,7 +340,7 @@ export function App() {
       <div className="kibo-workspace">
         <header className="kibo-header">
           <div className="kibo-header-top">
-            <a href="#/" className="kb-phone-only kb-brand-mini" aria-label="Kibo">
+            <a href="#/" className="kb-phone-only kibo-brand-mini" aria-label="Kibo">
               <KiboMark height={20} label="" />
             </a>
             <nav className="kibo-crumbs" aria-label={t.app.breadcrumb}>

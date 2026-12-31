@@ -2,6 +2,8 @@
    Every duration resolves to zero under prefers-reduced-motion: reduce. */
 
 :root {
+  --cq-kibo-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cq-kibo-press: scale(0.98);
   --cq-kibo-section: cq-kibo-rise var(--cq-motion-standard) var(--cq-easing-standard) both;
   --cq-kibo-panel: cq-kibo-slide var(--cq-motion-slow) var(--cq-easing-standard) both;
   --cq-kibo-reveal: cq-kibo-unfold var(--cq-motion-standard) var(--cq-easing-enter) both;
@@ -29,6 +31,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --cq-kibo-press: none;
     --cq-kibo-section: none;
     --cq-kibo-panel: none;
     --cq-kibo-reveal: none;

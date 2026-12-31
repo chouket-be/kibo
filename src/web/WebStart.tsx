@@ -26,7 +26,7 @@ export function WebStart() {
 
   return (
     <div className="kb-stack">
-      <div className="kb-brand-bar">
+      <div className="kibo-brand-bar">
         <KiboMark height={26} label="" />
         <span className="kibo-wordmark">Kibo</span>
       </div>

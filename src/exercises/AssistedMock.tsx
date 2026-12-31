@@ -138,7 +138,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       <PageHeader
         title={t.app.mockExam}
         lead={course.shortTitle || course.title}
-        actions={questions && !marks ? <span className="kb-timer-row kibo-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
+        actions={questions && !marks ? <span className="kibo-timer-row kibo-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
       />
       {error && <div className="kibo-error" role="alert">{error}</div>}
       {busy && <p className="kb-caption" role="status">{busy}</p>}

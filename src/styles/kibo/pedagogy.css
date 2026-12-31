@@ -99,6 +99,12 @@
   color: var(--cq-text);
 }
 
+.kibo-syllabus :is(h2, h3) {
+  font-family: var(--cq-font-body);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
 .kibo-syllabus h1 { font-size: var(--cq-size-page); }
 .kibo-syllabus h2 { font-size: var(--cq-size-heading); margin-top: var(--cq-space-4); }
 .kibo-syllabus h3 { font-size: 1.25rem; margin-top: var(--cq-space-2); }

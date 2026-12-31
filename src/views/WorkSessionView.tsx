@@ -72,7 +72,7 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
     <div className="kibo-work">
       <div className="kb-row kb-split">
         <div className="kb-row">
-          <a href="#/" className="kb-brand-mini" aria-label="Kibo">
+          <a href="#/" className="kibo-brand-mini" aria-label="Kibo">
             <KiboMark height={20} label="" />
           </a>
           <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>
