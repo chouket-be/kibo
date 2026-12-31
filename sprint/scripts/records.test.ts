@@ -89,3 +89,25 @@ test('a damaged field is ignored', () => {
     assert.equal(readSent(raw), undefined, JSON.stringify(raw));
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
+
+test('a question on a chapter is answered from its text, with the page of each passage', async () => {
+  const { coach, asks } = setup('chat');
+  const section = chapter.sections[0];
+  const before = section.markdown;
+  section.markdown = 'Le préfixe le plus long gagne. <svg><path d="M0 0"/></svg>\n\n*Source : Cours 4.pdf, p. 6*';
+  try {
+    for (const mode of ['coach', 'hints-only', 'recall'] as const) {
+      await coach.chat({ mode, ref, message: 'Quelle route ?', history: [] });
+      const { system } = asks.at(-1)!;
+      assert.match(system!, /<course>[\s\S]*## a\nLe préfixe le plus long gagne\.[\s\S]*\*Source : Cours 4\.pdf, p\. 6\*[\s\S]*<\/course>/);
+      assert.match(system!, /Je n’ai pas trouvé ça dans ton cours/);
+      assert.doesNotMatch(system!, /<svg/);
+    }
+    await coach.chat({ mode: 'oral', ref, message: 'Prêt.', history: [] });
+    assert.doesNotMatch(asks.at(-1)!.system!, /pas trouvé/, 'the examiner asks, they do not cite');
+    await coach.chat({ mode: 'coach', message: 'Que réviser ?', history: [] });
+    assert.doesNotMatch(asks.at(-1)!.system!, /pas trouvé/, 'without a chapter there is no text to cite');
+  } finally {
+    section.markdown = before;
+  }
+});
