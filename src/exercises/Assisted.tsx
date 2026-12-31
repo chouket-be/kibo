@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
 import { RichContent, RichInline } from '../components/RichContent';
 import { post } from '../engine/api';
+import { ReportError } from '../engine/ReportError';
 import { useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
 import { useStudyStore } from '../store/useStudyStore';
@@ -131,6 +132,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
               </details>
             </>
           )}
+          <ReportError key={`report-${ex.id}`} courseId={course.id} chapterId={chapter.id} id={ex.id} kind="exercise" onDone={load} />
         </>
       )}
     </section>

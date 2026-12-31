@@ -89,3 +89,13 @@ test('a damaged field is ignored', () => {
     assert.equal(readSent(raw), undefined, JSON.stringify(raw));
   assert.deepEqual(readSent({ level: 400, started: true, state: { theme: 'dark', quizResults: 7 } }), { level: 100, started: true, state: {} });
 });
+
+test('an amended exercise gives way to its corrected version', async () => {
+  const { store, coach } = setup('amend');
+  store.writeJson('exercises.json', { old: { ...ref, id: 'old', kind: 'application', question: 'Q', points: 2, criteria: [{ text: 'a', points: 2 }], modelAnswer: 'a', hints: ['h'], helped: true, served: true, from: stampOf(chapter as never) } });
+  coach.amend('old', { question: 'Q', modelAnswer: 'b', criteria: [{ text: 'b', points: 3 }] });
+  const next = await coach.next(ref, {});
+  assert.notEqual(next.id, 'old');
+  assert.deepEqual([next.question, next.points, next.hints], ['Q', 3, []]);
+  assert.equal(coach.item('old')!.outdated, true);
+});

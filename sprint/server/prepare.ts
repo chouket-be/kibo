@@ -85,7 +85,7 @@ export const lastMoment = (text: string) => Math.max(-1e9, ...[...text.matchAll(
 export const shift = (text: string, by: number) => text.replace(STAMP, (...m) => `[${clock(seconds(m as string[]) + by)}]`);
 
 const same = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const lastNumber = (items: { id: string }[]) => Math.max(0, ...items.map((x) => Number(x.id.slice(1)) || 0));
+export const lastNumber = (items: { id: string }[]) => Math.max(0, ...items.map((x) => Number(x.id.slice(1)) || 0));
 
 const verdictSchema = {
   type: 'object',
@@ -111,7 +111,8 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
   const merge = <T extends { id: string }>(prefix: string, before: T[], after: T[], text: (x: T) => string): T[] => {
     const kept = before.filter((x) => !retired.has(x.id));
     const known = new Set(kept.map((x) => same(text(x))));
-    let n = lastNumber(before);
+    // Numbers of what the student had removed stay taken
+    let n = lastNumber([...before, ...(old.retired ?? []).filter((id) => id[0] === prefix).map((id) => ({ id }))]);
     return [...kept, ...after.filter((x) => !known.has(same(text(x)))).map((x) => ({ ...x, id: `${prefix}${++n}` }))];
   };
   // Sections are rewritten each time: what was read stays read where the title stays and nothing was wrong
@@ -119,6 +120,7 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
   let n = lastNumber(old.sections);
   return {
     ...fresh,
+    ...(old.retired && { retired: old.retired }),
     sections: fresh.sections.map((x) => {
       const id = titles.get(same(x.title));
       titles.delete(same(x.title));

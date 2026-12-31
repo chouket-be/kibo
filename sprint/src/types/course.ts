@@ -85,6 +85,8 @@ export interface Exercise {
 }
 
 export interface Chapter {
+  /** Ids of items removed or corrected on the student's request: never given again. */
+  retired?: string[];
   id: string;
   courseId: CourseId;
   num: number;
