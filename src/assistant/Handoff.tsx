@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
+import { looksScanned, pdfText, withDocuments } from '../utils/pdfText';
 import { repairMessage } from '../utils/setupMessage';
 
 export const ASSISTANTS = {
@@ -18,24 +19,65 @@ export function keepAssistant(id: AssistantId | null): void {
   localStorage.setItem(KEY, id ?? 'none');
 }
 
+/** Copies the message and opens the assistant. Not awaited: the new tab must open within the same click. */
+export function sendTo(id: AssistantId, message: string): Promise<void> {
+  const copied = navigator.clipboard.writeText(message);
+  window.open(ASSISTANTS[id].url, '_blank', 'noopener');
+  return copied;
+}
+
+export function AssistantChoice({ chosen, onChoose }: { chosen: AssistantId | null; onChoose: (id: AssistantId) => void }) {
+  return (
+    <div className="kb-row">
+      {(Object.keys(ASSISTANTS) as AssistantId[]).map((id) => (
+        <button key={id} type="button" className="kibo-btn" aria-pressed={chosen === id} onClick={() => { keepAssistant(id); onChoose(id); }}>
+          {ASSISTANTS[id].name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The exchange with the student's own assistant: Kibo copies the message and opens it, the student brings the
  * answer back. `onAnswer` returns what is wrong with the answer, or nothing when it is taken.
  */
-export function Handoff({ assistant, message, onAnswer }: { assistant: AssistantId; message: string; onAnswer: (raw: string) => Promise<string[] | null> }) {
+export function Handoff({ message, documents, onAnswer }: { message: string; documents?: boolean; onAnswer: (raw: string) => Promise<string[] | null> }) {
   const { lang, t } = useI18n();
-  const { name, url } = ASSISTANTS[assistant];
+  const [assistant, setAssistant] = useState(savedAssistant);
   const [asked, setAsked] = useState(false);
   const [text, setText] = useState('');
   const [byHand, setByHand] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[] | null>(null);
+  const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
+  const [reading, setReading] = useState(false);
+  const [attach, setAttach] = useState<string[]>([]);
 
-  const say = (content: string) => (content.replace('{name}', name));
+  if (!assistant) {
+    return (
+      <div className="kb-stack kb-tight">
+        <p>{t.web.chooseFirst}</p>
+        <AssistantChoice chosen={null} onChoose={setAssistant} />
+      </div>
+    );
+  }
+  const say = (content: string) => content.replace('{name}', ASSISTANTS[assistant].name);
   const copy = (content: string) => {
-    // Not awaited: the new tab must open within the same click.
-    navigator.clipboard.writeText(content).then(() => setByHand(null), () => setByHand(content));
-    window.open(url, '_blank', 'noopener');
+    sendTo(assistant, content).then(() => setByHand(null), () => setByHand(content));
     setAsked(true);
+  };
+  const read = async (chosen: File[]) => {
+    setReading(true);
+    const found: { name: string; text: string }[] = [];
+    const scanned: string[] = [];
+    for (const file of chosen) {
+      const content = await pdfText(file).catch(() => '');
+      if (looksScanned(content)) scanned.push(file.name);
+      else found.push({ name: file.name, text: content });
+    }
+    setFiles(found);
+    setAttach(scanned);
+    setReading(false);
   };
   const take = async (raw: string) => {
     if (!raw.trim()) return;
@@ -52,8 +94,17 @@ export function Handoff({ assistant, message, onAnswer }: { assistant: Assistant
   return (
     <div className="kb-stack">
       <p>{say(t.web.handoffHow)}</p>
+      {documents && (
+        <label className="kibo-field">
+          <span className="kibo-label">{t.web.documents}</span>
+          <input className="kibo-input" type="file" accept="application/pdf,.pdf" multiple onChange={(e) => void read([...(e.target.files ?? [])])} />
+        </label>
+      )}
+      {reading && <p className="kb-caption" role="status">{t.web.reading}</p>}
+      {!reading && files.length > 0 && <p className="kb-caption" role="status">{t.web.joined} {files.map((f) => f.name).join(', ')}</p>}
+      {attach.length > 0 && <p className="kibo-callout kibo-tip">{say(t.web.scanned)} {attach.join(', ')}</p>}
       <div>
-        <button type="button" className={asked ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} onClick={() => copy(message)}>{say(t.web.ask)}</button>
+        <button type="button" className={asked ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} disabled={reading} onClick={() => copy(withDocuments(message, files, lang))}>{say(t.web.ask)}</button>
       </div>
       {byHand !== null && (
         <label className="kibo-field">

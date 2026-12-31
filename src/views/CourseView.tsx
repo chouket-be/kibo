@@ -202,6 +202,9 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
                 </div>
                 <div className="kibo-entry-actions">
                   <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
+                  {!engine.present && isCustom && (
+                    <a className="kb-link kb-tap" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>{t.web.write}</a>
+                  )}
                 </div>
               </li>
             );

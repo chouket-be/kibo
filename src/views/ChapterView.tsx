@@ -14,6 +14,8 @@ import { ForYou } from '../engine/ForYou';
 import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
+import { MarkByAssistant } from '../web/MarkByAssistant';
+import { TalkAbout } from '../web/TalkAbout';
 import { useCourseCatalog } from '../store/courseStore';
 import { cardKey, ExerciseGrade, exerciseKey, quizKey, sectionKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
 import { Chapter, ChapterTab, CourseMeta, QuizQuestion } from '../types/course';
@@ -161,6 +163,12 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
           <ForYou courseId={course.id} chapterId={chapter.id} />
           {engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
+        </div>
+      )}
+
+      {tab === 'study' && !engine.present && (
+        <div className="kb-narrow">
+          <TalkAbout key={`${course.id}:${chapter.id}`} chapter={chapter} />
         </div>
       )}
 
@@ -467,7 +475,7 @@ function StudyTab({
                 return (
                   <details key={id} className="kibo-disclosure kb-practice">
                     <summary>{t.chapter.tabExercises} · {ex.title}</summary>
-                    <ExerciseCard ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
+                    <ExerciseCard at={{ courseId: course.id, chapterId: chapter.id }} ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
                       onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
                   </details>
                 );
@@ -895,6 +903,7 @@ function ExercisesTab({
         return (
           <ExerciseCard
             key={ex.id}
+            at={{ courseId: course.id, chapterId: chapter.id }}
             ex={ex}
             solved={!!state.exercisesDone[key]}
             grade={state.exerciseGrades[key]?.grade}
@@ -909,11 +918,13 @@ function ExercisesTab({
 const GRADES: ExerciseGrade[] = ['alone', 'help', 'failed'];
 
 function ExerciseCard({
+  at,
   ex,
   solved,
   grade,
   onGrade,
 }: {
+  at: { courseId: string; chapterId: string };
   ex: Chapter['exercises'][number];
   solved: boolean;
   grade?: ExerciseGrade;
@@ -922,6 +933,7 @@ function ExerciseCard({
   const { t } = useI18n();
   const [hintsShown, setHintsShown] = useState(0);
   const [showSolution, setShowSolution] = useState(false);
+  const { engine } = useCourseCatalog();
 
   const diffLabel = ex.difficulty === 'hard' ? t.chapter.diffHard : ex.difficulty === 'medium' ? t.chapter.diffMedium : t.chapter.diffEasy;
   const gradeLabels: Record<ExerciseGrade, string> = {
@@ -970,6 +982,8 @@ function ExerciseCard({
           <RichContent markdown={ex.solution} />
         </div>
       )}
+
+      {!engine.present && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
 
       <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
         <span className="kb-caption">{t.chapter.howDidItGo}</span>
