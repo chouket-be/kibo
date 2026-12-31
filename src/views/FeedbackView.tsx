@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { savedAssistant } from '../assistant/Handoff';
 import { PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -22,7 +23,7 @@ export function FeedbackView({ from }: { from?: string }) {
     agent: navigator.userAgent,
     lang,
     from,
-    assistant: engine.present ? engine.assistant : undefined,
+    assistant: engine.present ? engine.assistant : (savedAssistant() ?? undefined),
     // The sample is not the student's
     courses: isSample ? 0 : courses.length,
     projects: 0,
