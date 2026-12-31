@@ -22,6 +22,7 @@ a{color:var(--cq-action)}
 .get{display:flex;flex-wrap:wrap;gap:var(--cq-space-2) var(--cq-space-5);align-items:center;margin-top:var(--cq-space-6)}
 .big{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:56px;padding-inline:var(--cq-space-6);font-size:1.0625rem;font-weight:700;font-family:inherit;cursor:pointer}
 .tap{display:inline-flex;align-items:center;min-height:44px}
+.share{background:none;border:0;padding:0;font-family:inherit;font-size:inherit;cursor:pointer}
 .facts{margin-top:var(--cq-space-4)}
 .shot{display:block;border-radius:var(--cq-radius-card);overflow:hidden;box-shadow:var(--cq-shadow-overlay);background:var(--cq-surface)}
 .shot img{display:block;width:100%;height:auto}
@@ -43,7 +44,7 @@ dl>div:not(.best){padding-inline:var(--cq-space-5)}
 .end .lead{max-width:48ch}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--cq-space-3);padding-block:var(--cq-space-4) var(--cq-space-6);font-size:var(--cq-size-caption);color:var(--cq-muted)}
 .foot a{color:inherit;display:inline-flex;align-items:center;min-height:44px}
-.foot nav{display:flex;gap:var(--cq-space-5)}
+.foot nav{display:flex;flex-wrap:wrap;gap:0 var(--cq-space-5)}
 dialog{width:min(460px,calc(100vw - 32px));border:0;border-radius:var(--cq-radius-sheet);padding:var(--cq-space-8) var(--cq-space-6);background:var(--cq-surface);color:var(--cq-text);box-shadow:var(--cq-shadow-overlay)}
 dialog::backdrop{background:#06313699}
 dialog h2{font-size:1.75rem}dialog p{margin-top:var(--cq-space-3)}

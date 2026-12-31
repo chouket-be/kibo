@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { buildPlan, StudyPlan } from '../utils/planner';
+import { withEffort } from '../utils/effort';
 import { useCourseCatalog } from './courseStore';
+import { useLearnerCard } from './learner';
 import { useStudyStore } from './useStudyStore';
 
 /** The study plan, computed again when the results, catalog, or language change and every five minutes. */
 export function usePlan(): StudyPlan {
   const { lang } = useI18n();
-  const { courses, planTerm } = useCourseCatalog();
+  const { courses: catalog, planTerm } = useCourseCatalog();
+  const card = useLearnerCard();
+  const courses = useMemo(() => withEffort(catalog, card), [catalog, card]);
   const { state, syncStatus, freezeDay } = useStudyStore();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

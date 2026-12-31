@@ -37,6 +37,11 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
     await write((all) => (all.some((e) => e.id === next.id) ? all.map((e) => (e.id === next.id ? next : e)) : [...all, next]));
     setEdited(null);
   };
+  /** Folders and links are saved at once: what is being typed above stays, and does not undo them later. */
+  const keep = async (change: Pick<ExamSetup, 'folders'> | Pick<ExamSetup, 'links'>) => {
+    await write((all) => all.map((e) => (e.id === setupId ? { ...e, ...change } : e)));
+    setEdited((now) => now && { ...now, ...change });
+  };
 
   const complete = !!exam.title.trim() && !!exam.date && !!exam.time && exam.minutes > 0;
 
@@ -98,8 +103,8 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
       {saved && (
         <>
           <Documents exam={saved} />
-          <Folders exam={saved} onChange={(folders) => void action.run(() => save({ ...saved, folders }))} />
-          <Website exam={saved} save={(links) => save({ ...saved, links })} />
+          <Folders exam={saved} onChange={(folders) => void action.run(() => keep({ folders }))} />
+          <Website exam={saved} save={(links) => keep({ links })} />
           <Prepare exam={saved} prepare={app.prepare} />
           <Remove title={saved.title} only={app.settings.exams.length === 1} onRemove={() => action.run(async () => {
             await write((all) => all.filter((e) => e.id !== saved.id));
@@ -265,7 +270,7 @@ function Prepare({ exam, prepare }: { exam: ExamSetup; prepare: AppState['prepar
   );
 }
 
-function Remove({ title, only, onRemove }: { title: string; only: boolean; onRemove: () => void }) {
+export function Remove({ title, only, onRemove }: { title: string; only: boolean; onRemove: () => void }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
   // The engine keeps at least one course

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { isValidStatePayload } from '../functions/api/sync';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
+import { needsSignIn } from '../src/engine/scan';
 import { importEngineProgress } from '../src/engine/progress';
+import { learnerRecords } from '../src/engine/records';
 import { startScreenOf } from '../src/engine/setup';
 import { mergeStates } from '../src/store/merge';
 import { DEFAULT_STATE, withDefaults, type StudyPersistedState } from '../src/store/state';
@@ -30,6 +32,21 @@ const course = (id: string, date: string, color = 'var(--accent)'): CourseMeta =
   id, code: id, title: id, shortTitle: id, professor: '', colorVar: color, softColorVar: color,
   exam: { dateIso: `${date}T09:00:00`, dateLabel: date, timeLabel: '09:00', durationLabel: '2 h', format: 'Written', room: '', conditions: '', weightSummary: '' },
   professorAdviceMarkdown: '', plannedChapters: [{ id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' }], chapters: [chapter(id)],
+});
+
+test('a course without an exam date does not end the study period', () => {
+  const undated = course('cnone', '2027-01-20');
+  undated.exam.dateIso = 'TBA';
+  const term = engineTerm(TERM_CONFIG, [course('cabc', '2027-01-20'), undated], '2027-01-02', false);
+  assert.deepEqual([term.period.start, term.period.end], ['2027-01-02', '2027-01-20']);
+  assert.equal(engineTerm(TERM_CONFIG, [undated], '2027-01-02', false), TERM_CONFIG);
+});
+
+test('the student is asked to sign in again when a course was left behind', () => {
+  assert.equal(needsSignIn({ stage: 'signin', courses: [] }), true);
+  assert.equal(needsSignIn({ stage: 'done', courses: [{ stage: 'done' }, { stage: 'signin' }] }), true);
+  assert.equal(needsSignIn({ stage: 'done', courses: [{ stage: 'done' }] }), false);
+  assert.equal(needsSignIn({ stage: 'scanning', courses: [{ stage: 'signin' }] }), false);
 });
 
 test('text coming from a course can neither run a script nor a link', () => {
@@ -109,6 +126,19 @@ test('corrected exercises are kept, merged and synchronised', () => {
   assert.deepEqual(withDefaults(a).attempts, a.attempts);
   assert.deepEqual(mergeStates(state(), a).state.attempts, a.attempts);
   assert.equal(isValidStatePayload(a), true);
+});
+
+test('the assistant is sent what was done on the chapter, and nothing about the others', () => {
+  const ch = { ...chapter('a'), quiz: [{ id: 'q1', type: 'tf' as const, q: 'Q', answer: true, explain: '' }] };
+  const miss = { correct: false, attempts: 1, lastAnswered: 1000, missedAt: 1000 };
+  const feedback = { date: '2027-01-02', dayFeeling: 10, note: 'private', savedAt: 1, lessons: { [`a:${ch.id}`]: { key: `a:${ch.id}`, courseId: 'a', chapterId: ch.id, chapterTitle: '', score: 30 }, 'b:x': { key: 'b:x', courseId: 'b', chapterId: 'x', chapterTitle: '', score: 90 } } };
+  const sent = learnerRecords(ch, state({ quizResults: { [`a:${ch.id}:q1`]: miss, 'b:x:q1': miss }, chapterNotes: { [`a:${ch.id}`]: { text: 'mine', at: 1 } }, dayFeedbacks: { '2027-01-02': feedback } }), 2000);
+  assert.deepEqual(Object.keys(sent.state.quizResults!), [`a:${ch.id}:q1`]);
+  assert.deepEqual(Object.keys(sent.state.dayFeedbacks!['2027-01-02'].lessons), [`a:${ch.id}`]);
+  assert.equal(sent.started, true);
+  assert.equal(sent.level, chapterMastery(ch, state({ quizResults: { [`a:${ch.id}:q1`]: miss }, dayFeedbacks: { '2027-01-02': feedback } }), 2000).level);
+  assert.doesNotMatch(JSON.stringify(sent), /private|mine|b:x/);
+  assert.equal(learnerRecords(ch, state(), 2000).started, false);
 });
 
 test('corrected exercises count in the level of a chapter', () => {

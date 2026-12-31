@@ -12,6 +12,7 @@ const { freshFolder, startScreen, afterReset, setAside } = require('./saved-setu
 
 const { startExamServer } = require('./exam-server.cjs');
 const { relayToEngine } = require('./engine-proxy.cjs');
+const { keepEngine } = require('./engine-keeper.cjs');
 const { startUpdates } = require('./updates.cjs');
 
 /** A link of the app: its window cannot do this itself. */
@@ -146,8 +147,6 @@ let lmsInitialOrigin = null;
 let staticServer = null;
 let serverPort = null;
 let servedRoot = null;
-let examServer = null;
-let examStarting = null;
 let quitting = false;
 const allowedSessionDirs = new Set();
 
@@ -421,8 +420,8 @@ function startStaticServer(rootDir, options = {}) {
         if (pathname === '/') pathname = '/index.html';
 
         if (reqUrl.pathname.startsWith('/api/')) {
-          const state = examServer ? 'ready' : examStarting ? 'starting' : 'absent';
-          relayToEngine(req, res, { state, origin: examServer?.origin }, `http://${expectedHost}`);
+          const state = engine.wanted();
+          relayToEngine(req, res, { state, origin: engine.origin() }, `http://${expectedHost}`);
           return;
         }
 
@@ -605,17 +604,13 @@ function startExam(dataDir, logFile, onExit) {
   return startExamServer({ execPath: process.execPath, serverFile: examFiles(), dataDir, logFile, onExit });
 }
 
-/** Asked twice in a row, the engine is still started once. */
-function ensureEngine() {
-  if (examServer) return Promise.resolve(examServer);
-  examStarting ??= startExam(path.join(app.getPath('userData'), 'exam'), path.join(app.getPath('logs'), 'exam.log'), () => {
-    // Kibo goes on without its engine, and starts it again when it is next asked for
-    examServer = null;
-  })
-    .then((server) => (examServer = server))
-    .finally(() => (examStarting = null));
-  return examStarting;
-}
+const engineLog = () => path.join(app.getPath('logs'), 'exam.log');
+
+/** Without its engine Kibo goes on: it is started again, and the student is told when that stops working. */
+const engine = keepEngine({
+  start: (onExit) => startExam(path.join(app.getPath('userData'), 'exam'), engineLog(), onExit),
+  onGiveUp: (error) => dialog.showErrorBox(dt('engineFailed'), `${error.message}\n${engineLog()}`),
+});
 
 async function resetKibo() {
   const options = {
@@ -629,9 +624,7 @@ async function resetKibo() {
   // On a Mac the menu stays when every window is closed
   const { response } = await (mainWindow ? dialog.showMessageBox(mainWindow, options) : dialog.showMessageBox(options));
   if (response !== 1) return;
-  await examStarting?.catch(() => {});
-  await examServer?.stop();
-  examServer = null;
+  await engine.stop();
   setAside(path.join(app.getPath('userData'), 'exam'));
   writeSavedConfig(afterReset(readSavedConfig()));
   await openSetup();
@@ -671,7 +664,8 @@ async function loadApp(page = '') {
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
   // Not waited for: Kibo opens at once, the courses of the engine follow
-  if (hasEngineData()) ensureEngine().catch((error) => console.error(error.message));
+  // For everyone: the assistant, the connections and the search of courses live in it
+  engine.ensure().catch((error) => console.error(error.message));
   const win = ensureMainWindow();
   await win.loadURL(`${url}?lang=${getDesktopLang()}${page}`);
 }
@@ -679,12 +673,12 @@ async function loadApp(page = '') {
 /** The first setup, inside Kibo. It comes back at the next launch until the student leaves it. */
 async function openSetup() {
   ensureWorkspace();
-  if (!examServer) {
+  if (engine.state() !== 'ready') {
     const loading = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('loading')}`;
     await ensureMainWindow().loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`);
   }
-  // Without its engine Kibo still opens, and says why nothing can be prepared
-  await ensureEngine().catch((error) => dialog.showErrorBox(dt('engineFailed'), error.message));
+  // Without its engine Kibo still opens; loadApp and the window try again
+  await engine.ensure().catch((error) => console.error(error.message));
   await loadApp('#/start');
 }
 
@@ -1193,7 +1187,7 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   quitting = true;
-  examServer?.stop();
+  void engine.stop();
 });
 
 app.on('window-all-closed', () => {

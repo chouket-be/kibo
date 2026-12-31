@@ -4,7 +4,7 @@ import { post } from './api';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
 
-interface Line { text: string; corrected: boolean }
+interface Line { text: string; corrected: boolean; under: string }
 interface Chapter { key: string; title: string; answers: number; lines: Line[] }
 interface Learner { courses: { title: string; chapters: Chapter[] }[] }
 
@@ -21,7 +21,12 @@ export function Knowledge() {
           <div key={ch.key} className="kibo-card kb-stack kb-tight">
             <strong>{course.title} · {ch.title}</strong>
             {ch.answers > 0 && <span className="kb-caption">{fmt(t.profile.after, { n: ch.answers })}</span>}
-            {ch.lines.map((line) => <Sentence key={line.text} chapter={ch.key} line={line} onSaved={reread} />)}
+            {[...new Set(ch.lines.map((l) => l.under))].map((under) => (
+              <div key={under} className="kb-stack kb-tight">
+                {under && <span className="kb-caption">{under}</span>}
+                {ch.lines.filter((l) => l.under === under).map((line) => <Sentence key={line.text} chapter={ch.key} line={line} onSaved={reread} />)}
+              </div>
+            ))}
           </div>
         ))
       )}

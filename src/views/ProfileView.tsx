@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
+import { ShareKibo } from '../components/ShareKibo';
 import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph, PageHeader } from '../components/Kibo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
+import { LearningCards } from './LearningCards';
 import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
@@ -58,6 +60,7 @@ export function ProfileView() {
     <>
       <PageHeader title={t.nav.profile} />
       {engine.present && <Knowledge />}
+      <LearningCards />
       <Rhythm />
       {engine.present && <Connections />}
       <details className="kibo-disclosure">
@@ -93,6 +96,7 @@ export function ProfileView() {
         )}
         </div>
       </details>
+      <ShareKibo />
       {pendingProgress !== null && (
         <ConfirmDialog
           title={t.sidebar.replaceProgressTitle}

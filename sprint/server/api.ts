@@ -20,9 +20,10 @@ import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
 import { MEDIA } from './media';
 import { CoachError, type Runner } from './agents/types';
+import { readSent } from './learner';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
-import { createPreparer } from './prepare';
+import { createPreparer, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
 import { checks } from './setup';
 import { createStore, type Store } from './store';
@@ -41,8 +42,8 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
       const f = join(summaries, `${c.id}-${id}.md`);
       if (!existsSync(f)) return [];
       const ch = c.chapters.find((x) => x.id === id);
-      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') !== stampOf(ch);
-      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^:::.*$/gm, '')}`];
+      const stale = ch && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8').split(':')[0] !== stampOf(ch);
+      return [`# ${title}\n\n${stale ? '_Ce chapitre a changé : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```kibo-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
     const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);
@@ -153,9 +154,13 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     exams: read.text && titles.length ? await discovery.timetableText(read.text, titles) : [],
   });
 
-  function sync() {
+  /** `asked`: the student pressed the button, and is told when the copy could not be made. */
+  function sync(asked = false) {
     const root = library.settings().drive ?? null;
-    if (!root || !existsSync(root)) return;
+    if (!root || !existsSync(root)) {
+      if (asked) throw new CoachError('invalid', 'Le dossier de ta sauvegarde est introuvable. Vérifie qu’il est bien connecté.');
+      return;
+    }
     try {
       // A new device only takes a saved session when the student asks for it
       if (library.settings().exams.length) {
@@ -164,6 +169,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       exportToDrive(root, driveFiles(library, store, summaries));
     } catch (e) {
       store.log('error', { where: 'drive', message: (e as Error).message });
+      if (asked) throw new CoachError('unavailable', `La copie n’a pas pu être faite : ${(e as Error).message}`);
     }
   }
 
@@ -204,7 +210,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   function begin() {
     beginning ??= (async () => {
       unplanned = [];
-      for (const exam of [...library.settings().exams].sort((a, b) => a.date.localeCompare(b.date))) {
+      for (const exam of [...library.settings().exams].sort(nearestFirst)) {
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
@@ -257,7 +263,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const app = () => ({
     settings: library.settings(),
     courses: library.courses(),
-    prepare: preparer.state(),
+    prepare: preparing(),
     voice: hasVoice(store),
   });
 
@@ -336,7 +342,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       };
       return { folder, folders: listFolders(HOME, path).filter(allowed) };
     },
-    'POST /api/drive/export': () => (sync(), { ok: true }),
+    'POST /api/drive/export': () => (sync(true), { ok: true }),
     'GET /api/drive/session': () => {
       const root = library.settings().drive;
       return { session: root ? savedSession(root) : null };
@@ -406,10 +412,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return { ok: true };
     },
     'GET /api/audio': (_b, url) => audio.status({ courseId: url.searchParams.get('courseId') as CourseId, chapterId: url.searchParams.get('chapterId') ?? '' }),
-    'POST /api/audio': (b) => audio.start(b.ref),
+    'POST /api/audio/status': (b) => audio.status(b.ref, readSent(b.learner)),
+    'POST /api/audio': (b) => audio.start(b.ref, readSent(b.learner)),
     'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
     'POST /api/summary': async (b) => {
-      const markdown = await coach.summary(b.ref);
+      const markdown = await coach.summary(b.ref, readSent(b.learner));
       sync();
       return { markdown };
     },

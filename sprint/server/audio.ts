@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { getChapter, getCourse } from '../src/data';
-import { withDefaults } from '../src/store/state';
 import type { CourseId } from '../src/types/course';
 import { CoachError, type Runner } from './agents/types';
 import type { Ref } from './coach';
-import { type LogLine, learnerProfile, type Profile, type Rating, RATINGS } from './learner';
+import { type Profile, profileFor, type Rating, RATINGS, type Sent } from './learner';
 import * as P from './prompts';
 import type { Store } from './store';
 
@@ -62,17 +61,6 @@ export function checkScript(raw: string): { script: string; problem?: string } {
   return { script, problem };
 }
 
-const lines = (store: Store): LogLine[] => {
-  if (!existsSync(store.file('log.jsonl'))) return [];
-  return readFileSync(store.file('log.jsonl'), 'utf8').split('\n').flatMap((l) => {
-    try {
-      return [JSON.parse(l) as LogLine];
-    } catch {
-      return [];
-    }
-  });
-};
-
 export function createAudio(store: Store, { run, narrate, credits }: { run: Runner } & Voice) {
   mkdirSync(store.file('audio'), { recursive: true });
   const index = () => store.readJson<Record<string, Entry>>('audio.json', {});
@@ -87,16 +75,8 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     return { course, ch };
   };
 
-  const profileOf = (r: Ref): Profile =>
-    learnerProfile({
-      ch: chapterOf(r).ch,
-      state: withDefaults(store.readJson('progress.json', {})),
-      note: store.note(keyOf(r)),
-      log: lines(store),
-      exercises: store.readJson('exercises.json', {}),
-      feedback: Object.values(index()).flatMap((e) => (e.feedback ? [{ key: keyOf(e), rating: e.feedback }] : [])),
-      now: Date.now(),
-    });
+  const profileOf = (r: Ref, sent?: Sent): Profile =>
+    profileFor(store, chapterOf(r).ch, sent, Object.values(index()).flatMap((e) => (e.feedback ? [{ key: keyOf(e), rating: e.feedback }] : [])));
 
   const enough = async (chars: number) => {
     const left = await credits();
@@ -141,8 +121,8 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     store.log('audio', { id: e.id, key: keyOf(e), chars: e.script.length });
   }
 
-  async function status(r: Ref): Promise<Status> {
-    const profile = profileOf(r);
+  async function status(r: Ref, sent?: Sent): Promise<Status> {
+    const profile = profileOf(r, sent);
     const job = jobs.get(keyOf(r));
     const e = versions(r).filter((x) => x.ready).at(-1);
     const latest = e && { id: e.id, at: e.at, level: e.level, label: e.label, band: e.band, feedback: e.feedback };
@@ -154,11 +134,11 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     };
   }
 
-  async function start(r: Ref): Promise<Status> {
+  async function start(r: Ref, sent?: Sent): Promise<Status> {
     const key = keyOf(r);
     const running = jobs.get(key);
     if (!running || running.stage === 'error') {
-      const profile = profileOf(r);
+      const profile = profileOf(r, sent);
       const job: { stage: 'writing' | 'speaking' | 'error'; error?: string } = { stage: 'writing' };
       // Taken before the first await: a second click finds it
       jobs.set(key, job);
@@ -176,7 +156,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
           store.log('error', { where: 'audio', message: e.message });
         });
     }
-    return status(r);
+    return status(r, sent);
   }
 
   function feedback(id: string, rating: Rating) {

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { COURSES, getChapter, getCourse } from '../src/data';
 import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
 import { type AskFile, CoachError, type Runner } from './agents/types';
+import { styleNoteOf } from './style';
+import { profileFor, type Sent } from './learner';
 import * as P from './prompts';
 import type { Store } from './store';
 
@@ -56,7 +58,7 @@ const pub = (e: Exercise): PublicExercise => ({
 export const stampOf = (ch: Pick<Chapter, 'sections'>) => createHash('sha1').update(ch.sections.map((s) => `${s.title}\n${s.markdown}`).join('\n')).digest('hex').slice(0, 16);
 
 /** `styleNote` says how the student wants a course written; nothing when they asked for nothing. */
-export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId) => string = () => '', wish: () => string = () => '') {
+export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId, chapterId: string) => string = (c, ch) => styleNoteOf(store, c, ch), wish: () => string = () => '') {
   const bank = () => store.readJson<Record<string, Exercise>>('exercises.json', {});
   const put = (e: Exercise) => store.writeJson('exercises.json', { ...bank(), [e.id]: e });
   const get = (id: string): Exercise => {
@@ -82,11 +84,14 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }
 
   const writing = new Map<string, Promise<string>>();
-  async function summary(r: Ref): Promise<string> {
+  async function summary(r: Ref, sent?: Sent): Promise<string> {
     const [course, ch] = chapterOf(r);
-    const note = styleNote(r.courseId), ask = P.summaryAsk(course, ch);
-    const f = summaryFile(r), stamp = note ? `${stampOf(ch)}:${createHash('sha1').update(note).digest('hex').slice(0, 8)}` : stampOf(ch);
-    if (existsSync(f) && existsSync(`${f}.from`) && readFileSync(`${f}.from`, 'utf8') === stamp) return readFileSync(f, 'utf8');
+    // Nothing to adapt to before the first work on the chapter
+    const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
+    const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
+    const f = summaryFile(r), stamp = [stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), profile?.band].filter(Boolean).join(':');
+    const written = existsSync(f) && existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8') : '';
+    if (written === stamp || (!profile && ['weak', 'fragile', 'solid'].some((band) => written === `${stamp}:${band}`))) return readFileSync(f, 'utf8');
     const key = keyOf(r);
     if (!writing.has(key))
       writing.set(
