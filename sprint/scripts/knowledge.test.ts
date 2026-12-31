@@ -14,6 +14,13 @@ test('the lines of a note are what the assistant knows', () => {
   assert.deepEqual(texts(knownLines(note, [])), ['Mixes up BFS and DFS', 'Masters graph vocabulary']);
 });
 
+test('each line keeps the heading it was noted under, corrected or not', () => {
+  const headed = '- Mastered:\n  - Merge sort cost\n## To work on\n- Reads the question too fast\n';
+  assert.deepEqual(knownLines(headed, []).map((l) => [l.under, l.text]), [['Mastered', 'Merge sort cost'], ['To work on', 'Reads the question too fast']]);
+  const fixes = correct([], 'Merge sort cost', 'Both sort costs');
+  assert.deepEqual(knownLines(headed, fixes).map((l) => [l.under, l.text]), [['To work on', 'Reads the question too fast'], ['Mastered', 'Both sort costs']]);
+});
+
 test('a corrected line replaces the old one, and the request says to trust the student', () => {
   const fixes = correct([], 'Mixes up BFS and DFS', 'I know the difference now');
   assert.deepEqual(texts(knownLines(note, fixes)), ['Masters graph vocabulary', 'I know the difference now']);
