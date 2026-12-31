@@ -6,6 +6,9 @@ import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
 import { computeNextSm2 } from '../utils/sm2';
 import { useCourseCatalog } from './courseStore';
+import { createClock } from './clock';
+import { record } from './journal';
+import { loadCard, restoreCard, type Entry } from './learner';
 import { backupText, loadProfile, restoreProfile } from './profile';
 import { stampChanges } from './merge';
 import {
@@ -111,7 +114,7 @@ const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
-  const { termConfig, isLoaded, engine } = useCourseCatalog();
+  const { termConfig, isLoaded, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
   const [activeKey, setActiveKey] = useState(storageKey);
@@ -123,6 +126,28 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       setRawState((prev) => stampChanges(prev, typeof change === 'function' ? change(prev) : change, Date.now()));
     },
     []
+  );
+
+  // For what is noted in the journal: the answer as it was before this one, and the time it took
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const clock = useRef(createClock()).current;
+  useEffect(() => {
+    const seen = () => clock.see(document.visibilityState === 'visible');
+    const moved = () => clock.reset();
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('hashchange', moved);
+    return () => {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('hashchange', moved);
+    };
+  }, [clock]);
+  const note = useCallback(
+    (entry: Omit<Entry, 'at' | 'seconds'>) => {
+      const course = getCourse(entry.chapter.split(':')[0]);
+      record({ ...entry, at: Date.now(), seconds: clock.take() }, course && { code: course.code, title: course.shortTitle || course.title });
+    },
+    [clock, getCourse]
   );
 
   // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
@@ -239,18 +264,23 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
 
   /** An exercise the assistant marked. */
   const recordAttempt = useCallback((courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => {
+    // A contested mark is the same answer marked again
+    if (!stateRef.current.attempts[`${courseId}:${chapterId}:${id}`])
+      note({ chapter: `${courseId}:${chapterId}`, item: id, kind: 'attempt', score: attempt.score, first: true, mistake: attempt.mistake, help: attempt.help });
     setState((prev) => ({
       ...prev,
       updatedAt: Date.now(),
       attempts: { ...prev.attempts, [`${courseId}:${chapterId}:${id}`]: attempt },
       activity: withActivity(prev, `${courseId}:${chapterId}`, 1),
     }));
-  }, [setState]);
+  }, [setState, note]);
 
   const recordQuizAnswer = useCallback(
     (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => {
       const key = quizKey(courseId, chapterId, questionId);
       const now = Date.now();
+      if (!attempt)
+        note({ chapter: `${courseId}:${chapterId}`, item: questionId, kind: 'quiz', score: correct ? 1 : 0, first: !stateRef.current.quizResults[key] });
       setState((prev) => {
         const previous = prev.quizResults[key];
         const result = nextQuizResult(previous, correct, attempt ?? now);
@@ -263,12 +293,17 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [setState]
+    [setState, note]
   );
 
   const gradeExercise = useCallback(
     (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null) => {
       const key = exerciseKey(courseId, chapterId, exerciseId);
+      if (grade) {
+        const difficulty = getChapter(courseId, chapterId)?.exercises.find((x) => x.id === exerciseId)?.difficulty;
+        const score = { alone: 1, help: 0.6, failed: 0 }[grade];
+        note({ chapter: `${courseId}:${chapterId}`, item: exerciseId, kind: 'exercise', score, difficulty, help: grade === 'help', first: !stateRef.current.exerciseGrades[key] });
+      }
       setState((prev) => {
         const exerciseGrades = { ...prev.exerciseGrades };
         if (grade) exerciseGrades[key] = { grade, at: Date.now() };
@@ -282,7 +317,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [setState]
+    [setState, note, getChapter]
   );
 
   /** Not a user action: `updatedAt` stays so opening a page never overrides newer cloud progress. */
@@ -317,6 +352,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   }, [setState]);
 
   const rateCard = useCallback((key: string, rating: Sm2Rating) => {
+    const [courseId, chapterId, item] = key.split(':');
+    note({ chapter: `${courseId}:${chapterId}`, item, kind: 'card', score: { 1: 0, 2: 0.5, 3: 0.8, 4: 1 }[rating], first: !stateRef.current.sm2Cards[key] });
     setState((prev) => ({
       ...prev,
       updatedAt: Date.now(),
@@ -326,7 +363,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       },
       activity: withActivity(prev, key.split(':').slice(0, 2).join(':'), 1),
     }));
-  }, [setState]);
+  }, [setState, note]);
 
   const saveDayFeedback = useCallback((date: string, feedback: DayFeedback) => {
     setState((prev) => ({
@@ -380,7 +417,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [state.sm2Cards]
   );
 
-  const exportProgressJSON = useCallback(() => backupText(state, loadProfile()), [state]);
+  const exportProgressJSON = useCallback(() => backupText(state, loadProfile(), loadCard()), [state]);
 
   const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
 
@@ -391,7 +428,9 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.' };
       }
       const at = Date.now();
-      setBeforeImport({ key: storageKey, at, state, undoProfile: restoreProfile(json) });
+      const profile = restoreProfile(json);
+      const card = restoreCard(json);
+      setBeforeImport({ key: storageKey, at, state, undoProfile: () => (profile(), card()) });
       setState({ ...withDefaults(parsed), updatedAt: at });
       return { ok: true };
     } catch {
