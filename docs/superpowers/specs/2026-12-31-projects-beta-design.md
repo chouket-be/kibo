@@ -118,3 +118,18 @@ Tâches partagées entre coéquipiers, connexion aux comptes GitHub ou GitLab, i
 - La PR #67 multiplie les minutes d'un chapitre dans `chapterMinutes`, via `usePlan` : `planner.ts` n'est pas touché par elle.
 - Les données jointes à un retour ne contiennent jamais rien de `kibo:learner:v1` ni du journal `kibo-journal`.
 - La page « Tes données et ta sécurité » (`landing/confidentialite.html`) doit annoncer l'envoi d'un retour (lot 1).
+
+## État au 31/12/2026
+
+| Lot | Tâche Vikunja | État |
+|---|---|---|
+| 0, fiche et maquettes | 414 | Maquettes approuvées (téléphone et ordinateur) ; cette fiche, PR #69 |
+| 1, retours | 415 | PR #73 ; service en ligne sur `retours.chouket.be`, essai réel réussi |
+| 2, projets sans planning | 416 | À faire |
+| 3, planning et Aujourd'hui | 417 | À faire |
+| 4, dossiers observés | 418 | À faire |
+| 5, assistant | 419 | À faire |
+
+Pour reprendre : partir de `origin/main` après la fusion de la PR #73. Le lot 2 ajoute les projets à la sauvegarde (`backupText` et `restoreProfile`, `src/store/profile.ts`), sans accès visible.
+
+Les maquettes étaient des liens temporaires. Elles ne sont pas gardées : les écrans décrits plus haut et le formulaire de la PR #73 font référence.
