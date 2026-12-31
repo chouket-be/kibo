@@ -35,6 +35,7 @@
       "exam-server.cjs",
       "engine-proxy.cjs",
       "engine-keeper.cjs",
+      "app-dist.cjs",
       "updates.cjs",
       "update-mac.cjs",
       "update-key.pub",

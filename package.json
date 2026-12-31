@@ -19,7 +19,7 @@
     "test:site": "tsx scripts/test-site.ts",
     "landing:sync": "node scripts/sync-landing.mjs",
     "deploy": "npm run validate && vite build && npx wrangler pages deploy dist",
-    "desktop:test": "node --test desktop/scripts/test-bundle-store.cjs desktop/scripts/test-exam-server.cjs desktop/scripts/test-engine-proxy.cjs desktop/scripts/test-engine-keeper.cjs desktop/scripts/test-update-mac.cjs desktop/scripts/test-release-names.cjs desktop/scripts/test-saved-setup.cjs desktop/scripts/test-updates.cjs",
+    "desktop:test": "node --test desktop/scripts/test-app-dist.cjs desktop/scripts/test-bundle-store.cjs desktop/scripts/test-exam-server.cjs desktop/scripts/test-engine-proxy.cjs desktop/scripts/test-engine-keeper.cjs desktop/scripts/test-update-mac.cjs desktop/scripts/test-release-names.cjs desktop/scripts/test-saved-setup.cjs desktop/scripts/test-updates.cjs",
     "release": "bash scripts/release.sh",
     "exam:build": "npm --prefix sprint run build",
     "desktop:prepare": "node desktop/scripts/stage-template.mjs",
