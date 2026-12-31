@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fmt, useI18n } from '../i18n';
-import { get, post } from './api';
+import { post } from './api';
+import { useLearnerRecords } from './records';
 
 type Rating = 'clear' | 'dense' | 'basic' | 'analogies';
 interface Status {
@@ -21,8 +22,12 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Held aside: the progress changes without asking for the status again
+  const read = useLearnerRecords(courseId, chapterId);
+  const records = useRef(read);
+  records.current = read;
   const load = useCallback(
-    () => get<Status>(`/api/audio?courseId=${courseId}&chapterId=${chapterId}`).then(setS).catch((e: Error) => setError(e.message)),
+    () => post<Status>('/api/audio/status', { ref: { courseId, chapterId }, learner: records.current() }).then(setS).catch((e: Error) => setError(e.message)),
     [courseId, chapterId]
   );
   useEffect(() => {
@@ -42,7 +47,7 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
     setBusy(true);
     setError('');
     try {
-      setS(await post<Status>('/api/audio', { ref: { courseId, chapterId } }));
+      setS(await post<Status>('/api/audio', { ref: { courseId, chapterId }, learner: records.current() }));
     } catch (e) {
       setError((e as Error).message);
     }
