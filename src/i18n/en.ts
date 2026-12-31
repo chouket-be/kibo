@@ -497,6 +497,8 @@ export const en = {
     saved: 'Saved.',
     folder: 'Use this folder',
     getDrive: 'Install Google Drive for desktop',
+    getRclone: 'For Google Drive, install rclone first',
+    allow: 'Allow in the browser',
     backup: 'Backup',
     backupNote: 'Kibo keeps a copy of your work there.',
     otherFolder: 'Another folder',

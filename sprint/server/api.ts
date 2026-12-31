@@ -14,6 +14,7 @@ import { createCoach, stampOf } from './coach';
 import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
 import { detectClouds, detectDrive, exportToDrive, listFolders, localFolder } from './drive';
+import { createGoogle } from './rclone';
 import { createProvider } from './agents';
 import { createReport, type Item } from './report';
 import type { Provider } from './agents/types';
@@ -154,7 +155,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       audio.retire({ courseId, chapterId });
     }
     reload();
-    sync();
+    void sync();
   }, () => provider().resetTime(), options.run ? undefined : hears);
   const scanner = createScanner(library, runner);
   const report = createReport({ library, run: runner, coach, onChange: reload });
@@ -173,33 +174,52 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     exams: read.text && titles.length ? await discovery.timetableText(read.text, titles) : [],
   });
 
+  const google = createGoogle(data, () => {
+    library.saveSettings({ drive: google.mirror });
+    reload();
+    void sync();
+  });
+
   /** `asked`: the student pressed the button, and is told when the copy could not be made. */
-  function sync(asked = false) {
+  async function copySession(asked: boolean) {
     const root = library.settings().drive ?? null;
     if (!root || !existsSync(root)) {
       if (asked) throw new CoachError('invalid', 'Le dossier de ta sauvegarde est introuvable. Vérifie qu’il est bien connecté.');
       return;
     }
+    const cloud = root === google.mirror;
     try {
+      // Nothing is written over a Drive that could not be read first
+      if (cloud) await google.pull();
       // A new device only takes a saved session when the student asks for it
       if (library.settings().exams.length) {
         if (syncSession(data, root).received) reload();
       }
       exportToDrive(root, driveFiles(library, store, summaries));
+      if (cloud) await google.push();
     } catch (e) {
       store.log('error', { where: 'drive', message: (e as Error).message });
       if (asked) throw new CoachError('unavailable', `La copie n’a pas pu être faite : ${(e as Error).message}`);
     }
   }
 
+  /** One copy at a time. A folder of this computer is copied at once, without waiting for a turn. */
+  let copying: Promise<unknown> = Promise.resolve();
+  function sync(asked = false): Promise<void> {
+    if (library.settings().drive !== google.mirror) return copySession(asked);
+    const turn = copying.then(() => copySession(asked));
+    copying = turn.catch(() => {});
+    return turn;
+  }
+
   /** A few seconds after a change, and every few minutes for what another device did. */
   let later: NodeJS.Timeout | undefined;
   const syncSoon = () => {
     clearTimeout(later);
-    later = setTimeout(sync, 5000);
+    later = setTimeout(() => void sync(), 5000);
     later.unref();
   };
-  setInterval(sync, 60_000).unref();
+  setInterval(() => void sync(), 60_000).unref();
 
   const examOf = (id: string): ExamSetup => {
     const e = library.settings().exams.find((x) => x.id === id);
@@ -312,6 +332,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       const changed = !!patch.agent && patch.agent !== library.settings().agent;
       if (b.day) patch.day = b.day as Settings['day'];
       if (b.drive !== undefined) patch.drive = b.drive ? detectDrive() : null;
+      if (b.drive === false) google.forget();
       // Without Google's app (Linux has none), the student points to a folder kept in sync by other means
       if (b.folder) {
         const folder = resolve(String(b.folder).replace(/^~(?=$|[/\\])/, HOME));
@@ -330,7 +351,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/setup/install': () => (provider().install(), { ok: true }),
     'POST /api/setup/signin': () => (provider().signin(), { ok: true }),
     'POST /api/setup/code': (b) => (provider().code(String(b.code)), { ok: true }),
-    'GET /api/drive': () => ({ detected: detectDrive(), connected: library.settings().drive, os: process.platform, clouds: detectClouds() }),
+    'GET /api/drive': () => ({
+      detected: detectDrive(), connected: library.settings().drive, os: process.platform, clouds: detectClouds(),
+      google: process.platform === 'linux' ? { ...google.state(), connected: library.settings().drive === google.mirror } : null,
+    }),
+    'POST /api/drive/google': () => (google.connect(), { ok: true }),
     'GET /api/watch': () => watcher.state(),
     'POST /api/watch/check': () => (check(), watcher.state()),
     'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
@@ -362,12 +387,13 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       };
       return { folder, folders: listFolders(HOME, path).filter(allowed) };
     },
-    'POST /api/drive/export': () => (sync(true), { ok: true }),
+    'POST /api/drive/export': async () => (await sync(true), { ok: true }),
     'GET /api/drive/session': () => {
       const root = library.settings().drive;
       return { session: root ? savedSession(root) : null };
     },
-    'POST /api/drive/restore': () => {
+    'POST /api/drive/restore': async () => {
+      if (library.settings().drive === google.mirror) await sync(true);
       syncSession(data, driveRoot());
       reload();
       return { ok: true };
@@ -423,7 +449,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'GET /api/diagnostic': async () => ({ text: await diagnostic() }),
     'POST /api/quit': () => (setTimeout(() => options.onQuit?.(), 200), { ok: true }),
 
-    'GET /api/sync': () => (sync(), { ok: true, user: 'sprint', data: store.readJson('progress.json', null) }),
+    'GET /api/sync': () => (void sync(), { ok: true, user: 'sprint', data: store.readJson('progress.json', null) }),
     'PUT /api/sync': (b) => {
       if (b.state?.version !== 1) throw new CoachError('invalid', 'Fichier de progression illisible.');
       const kept = store.readJson<{ resetAt?: number } | null>('progress.json', null)?.resetAt ?? 0;
@@ -438,7 +464,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/summary': async (b) => {
       // A course of the student's own comes with its text
       const markdown = await coach.summary(b.ref, readSent(b.learner), b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined);
-      sync();
+      void sync();
       return { markdown };
     },
     'POST /api/report': (b) => report.check({ ...(b as unknown as Item), note: String(b.note ?? '') }),
@@ -450,7 +476,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/exercise/own': (b) => coach.own(b.ref, b.chapter, String(b.exercise), !!b.helped),
     'POST /api/exercise/submit': async (b) => {
       const mark = await coach.grade(b.id, String(b.answer), b.objection, pageFiles(store, b.pages));
-      sync();
+      void sync();
       return mark;
     },
     'POST /api/chat': async (b) => ({ reply: await coach.chat(b as Parameters<typeof coach.chat>[0]) }),
@@ -520,7 +546,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   }
 
   /** After a restart, the chapters still missing are written without being asked. */
-  sync();
+  void sync();
   coach.adopt();
   check();
   setInterval(watch, 5 * 60_000).unref();

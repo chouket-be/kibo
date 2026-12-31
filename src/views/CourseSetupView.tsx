@@ -174,7 +174,7 @@ export function Documents({ exam }: { exam: ExamSetup }) {
 /** Folders the engine watches: what arrives there is added to the course. */
 function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: string[]) => void }) {
   const { t } = useI18n();
-  const [drive] = usePoll<{ connected: string | null }>('/api/drive', 30_000);
+  const [drive] = usePoll<{ connected: string | null; google: { connected: boolean } | null }>('/api/drive', 30_000);
   const [from, setFrom] = useState<'' | 'folders' | 'drive/folders'>('');
   const [places] = usePoll<{ clouds: { name: string; path: string }[]; vaults: { name: string; path: string }[] }>('/api/folders/places', 30_000);
   const [obsidian, setObsidian] = useState(false);
@@ -208,7 +208,7 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
         {!from ? (
           <div className="kb-row">
             <button type="button" className="kibo-btn" onClick={() => void open('folders', '')}>{t.setup.fromComputer}</button>
-            {drive?.connected && (
+            {drive?.connected && !drive.google?.connected && (
               <button type="button" className="kibo-btn" onClick={() => void open('drive/folders', '')}>
                 <ServiceLogo name="drive" />
                 <span>{t.setup.fromDrive}</span>
