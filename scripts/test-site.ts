@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildSite, siteHeaders } from './build-site.mjs';
+import { buildSite, englishPage, PAGES, sitemap, siteHeaders } from './build-site.mjs';
 import { device, DOWNLOADS } from '../landing/device.js';
 
 let n = 0;
@@ -26,7 +26,8 @@ const folder = (name: string, files: Record<string, string>) => {
 };
 
 try {
-  const landing = folder('landing', { 'index.html': 'page', '404.html': 'lost' });
+  const home = readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const landing = folder('landing', { 'index.html': home, '404.html': 'lost' });
   const dist = folder('dist', { 'index.html': 'app', 'sw.js': 'worker', _headers: '/*\n  X-A: 1\n' });
   const out = folder('out', { 'old.txt': 'old' });
 
@@ -39,7 +40,8 @@ try {
     buildSite({ landing, dist, out });
     const read = (file: string) => readFileSync(join(out, file), 'utf8');
     const has = (file: string) => existsSync(join(out, file));
-    assert.equal(read('index.html'), 'page');
+    assert.equal(read('index.html'), home);
+    assert.ok(has('en/index.html') && has('sitemap.xml'));
     assert.equal(read('app/index.html'), 'app');
     assert.equal(read('_headers'), '/*\n  X-A: 1\n');
     assert.ok(has('404.html') && has('app/sw.js'));
@@ -65,7 +67,7 @@ try {
     for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html', '404.html']) {
       const page = readFileSync(new URL(`../landing/${file}`, import.meta.url), 'utf8');
       // The policy blocks scripts written in the page and files from elsewhere.
-      assert.doesNotMatch(page, /<script(?![^>]*\ssrc=)|\son\w+="|(?:src|<link[^>]*href)="(?:https?:)?\/\//, file);
+      assert.doesNotMatch(page, /<script(?![^>]*(?:\ssrc=|type="application\/ld\+json"))|\son\w+="|(?:src|<link(?![^>]*rel="(?:canonical|alternate)")[^>]*href)="(?:https?:)?\/\//, file);
     }
   });
 
@@ -111,10 +113,35 @@ try {
   });
 
   test('the page says « ton assistant », and every picture it names exists', () => {
-    for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html', 'page.js']) assert.doesNotMatch(landingFile(file), /\bIA\b|\bAI\b|\bagents?\b/, file);
+    for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html', 'page.js', 'en.js', 'llms.txt']) assert.doesNotMatch(landingFile(file), /\bIA\b|\bAI\b|\bagents?\b/, file);
     const pictures = [...landingFile('index.html').matchAll(/(?:src|srcset)="((?:assets|shots)\/[^"]+)"/g)].map((m) => m[1]);
     assert.ok(pictures.length > 4);
     for (const picture of pictures) assert.ok(existsSync(new URL(`../landing/${picture}`, import.meta.url)), picture);
+  });
+
+  test('the English page is the French one translated, at its own address', () => {
+    const english = englishPage(home);
+    assert.match(english, /<html lang="en">/);
+    assert.match(english, /<base href="\/" \/>/);
+    assert.match(english, /rel="canonical" href="https:\/\/kibo\.chouket\.be\/en\/"/);
+    assert.match(english, /A study plan you can keep\./);
+    // Only the link to the other language stays French.
+    assert.doesNotMatch(english.replace('Version française', ''), /[éèàêç]/);
+    assert.throws(() => englishPage(home.replace('data-i18n="lead"', 'data-i18n="unknown"')), /unknown/);
+  });
+
+  test('a shared or found page says what it is', () => {
+    for (const page of [home, englishPage(home)]) {
+      const data = JSON.parse(page.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
+      assert.equal(data.offers.price, '0');
+      // No rating or review is ever made up.
+      assert.ok(!('aggregateRating' in data) && !('review' in data));
+      const picture = page.match(/property="og:image" content="https:\/\/kibo\.chouket\.be\/([^"]+)"/)![1];
+      assert.ok(existsSync(new URL(`../landing/${picture}`, import.meta.url)), picture);
+    }
+    for (const address of PAGES) assert.ok(sitemap().includes(`<loc>https://kibo.chouket.be${address}</loc>`), address);
+    assert.match(landingFile('robots.txt'), /^Sitemap: https:\/\/kibo\.chouket\.be\/sitemap\.xml$/m);
+    assert.doesNotMatch(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /lang="en"/);
   });
 } finally {
   rmSync(root, { recursive: true, force: true });

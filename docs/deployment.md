@@ -1,7 +1,8 @@
 # Putting the site online
 
 The workflow `Check` (`.github/workflows/ci.yml`) builds one folder, `site/`: the public page (`landing/`) at the root and
-the web app under `app/`. When every check passes, it uploads that folder to the Cloudflare Pages project `kibo`.
+the web app under `app/`. The same
+build writes the English page (`en/`, texts in `landing/en.js`) and `sitemap.xml`. When every check passes, it uploads that folder to the Cloudflare Pages project `kibo`.
 
 | Event | Where |
 |---|---|

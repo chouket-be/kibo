@@ -1,43 +1,7 @@
 import { device, DOWNLOADS } from './device.js';
+import { EN } from './en.js';
 
 const LATEST = 'https://github.com/chouket-be/kibo/releases/latest/download/';
-
-// French is written in the page; this is what changes in English, plus the texts the page builds itself.
-const EN = {
-  page: 'Kibo: a study plan you can keep',
-  title: 'A study plan you can keep.',
-  lead: 'Kibo organises your courses and revision all year long, and adapts to you.',
-  open: 'Open Kibo',
-  browser: 'or open it in the browser',
-  facts: 'Free, open source, no account.',
-  weekAlt: 'The page of the day in Kibo: the next session and the ones after',
-  planTitle: 'Demanding, but doable',
-  planText: 'Kibo starts from your timetable, your commute and your days off. Missed a session? It finds it a new place.',
-  planAlt: 'The schedule: missed sessions are placed again on the following days',
-  placeTitle: 'A calm place, made for studying',
-  placeText: 'Courses, notes, cards, quizzes and mock exams. Nothing else around.',
-  placeAlt: 'An open chapter, with its cards and its quiz',
-  helpTitle: 'With your assistant, Kibo follows you more closely',
-  helpText: 'Claude, ChatGPT, Gemini… The one you already use.',
-  withIt: 'With',
-  advised: 'Strongly recommended',
-  withText: 'It sorts your courses, writes material made for you and adapts Kibo much faster.',
-  without: 'Without',
-  withoutText: 'You sort and add all your courses yourself. Kibo still plans.',
-  helpAlt: 'A tidy course: its exam, its programme and its chapters',
-  endTitle: 'Free, and yours',
-  endText: 'The code is open, under the Apache 2.0 licence. Your courses and progress stay on your device.',
-  by: 'Kibo, by',
-  footLabel: 'Footer',
-  licence: 'Licence (in French)',
-  news: 'What is new (in French)',
-  privacy: 'Privacy (in French)',
-  helpDialog: 'Kibo is downloading',
-  stuck: 'Stuck?',
-  stuckLink: 'Open Kibo in the browser',
-  stuckEnd: ', with nothing to install.',
-  got: 'Got it',
-};
 
 const BUTTONS = {
   fr: { win: 'Télécharger pour Windows', mac: 'Télécharger pour Mac', linux: 'Télécharger pour Linux' },
@@ -59,30 +23,17 @@ const HELP = {
 };
 
 const all = (selector) => document.querySelectorAll(selector);
-const FR = { page: document.title };
-all('[data-i18n]').forEach((el) => (FR[el.dataset.i18n] = el.textContent));
-all('[data-i18n-alt]').forEach((el) => (FR[el.dataset.i18nAlt] = el.alt));
-all('[data-i18n-label]').forEach((el) => (FR[el.dataset.i18nLabel] = el.getAttribute('aria-label')));
+// Each language has its own address: / in French, /en/ in English.
+const lang = document.documentElement.lang === 'en' ? 'en' : 'fr';
+const HOME = { fr: '/', en: '/en/' };
 
 const computer = device(navigator.userAgent, navigator.maxTouchPoints);
 const help = document.getElementById('help');
-let lang = 'fr';
-
-function show(next) {
-  lang = next;
-  const text = lang === 'en' ? EN : FR;
-  document.documentElement.lang = lang;
-  document.title = text.page;
-  all('[data-i18n]').forEach((el) => (el.textContent = text[el.dataset.i18n]));
-  all('[data-i18n-alt]').forEach((el) => (el.alt = text[el.dataset.i18nAlt]));
-  all('[data-i18n-label]').forEach((el) => el.setAttribute('aria-label', text[el.dataset.i18nLabel]));
-  all('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-  if (computer !== 'web') all('[data-get]').forEach((a) => (a.textContent = BUTTONS[lang][computer]));
-}
 
 if (computer !== 'web') {
   all('[data-web]').forEach((a) => (a.hidden = false));
   all('[data-get]').forEach((a) => {
+    a.textContent = BUTTONS[lang][computer];
     a.href = LATEST + DOWNLOADS[computer];
     // The download starts by itself; the help opens beside it.
     a.addEventListener('click', () => {
@@ -102,16 +53,36 @@ function saved() {
     return null;
   }
 }
-all('[data-lang]').forEach((button) =>
+all('[data-lang]').forEach((button) => {
+  button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   button.addEventListener('click', () => {
     try {
       localStorage.setItem('kibo-lang', button.dataset.lang);
     } catch {
-      // Storage blocked: the choice lasts until the page closes.
+      // Storage blocked: the address alone keeps the choice.
     }
-    show(button.dataset.lang);
-  }),
-);
+    location.assign(HOME[button.dataset.lang]);
+  });
+});
 document.getElementById('lang').hidden = false;
+
+// Old links carry ?lang=; a student who chose English keeps it. Nothing is guessed from the browser:
+// search engines read the French page with an English one.
 const asked = new URLSearchParams(location.search).get('lang');
-show([asked, saved()].find((l) => l === 'fr' || l === 'en') ?? (navigator.language.startsWith('fr') ? 'fr' : 'en'));
+const wanted = asked === 'en' || asked === 'fr' ? asked : lang === 'fr' && saved() === 'en' ? 'en' : lang;
+if (wanted !== lang) location.replace(HOME[wanted]);
+
+/** The address of this page, and nothing about the student. */
+all('[data-share]').forEach((button) => {
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const url = `https://kibo.chouket.be${HOME[lang]}`;
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Kibo', url });
+      await navigator.clipboard.writeText(url);
+      button.textContent = lang === 'en' ? EN.copied : 'Lien copié';
+    } catch {
+      // Sharing closed by the student, or refused: nothing to say.
+    }
+  });
+});

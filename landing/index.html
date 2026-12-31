@@ -3,12 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kibo : un plan d’étude que tu peux tenir</title>
-    <meta name="description" content="Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi. Gratuit, open source et sans compte." />
+    <title>Kibo : planning d’étude et de révision gratuit pour étudiants</title>
+    <meta name="description" content="Kibo place tes cours et tes révisions dans ta semaine, avec cartes mémoire, quiz et examens blancs. Gratuit, open source et sans compte." />
+    <link rel="canonical" href="https://kibo.chouket.be/" />
+    <link rel="alternate" hreflang="fr" href="https://kibo.chouket.be/" />
+    <link rel="alternate" hreflang="en" href="https://kibo.chouket.be/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://kibo.chouket.be/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Kibo : un plan d’étude que tu peux tenir" />
-    <meta property="og:description" content="Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi. Gratuit, open source et sans compte." />
-    <meta property="og:image" content="https://kibo.chouket.be/shots/share.jpg" />
+    <meta property="og:site_name" content="Kibo" />
+    <meta property="og:url" content="https://kibo.chouket.be/" />
+    <meta property="og:locale" content="fr_BE" />
+    <meta property="og:title" content="Kibo : planning d’étude et de révision gratuit pour étudiants" />
+    <meta property="og:description" content="Kibo place tes cours et tes révisions dans ta semaine, avec cartes mémoire, quiz et examens blancs. Gratuit, open source et sans compte." />
+    <meta property="og:image" content="https://kibo.chouket.be/shots/share-fr.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kibo : un plan d’étude que tu peux tenir" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Kibo",
+        "url": "https://kibo.chouket.be/",
+        "description": "Kibo place tes cours et tes révisions dans ta semaine, avec cartes mémoire, quiz et examens blancs. Gratuit, open source et sans compte.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Windows, macOS, Linux, Web",
+        "inLanguage": "fr",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Chouket",
+          "url": "https://chouket.be/"
+        }
+      }
+    </script>
     <link rel="icon" href="assets/kibo/k-pupitre.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="assets/tokens/fonts.css" />
     <link rel="stylesheet" href="assets/tokens/tokens.css" />
@@ -101,12 +136,13 @@
       <div class="get">
         <a class="kibo-btn kibo-btn-primary big" data-get href="app/" data-i18n="open">Ouvrir Kibo</a>
         <a class="kb-link tap" data-web href="app/" data-i18n="browser" hidden>ou l’ouvrir dans le navigateur</a>
+        <button type="button" class="kb-link tap share" data-share data-i18n="share" hidden>Envoyer à un ami</button>
       </div>
     </section>
 
     <footer class="wrap foot">
       <span><span data-i18n="by">Kibo, par</span> <a href="https://chouket.be">Chouket</a></span>
-      <nav aria-label="Pied de page" data-i18n-label="footLabel"><a href="nouveautes.html" data-i18n="news">Nouveautés</a><a href="confidentialite.html" data-i18n="privacy">Confidentialité</a><a href="licence.html" data-i18n="licence">Licence</a><a href="https://github.com/chouket-be/kibo">GitHub</a></nav>
+      <nav aria-label="Pied de page" data-i18n-label="footLabel"><a href="nouveautes.html" data-i18n="news">Nouveautés</a><a href="confidentialite.html" data-i18n="privacy">Confidentialité</a><a href="/en/" hreflang="en" data-i18n="otherLang">English version</a><a href="licence.html" data-i18n="licence">Licence</a><a href="https://github.com/chouket-be/kibo">GitHub</a></nav>
     </footer>
 
     <dialog id="help" aria-labelledby="help-title">

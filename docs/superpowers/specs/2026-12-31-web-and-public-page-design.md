@@ -24,6 +24,11 @@ Asked by Matteo: make the site more explanatory and more attractive to students,
 - Look of the public page: **the Kibo base, livelier, chosen**, over a clean break or two mock-ups to compare.
 - Search: **a general home page and separate guides, chosen**, over a home page about the exam period.
 
+- Seen on the mock-up (31/12): the yellow cover stood apart, it is now a pale mint. No demo to play with in the page:
+  a silent video made with Chouket Studio (`productions/site/kibo-hero-loop`, real screens, invented courses).
+- Language: `/` is French and `/en/` English. The language is no longer guessed from the browser, or search engines
+  would be sent away from the French page.
+
 ## Steps
 
 One pull request each.
@@ -36,7 +41,7 @@ One pull request each.
 3. Assistant by copy and paste: one component, `src/assistant/Handoff.tsx`. It copies the message, opens the
    assistant, reads the pasted answer, and writes the repair message itself. PDF text read on the device
    (`pdfjs-dist`, loaded only then). The desktop screens do not change.
-4. New public page: promise, a week to try, how it works, what is in it, with or without an assistant, app or browser,
+4. New public page: promise, a silent video of a student using Kibo, how it works, what is in it, with or without an assistant, app or browser,
    questions, send to a friend.
 5. Four guides under `/guides/`: blocus planning, revising with ChatGPT or Claude, spaced repetition, importing a
    timetable. French first.

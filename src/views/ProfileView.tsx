@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { ShareKibo } from '../components/ShareKibo';
 import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph, PageHeader } from '../components/Kibo';
@@ -93,6 +94,7 @@ export function ProfileView() {
         )}
         </div>
       </details>
+      <ShareKibo />
       {pendingProgress !== null && (
         <ConfirmDialog
           title={t.sidebar.replaceProgressTitle}
