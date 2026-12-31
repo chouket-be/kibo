@@ -58,6 +58,7 @@ export const fr: TranslationDict = {
     dark: 'Nuit',
     system: 'Auto',
   },
+  share: { action: 'Envoyer Kibo à un ami', copied: 'Lien copié.' },
   nav: {
     courses: 'Cours',
     review: 'Réviser',

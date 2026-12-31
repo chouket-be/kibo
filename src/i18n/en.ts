@@ -56,6 +56,7 @@ export const en = {
     dark: 'Dark',
     system: 'Auto',
   },
+  share: { action: 'Send Kibo to a friend', copied: 'Link copied.' },
   nav: {
     courses: 'Courses',
     review: 'Review',
