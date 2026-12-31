@@ -1,5 +1,5 @@
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
-import type { LearnerCard } from './learner';
+import { isEmptyCard, type LearnerCard } from './learner';
 import type { StudyPersistedState } from './state';
 
 const LS_KEY = 'kibo:profile:v1';
@@ -204,7 +204,7 @@ export function lighten(profile: StudentProfile): StudentProfile | null {
 
 /** The backup file: the progress, with the profile and the learner card beside it when there are any. */
 export function backupText(state: StudyPersistedState, profile: StudentProfile | null, learner?: LearnerCard): string {
-  const card = learner && Object.keys(learner.lines).length ? learner : undefined;
+  const card = learner && !isEmptyCard(learner) ? learner : undefined;
   return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}) }, null, 2);
 }
 

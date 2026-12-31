@@ -114,7 +114,7 @@ const StudyContext = createContext<StudyContextValue | null>(null);
 
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
-  const { termConfig, isLoaded, engine, getChapter } = useCourseCatalog();
+  const { termConfig, isLoaded, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
   const [activeKey, setActiveKey] = useState(storageKey);
@@ -143,8 +143,11 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     };
   }, [clock]);
   const note = useCallback(
-    (entry: Omit<Entry, 'at' | 'seconds'>) => record({ ...entry, at: Date.now(), seconds: clock.take() }),
-    [clock]
+    (entry: Omit<Entry, 'at' | 'seconds'>) => {
+      const course = getCourse(entry.chapter.split(':')[0]);
+      record({ ...entry, at: Date.now(), seconds: clock.take() }, course && { code: course.code, title: course.shortTitle || course.title });
+    },
+    [clock, getCourse]
   );
 
   // Wait for both catalog load and any storageKey transition so stale state is never synced or saved.
@@ -263,7 +266,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const recordAttempt = useCallback((courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => {
     // A contested mark is the same answer marked again
     if (!stateRef.current.attempts[`${courseId}:${chapterId}:${id}`])
-      note({ chapter: `${courseId}:${chapterId}`, item: id, kind: 'attempt', score: attempt.score, first: true, mistake: attempt.mistake });
+      note({ chapter: `${courseId}:${chapterId}`, item: id, kind: 'attempt', score: attempt.score, first: true, mistake: attempt.mistake, help: attempt.help });
     setState((prev) => ({
       ...prev,
       updatedAt: Date.now(),
@@ -299,7 +302,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       if (grade) {
         const difficulty = getChapter(courseId, chapterId)?.exercises.find((x) => x.id === exerciseId)?.difficulty;
         const score = { alone: 1, help: 0.6, failed: 0 }[grade];
-        note({ chapter: `${courseId}:${chapterId}`, item: exerciseId, kind: 'exercise', score, difficulty, first: !stateRef.current.exerciseGrades[key] });
+        note({ chapter: `${courseId}:${chapterId}`, item: exerciseId, kind: 'exercise', score, difficulty, help: grade === 'help', first: !stateRef.current.exerciseGrades[key] });
       }
       setState((prev) => {
         const exerciseGrades = { ...prev.exerciseGrades };
