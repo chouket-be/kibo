@@ -12,12 +12,13 @@ import { setupMessage } from '../utils/setupMessage';
 
 export const WELCOMED = 'kibo:welcomed';
 
-type Screen = 'assistant' | 'courses' | 'prepare';
+type Screen = 'welcome' | 'assistant' | 'courses' | 'prepare';
 
-/** The first setup in the browser: the same three screens as the desktop app, without its engine. */
 export function WebStart() {
   const { t } = useI18n();
-  const [screen, setScreen] = useState<Screen>('assistant');
+  const { isSample } = useCourseCatalog();
+  const [screen, setScreen] = useState<Screen>(() => isSample && !localStorage.getItem(WELCOMED) ? 'welcome' : 'assistant');
+  const heading = { welcome: t.web.welcome, assistant: t.start.assistant, courses: t.nav.courses, prepare: t.start.preparing };
   const [assistant, setAssistant] = useState<AssistantId | null>(savedAssistant);
   const leave = () => {
     localStorage.setItem(WELCOMED, '1');
@@ -30,8 +31,8 @@ export function WebStart() {
         <KiboMark height={26} label="" />
         <span className="kibo-wordmark">Kibo</span>
       </div>
-      <h1 className="kb-heading">{screen === 'assistant' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
-      {screen === 'assistant' && (
+      <h1 className="kb-heading">{heading[screen]}</h1>
+      {screen === 'welcome' && (
         <>
           {needsHomeScreen(navigator, isOnHomeScreen()) && (
             <p className="kibo-callout kibo-tip">
@@ -39,11 +40,27 @@ export function WebStart() {
               <span>{t.web.homeScreen}</span>
             </p>
           )}
+          <div className="kb-stack kb-tight">
+            <button type="button" className="kibo-btn kibo-btn-primary" aria-describedby="sample-hint" onClick={leave}>{t.web.example}</button>
+            <span id="sample-hint">{t.web.exampleHint}</span>
+          </div>
+          <div className="kb-stack kb-tight">
+            <button type="button" className="kibo-btn" aria-describedby="create-hint" onClick={() => setScreen('assistant')}>{t.web.create}</button>
+            <span id="create-hint">{t.web.createHint}</span>
+          </div>
+        </>
+      )}
+      {screen === 'assistant' && (
+        <>
           <p>{t.web.which}</p>
           <AssistantChoice chosen={assistant} onChoose={(id) => { setAssistant(id); setScreen('courses'); }} />
           <button type="button" className="kb-link kb-tap" onClick={() => { setAssistant(null); keepAssistant(null); setScreen('courses'); }}>{t.web.without}</button>
+          <button type="button" className="kb-link kb-tap" onClick={isSample ? () => setScreen('welcome') : leave}>{t.web.back}</button>
+        </>
+      )}
+      {(screen === 'welcome' || screen === 'assistant') && (
+        <>
           <a className="kb-link kb-tap" href="#/profile">{t.web.hasBackup}</a>
-          <button type="button" className="kb-link kb-tap" onClick={leave}>{t.web.example}</button>
           <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://kibo.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
           <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
