@@ -82,3 +82,14 @@ a.kibo-step { text-decoration: none; }
 
 /* The first setup: one column, no navigation around it */
 .kibo-start { max-width: 44rem; margin: 0 auto; padding-block: var(--cq-space-6, 2rem); }
+
+/* Figures and interaction of a restyled text */
+.kb-block { display: grid; gap: var(--cq-space-3); margin: 0; padding: var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-line); border-radius: 12px; }
+.kb-block svg { width: 100%; max-width: 28rem; }
+.kb-flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cq-space-2); margin: 0; padding: 0; list-style: none; }
+.kb-flow li { display: flex; align-items: center; gap: var(--cq-space-2); }
+.kb-flow li + li::before { content: '→'; }
+.kb-flow li { margin: 0; }
+.kb-timeline { margin: 0; padding-left: var(--cq-space-4); list-style: none; border-left: 3px solid var(--cq-accent); display: grid; gap: var(--cq-space-3); }
+.kb-slider { width: 100%; }
+.kb-order button:disabled { text-decoration: none; opacity: 0.55; }

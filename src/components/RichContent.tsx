@@ -3,6 +3,7 @@ import katex from 'katex';
 import { marked } from 'marked';
 import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
+import { actOnBlock, renderBlock } from './blocks';
 import { type Lang, useI18n } from '../i18n';
 import type { StatusName } from './Kibo';
 
@@ -43,6 +44,11 @@ marked.use({
     },
   },
   renderer: {
+    code({ text, lang }) {
+      const kind = lang?.match(/^kibo-([a-z]+)$/)?.[1];
+      // false: an ordinary code block, also for a block that does not hold up
+      return (kind && renderBlock(kind, text, renderInlineHtml, (t) => escapeAttr(t))) || false;
+    },
     html({ text }) {
       return escapeHtml(text);
     },
@@ -238,11 +244,13 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
 }
 
 export function RichContent({ markdown, className, figures, simHref }: RichContentProps) {
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang), [markdown, figures, simHref, lang]);
   return (
     <div
       className={`rich-content kibo-syllabus kibo-lesson${className ? ` ${className}` : ''}`}
+      onClick={(e) => actOnBlock(e.target as HTMLElement, t.style)}
+      onInput={(e) => actOnBlock(e.target as HTMLElement, t.style)}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
