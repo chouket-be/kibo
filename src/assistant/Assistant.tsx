@@ -85,7 +85,7 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
         <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>
           {t.assistant.send}
         </button>
-        {engine.voice && <Mic onText={(text) => void send(text)} onError={setError} />}
+        {engine.voice && open && <Mic onText={(text) => void send(text)} onError={setError} />}
       </form>
     </aside>
   );
