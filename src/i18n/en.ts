@@ -486,6 +486,7 @@ export const en = {
     privacy: 'Your data and security',
   },
   app: {
+    saveNewer: 'Your progress comes from a newer version of Kibo. Update Kibo: nothing has been changed.',
     opening: 'Opening your courses…',
     menu: 'Menu',
     workspaceConflict: 'Two versions of your courses',

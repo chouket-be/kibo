@@ -40,7 +40,7 @@ import { WriteChapter } from './web/WriteChapter';
 export function App() {
   const { t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
-  const { state, toggleFocusMode } = useStudyStore();
+  const { state, toggleFocusMode, saveIsNewer } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -241,7 +241,7 @@ export function App() {
   };
 
   // A new student in the browser starts with the setup; anyone with work or a link stays where they are.
-  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !localStorage.getItem(WELCOMED);
+  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !saveIsNewer && !localStorage.getItem(WELCOMED);
   useEffect(() => {
     if (newcomer && ['', '#', '#/'].includes(window.location.hash)) window.location.hash = '#/start';
   }, [newcomer]);
@@ -310,6 +310,11 @@ export function App() {
 
         <main className="kibo-page">
           <HeaderSlot.Provider value={headerSlot}>
+          {saveIsNewer && (
+            <div className="kibo-error" role="alert">
+              <strong>{t.app.saveNewer}</strong>
+            </div>
+          )}
           {workspaceStatus !== 'ok' && (
             <div className="kibo-error" role="alert">
               <strong>{workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}</strong>

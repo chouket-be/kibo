@@ -241,6 +241,20 @@ export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState
   }
 }
 
+/** True when the save kept under this key was written by a later Kibo. */
+export function storedIsNewer(storageKey: string): boolean {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    return !!raw && isNewer(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+/** A newer save is exported as stored: what is on screen does not hold it. */
+export const exportText = (storageKey: string, fallback: () => string): string =>
+  (storedIsNewer(storageKey) && localStorage.getItem(storageKey)) || fallback();
+
 /** False when the stored save must stay as it is: from a newer Kibo, or older and impossible to convert. */
 function mayReplace(storageKey: string): boolean {
   const raw = localStorage.getItem(storageKey);

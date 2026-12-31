@@ -1,7 +1,8 @@
 // The saved format changes one step at a time; a save from a newer Kibo is never touched.
 import assert from 'node:assert/strict';
 import { isNewer, migrate, MIGRATIONS, type Step } from '../src/store/migrations';
-import { DEFAULT_STATE, loadState, saveState } from '../src/store/state';
+import { readBackup } from '../src/store/profile';
+import { DEFAULT_STATE, exportText, loadState, saveState, storedIsNewer } from '../src/store/state';
 
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -69,6 +70,22 @@ test('a conversion that fails leaves the save as it was', () => {
     saveState(loadState('k'), 'k');
     assert.equal(store.get('k'), old);
   });
+});
+
+test('a backup of courses from a newer Kibo is not read; an older one is converted', () => {
+  const backup = (version: number) => JSON.stringify({ version, catalog: { courses: [] } });
+  assert.equal(readBackup(backup(99)), null);
+  withStep((s) => ({ ...s, pins: { done: true } }), () => assert.deepEqual(readBackup(backup(1))?.pins, { done: true }));
+});
+
+test('exporting while blocked gives the stored save, not the empty one on screen', () => {
+  const newer = JSON.stringify({ version: 99, readSections: { a: true } });
+  store.set('k', newer);
+  assert.equal(storedIsNewer('k'), true);
+  assert.equal(exportText('k', () => 'screen'), newer);
+  store.set('k', JSON.stringify(DEFAULT_STATE));
+  assert.equal(storedIsNewer('k'), false);
+  assert.equal(exportText('k', () => 'screen'), 'screen');
 });
 
 console.log(`Migrations: ${n} tests passed`);
