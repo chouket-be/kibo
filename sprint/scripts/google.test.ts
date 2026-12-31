@@ -65,6 +65,7 @@ test('a Linux computer saves to Google Drive through rclone, and another one tak
   const drive = await first.until(() => first.call('/api/drive'), (d) => d.connected);
   assert.deepEqual([drive.google.connected, drive.google.installed], [true, true]);
   assert.equal(drive.google.url, 'http://127.0.0.1:53682/auth?state=x', 'the link to allow the access');
+  assert.match(readFileSync(join(first.data, 'rclone.conf'), 'utf8'), /config_template .*Retourne dans Kibo/, 'the page shown after allowing is ours');
   assert.match(readFileSync(join(first.data, 'rclone.conf'), 'utf8'), /scope drive\.file/);
   await first.call('/api/drive/export', {});
   assert.ok(existsSync(join(cloud, 'Kibo/Sauvegarde/settings.json')), 'the session is in the Drive');
