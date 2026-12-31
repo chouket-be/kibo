@@ -30,9 +30,19 @@ function buildChapterPromptText(template: string, noneYet: string, course: Cours
   });
 }
 
+function Manual({ closed, label, children }: { closed: boolean; label: string; children: React.ReactNode }) {
+  if (!closed) return <>{children}</>;
+  return (
+    <details className="kibo-disclosure">
+      <summary>{label}</summary>
+      <div className="kb-stack">{children}</div>
+    </details>
+  );
+}
+
 export function ImportView() {
   const { t } = useI18n();
-  const { ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson } = useCourseCatalog();
+  const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
   const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
@@ -110,7 +120,11 @@ export function ImportView() {
 
   return (
     <>
-      <PageHeader title={t.importView.title} lead={t.importView.lead} />
+      <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
+      {!engine.present && (
+        <div><a className="kibo-btn kibo-btn-primary" href="#/start">{t.web.setup}</a></div>
+      )}
+      <Manual closed={!engine.present} label={t.web.advanced}>
       <div className="kb-row">
         {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini']] as const).map(([id, name]) => (
           <span key={id} className="kb-caption">
@@ -324,6 +338,8 @@ export function ImportView() {
           )}
         </div>
       </section>
+
+      </Manual>
 
       {atRisk && (
         <ConfirmDialog

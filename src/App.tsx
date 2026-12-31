@@ -33,6 +33,7 @@ import { ImportView } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 import { SessionFormView } from './views/SessionFormView';
+import { WebStart, WELCOMED } from './web/WebStart';
 
 export function App() {
   const { t } = useI18n();
@@ -227,11 +228,19 @@ export function App() {
     }
   };
 
+  // A new student in the browser starts with the setup; anyone with work or a link stays where they are.
+  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !localStorage.getItem(WELCOMED);
+  useEffect(() => {
+    if (newcomer && ['', '#', '#/'].includes(window.location.hash)) window.location.hash = '#/start';
+  }, [newcomer]);
+
   // Never flash the sample course before the student's own workspace is read.
   if (!isLoaded) return null;
   if ((isSample || route.name === 'start') && !engine.known) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
   // The first setup takes the whole window: the rest of Kibo has nothing to show yet
   if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
+
+  if (route.name === 'start') return <main className="kibo-page kibo-start"><WebStart /></main>;
 
   return (
     <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>

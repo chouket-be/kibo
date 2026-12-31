@@ -10,13 +10,18 @@ import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
+import { restoreCard } from '../store/learner';
+import { readBackup, restoreProfile } from '../store/profile';
+import { saveState, withDefaults } from '../store/state';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
-  const { isCustom, engine } = useCourseCatalog();
+  const { isCustom, engine, termConfig, importJsonText } = useCourseCatalog();
   const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgressJSON, undoProgressImport } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
+
+  const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
 
   const handleExport = () => {
     const blob = new Blob([exportProgressJSON()], { type: 'application/json' });
@@ -34,13 +39,31 @@ export function ProfileView() {
     file.text().then((txt) => {
       // Nothing to lose on a device that has no progress yet.
       if (state.updatedAt > 0) setPendingProgress(txt);
-      else applyProgress(txt);
+      else void applyProgress(txt);
     });
     e.target.value = '';
   };
 
-  const applyProgress = (txt: string) => {
+  /** A backup with courses restores them first: the progress belongs to their term. */
+  const applyProgress = async (txt: string, acceptedLosses: string[] = []) => {
     setPendingProgress(null);
+    const backup = readBackup(txt);
+    if (backup?.catalog) {
+      const { term, courses } = backup.catalog;
+      const res = await importJsonText(JSON.stringify({ kind: 'term-bundle', term, courses }), acceptedLosses);
+      if (!res.ok) {
+        if ('losses' in res) setAtRisk({ text: txt, losses: res.losses });
+        else window.alert(res.errors.join(' '));
+        return;
+      }
+      // Another term: its progress is put where it will be read when the courses change.
+      if (term.storageKey && term.storageKey !== termConfig.storageKey) {
+        saveState(withDefaults(backup), term.storageKey);
+        restoreProfile(txt);
+        restoreCard(txt);
+        return;
+      }
+    }
     const res = importProgressJSON(txt);
     if (!res.ok) window.alert(res.error ?? t.sidebar.importError);
   };
@@ -96,13 +119,25 @@ export function ProfileView() {
         )}
         </div>
       </details>
+      {!engine.present && <a className="kb-link kb-tap" href="#/start">{t.web.setup}</a>}
       <ShareKibo />
+      {atRisk && (
+        <ConfirmDialog
+          title={t.importView.lossTitle}
+          confirmLabel={t.importView.lossConfirm}
+          onCancel={() => setAtRisk(null)}
+          onConfirm={() => { setAtRisk(null); void applyProgress(atRisk.text, atRisk.losses); }}
+        >
+          <p>{t.importView.lossBody}</p>
+          <ul>{atRisk.losses.map((loss) => <li key={loss}>{loss}</li>)}</ul>
+        </ConfirmDialog>
+      )}
       {pendingProgress !== null && (
         <ConfirmDialog
           title={t.sidebar.replaceProgressTitle}
           confirmLabel={t.sidebar.replaceProgress}
           onCancel={() => setPendingProgress(null)}
-          onConfirm={() => applyProgress(pendingProgress)}
+          onConfirm={() => void applyProgress(pendingProgress)}
         >
           <p>{t.sidebar.replaceProgressBody}</p>
         </ConfirmDialog>
