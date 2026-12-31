@@ -103,6 +103,33 @@ test('updates installed AppImage when a newer AppImage is launched elsewhere', (
   }
 });
 
+test('an older AppImage opened later does not replace the installed newer one', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    const target = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const open = (name, version) => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, name);
+      return installLinuxAppImage({ appImagePath: file, version, xdgDataHome, runUpdateDb: false });
+    };
+
+    open('Kibo-2.10.0.AppImage', '2.10.0');
+    assert.equal(open('Kibo-2.9.1.AppImage', '2.9.1').installed, true);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.10.0.AppImage');
+
+    open('Kibo-2.11.0.AppImage', '2.11.0');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.11.0.AppImage');
+
+    // A copy the student removed comes back, whatever was written about it
+    fs.rmSync(target);
+    open('Kibo-2.9.1.AppImage', '2.9.1');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.9.1.AppImage');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('no-ops safely when appImagePath is empty or missing', () => {
   const dir = makeTempDir();
   try {

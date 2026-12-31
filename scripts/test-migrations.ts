@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { isNewer, migrate, MIGRATIONS, type Step } from '../src/store/migrations';
 import { engineProgress } from '../src/engine/client';
 import { readBackup } from '../src/store/profile';
+import { mergeStates } from '../src/store/merge';
+import { isValidStatePayload } from '../functions/api/sync';
 import { DEFAULT_STATE, copyMissing, exportText, loadState, restoreRefused, saveState, storedIsNewer } from '../src/store/state';
 
 const store = new Map<string, string>();
@@ -44,6 +46,19 @@ test('steps run in order, and no version means 1', () => {
   const steps: Step[] = [(s) => ({ ...s, renamed: s.old }), (s) => ({ ...s, twice: s.renamed })];
   assert.deepEqual(migrate({ version: 1, old: 'a' }, steps), { version: 3, old: 'a', renamed: 'a', twice: 'a' });
   assert.equal(migrate({ old: 'a' }, steps).version, 3);
+});
+
+test('what was set aside survives a conversion, a merge and the online check', () => {
+  const hidden = { 'c:ch1:f1:card': true };
+  store.set('k', JSON.stringify({ version: 1, hidden, updatedAt: 1 }));
+  withStep((s) => s, () => {
+    const loaded = loadState('k');
+    assert.deepEqual(loaded.hidden, hidden);
+    saveState(loaded, 'k');
+    assert.deepEqual(loadState('k').hidden, hidden);
+    assert.deepEqual(mergeStates(loaded, { ...DEFAULT_STATE, version: loaded.version }).state.hidden, hidden);
+    assert.equal(isValidStatePayload(loaded), true);
+  });
 });
 
 test('a newer save is recognised and not converted', () => {

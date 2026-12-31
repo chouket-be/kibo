@@ -11,6 +11,7 @@ const path = require('node:path');
 function installLinuxAppImage({
   appImagePath,
   iconSourcePath,
+  version,
   homeDir = os.homedir(),
   xdgDataHome = process.env.XDG_DATA_HOME,
   runUpdateDb = true,
@@ -31,9 +32,14 @@ function installLinuxAppImage({
   fs.mkdirSync(path.dirname(hicolorIcon), { recursive: true });
   fs.mkdirSync(desktopDir, { recursive: true });
 
+  // An old download opened again must not put the application back to an older version
+  const versionFile = path.join(appDir, 'version');
+  const installed = fs.existsSync(targetAppImage) && fs.existsSync(versionFile) ? fs.readFileSync(versionFile, 'utf8').trim() : '';
+  const older = !!version && !!installed && version.localeCompare(installed, 'en', { numeric: true }) < 0;
+
   const resolvedSource = path.resolve(appImagePath);
   const resolvedTarget = path.resolve(targetAppImage);
-  if (resolvedSource !== resolvedTarget) {
+  if (resolvedSource !== resolvedTarget && !older) {
     const srcStat = fs.statSync(resolvedSource);
     const dstStat = fs.existsSync(resolvedTarget) ? fs.statSync(resolvedTarget) : null;
     if (!dstStat || dstStat.size !== srcStat.size || Math.floor(dstStat.mtimeMs) !== Math.floor(srcStat.mtimeMs)) {
@@ -44,6 +50,7 @@ function installLinuxAppImage({
       fs.renameSync(tmp, resolvedTarget);
     }
   }
+  if (version && !older) fs.writeFileSync(versionFile, `${version}\n`);
 
   if (iconSourcePath && fs.existsSync(iconSourcePath)) {
     const iconBytes = fs.readFileSync(iconSourcePath);

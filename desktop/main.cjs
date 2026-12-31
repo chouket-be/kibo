@@ -1195,7 +1195,7 @@ app.whenReady().then(async () => {
 
   if (process.platform === 'linux' && process.env.APPIMAGE && !IS_SMOKE_TEST) {
     try {
-      installLinuxAppImage({ appImagePath: process.env.APPIMAGE, iconSourcePath: APP_ICON });
+      installLinuxAppImage({ appImagePath: process.env.APPIMAGE, iconSourcePath: APP_ICON, version: app.getVersion() });
     } catch (err) {
       console.error('Linux AppImage install failed:', err && err.message ? err.message : String(err));
     }
