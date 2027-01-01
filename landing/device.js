@@ -7,7 +7,7 @@ export function device(agent, touchPoints) {
   return /Linux/.test(agent) ? 'linux' : 'web';
 }
 
-const release = 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/';
+const release = 'https://github.com/chouket-be/tiwi/releases/latest/download/';
 export const DOWNLOADS = {
   win: release + 'Tiwi-Setup.exe',
   mac: release + 'Tiwi.dmg',

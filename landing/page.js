@@ -2,8 +2,8 @@ import { device, DOWNLOADS } from './device.js';
 import { EN } from './en.js';
 
 const BUTTONS = {
-  fr: { win: 'Télécharger Tiwi 2.6.1 pour Windows', mac: 'Télécharger Tiwi 2.6.1 pour Mac', linux: 'Télécharger Tiwi 2.6.1 pour Linux' },
-  en: { win: 'Download Tiwi 2.6.1 for Windows', mac: 'Download Tiwi 2.6.1 for Mac', linux: 'Download Tiwi 2.6.1 for Linux' },
+  fr: { win: 'Télécharger Tiwi pour Windows', mac: 'Télécharger Tiwi pour Mac', linux: 'Télécharger Tiwi pour Linux' },
+  en: { win: 'Download Tiwi for Windows', mac: 'Download Tiwi for Mac', linux: 'Download Tiwi for Linux' },
 };
 
 /** First launch, without a terminal: a sentence, then what to do if the computer objects. */
