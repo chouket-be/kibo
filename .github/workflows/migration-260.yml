@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   migrate:
+    name: Migrate on ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
@@ -23,16 +24,12 @@ jobs:
             old_hash: 04262b43f7740260e0e1a70c53b0b5ac3cc611cff3765d51126afcbf44fddd91
             artifact: '18399408689'
             new_hash: 4882d1775c8a6cf4b0d0fce739acb396b21e317aba346607ebe832c6308146e7
-          - os: macos-latest
-            previous: Kibo-arm64-mac.zip
-            old_hash: c382af722606467257abda6ecf1f8185d9b0c4ad877efce678db85e73f47ae1e
-            artifact: '18399112451'
-            new_hash: b0a36af334ff9fe9eec8ae086ca283386881e1e4fc8b0008fd244ac7c635dfaf
+          # ARM64 passed in run 53148914961 with these same packages.
           - os: macos-26-intel
             previous: Kibo-x64-mac.zip
             old_hash: d1f5689f831964634d7c432f07a24be467d61f447d7c8b26f0299d04444d77e0
             artifact: '18399112451'
-            new_hash: b0a36af334ff9fe9eec8ae086ca283386881e1e4fc8b0008fd244ac7cd08423
+            new_hash: b0a36af334ff9fe9eec8ae086ca283386881e1e4fc8b0008fd244ac7c635dfaf
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -59,8 +56,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > candidate.zip
           test "$(openssl dgst -sha256 -r "$PREVIOUS" | cut -d' ' -f1)" = "$OLD_HASH"
           test "$(openssl dgst -sha256 -r candidate.zip | cut -d' ' -f1)" = "$NEW_HASH"
-          unzip -q candidate.zip
-          if [[ $RUNNER_OS == macOS ]]; then
+          if [[ $RUNNER_OS == Windows ]]; then
+            /c/Windows/System32/tar.exe -xf candidate.zip
+          else
+            unzip -q candidate.zip
             gh api "repos/$GITHUB_REPOSITORY/contents/desktop/update-mac.cjs?ref=deb452a5b3c34a1b61c4b4d64471215e62b04929" -H 'Accept: application/vnd.github.raw+json' > previous.cjs
           fi
       - name: Install, migrate and reopen the same study profile
