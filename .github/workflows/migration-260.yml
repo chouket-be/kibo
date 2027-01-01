@@ -22,18 +22,18 @@ jobs:
           - os: windows-latest
             previous: Kibo-Setup.exe
             old_hash: 04262b43f7740260e0e1a70c53b0b5ac3cc611cff3765d51126afcbf44fddd91
-            artifact: '18425676762'
-            new_hash: 00d3d3836cec1c7e32cca75e9c5a052279eac4dfcd698e7723831a921bbfb8e5
+            artifact: '18426523874'
+            new_hash: b9402c0240fca41d866767a70dae2ed1331340be9678d148d7f5adbb92f07619
           - os: macos-latest
             previous: Kibo-arm64-mac.zip
             old_hash: c382af722606467257abda6ecf1f8185d9b0c4ad877efce678db85e73f47ae1e
-            artifact: '18425483903'
-            new_hash: 3a8328ecf31be8c70f85ea8f6005bd78bfc7e82288f636bef41e3f55c82047e8
+            artifact: '18427041974'
+            new_hash: aefd0ae24e39ae0972241d467c377d24a1641f509329c0b87103d7cac551d912
           - os: macos-26-intel
             previous: Kibo-x64-mac.zip
             old_hash: d1f5689f831964634d7c432f07a24be467d61f447d7c8b26f0299d04444d77e0
-            artifact: '18425483903'
-            new_hash: 3a8328ecf31be8c70f85ea8f6005bd78bfc7e82288f636bef41e3f55c82047e8
+            artifact: '18427041974'
+            new_hash: aefd0ae24e39ae0972241d467c377d24a1641f509329c0b87103d7cac551d912
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -44,7 +44,7 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
         working-directory: sprint
-      # Pin the exact release and build 53199599658, not the latest successful run.
+      # Pin tag build 53202217259 and check extracted files against draft 506928322.
       - name: Fetch and verify both packages
         shell: bash
         env:
@@ -62,9 +62,14 @@ jobs:
           test "$(openssl dgst -sha256 -r candidate.zip | cut -d' ' -f1)" = "$NEW_HASH"
           if [[ $RUNNER_OS == Windows ]]; then
             /c/Windows/System32/tar.exe -xf candidate.zip
+            test "$(openssl dgst -sha256 -r Tiwi-Setup.exe | cut -d' ' -f1)" = d0b40155c00a6ee1c02dfa97b3a16bed0ca3c9cf5bf1fbec6d6de154059240da
           else
             unzip -q candidate.zip
-            sed 's@desktop/release/@@' SHA256SUMS-macos-latest.txt | shasum -a 256 -c -
+            shasum -a 256 -c - <<'SUMS'
+          d0744ef32c30f93e8d2348f1b139640df5bdf22213111d715f2900977fec28c4  Tiwi-arm64-mac.zip
+          4127d6cc285e02e3169d9bf8cc2d73d721c382d87f26bb0fd22f07555a84a68d  Tiwi-x64-mac.zip
+          9324eb0f6af72b7e317a71c2f43124c93254348b5aab17b0cf3414959f3dd7ed  Tiwi.dmg
+          SUMS
             gh api "repos/$GITHUB_REPOSITORY/contents/desktop/update-mac.cjs?ref=deb452a5b3c34a1b61c4b4d64471215e62b04929" -H 'Accept: application/vnd.github.raw+json' > previous.cjs
           fi
       - name: Install, migrate and reopen the same study profile
