@@ -1,4 +1,5 @@
 import { isNewer, migrate, MIGRATIONS, SAVE_VERSION, versionOf } from './migrations';
+import { writeText } from './storageText';
 import { TERM_CONFIG } from '../term.config';
 import type { CourseId } from '../types/course';
 import type { DayFeedback, DayMode, DayPlan, Pins } from '../types/schedule';
@@ -79,7 +80,7 @@ export interface StudyPersistedState {
   dayFeedbacks: Record<string, DayFeedback>; // `YYYY-MM-DD`
   dayModes: Record<string, DayMode>; // `YYYY-MM-DD`
   exerciseGrades: Record<string, ExerciseGradeResult>; // same keys as exercisesDone
-  activity: Record<string, Record<string, number>>; // `${courseId}:${chapterId}` -> date -> points
+  activity: Record<string, Record<string, number>>; // chapter key (with ":exam-warmup" for warm-ups) -> date -> points
   attempts: Record<string, Attempt>; // `${courseId}:${chapterId}:${attemptId}`
   dayPlans: Record<string, DayPlan>; // `YYYY-MM-DD`
   pins: Pins;
@@ -304,7 +305,7 @@ export function withDefaults(saved: Partial<StudyPersistedState>): StudyPersiste
 function keepBeforeConversion(storageKey: string, raw: string, saved: unknown): void {
   const from = versionOf(saved);
   const aside = `${storageKey}:before-v${from}`;
-  if (from <= MIGRATIONS.length && !localStorage.getItem(aside)) localStorage.setItem(aside, raw);
+  if (from <= MIGRATIONS.length && !localStorage.getItem(aside)) writeText(localStorage, aside, raw);
 }
 
 export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState {
@@ -354,8 +355,7 @@ export const exportText = (storageKey: string, fallback: () => string): string =
   (storedIsNewer(storageKey) && localStorage.getItem(storageKey)) || fallback();
 
 /** False when the stored save must stay as it is: from a newer Tiwi, or older and impossible to convert. */
-function mayReplace(storageKey: string): boolean {
-  const raw = localStorage.getItem(storageKey);
+function mayReplace(storageKey: string, raw: string | null): boolean {
   if (!raw) return true;
   let saved: unknown;
   try {
@@ -374,10 +374,16 @@ function mayReplace(storageKey: string): boolean {
   return true;
 }
 
-export function saveState(state: StudyPersistedState, storageKey: string = STORAGE_KEY): void {
+/** Returns the verified text, or false if storage refused or another tab changed it. */
+export function saveState(state: StudyPersistedState, storageKey: string = STORAGE_KEY, expected?: string | null): string | false {
   try {
-    if (mayReplace(storageKey)) localStorage.setItem(storageKey, JSON.stringify(state));
+    const raw = localStorage.getItem(storageKey);
+    const text = JSON.stringify(state);
+    if (raw === text) return text;
+    if ((expected !== undefined && raw !== expected) || !mayReplace(storageKey, raw)) return false;
+    writeText(localStorage, storageKey, text);
+    return text;
   } catch {
-    // ignore storage quota errors
+    return false;
   }
 }

@@ -250,6 +250,14 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             )}
           </div>
           {day.adaptiveNote && <div className="tiwi-annotation">{day.adaptiveNote}</div>}
+          {day.optional && (
+            <div className="tiwi-annotation">
+              {day.optional.subtitle} ({day.optional.start}–{day.optional.end}):{' '}
+              <a href={studyTarget(day.optional, getCourse(day.optional.courseId!), day.date).href}>
+                {getCourse(day.optional.courseId!).code} · {day.optional.title}
+              </a>
+            </div>
+          )}
 
           {/* Main 2-column grid: Timetable | Check-in */}
           <div className="tiwi-bilan">

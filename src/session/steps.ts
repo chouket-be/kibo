@@ -27,7 +27,13 @@ const CARDS = 20;
 const SECTIONS = 3;
 
 /** What a session on one chapter holds, from what the student did and failed. */
-export function planSession(chapter: Chapter, purpose: StudyPurpose, state: StudyPersistedState, now: number, assistant: boolean): SessionStep[] {
+export function planSession(
+  chapter: Chapter,
+  purpose: StudyPurpose,
+  state: Pick<StudyPersistedState, 'readSections' | 'quizResults' | 'exerciseGrades' | 'sm2Cards'>,
+  now: number,
+  assistant: boolean
+): SessionStep[] {
   const key = [chapter.courseId, chapter.id] as const;
   const redo = purpose === 'reinforce' || purpose === 'review';
   const ids = (list: { id: string }[]) => list.map((x) => x.id);
@@ -74,6 +80,19 @@ export function planSession(chapter: Chapter, purpose: StudyPurpose, state: Stud
     oral: () => [],
   };
   const talk = (id: StepId) => id === 'recall' || id === 'oral';
+
+  if (purpose === 'exam-warmup') {
+    // Right before the exam, only what was already worked on: the first kind there is.
+    const seen: [StepId, { id: string }[]][] = [
+      ['cards', [...due, ...later]],
+      ['summary', chapter.sections.filter((s) => state.readSections[sectionKey(...key, s.id)])],
+      ['quiz', [...missed, ...answered]],
+      ['exercises', [...failed, ...helped, ...solved]],
+    ];
+    const found = seen.find(([, list]) => list.length);
+    if (found) return [{ id: found[0], items: ids(found[1]).slice(0, found[0] === 'cards' ? CARDS : MISSED) }];
+    return [{ id: 'summary', items: ids(chapter.sections) }];
+  }
 
   const steps = ORDER[purpose]
     .map((id) => ({ id, items: items[id]() }))

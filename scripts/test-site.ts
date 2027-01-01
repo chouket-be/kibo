@@ -94,22 +94,19 @@ try {
     for (const [agent, touch, expected] of cases) assert.equal(device(agent, touch), expected, agent);
   });
 
-  test('the downloads are the files the release builds', () => {
-    const { build } = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
-    const built = (name: string, ext: string) => name.replace('${ext}', ext);
+  test('desktop downloads point to the published release assets', () => {
     assert.deepEqual(DOWNLOADS, {
-      win: built(build.nsis.artifactName, 'exe'),
-      mac: built(build.dmg.artifactName, 'dmg'),
-      linux: built(build.appImage.artifactName, 'AppImage'),
+      win: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo-Setup.exe',
+      mac: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo.dmg',
+      linux: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo.AppImage',
     });
   });
 
-  test('a student is never sent to GitHub, apart from the discreet link to the repository', () => {
+  test('the only static GitHub link is the link to the repository', () => {
     for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html']) {
       const links = [...landingFile(file).matchAll(/href="(https:\/\/github\.com[^"]*)"/g)].map((m) => m[1]);
       assert.deepEqual(links, ['https://github.com/chouket-be/tiwi'], file);
     }
-    assert.deepEqual(landingFile('page.js').match(/github\.com[^'`"$]*/g), ['github.com/chouket-be/tiwi/releases/latest/download/']);
   });
 
   test('the page says « ton assistant », and every picture it names exists', () => {

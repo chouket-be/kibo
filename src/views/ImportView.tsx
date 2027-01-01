@@ -101,6 +101,14 @@ export function ImportView() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  if (window.location.hash === '#/import?calendars') return (
+    <>
+      <PageHeader title={t.calendars.title} />
+      <CalendarLinks commuteMin={commuteMin} />
+      <div><a className="kb-link kb-tap" href="#/import">{t.importView.title}</a></div>
+    </>
+  );
+
   return (
     <>
       <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
@@ -353,7 +361,9 @@ export function ImportView() {
           onCancel={() => setAskSample(false)}
           onConfirm={() => {
             setAskSample(false);
-            void showSample().then(() => setStatus({ kind: 'ok', message: t.importView.sampleShown }));
+            void showSample().then(ok => setStatus(ok
+              ? { kind: 'ok', message: t.importView.sampleShown }
+              : { kind: 'error', message: lang === 'fr' ? 'Le catalogue n’a pas été modifié.' : 'The catalog was not changed.' }));
           }}
         >
           <p>{t.importView.sampleBody}</p>

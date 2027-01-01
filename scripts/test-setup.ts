@@ -3,7 +3,8 @@ import { addCourse, applySetupAnswer, fillEmptyCourses } from '../src/store/cata
 import { SAMPLE, sampleFor, serializeCatalog } from '../src/store/catalog';
 import { backupText, DEFAULT_PROFILE, loadProfile, readBackup, restoreBackup, saveProfile } from '../src/store/profile';
 import { addToCard, EMPTY_CARD, loadCard, saveCard } from '../src/store/learner';
-import { DEFAULT_STATE, loadState } from '../src/store/state';
+import { DEFAULT_STATE, loadState, saveState } from '../src/store/state';
+import { nextQuizResult } from '../src/utils/mastery';
 import { needsHomeScreen } from '../src/utils/device';
 import { validateImportJson } from '../src/utils/importValidation';
 import { markMessage, readMark, talkMessage } from '../src/utils/assistantMessages';
@@ -79,22 +80,30 @@ await test('wrong files and malformed backups do not touch any saved data', asyn
     ['catalog', JSON.stringify(SAMPLE)],
   ]);
   const writes: string[] = [];
+  let refusedKey: string | null = null;
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
       getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => { writes.push(key); store.set(key, value); },
+      setItem: (key: string, value: string) => {
+        if (key === refusedKey) throw new DOMException('Full', 'QuotaExceededError');
+        writes.push(key);
+        store.set(key, value);
+      },
+      removeItem: (key: string) => store.delete(key),
     },
   });
   saveProfile({ ...DEFAULT_PROFILE, studies: 'Existing profile' });
   saveCard(card);
   const before = new Map(store);
   writes.length = 0;
-  const writeCatalog = async (text: string) => {
+  const writeCatalog = async (text: string, _: string, prepare: () => void) => {
+    prepare();
     store.set('catalog', text);
     return { ok: true, message: '' } as const;
   };
-  const writeProgress = () => { store.set(current, JSON.stringify(progress)); };
+  let adopted: string | undefined;
+  const writeProgress = ({ key }: { key: string }) => { adopted = key; return true; };
   const files = [
     null, [], {}, { version: 1 }, { ...DEFAULT_PROFILE }, card, { ...catalog, kind: 'term-bundle' },
     ...[0, 1.5, '1'].map((version) => ({ ...progress, version, catalog })),
@@ -128,12 +137,45 @@ await test('wrong files and malformed backups do not touch any saved data', asyn
   store.set(other, before.get(other)!);
   assert.deepEqual(await restoreBackup(valid, current, true, writeCatalog, writeProgress), { ok: false, reason: 'newer' });
   assert.deepEqual(store, before);
+  for (const key of ['kibo:profile:v1', 'kibo:learner:v1', other]) {
+    refusedKey = key;
+    // A changed learner card makes the learner write nontrivial.
+    const extraCard = addToCard(card, 'phone', {
+      at: Date.parse('2027-01-05T13:00:00Z'), chapter: 'algorithmique:ch1', item: 'q2', kind: 'quiz', score: 0, first: true,
+    });
+    const text = JSON.stringify({ ...progress, catalog, profile: restoredProfile, learner: extraCard });
+    assert.equal((await restoreBackup(text, current, false, writeCatalog, writeProgress)).ok, false);
+    assert.deepEqual(store, before, `a failed ${key} write must leave the previous desk intact`);
+  }
+  refusedKey = null;
+  assert.equal((await restoreBackup(valid, current, false, async (_text, _key, prepare) => {
+    prepare();
+    return { ok: false, errors: ['catalog write refused'] };
+  }, writeProgress)).ok, false);
+  assert.deepEqual(store, before, 'a failed catalog write must not leave the staged profile or progress behind');
+  assert.equal(adopted, undefined);
   assert.deepEqual(await restoreBackup(valid, current, false, writeCatalog, writeProgress), { ok: true });
+  assert.equal(adopted, other);
   assert.deepEqual(loadState(other).readSections, { a: true });
   assert.equal(store.get(current), before.get(current));
   assert.deepEqual(JSON.parse(store.get('catalog')!).courses, courses);
   assert.deepEqual(loadProfile(), restoredProfile);
   assert.deepEqual(loadCard(), card);
+
+  // The downloaded rescue comes from the in-memory answer, not the last stored copy.
+  const answer = nextQuizResult(undefined, true, Date.parse('2027-01-05T13:00:00Z'));
+  const question = 'synthetic:chapter:question';
+  const inMemory = { ...DEFAULT_STATE, quizResults: { [question]: answer } };
+  refusedKey = current;
+  assert.equal(saveState(inMemory, current), false);
+  assert.equal(loadState(current).quizResults[question], undefined);
+  const cleanKey = 'blank-profile';
+  store.set('kibo:calendar-links:v1', '[{"url":"https://calendar.example/private"}]');
+  const rescue = backupText(inMemory, null);
+  assert.ok(!rescue.includes('calendar.example'));
+  assert.ok((await restoreBackup(rescue, cleanKey, false, writeCatalog, writeProgress)).ok);
+  assert.deepEqual(loadState(cleanKey).quizResults[question], answer);
+  assert.equal(store.get('kibo:calendar-links:v1'), '[{"url":"https://calendar.example/private"}]');
   Reflect.deleteProperty(globalThis, 'localStorage');
 });
 

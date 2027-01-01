@@ -69,23 +69,24 @@ test('every batch is told which pages of the document it holds', async () => {
 test('a missing page is asked once more, then said to be missing', async () => {
   const c = course('missing', 3);
   let reads = 0, material = '';
-  const p = await prepare(c, async (ask) => {
+  await prepare(c, async (ask) => {
     if (!ask.files?.length) return (material = ask.prompt), chapter;
     reads++;
     return '## Page 1: a\nun\n## Page 3: c\ntrois';
   });
   assert.equal(reads, 2);
   assert.match(material, /## Page 2/);
-  assert.match(p.state().warnings.join(), /deck\.pdf.*page 2/);
+  assert.match(c.lib.courses()[0].chapters[0].sourceCoverage?.warnings.join() ?? '', /deck\.pdf.*page 2/);
 });
 
 test('a second answer that is complete is kept, without a warning', async () => {
   let reads = 0;
-  const p = await prepare(course('again', 2), async (ask) => {
+  const c = course('again', 2);
+  await prepare(c, async (ask) => {
     if (!ask.files?.length) return chapter;
     return ++reads === 1 ? '## Page 1: a\nun' : transcription(ask);
   });
-  assert.deepEqual([reads, p.state().warnings], [2, []]);
+  assert.deepEqual([reads, c.lib.courses()[0].chapters[0].sourceCoverage?.warnings], [2, []]);
 });
 
 test('a batch already read is never asked again, after a failure or a restart', async () => {
@@ -143,6 +144,70 @@ test('past exams are only read until there is enough, and not kept as if read wh
   });
   assert.deepEqual(asked, ['1-10']);
   assert.equal(c.lib.text('c1', c.old!.id), null);
+});
+
+test('the text budget records partial and omitted PDFs on the chapter after restart', async () => {
+  const c = course('budget', 1);
+  const second = c.lib.addSource('c1', 'late.pdf', pdf(1, 'late'), 'upload')!;
+  const plan = { ...c.lib.outline('c1').chapters[0], files: [c.deck.id, second.id] };
+  c.lib.saveOutline('c1', { chapters: [plan], examFiles: [] });
+  const calls: Ask[] = [];
+  const run: Runner = async (ask) => {
+    calls.push(ask);
+    return ask.files?.length ? transcription(ask, 'x'.repeat(310_000)) : chapter;
+  };
+  await prepare(c, run);
+  const restored = createLibrary(c.lib.data);
+  const read = restored.courses()[0].chapters[0];
+  assert.deepEqual(read.sources, ['deck.pdf']);
+  assert.deepEqual(read.sourceCoverage?.files.map(({ name, status, reason }) => [name, status, reason]), [
+    ['deck.pdf', 'partial', 'budget'],
+    ['late.pdf', 'planned', 'budget'],
+  ]);
+  assert.equal(restored.isCurrent('c1', plan), false);
+  assert.doesNotMatch(calls.at(-1)!.prompt, /# File: late\.pdf/);
+  assert.ok(calls.every((ask) => !ask.files?.some((file) => file.path.includes(second.id))), 'a PDF that cannot fit is not sent even for transcription');
+  const before = calls.length;
+  await prepare({ ...c, lib: restored }, run);
+  assert.equal(calls.length, before, 'a known text-budget limit does not cause repeated writing');
+  restored.removeSource('c1', second.id);
+  await prepare({ ...c, lib: restored }, run);
+  assert.equal(calls.length, before, 'removing an omitted PDF waits for the refreshed outline');
+});
+
+test('recorded transcription warnings survive a new preparer and cached reads', async () => {
+  const c = course('warning-restart', 2);
+  const run: Runner = async (ask) => ask.files?.length ? '## Page 1: a\nun' : chapter;
+  await prepare(c, async (ask) => {
+    if (!ask.files?.length) throw new CoachError('signin', 'offline');
+    return run(ask);
+  });
+  await prepare({ ...c, lib: createLibrary(c.lib.data) }, run);
+  const saved = createLibrary(c.lib.data).courses()[0].chapters[0];
+  assert.match(saved.sourceCoverage?.warnings.join() ?? '', /deck\.pdf.*page 2/);
+});
+
+test('same-titled failures survive a later success and only retry on request', async () => {
+  const c = course('failed', 1);
+  const initial = c.lib.outline('c1').chapters[0];
+  const files = ['first.txt', 'second.txt', 'third.txt'].map((name) => c.lib.addSource('c1', name, Buffer.from(name), 'upload')!.id);
+  c.lib.saveOutline('c1', { chapters: files.map((id, i) => ({ ...initial, id: `ch0${i + 1}`, files: [id] })), examFiles: [] });
+  let working = false;
+  const attempts: string[] = [];
+  const p = createPreparer(c.lib, async ({ prompt }) => {
+    const name = /# File: (.+)/.exec(prompt)![1];
+    attempts.push(name);
+    if (!working && name !== 'third.txt') throw new Error('offline');
+    return chapter;
+  }, c.work, () => {});
+  await p.start();
+  assert.deepEqual(p.state().errors.map((e) => e.chapterId), ['ch01', 'ch02']);
+  working = true;
+  await p.start();
+  assert.deepEqual(attempts, ['first.txt', 'first.txt', 'second.txt', 'second.txt', 'third.txt']);
+  await p.retry('c1');
+  assert.deepEqual(p.state().errors, []);
+  assert.deepEqual(c.lib.courses()[0].chapters.map((c) => c.id), ['ch01', 'ch02', 'ch03']);
 });
 
 test('removing a file removes what was read of it, and a text is never left half written', () => {

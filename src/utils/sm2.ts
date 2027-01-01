@@ -19,8 +19,13 @@ export function deckCounts(cards: readonly { key: string }[], progress: Record<s
   return { due, unseen, rated };
 }
 
-/** Pure SM-2 step calculation. */
+export function isPracticeRating(card: Sm2State | undefined, now = Date.now()): boolean {
+  return card !== undefined && card.due > now;
+}
+
+/** Early successes don't advance the schedule. Repeated lapses don't restart the same short wait. */
 export function computeNextSm2(prev: Sm2State | undefined, rating: Sm2Rating, now = Date.now()): Sm2State {
+  if (prev && isPracticeRating(prev, now) && (rating !== 1 || prev.interval === 0)) return { ...prev, lastReviewed: now };
   const ease0 = prev?.ease ?? 2.5;
   const reps0 = prev?.reps ?? 0;
   const interval0 = prev?.interval ?? 0;
@@ -78,7 +83,7 @@ export interface Sm2IntervalUnits {
 
 export function formatIntervalLabel(prev: Sm2State | undefined, rating: Sm2Rating, units?: Sm2IntervalUnits): string {
   if (rating === 1) return (units?.minutes ?? '{n}m').replace('{n}', '10');
-  const next = computeNextSm2(prev, rating, 0);
+  const next = computeNextSm2(prev, rating, prev?.due ?? 0);
   if (next.interval < 1) return (units?.hours ?? '{n}h').replace('{n}', String(Math.round(next.interval * 24)));
   if (next.interval === 1) return units?.day ?? '1d';
   if (next.interval < 30) return (units?.days ?? '{n}d').replace('{n}', String(next.interval));

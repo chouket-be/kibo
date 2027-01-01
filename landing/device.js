@@ -7,5 +7,10 @@ export function device(agent, touchPoints) {
   return /Linux/.test(agent) ? 'linux' : 'web';
 }
 
-/** The files of the latest release; `desktop/package.json` gives them these names. */
-export const DOWNLOADS = { win: 'Tiwi-Setup.exe', mac: 'Tiwi.dmg', linux: 'Tiwi.AppImage' };
+// Keep the published Kibo installers until all three Tiwi replacements are available.
+const release = 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/';
+export const DOWNLOADS = {
+  win: release + 'Kibo-Setup.exe',
+  mac: release + 'Kibo.dmg',
+  linux: release + 'Kibo.AppImage',
+};

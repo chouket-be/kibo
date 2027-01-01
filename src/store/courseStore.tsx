@@ -23,126 +23,8 @@ import {
 } from './catalog';
 import { applySetupAnswer } from './catalogEdit';
 import { useCalendarLinks, type CalendarLinksValue } from './useCalendarLinks';
-
-const DB_NAME = 'study-atelier-catalog';
-const STORE_NAME = 'catalog';
-const RECORD_KEY = 'active';
-const LS_FALLBACK_KEY = 'study-atelier-catalog:v1';
-
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE_NAME)) {
-        req.result.createObjectStore(STORE_NAME);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-// Do not use the normal upsert or its quota-tolerant fallback for a cross-origin copy.
-export async function insertTransfer(catalog: Catalog | null, stage: () => (() => void) | null): Promise<boolean> {
-  const db = await openDb();
-  try {
-    return await new Promise<boolean>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      let rollback: (() => void) | null = null;
-      let conflict = false;
-      const stageLast = () => {
-        try {
-          rollback = stage();
-          if (!rollback) {
-            conflict = true;
-            tx.abort();
-          }
-        } catch {
-          tx.abort();
-        }
-      };
-      tx.onabort = () => {
-        if (conflict) return resolve(false);
-        try { rollback?.(); } finally { reject(tx.error ?? new Error('Transfer aborted')); }
-      };
-      tx.oncomplete = () => resolve(Boolean(rollback));
-      const existing = store.count(RECORD_KEY);
-      existing.onsuccess = () => {
-        if (existing.result) return;
-        try {
-          if (!catalog) return stageLast();
-          const record: StoredCatalog = { term: catalog.term, courses: catalog.courses, updatedAt: Date.now() };
-          store.add(record, RECORD_KEY);
-          const check = store.get(RECORD_KEY);
-          check.onsuccess = () => {
-            if (JSON.stringify(check.result) !== JSON.stringify(record)) tx.abort();
-            else stageLast();
-          };
-        } catch {
-          tx.abort();
-        }
-      };
-    });
-  } finally {
-    db.close();
-  }
-}
-
-async function readCatalog(): Promise<StoredCatalog | null> {
-  try {
-    const db = await openDb();
-    try {
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(RECORD_KEY);
-        let result: StoredCatalog | null = null;
-        req.onsuccess = () => {
-          result = (req.result as StoredCatalog | undefined) ?? null;
-        };
-        req.onerror = () => reject(req.error);
-        tx.oncomplete = () => resolve(result);
-        tx.onerror = () => reject(tx.error ?? req.error);
-        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    try {
-      const raw = localStorage.getItem(LS_FALLBACK_KEY);
-      return raw ? (JSON.parse(raw) as StoredCatalog) : null;
-    } catch {
-      return null;
-    }
-  }
-}
-
-async function writeCatalog(data: StoredCatalog | null): Promise<void> {
-  try {
-    const db = await openDb();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        const req = data ? store.put(data, RECORD_KEY) : store.delete(RECORD_KEY);
-        req.onerror = () => reject(req.error);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error ?? req.error);
-        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    try {
-      if (data) localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
-      else localStorage.removeItem(LS_FALLBACK_KEY);
-    } catch {
-      // ignore quota errors
-    }
-  }
-}
+import { CatalogChanged, catalogRevision, readCatalog, writeCatalog } from './catalogStorage';
+import { isProgressKey } from './storageText';
 
 /** What the app shows, with the state of the workspace file. */
 type Shown = Catalog & { errors: string[]; status: WorkspaceStatus };
@@ -162,10 +44,17 @@ async function readWorkspaceText(): Promise<string | null | undefined> {
 }
 
 export type ImportResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; undo?: CatalogUndo }
   /** Nothing was changed: the student must accept to lose this content first. */
   | { ok: false; losses: string[] }
   | { ok: false; errors: string[] };
+
+/** The way back from one change, closed by any later change of the catalog. */
+export interface CatalogUndo {
+  isCurrent: () => boolean;
+  /** `prepare` runs just before the save; it throws to stop it. The result can be undone in turn. */
+  run: (prepare?: () => void) => Promise<ImportResult>;
+}
 
 type Change = { next: Catalog; message: string } | { errors: string[] };
 
@@ -196,12 +85,13 @@ export interface CourseCatalogValue {
   getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
   /** `acceptedLosses` is the list the student agreed to; a different one is asked again. */
   importJsonText: (raw: string, acceptedLosses?: string[], options?: ImportOptions) => Promise<ImportResult>;
+  restoreCatalog: (raw: string, progressKey: string, acceptedLosses: string[], prepare: () => void) => Promise<ImportResult>;
   importIcsText: (raw: string, commuteMin?: number) => Promise<ImportResult>;
   /** The assistant's answer during the web setup: courses join those already typed. */
   importSetupAnswer: (raw: string) => Promise<ImportResult>;
   /** Present after a change made in the app, until the page closes or the workspace file changes. */
   undoImport: (() => Promise<boolean>) | null;
-  showSample: () => Promise<void>;
+  showSample: () => Promise<boolean>;
   exportCatalogJson: () => string;
   /** Applies a change made in a form; `make` returns null when its course no longer exists. */
   editCatalog: (make: (current: Catalog) => Catalog | null) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
@@ -224,7 +114,22 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const fileTextRef = useRef<string | null>(null);
   /** True while the browser copy holds changes the workspace file does not have. */
   const pendingRef = useRef(false);
+  /** Browser copy this page read or wrote last: a newer one from another tab is never replaced. */
+  const storedRef = useRef<string | null>(null);
+  const store = useCallback(async (data: StoredCatalog | null) => {
+    storedRef.current = await writeCatalog(data, storedRef.current);
+  }, []);
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const storageError = lang === 'fr'
+    ? 'Le catalogue n’a pas pu être enregistré et relu. Garde ton fichier et réessaye après avoir libéré de la place.'
+    : 'The catalog could not be saved and read back. Keep your file and try again after freeing storage.';
+  const changedError = lang === 'fr'
+    ? 'Les cours enregistrés ne sont plus ceux de cette page, sans doute à cause d’un autre onglet. Rien n’a été remplacé\u00a0: recharge la page avant de recommencer.'
+    : 'The saved courses are no longer those of this page, probably because of another tab. Nothing was replaced: reload the page before trying again.';
+  const saveErrors = useCallback(
+    (error: unknown) => ({ ok: false as const, errors: [error instanceof CatalogChanged ? changedError : storageError] }),
+    [changedError, storageError]
+  );
   const { term: ownTerm, courses: ownCourses, isCustom } = active;
   const engine = useEngine();
   const courses = useMemo(() => addEngineCourses(ownCourses, engine.courses, isCustom), [ownCourses, engine.courses, isCustom]);
@@ -278,9 +183,9 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const save = useCallback(async (next: Catalog): Promise<boolean> => {
     const text = serializeCatalog(next);
     const bridge = window.atelierInstaller?.saveCatalogBundle;
-    const keep = (pending: boolean) => {
+    const keep = async (pending: boolean) => {
+      await store({ term: next.term, courses: next.courses, updatedAt: Date.now(), pending, base: fingerprint(fileTextRef.current) });
       pendingRef.current = pending;
-      return writeCatalog({ term: next.term, courses: next.courses, updatedAt: Date.now(), pending, base: fingerprint(fileTextRef.current) });
     };
 
     // An unreadable file may hold the agent's work: leave it for the agent to repair.
@@ -291,11 +196,20 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     }
     const res = await bridge(text, fileTextRef.current).catch(() => ({ ok: false, reason: undefined }));
     if (!res.ok && res.reason === 'changed') return false;
+    const reread = res.ok ? await readWorkspaceText() : undefined;
+    if (reread !== undefined && reread !== text) return false;
     if (res.ok) fileTextRef.current = text;
-    await keep(!res.ok);
-    show({ ...next, errors: [], status: res.ok || res.reason === 'no-workspace' ? 'ok' : 'unwritten' });
+    const verifiedFile = reread === text;
+    try {
+      await keep(!verifiedFile);
+    } catch (error) {
+      // The desktop file may be the verified durable copy when both browser stores refused.
+      if (!verifiedFile) throw error;
+      pendingRef.current = false;
+    }
+    show({ ...next, errors: [], status: verifiedFile || res.reason === 'no-workspace' ? 'ok' : 'unwritten' });
     return true;
-  }, [show]);
+  }, [show, store]);
 
   // Load the browser copy and, on desktop, the workspace file written by the wizard or the agent.
   useEffect(() => {
@@ -304,13 +218,14 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       try {
         const [saved, text] = await Promise.all([readCatalog(), readWorkspaceText()]);
         if (!mounted) return;
+        storedRef.current = catalogRevision(saved);
         const bridge = Boolean(window.atelierInstaller?.saveCatalogBundle);
         fileTextRef.current = text ?? null;
         const next = chooseCatalog(saved, text ?? null, bridge);
         pendingRef.current = next.pending;
         // Outside the desktop app nothing can write the file: the browser copy is the normal place.
         show(!bridge && next.status === 'unwritten' ? { ...next, status: 'ok' } : next);
-        if (bridge && next.status === 'unwritten') await save(next);
+        if (bridge && next.status === 'unwritten') await save(next).catch(() => undefined);
       } finally {
         if (mounted) setIsLoaded(true);
       }
@@ -332,9 +247,43 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [inTurn, rereadWorkspace]);
 
+  const putBack = useCallback(async (previous: Catalog): Promise<boolean> => {
+    if (previous.isCustom) return save(previous);
+    await store(null);
+    pendingRef.current = false;
+    show({ ...previous, errors: [], status: 'ok' });
+    return true;
+  }, [save, show, store]);
+
+  const wayBack = useCallback((from: Catalog, to: Catalog): CatalogUndo => {
+    const isCurrent = () => {
+      const now = activeRef.current;
+      // A workspace file cannot be removed from here: it would bring `from` back at the next start.
+      return now.term === from.term && now.courses === from.courses && now.status !== 'conflict' && (to.isCustom || fileTextRef.current === null);
+    };
+    return {
+      isCurrent,
+      run: (prepare) => inTurn(async (): Promise<ImportResult> => {
+        await rereadWorkspace();
+        if (!isCurrent()) return { ok: false, errors: [changedError] };
+        prepare?.();
+        try {
+          if (!(await putBack(to))) {
+            await rereadWorkspace();
+            return { ok: false, errors: [changedError] };
+          }
+        } catch (error) {
+          return saveErrors(error);
+        }
+        setPrevious(null);
+        return { ok: true, message: '', undo: wayBack(to, from) };
+      }),
+    };
+  }, [changedError, inTurn, putBack, rereadWorkspace, saveErrors, setPrevious]);
+
   /** Applies a change to the newest catalog, never to a version an agent has replaced meanwhile. */
   const change = useCallback(
-    (make: (current: Catalog) => Change, acceptedLosses: string[] | 'all'): Promise<ImportResult> =>
+    (make: (current: Catalog) => Change, acceptedLosses: string[] | 'all', prepare?: () => void): Promise<ImportResult> =>
       inTurn(async () => {
         await rereadWorkspace();
         for (let i = 0; i < 3; i++) {
@@ -361,9 +310,15 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
             ),
           ];
           if (acceptedLosses !== 'all' && losses.some((loss) => !acceptedLosses.includes(loss))) return { ok: false, losses };
-          if (await save(res.next)) {
-            setPrevious(before);
-            return { ok: true, message: res.message };
+          if (!isProgressKey(res.next.term.storageKey)) return { ok: false, errors: [storageError] };
+          prepare?.();
+          try {
+            if (await save(res.next)) {
+              setPrevious(before);
+              return { ok: true, message: res.message, undo: wayBack(res.next, before) };
+            }
+          } catch (error) {
+            return saveErrors(error);
           }
           await rereadWorkspace();
         }
@@ -376,7 +331,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
           ],
         };
       }),
-    [inTurn, lang, rereadWorkspace, save, setPrevious]
+    [inTurn, lang, rereadWorkspace, save, saveErrors, setPrevious, storageError, wayBack]
   );
 
   const importJsonText = useCallback(
@@ -453,6 +408,19 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       }, acceptedLosses);
     },
     [change, lang]
+  );
+
+  const restoreCatalog = useCallback(
+    async (raw: string, progressKey: string, acceptedLosses: string[], prepare: () => void): Promise<ImportResult> => {
+      const { catalog, errors } = readWorkspace(raw);
+      if (!catalog) return { ok: false, errors };
+      // A backup's progress belongs to its own desk, even when it shares course IDs with the current one.
+      const res = await change(() => ({ next: { ...catalog, term: { ...catalog.term, storageKey: progressKey } }, message: '' }), acceptedLosses, prepare);
+      // Only undone with the progress restored beside it.
+      if (res.ok) setPrevious(null);
+      return res;
+    },
+    [change, setPrevious]
   );
 
   const importSetupAnswer = useCallback(
@@ -534,19 +502,18 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         const previous = previousRef.current;
         // The agent wrote the file since the import: going back would erase that work.
         if (!previous) return false;
-        setPrevious(null);
-        if (previous.isCustom) {
-          if (await save(previous)) return true;
-          await rereadWorkspace();
-          return false;
-        } else {
-          pendingRef.current = false;
-          await writeCatalog(null);
-          show({ ...previous, errors: [], status: 'ok' });
+        try {
+          if (!(await putBack(previous))) {
+            await rereadWorkspace();
+            return false;
+          }
+          setPrevious(null);
           return true;
+        } catch {
+          return false;
         }
       }),
-    [inTurn, rereadWorkspace, save, setPrevious, show]
+    [inTurn, putBack, rereadWorkspace, setPrevious]
   );
 
   const settleWorkspace = useCallback(
@@ -555,16 +522,20 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
         await rereadWorkspace();
         const mine = activeRef.current;
         const file = fileTextRef.current === null ? null : readWorkspace(fileTextRef.current).catalog;
-        if (keep === 'mine') {
-          // Changed again since the student chose: the notice stays, with the newest file.
-          if (!(await save(mine))) await rereadWorkspace();
-        } else if (file) {
-          pendingRef.current = false;
-          await writeCatalog({ ...file, updatedAt: Date.now(), pending: false, base: fingerprint(fileTextRef.current) });
-          show({ ...file, errors: [], status: 'ok' });
+        try {
+          if (keep === 'mine') {
+            // Changed again since the student chose: the notice stays, with the newest file.
+            if (!(await save(mine))) await rereadWorkspace();
+          } else if (file) {
+            await store({ ...file, updatedAt: Date.now(), pending: false, base: fingerprint(fileTextRef.current) });
+            pendingRef.current = false;
+            show({ ...file, errors: [], status: 'ok' });
+          }
+        } catch {
+          // Keep the unresolved notice and both versions.
         }
       }),
-    [inTurn, rereadWorkspace, save, show]
+    [inTurn, rereadWorkspace, save, show, store]
   );
 
   const canShowSample = isCustom && fileTextRef.current === null && !window.atelierInstaller?.saveCatalogBundle;
@@ -572,11 +543,17 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
     () =>
       inTurn(async () => {
         const { term, courses: list, isCustom: custom } = activeRef.current;
-        await writeCatalog(null);
-        setPrevious({ term, courses: list, isCustom: custom });
-        show({ ...SAMPLE, errors: [], status: 'ok' });
+        try {
+          await store(null);
+          pendingRef.current = false;
+          setPrevious({ term, courses: list, isCustom: custom });
+          show({ ...SAMPLE, errors: [], status: 'ok' });
+          return true;
+        } catch {
+          return false;
+        }
       }),
-    [inTurn, setPrevious, show]
+    [inTurn, setPrevious, show, store]
   );
 
   const exportCatalogJson = useCallback(() => serializeCatalog({ term: ownTerm, courses: ownCourses }), [ownCourses, ownTerm]);
@@ -614,6 +591,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       getCourse,
       getChapter,
       importJsonText,
+      restoreCatalog,
       importIcsText,
       importSetupAnswer,
       undoImport: canUndo ? undoImport : null,
@@ -622,7 +600,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       editCatalog,
     }),
     [active, courses, ownCourses, isEngineCourse, isSample, engine, allChapters, termConfig, planTerm, calendars, isCustom, isLoaded, settleWorkspace, canShowSample, getCourse, getChapter,
-      importJsonText, importIcsText, importSetupAnswer, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
+      importJsonText, restoreCatalog, importIcsText, importSetupAnswer, canUndo, undoImport, showSample, exportCatalogJson, editCatalog]
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;

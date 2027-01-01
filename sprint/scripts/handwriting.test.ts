@@ -36,6 +36,15 @@ test('one text per page, read at once, with no sheet copied first', async () => 
   await assert.rejects(hand.transcribe(['absent.png']), /page/i);
 });
 
+test('a missing middle page rejects the whole batch before reading any page', async () => {
+  const { store, asks, run } = setup('missing');
+  const hand = createHandwriting(store, run);
+  const first = store.saveImage(picture())!.id;
+  const last = store.saveImage(picture(60))!.id;
+  await assert.rejects(hand.transcribe([first, 'absent.png', last]), /page 2/i);
+  assert.equal(asks.length, 0);
+});
+
 test('what the student corrects is given to the next reading', async () => {
   const { store, asks, run } = setup('learn');
   const hand = createHandwriting(store, run);

@@ -1,5 +1,6 @@
 import { TERM_CONFIG, type TermConfig } from '../term.config';
 import { Chapter, CourseId } from '../types/course';
+import { warmupActivityKey } from './activity';
 import { isSelfStudy } from './selfStudy';
 import { DayFeedback, DayPlan } from '../types/schedule';
 import type { Attempt, ExerciseGradeResult, QuizResult, Sm2State } from '../store/useStudyStore';
@@ -12,7 +13,7 @@ export interface Evidence {
   exerciseGrades: Record<string, ExerciseGradeResult>;
   sm2Cards: Record<string, Sm2State>;
   dayFeedbacks: Record<string, DayFeedback>;
-  /** `${courseId}:${chapterId}` -> `YYYY-MM-DD` -> points (card or question 1, section 2, exercise 3) */
+  /** Chapter key (with ":exam-warmup" for warm-ups) -> date -> points. */
   activity: Record<string, Record<string, number>>;
   dayPlans: Record<string, DayPlan>;
   attempts?: Record<string, Attempt>;
@@ -110,7 +111,9 @@ export function chapterMastery(ch: Chapter, e: Evidence, now: number): Mastery {
     return r;
   };
   let recurring = 0;
-  for (const [d, points] of Object.entries(e.activity[base] ?? {})) if (points >= 3) days.add(d);
+  const warmup = e.activity[warmupActivityKey(base)];
+  for (const [d, points] of Object.entries(e.activity[base] ?? {})) if (points + (warmup?.[d] ?? 0) >= 3) days.add(d);
+  for (const [d, points] of Object.entries(warmup ?? {})) if (points >= 3) days.add(d);
 
   // Reading
   const read = ch.sections.filter((s) => e.readSections[id(s.id)]).length;

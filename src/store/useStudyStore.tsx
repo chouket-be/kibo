@@ -1,17 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { importEngineProgress } from '../engine/progress';
+import type { TermConfig } from '../term.config';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
+import { addActivity } from '../utils/activity';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
 import { computeNextSm2 } from '../utils/sm2';
 import { useCourseCatalog } from './courseStore';
 import { createClock } from './clock';
 import { record } from './journal';
-import { loadCard, restoreCard, type Entry } from './learner';
-import { backupText, loadProfile, restoreProfile, type Backup } from './profile';
-import { stampChanges } from './merge';
+import { loadCard, type Entry } from './learner';
+import { backupText, loadProfile, type RestoredProgress } from './profile';
+import { reconcileTabs, stampChanges } from './merge';
 import {
   DEFAULT_STATE,
+  hasBackupProgress,
+  withDefaults,
   exerciseKey,
   loadState,
   exportText,
@@ -39,6 +43,7 @@ import {
   type CourseStats,
 } from './stats';
 import { useCloudSync } from './useCloudSync';
+import { isProgressKey } from './storageText';
 
 export type {
   Attempt,
@@ -65,10 +70,8 @@ function reopened(plans: Record<string, DayPlan>, date: string): Record<string, 
   return plan ? { ...plans, [date]: { frozen: false, slots: plan.slots.filter((s) => s.done) } } : plans;
 }
 
-function withActivity(prev: StudyPersistedState, chapter: string, points: number) {
-  const today = dateOf(Date.now());
-  const days = prev.activity[chapter] ?? {};
-  return { ...prev.activity, [chapter]: { ...days, [today]: (days[today] ?? 0) + points } };
+function withActivity(prev: StudyPersistedState, chapter: string, points: number, warmup?: boolean) {
+  return addActivity(prev.activity, chapter, dateOf(Date.now()), points, warmup);
 }
 
 export interface StudyContextValue {
@@ -83,18 +86,18 @@ export interface StudyContextValue {
   toggleFocusMode: () => void;
   setFocusMode: (value: boolean) => void;
   toggleReadingFont: () => void;
-  toggleSectionRead: (courseId: CourseId, chapterId: string, sectionId: string) => void;
-  recordAttempt: (courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => void;
-  recordQuizAnswer: (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => void;
-  gradeExercise: (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null) => void;
+  toggleSectionRead: (courseId: CourseId, chapterId: string, sectionId: string, warmup?: boolean) => void;
+  recordAttempt: (courseId: CourseId, chapterId: string, id: string, attempt: Attempt, warmup?: boolean) => void;
+  recordQuizAnswer: (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt, warmup?: boolean) => void;
+  gradeExercise: (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null, warmup?: boolean) => void;
   setReading: (change: Partial<ReadingSettings>) => void;
   saveHighlight: (key: string, highlight: Highlight | null) => void;
   saveChapterNote: (chapterKey: string, text: string) => void;
   freezeDay: (date: string, plan: DayPlan, over?: DayPlan) => void;
-  setSessionsDone: (date: string, done: Record<string, boolean>) => void;
+  setSessionsDone: (date: string, done: Record<string, boolean>, onlyUnmarked?: boolean) => void;
   pinSession: (date: string, slot: number, key: string | null) => void;
   replanDay: (date: string) => void;
-  rateCard: (cardKey: string, rating: Sm2Rating) => void;
+  rateCard: (cardKey: string, rating: Sm2Rating, warmup?: boolean) => void;
   saveDayFeedback: (date: string, feedback: DayFeedback) => void;
   setDayMode: (date: string, mode: DayMode) => void;
   setLastVisited: (info: Omit<LastVisited, 'timestamp'>) => void;
@@ -110,9 +113,10 @@ export interface StudyContextValue {
   getDueCardKeys: (chapters: Chapter[]) => string[];
   getNewCardKeys: (chapters: Chapter[]) => string[];
   exportProgressJSON: () => string;
-  importProgress: (backup: Backup) => void;
-  /** Present after a progress import, until the student works again. */
-  undoProgressImport: (() => void) | null;
+  /** `from` is what was on screen when the restore began. False, and nothing adopted, if the student worked since. */
+  adoptRestoredProgress: (restored: RestoredProgress, from: { key: string; updatedAt: number }) => boolean;
+  /** Present after a restore, until the student works again or changes the courses. */
+  undoProgressImport: (() => Promise<boolean>) | null;
   resetAllProgress: () => void;
   /** The stored progress is from a newer Tiwi: nothing is read, written or synced. */
   saveIsNewer: boolean;
@@ -120,16 +124,45 @@ export interface StudyContextValue {
   syncIsNewer: boolean;
   /** No room to copy the older progress aside: new work is not stored. */
   saveBlocked: boolean;
+  unsavedProgress: { key: string; label: string; exportJSON: () => string; conflict?: { count: number; resolve: (local: boolean) => void; exportSaved: () => string } }[];
+  retrySave: () => void;
 }
 
 const StudyContext = createContext<StudyContextValue | null>(null);
 
+type Recovery = {
+  state: StudyPersistedState;
+  expected: string | null | undefined;
+  base: StudyPersistedState;
+  conflict?: { text: string; count: number; saved: StudyPersistedState };
+  term: TermConfig;
+  courses?: CourseMeta[];
+};
+
+function currentProgress(text: string): StudyPersistedState | undefined {
+  try {
+    const raw = JSON.parse(text);
+    if (raw?.version === DEFAULT_STATE.version && hasBackupProgress(raw)) return withDefaults(raw);
+  } catch {
+    // Invalid text is not a merge candidate.
+  }
+}
+
+function storedText(key: string): string | null | undefined {
+  try { return localStorage.getItem(key); } catch { return undefined; }
+}
+
 export function StudyProvider({ children }: { children: React.ReactNode }) {
   const { termConfig, isLoaded, isCustom, ownCourses, engine, getChapter, getCourse } = useCourseCatalog();
   const storageKey = termConfig.storageKey;
+  const [expected] = useState(() => storedText(storageKey));
   const [state, setRawState] = useState<StudyPersistedState>(() => loadState(storageKey));
   const [activeKey, setActiveKey] = useState(storageKey);
-  const prevKeyRef = useRef(storageKey);
+  const baseline = useRef({ key: storageKey, text: expected, state });
+  const [recovery, setRecovery] = useState<ReadonlyMap<string, Recovery>>(() => new Map());
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const retrySave = useCallback(() => setSaveAttempt(attempt => attempt + 1), []);
+  const choice = useRef<{ conflict: NonNullable<Recovery['conflict']>; local: boolean } | null>(null);
 
   /** Every student mutation passes through here so it gets stamped for cross-device merge. */
   const setState = useCallback(
@@ -172,14 +205,67 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (prevKeyRef.current !== storageKey) {
-      prevKeyRef.current = storageKey;
+    if (!isLoaded) return;
+    if (baseline.current.key !== storageKey) {
+      const unsaved = recovery.get(storageKey);
+      const text = unsaved ? unsaved.expected : storedText(storageKey);
+      const next = unsaved?.state ?? loadState(storageKey);
+      baseline.current = { key: storageKey, text, state: unsaved?.base ?? next };
       setActiveKey(storageKey);
-      setRawState(loadState(storageKey));
+      setRawState(next);
       return;
     }
-    saveState(state, storageKey);
-  }, [state, storageKey]);
+    if (activeKey !== storageKey) return;
+
+    const { text: expected, state: lastSaved } = baseline.current;
+    // A newer save was intentionally left unread; only track new work the tab actually holds.
+    if (saveIsNewer && state === lastSaved) return;
+    let nextState = state;
+    let saved = isProgressKey(storageKey) && saveState(state, storageKey, expected ?? null);
+    const decision = choice.current;
+    choice.current = null;
+    const pending = recovery.get(storageKey);
+    let conflict: Recovery['conflict'];
+    if (saved === false && !saveIsNewer && isProgressKey(storageKey) && expected !== undefined) {
+      const text = storedText(storageKey);
+      if (text && text !== expected) {
+        const other = currentProgress(text);
+        if (other) {
+          const selected = decision && decision.conflict === pending?.conflict && decision.conflict.text === text && pending.state === state;
+          const merged = reconcileTabs(lastSaved, state, other, selected ? decision.local : false);
+          if (merged.conflicts && !selected) {
+            conflict = { text, count: merged.conflicts, saved: other };
+          } else {
+            nextState = merged.state;
+            if (selected) {
+              const at = Math.max(Date.now(), nextState.updatedAt + 1);
+              nextState = stampChanges(other, { ...nextState, updatedAt: at }, at);
+            }
+            saved = saveState(nextState, storageKey, text);
+          }
+        }
+      }
+    }
+    if (saved !== false) {
+      baseline.current = { key: storageKey, text: saved, state: nextState };
+      if (nextState !== state) setRawState(nextState);
+      if (recovery.has(storageKey)) {
+        const next = new Map(recovery);
+        next.delete(storageKey);
+        setRecovery(next);
+      }
+    } else if (pending?.state !== state || pending.conflict?.text !== conflict?.text) {
+      setRecovery(new Map(recovery).set(storageKey, { state, expected, base: lastSaved, conflict, term: termConfig, courses: isCustom ? ownCourses : undefined }));
+    }
+  }, [state, storageKey, activeKey, isLoaded, saveIsNewer, saveAttempt, recovery, termConfig, isCustom, ownCourses]);
+
+  const hasUnsavedProgress = recovery.size > 0;
+  useEffect(() => {
+    if (!hasUnsavedProgress) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedProgress]);
 
   const saveBlocked = useMemo(() => copyMissing(storageKey), [storageKey, state]);
 
@@ -190,7 +276,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setRawState((prev) => {
       const next = importEngineProgress(prev, engine.progress, ids);
       const aside = `${storageKey}:before-engine`;
-      if (next !== prev && prev.updatedAt && !localStorage.getItem(aside)) saveState(prev, aside);
+      if (next !== prev && prev.updatedAt && storedText(aside) === null && !saveState(prev, aside, null)) return prev;
       return next;
     });
   }, [engine, isLoaded, activeKey, storageKey, saveIsNewer]);
@@ -264,7 +350,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [setState]);
 
-  const toggleSectionRead = useCallback((courseId: CourseId, chapterId: string, sectionId: string) => {
+  const toggleSectionRead = useCallback((courseId: CourseId, chapterId: string, sectionId: string, warmup?: boolean) => {
     const key = sectionKey(courseId, chapterId, sectionId);
     setState((prev) => ({
       ...prev,
@@ -273,12 +359,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         ...prev.readSections,
         [key]: !prev.readSections[key],
       },
-      activity: prev.readSections[key] ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 2),
+      activity: prev.readSections[key] ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 2, warmup),
     }));
   }, [setState]);
 
   /** An exercise the assistant marked. */
-  const recordAttempt = useCallback((courseId: CourseId, chapterId: string, id: string, attempt: Attempt) => {
+  const recordAttempt = useCallback((courseId: CourseId, chapterId: string, id: string, attempt: Attempt, warmup?: boolean) => {
     // A contested mark is the same answer marked again
     if (!stateRef.current.attempts[`${courseId}:${chapterId}:${id}`])
       note({ chapter: `${courseId}:${chapterId}`, item: id, kind: 'attempt', score: attempt.score, first: true, mistake: attempt.mistake, help: attempt.help });
@@ -286,12 +372,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       updatedAt: Date.now(),
       attempts: { ...prev.attempts, [`${courseId}:${chapterId}:${id}`]: attempt },
-      activity: withActivity(prev, `${courseId}:${chapterId}`, 1),
+      activity: withActivity(prev, `${courseId}:${chapterId}`, 1, warmup),
     }));
   }, [setState, note]);
 
   const recordQuizAnswer = useCallback(
-    (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt) => {
+    (courseId: CourseId, chapterId: string, questionId: string, correct: boolean, attempt?: ExamAttempt, warmup?: boolean) => {
       const key = quizKey(courseId, chapterId, questionId);
       const now = Date.now();
       if (!attempt)
@@ -304,7 +390,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           updatedAt: now,
           quizResults: { ...prev.quizResults, [key]: result },
-          activity: attempt && previous?.lastAnswered === attempt.at ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 1),
+          activity: attempt && previous?.lastAnswered === attempt.at ? prev.activity : withActivity(prev, `${courseId}:${chapterId}`, 1, warmup),
         };
       });
     },
@@ -312,7 +398,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   );
 
   const gradeExercise = useCallback(
-    (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null) => {
+    (courseId: CourseId, chapterId: string, exerciseId: string, grade: ExerciseGrade | null, warmup?: boolean) => {
       const key = exerciseKey(courseId, chapterId, exerciseId);
       if (grade) {
         const difficulty = getChapter(courseId, chapterId)?.exercises.find((x) => x.id === exerciseId)?.difficulty;
@@ -328,7 +414,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
           updatedAt: Date.now(),
           exerciseGrades,
           exercisesDone: { ...prev.exercisesDone, [key]: grade === 'alone' || grade === 'help' },
-          activity: grade ? withActivity(prev, `${courseId}:${chapterId}`, 3) : prev.activity,
+          activity: grade ? withActivity(prev, `${courseId}:${chapterId}`, 3, warmup) : prev.activity,
         };
       });
     },
@@ -340,11 +426,12 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => (prev.dayPlans[date]?.frozen && prev.dayPlans[date] !== over ? prev : { ...prev, dayPlans: { ...prev.dayPlans, [date]: plan } }));
   }, [setState]);
 
-  const setSessionsDone = useCallback((date: string, done: Record<string, boolean>) => {
+  const setSessionsDone = useCallback((date: string, done: Record<string, boolean>, onlyUnmarked = false) => {
     setState((prev) => {
       const plan = prev.dayPlans[date];
-      if (!plan) return prev;
-      const slots = plan.slots.map((s) => (s.key in done ? { ...s, done: done[s.key] } : s));
+      const canMark = (s: DayPlan['slots'][number]) => s.key in done && (!onlyUnmarked || s.done === undefined);
+      if (!plan?.slots.some(canMark)) return prev;
+      const slots = plan.slots.map((s) => canMark(s) ? { ...s, done: done[s.key] } : s);
       return { ...prev, updatedAt: Date.now(), dayPlans: { ...prev.dayPlans, [date]: { ...plan, slots } } };
     });
   }, [setState]);
@@ -366,7 +453,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, updatedAt: Date.now(), dayPlans: reopened(prev.dayPlans, date) }));
   }, [setState]);
 
-  const rateCard = useCallback((key: string, rating: Sm2Rating) => {
+  const rateCard = useCallback((key: string, rating: Sm2Rating, warmup?: boolean) => {
     const [courseId, chapterId, item] = key.split(':');
     note({ chapter: `${courseId}:${chapterId}`, item, kind: 'card', score: { 1: 0, 2: 0.5, 3: 0.8, 4: 1 }[rating], first: !stateRef.current.sm2Cards[key] });
     setState((prev) => ({
@@ -376,7 +463,7 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
         ...prev.sm2Cards,
         [key]: computeNextSm2(prev.sm2Cards[key], rating),
       },
-      activity: withActivity(prev, key.split(':').slice(0, 2).join(':'), 1),
+      activity: withActivity(prev, `${courseId}:${chapterId}`, 1, warmup),
     }));
   }, [setState, note]);
 
@@ -453,25 +540,59 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     [storageKey, state, isCustom, termConfig, ownCourses]
   );
 
-  const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undoProfile: () => void } | null>(null);
+  const unsavedProgress = useMemo(() => Array.from(recovery, ([key, { state: pending, term, courses, conflict }]) => ({
+    key,
+    label: term.sessionTitle,
+    exportJSON: () => backupText(pending, loadProfile(), loadCard(), courses ? { term, courses } : undefined),
+    conflict: conflict && {
+      count: conflict.count,
+      exportSaved: () => backupText(conflict.saved, loadProfile(), loadCard(), courses ? { term, courses } : undefined),
+      resolve: (local: boolean) => {
+        choice.current = { conflict, local };
+        retrySave();
+      },
+    },
+  })), [recovery, retrySave]);
 
-  const importProgress = useCallback((backup: Backup) => {
-    const at = Date.now();
-    const profile = restoreProfile(backup.profile);
-    const card = restoreCard(backup.learner);
-    setBeforeImport({ key: storageKey, at, state, undoProfile: () => (profile(), card()) });
-    setState({ ...backup.progress, updatedAt: at });
-  }, [setState, state, storageKey]);
+  const [beforeImport, setBeforeImport] = useState<{ key: string; at: number; state: StudyPersistedState; undo: RestoredProgress['undo'] } | null>(null);
+
+  const adoptRestoredProgress = useCallback(({ progress, key, text, previous, undo }: RestoredProgress, from: { key: string; updatedAt: number }) => {
+    const sameDesk = key === from.key;
+    if (sameDesk && stateRef.current.updatedAt !== from.updatedAt) return false;
+    setRecovery(prev => {
+      if (!prev.has(key)) return prev;
+      const next = new Map(prev);
+      next.delete(key);
+      return next;
+    });
+    setBeforeImport({ key, at: progress.updatedAt, state: sameDesk ? stateRef.current : previous, undo });
+    // Otherwise the restored courses bring their own progress when they are shown.
+    if (key === baseline.current.key) {
+      baseline.current = { key, text, state: progress };
+      setRawState(progress);
+    }
+    return true;
+  }, []);
 
   // Restored as a new change, so that another device does not bring the imported answers back.
-  // Not offered after new work, here or on another device: it would be erased.
-  const canUndoProgress = beforeImport?.key === storageKey && beforeImport.at === state.updatedAt;
-  const undoProgressImport = useCallback(() => {
-    if (!beforeImport || !canUndoProgress) return;
-    setState({ ...beforeImport.state, updatedAt: Date.now() });
-    beforeImport.undoProfile();
-    setBeforeImport(null);
-  }, [beforeImport, canUndoProgress, setState]);
+  // Not offered after new work, here or on another device, nor once the courses changed: it would be erased.
+  const canUndoProgress = beforeImport?.key === storageKey && beforeImport.at === state.updatedAt && beforeImport.undo.isCurrent();
+  const undoProgressImport = useCallback(async () => {
+    const expected = baseline.current.text;
+    const { updatedAt } = stateRef.current;
+    if (!beforeImport || updatedAt !== beforeImport.at || baseline.current.key !== beforeImport.key || expected === undefined) return false;
+    const now = Math.max(Date.now(), updatedAt + 1);
+    const next = stampChanges(stateRef.current, { ...beforeImport.state, updatedAt: now }, now);
+    return beforeImport.undo.run(next, expected, (text) => {
+      if (baseline.current.key === beforeImport.key) {
+        if (stateRef.current.updatedAt !== updatedAt) return false;
+        baseline.current = { key: beforeImport.key, text, state: next };
+        setRawState(next);
+      }
+      setBeforeImport(null);
+      return true;
+    });
+  }, [beforeImport]);
 
   const resetAllProgress = useCallback(() => {
     setState((prev) => ({
@@ -519,12 +640,14 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       getNewCardKeys,
       exportProgressJSON,
-      importProgress,
+      adoptRestoredProgress,
       undoProgressImport: canUndoProgress ? undoProgressImport : null,
       resetAllProgress,
       saveIsNewer,
       syncIsNewer,
       saveBlocked,
+      unsavedProgress,
+      retrySave,
     }),
     [
       state,
@@ -558,13 +681,15 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
       getDueCardKeys,
       getNewCardKeys,
       exportProgressJSON,
-      importProgress,
+      adoptRestoredProgress,
       canUndoProgress,
       undoProgressImport,
       resetAllProgress,
       saveIsNewer,
       syncIsNewer,
       saveBlocked,
+      unsavedProgress,
+      retrySave,
       hideItem,
       showItems,
       justHidden,
@@ -572,6 +697,20 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
+}
+
+/** Keep progress from warm-up steps without counting it towards a regular slot. */
+export function WarmupActivity({ children }: { children: React.ReactNode }) {
+  const store = useStudyStore();
+  const value = useMemo<StudyContextValue>(() => ({
+    ...store,
+    toggleSectionRead: (course, chapter, section) => store.toggleSectionRead(course, chapter, section, true),
+    recordAttempt: (course, chapter, id, attempt) => store.recordAttempt(course, chapter, id, attempt, true),
+    recordQuizAnswer: (course, chapter, id, correct, attempt) => store.recordQuizAnswer(course, chapter, id, correct, attempt, true),
+    gradeExercise: (course, chapter, id, grade) => store.gradeExercise(course, chapter, id, grade, true),
+    rateCard: (key, rating) => store.rateCard(key, rating, true),
+  }), [store]);
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
 }
 

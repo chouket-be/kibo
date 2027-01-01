@@ -3,6 +3,8 @@ import { COURSES } from '../src/data';
 import { TERM_CONFIG } from '../src/term.config';
 import type { CourseMeta } from '../src/types/course';
 import { chapterMastery, levelLabel, nextQuizResult } from '../src/utils/mastery';
+import { planSession } from '../src/session/steps';
+import { addActivity } from '../src/utils/activity';
 import { buildPlan, FREE_SLOT, PlannerState } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
 import { checkinLessons, studyTarget } from '../src/utils/studyDay';
@@ -360,6 +362,32 @@ const studyCourse = COURSES[0];
 const studyChapter = studyCourse.chapters[0];
 const chapterKey = `${studyCourse.id}:${studyChapter.id}`;
 const noon = (date: string) => +new Date(`${date}T12:00:00`);
+
+test('warm-up activity keeps its study credit without completing a regular slot', () => {
+  const today = '2027-01-04';
+  const now = noon(today);
+  const position = { slot: 0, key: chapterKey, purpose: 'learn' as const };
+  const s = empty();
+  const course: CourseMeta = { ...studyCourse, exam: { ...studyCourse.exam, dateIso: '2027-01-05' } };
+  const config = { period: { start: today, end: '2027-01-05', label: 'Exams' } };
+  const done = (manual?: boolean) => {
+    s.dayPlans[today] = { frozen: true, slots: [{ ...position, ...(manual === undefined ? {} : { done: manual }) }] };
+    return buildPlan([course], s, now, config).days[0].blocks.find(b => b.kind === 'study' && b.slot === position.slot)?.done;
+  };
+
+  for (let i = 0; i < 6; i++) s.activity = addActivity(s.activity, chapterKey, today, 1, true);
+  assert.equal(done(), false, 'a warm-up today must not complete the regular slot today');
+  assert.equal(done(true), true, 'a manual completion remains');
+  assert.equal(chapterMastery(studyChapter, s, now).lastStudied, today);
+  const plan = buildPlan([course], s, now, config);
+  assert.ok(checkinLessons({ ...plan.days[0], blocks: [] }, plan.chapters, { activity: s.activity, chapterNotes: {} }).some(l => l.key === chapterKey && l.done));
+
+  s.activity = addActivity(s.activity, chapterKey, today, 3);
+  assert.equal(done(), false, 'warm-up and regular points must not combine for completion');
+  s.activity = addActivity(s.activity, chapterKey, today, 3);
+  assert.equal(done(), true, 'later regular work can still complete the slot');
+  assert.equal(done(false), false, 'a manual unchecked slot stays unchecked');
+});
 const readAll = (s: PlannerState) => {
   for (const sec of studyChapter.sections) s.readSections[`${chapterKey}:${sec.id}`] = true;
   return s;
@@ -494,6 +522,78 @@ test('a generated exercise leaves the other course exercises outstanding, and a 
   assert.equal(chapterMastery(one, s, at).level, 100);
   s.attempts[`${chapterKey}:e0`] = { score: 1, help: false, mistake: '', at };
   assert.equal(chapterMastery(one, s, at).level, 100);
+});
+
+const examAt = (id: string, date: string, time: string): CourseMeta => ({
+  ...studyCourse,
+  id,
+  code: id.toUpperCase(),
+  exam: { ...studyCourse.exam, dateIso: `${date}T${time.slice(0, 5)}:00+01:00`, timeLabel: time },
+  chapters: [{ ...studyChapter, courseId: id }],
+});
+const twoExams = [examAt('ex-a', '2027-01-10', '09:00 – 11:00'), examAt('ex-b', '2027-01-11', '12:00 – 14:00')];
+const campuses = {
+  commuteMin: 30,
+  commuteByCampus: { North: 25, South: 50 },
+  dayStart: '08:00',
+  dayEnd: '21:30',
+  busyEvents: [],
+};
+const examPeriod = { period: { start: '2027-01-09', end: '2027-01-11', label: 'Exams' } };
+const workedOn = (...ids: string[]) => {
+  const s = empty();
+  for (const id of ids) s.readSections[`${id}:${studyChapter.id}:${studyChapter.sections[0].id}`] = true;
+  return s;
+};
+
+test('the exam day recalls only chapters worked on, and says when there is none', () => {
+  const today = noon('2027-01-11');
+  const day = (s: PlannerState) => buildPlan([twoExams[1]], s, today, examPeriod).days.find((d) => d.date === '2027-01-11')!;
+  const unknown = day(empty());
+  assert.equal(unknown.blocks.filter((b) => b.kind === 'study').length, 0);
+  assert.match(unknown.adaptiveNote!, /nothing to recall/);
+  assert.equal(day(workedOn('ex-b')).blocks.filter((b) => b.kind === 'study').length, 1);
+  const cards = planSession(studyChapter, 'exam-warmup', empty(), today, true);
+  assert.deepEqual(cards.map((x) => x.id), ['summary']);
+});
+
+test('before a noon exam the longest commute stays free of study', () => {
+  const plan = buildPlan([twoExams[1]], workedOn('ex-b'), noon('2027-01-09'), { ...examPeriod, personalSchedule: campuses });
+  const blocks = plan.days.find((d) => d.date === '2027-01-11')!.blocks;
+  const travel = blocks.find((b) => b.kind === 'commute')!;
+  assert.deepEqual([travel.start, travel.end], ['11:10', '12:00']);
+  assert.ok(blocks.filter((b) => b.kind === 'study').every((b) => b.end <= '11:00'));
+  const preset = buildPlan([twoExams[1]], workedOn('ex-b'), noon('2027-01-09'), examPeriod);
+  assert.ok(preset.days.find((d) => d.date === '2027-01-11')!.blocks.filter((b) => b.kind === 'study').every((b) => b.end <= '11:30'));
+});
+
+test('between exams on the 10th and 11th the recall is optional, after recovery, and never against rest', () => {
+  const s = workedOn('ex-b');
+  const config = { ...examPeriod, personalSchedule: campuses };
+  const tenth = (state: PlannerState, c: Parameters<typeof buildPlan>[3] = config) =>
+    buildPlan(twoExams, state, noon('2027-01-09'), c).days.find((d) => d.date === '2027-01-10')!;
+  const day = tenth(s);
+  assert.equal(tenth(empty()).optional, undefined, 'a planned chapter is not a completed review');
+  assert.equal(day.blocks.filter((b) => b.kind === 'study').length, 0);
+  assert.equal(day.optional!.courseId, 'ex-b');
+  assert.ok(day.optional!.start >= '13:50', day.optional!.start);
+  assert.equal(day.optional!.durationMin, 30);
+  assert.equal(tenth({ ...s, dayModes: { '2027-01-10': 'rest' } }).optional, undefined);
+  assert.equal(tenth(s, { ...config, personalSchedule: { ...campuses, restWeekdays: [7] } }).optional, undefined);
+  s.dayFeedbacks['2027-01-09'] = checkin('2027-01-09', 20);
+  assert.equal(tenth(s).optional, undefined);
+});
+
+test('a longer slot than the chapter holds does not raise the projection', () => {
+  const course = examAt('ex-c', '2027-01-05', '09:00 – 11:00');
+  const plan = (minutes: number) =>
+    buildPlan([course], empty(), noon('2027-01-03'), {
+      period: { start: '2027-01-04', end: '2027-01-05', label: 'Scarce' },
+      personalSchedule: { commuteMin: 0, dayStart: '09:00', dayEnd: '12:00', maxDailyStudyMin: minutes, blockMin: minutes, busyEvents: [] },
+    });
+  assert.equal(plan(120).chapters[0].projected, plan(60).chapters[0].projected);
+  assert.deepEqual([plan(60).courses[0].plannedMin, plan(120).courses[0].plannedMin], [60, 120]);
+  assert.ok(!plan(60).days[1].blocks.some((b) => b.purpose === 'exam-warmup'));
 });
 
 console.log(`${n} planner tests passed`);

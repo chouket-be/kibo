@@ -1,9 +1,11 @@
 import { isNewer } from './migrations';
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
 import { validateImportJson } from '../utils/importValidation';
-import type { ImportResult } from './courseStore';
-import { EMPTY_CARD, isEmptyCard, readCard, restoreCard, type LearnerCard } from './learner';
-import { hasBackupProgress, restoreRefused, saveState, withDefaults, type StudyPersistedState } from './state';
+import type { CatalogUndo, ImportResult } from './courseStore';
+import { EMPTY_CARD, isEmptyCard, LEARNER_KEY, loadCard, mergeCards, notifyLearnerCard, readCard, type LearnerCard } from './learner';
+import { stampChanges } from './merge';
+import { hasBackupProgress, loadState, restoreRefused, saveState, withDefaults, type StudyPersistedState } from './state';
+import { isProgressKey, rollbackText, writeText, type TextChange } from './storageText';
 
 const LS_KEY = 'kibo:profile:v1';
 export { LS_KEY as PROFILE_KEY };
@@ -116,8 +118,7 @@ export const PROFILE_CHANGED = 'tiwi:profile-changed';
 /** Null removes the profile. False when the browser refused. */
 export function saveProfile(profile: StudentProfile | null): boolean {
   try {
-    if (profile) localStorage.setItem(LS_KEY, JSON.stringify(profile));
-    else localStorage.removeItem(LS_KEY);
+    writeText(localStorage, LS_KEY, profile ? JSON.stringify(profile) : null);
     globalThis.dispatchEvent?.(new Event(PROFILE_CHANGED));
     return true;
   } catch {
@@ -212,25 +213,15 @@ export function backupText(state: StudyPersistedState, profile: StudentProfile |
   return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
 }
 
-/** Saves the profile of a backup, if it has one. The answer undoes it, unless the student changed their profile since. */
-export function restoreProfile(restored: StudentProfile | null): () => void {
-  if (!restored) return () => {};
-  const before = loadProfile();
-  saveProfile(restored);
-  return () => {
-    if (JSON.stringify(loadProfile()) === JSON.stringify(restored)) saveProfile(before);
-  };
-}
-
 export interface Backup {
   progress: StudyPersistedState;
   profile: StudentProfile | null;
   learner: LearnerCard;
-  catalog?: { text: string; storageKey?: string };
+  catalog?: { text: string; courseCount: number; storageKey?: string };
 }
 
 type BackupError =
-  | { ok: false; reason: 'invalid' | 'version' | 'newer' }
+  | { ok: false; reason: 'invalid' | 'version' | 'newer' | 'storage' }
   | { ok: false; errors: string[] };
 
 export function readBackup(text: string): { ok: true; backup: Backup } | BackupError {
@@ -254,7 +245,9 @@ export function readBackup(text: string): { ok: true; backup: Backup } | BackupE
       const checked = validateImportJson(bundleText, { allowEmptyCourses: true });
       if (!checked.ok) return checked;
       if (checked.bundle.kind !== 'term-bundle') return { ok: false, reason: 'invalid' };
-      catalog = { text: bundleText, storageKey: checked.bundle.term?.storageKey };
+      const storageKey = checked.bundle.term?.storageKey;
+      if (storageKey !== undefined && !isProgressKey(storageKey)) return { ok: false, reason: 'invalid' };
+      catalog = { text: bundleText, storageKey, courseCount: checked.bundle.courses.length };
     }
 
     return { ok: true, backup: { progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog } };
@@ -263,31 +256,135 @@ export function readBackup(text: string): { ok: true; backup: Backup } | BackupE
   }
 }
 
-/** Checks the whole backup before changing the catalog, progress, profile or learner card. */
+/** What a restore put in place, for the progress on screen to follow. */
+export interface RestoredProgress {
+  progress: StudyPersistedState;
+  key: string;
+  text: string;
+  /** Saved under `key` before. */
+  previous: StudyPersistedState;
+  undo: {
+    /** False once the restored courses changed: going back would erase that. */
+    isCurrent: () => boolean;
+    /** Replaces `expected` with `progress`, and puts back the courses, profile and learner card of before. */
+    run: (progress: StudyPersistedState, expected: string | null, adopt: (text: string) => boolean) => Promise<boolean>;
+  };
+}
+
+type Refused = { ok: false; reason: 'storage' } | Extract<ImportResult, { ok: false }>;
+
+/**
+ * Changes local keys and the catalog together. The keys are staged first; if the catalog is refused, a key changes
+ * while it is saved, or `adopt` answers false, both go back. A value written meanwhile by someone else stays.
+ */
+async function changeTogether(
+  stage: (changes: TextChange[]) => void,
+  saveCatalog: ((prepare: () => void) => Promise<ImportResult>) | undefined,
+  adopt: (undoCatalog?: CatalogUndo) => boolean,
+): Promise<{ ok: true } | Refused> {
+  const changes: TextChange[] = [];
+  let staged = false;
+  let undoCatalog: CatalogUndo | undefined;
+  const verify = () => {
+    if (changes.some(([key, , after]) => localStorage.getItem(key) !== after)) throw new Error('Storage changed meanwhile');
+  };
+  const prepare = () => {
+    if (staged) return verify();
+    stage(changes);
+    staged = true;
+  };
+  try {
+    if (saveCatalog) {
+      const result = await saveCatalog(prepare);
+      if (!result.ok) {
+        rollbackText(localStorage, changes);
+        return result;
+      }
+      undoCatalog = result.undo;
+      if (!staged) throw new Error('Nothing was staged');
+    } else prepare();
+    verify();
+    if (!adopt(undoCatalog)) throw new Error('Progress changed meanwhile');
+    return { ok: true };
+  } catch {
+    // Courses that cannot go back keep the progress that came with them.
+    const undone = !undoCatalog || await undoCatalog.run().then((res) => res.ok, () => false);
+    if (undone) try { rollbackText(localStorage, changes); } catch { /* Reported as a storage failure. */ }
+    return { ok: false, reason: 'storage' };
+  } finally {
+    globalThis.dispatchEvent?.(new Event(PROFILE_CHANGED));
+    notifyLearnerCard();
+  }
+}
+
+function stageText(changes: TextChange[], key: string, value: string | null): void {
+  changes.push([key, localStorage.getItem(key), value]);
+  writeText(localStorage, key, value);
+}
+
+function stageProgress(changes: TextChange[], key: string, progress: StudyPersistedState, expected: string | null): string {
+  const text = JSON.stringify(progress);
+  changes.push([key, expected, text]);
+  if (!saveState(progress, key, expected)) throw new Error('Progress was not saved');
+  return text;
+}
+
+/** `onRestored` answers false when the progress on screen changed meanwhile: nothing is restored then. */
 export async function restoreBackup(
   text: string,
   currentKey: string,
   saveIsNewer: boolean,
-  importCatalog: (text: string) => Promise<ImportResult>,
-  importProgress: (backup: Backup) => void,
-): Promise<{ ok: true } | BackupError | Extract<ImportResult, { ok: false }>> {
+  importCatalog: (text: string, key: string, prepare: () => void) => Promise<ImportResult>,
+  onRestored: (restored: RestoredProgress) => boolean,
+): Promise<{ ok: true } | BackupError | Refused> {
   const checked = readBackup(text);
-  const targetKey = checked.ok ? checked.backup.catalog?.storageKey : undefined;
+  const targetKey = (checked.ok ? checked.backup.catalog?.storageKey : undefined) ?? currentKey;
   if (restoreRefused(saveIsNewer, targetKey)) return { ok: false, reason: 'newer' };
   if (!checked.ok) return checked;
+  if (!isProgressKey(targetKey)) return { ok: false, reason: 'invalid' };
 
   const { backup } = checked;
-  if (backup.catalog) {
-    const result = await importCatalog(backup.catalog.text);
-    if (!result.ok) return result;
-  }
+  const { catalog } = backup;
+  let sideChanges: TextChange[] = [];
+  let restored: Omit<RestoredProgress, 'undo'> | undefined;
 
-  if (targetKey && targetKey !== currentKey) {
-    saveState(backup.progress, targetKey);
-    restoreProfile(backup.profile);
-    restoreCard(backup.learner);
-  } else {
-    importProgress(backup);
-  }
-  return { ok: true };
+  return changeTogether(
+    (changes) => {
+      if (restoreRefused(saveIsNewer, targetKey)) throw new Error('Progress was changed by a newer version');
+      if (backup.profile) stageText(changes, LS_KEY, JSON.stringify(backup.profile));
+      if (!isEmptyCard(backup.learner)) stageText(changes, LEARNER_KEY, JSON.stringify(mergeCards(loadCard(), backup.learner)));
+      sideChanges = [...changes];
+
+      const before = localStorage.getItem(targetKey);
+      const previous = loadState(targetKey);
+      const at = Math.max(Date.now(), Math.max(previous.updatedAt, backup.progress.updatedAt) + 1);
+      const progress = stampChanges(
+        { ...previous, stamps: { ...backup.progress.stamps, ...previous.stamps } },
+        { ...backup.progress, updatedAt: at },
+        at,
+      );
+      restored = { progress, key: targetKey, previous, text: stageProgress(changes, targetKey, progress, before) };
+    },
+    catalog && ((prepare) => importCatalog(catalog.text, targetKey, prepare)),
+    (undoCatalog) => onRestored({
+      ...restored!,
+      undo: {
+        isCurrent: () => !undoCatalog || undoCatalog.isCurrent(),
+        run: async (progress, expected, adopt) => {
+          let undoneText = '';
+          const result = await changeTogether(
+            (changes) => {
+              undoneText = stageProgress(changes, targetKey, progress, expected);
+              for (const [key, before, after] of sideChanges) {
+                if (localStorage.getItem(key) === after) stageText(changes, key, before);
+              }
+            },
+            undoCatalog?.run,
+            () => adopt(undoneText),
+          );
+          return result.ok;
+        },
+      },
+    }),
+  );
 }

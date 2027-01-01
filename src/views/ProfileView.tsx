@@ -11,39 +11,86 @@ import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
-import { restoreBackup } from '../store/profile';
-import { downloadBackup } from '../store/webTransfer';
+import { readBackup, restoreBackup, type Backup } from '../store/profile';
+import { backupExclusions, downloadBackup, reconnectCalendars } from '../store/webTransfer';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
-  const { isCustom, engine, termConfig, importJsonText } = useCourseCatalog();
-  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, importProgress, undoProgressImport, saveIsNewer } = useStudyStore();
+  const { isCustom, engine, termConfig, restoreCatalog } = useCourseCatalog();
+  const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, adoptRestoredProgress, undoProgressImport, saveIsNewer, retrySave } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [pendingProgress, setPendingProgress] = useState<string | null>(null);
-
+  const busyRef = useRef(false);
+  const [busy, setBusy] = useState(false);
+  /** Counts the restores and undos: the rhythm form must start again from the profile they left. */
+  const [restores, setRestores] = useState(0);
+  const [pendingProgress, setPendingProgress] = useState<{ text: string; backup: Backup } | null>(null);
   const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
+  const [result, setResult] = useState<{ ok: true } | { ok: false; message: string; file?: string; rescue?: string } | null>(null);
+  const storageError = lang === 'fr'
+    ? 'Restauration non vérifiée. Garde les deux fichiers de secours et vérifie tes données avant de recommencer.'
+    : 'Restore not verified. Keep both recovery files and check your data before trying again.';
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    file.text().then((txt) => {
-      // Nothing to lose on a device that has no progress yet.
-      if (state.updatedAt > 0) setPendingProgress(txt);
-      else void applyProgress(txt);
-    });
+    setResult(null);
+    void file.text().then(text => {
+      const checked = readBackup(text);
+      if (checked.ok) setPendingProgress({ text, backup: checked.backup });
+      else setResult({ ok: false, message: 'errors' in checked ? checked.errors.join(' ') :
+        checked.reason === 'newer' ? t.app.saveNewer :
+        checked.reason === 'version' ? (lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.') :
+        t.sidebar.importError });
+    }).catch(() => setResult({ ok: false, message: t.sidebar.importError }));
     e.target.value = '';
   };
 
-  const applyProgress = async (txt: string, acceptedLosses: string[] = []) => {
+  const applyProgress = async (text: string, acceptedLosses: string[] = []) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
     setPendingProgress(null);
-    const res = await restoreBackup(txt, termConfig.storageKey, saveIsNewer, (catalog) => importJsonText(catalog, acceptedLosses, { allowEmptyCourses: true }), importProgress);
-    if (res.ok) return;
-    if ('losses' in res) setAtRisk({ text: txt, losses: res.losses });
-    else if ('errors' in res) window.alert(res.errors.join(' '));
-    else if (res.reason === 'newer') window.alert(t.app.saveNewer);
-    else if (res.reason === 'version') window.alert(lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.');
-    else window.alert(t.sidebar.importError);
+    setResult(null);
+    let rescue: string | undefined;
+    const from = { key: termConfig.storageKey, updatedAt: state.updatedAt };
+    try {
+      rescue = exportProgressJSON();
+      const res = await restoreBackup(text, termConfig.storageKey, saveIsNewer,
+        (catalog, key, prepare) => restoreCatalog(catalog, key, acceptedLosses, prepare),
+        restored => adoptRestoredProgress(restored, from));
+      if (res.ok) setResult({ ok: true });
+      else if ('losses' in res) setAtRisk({ text, losses: res.losses });
+      else setResult({ ok: false, file: text, rescue,
+        message: 'errors' in res ? res.errors.join(' ') : res.reason === 'newer' ? t.app.saveNewer : storageError });
+    } catch {
+      setResult({ ok: false, message: storageError, file: text, rescue });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      // An answer given meanwhile was refused while the restored progress was in its place.
+      retrySave();
+      setRestores(count => count + 1);
+    }
   };
+
+  const undoRestore = async () => {
+    if (!undoProgressImport || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    const undone = await undoProgressImport().catch(() => false);
+    setResult(undone ? null : { ok: false, message: lang === 'fr' ? 'Annulation non vérifiée. Sauvegarde tes données avant de réessayer.' : 'Undo not verified. Save your data before trying again.' });
+    busyRef.current = false;
+    setBusy(false);
+    retrySave();
+    setRestores(count => count + 1);
+  };
+
+  const preview = pendingProgress?.backup;
+  const answers = preview && Object.keys(preview.progress.quizResults).length + Object.keys(preview.progress.sm2Cards).length +
+    Object.keys(preview.progress.exerciseGrades).length + Object.keys(preview.progress.attempts).length;
+  const savedOn = preview?.progress.updatedAt
+    ? new Date(preview.progress.updatedAt).toLocaleString(lang)
+    : (lang === 'fr' ? 'Date non indiquée' : 'No date in this file');
 
   const themeLabel = t.themes[state.theme];
 
@@ -61,7 +108,7 @@ export function ProfileView() {
       <PageHeader title={t.nav.profile} />
       {engine.present && <Knowledge />}
       <LearningCards />
-      <Rhythm />
+      <Rhythm key={restores} />
       {engine.present && <Connections />}
       <details className="tiwi-disclosure">
         <summary>
@@ -96,13 +143,29 @@ export function ProfileView() {
         </div>
         <div className="kb-row kb-split">
           <span className="kb-row"><Glyph name="import" /><span>{t.sidebar.importAria}</span></span>
-          <button type="button" className="kb-link kb-tap" onClick={() => fileRef.current?.click()}>{t.common.import}</button>
+          <button type="button" className="kb-link kb-tap" disabled={busy} onClick={() => fileRef.current?.click()}>{t.common.import}</button>
         </div>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
-        {undoProgressImport && (
+        <p className="kb-caption">{backupExclusions[lang]} <a className="kb-link" href="#/import?calendars">{reconnectCalendars[lang]}</a></p>
+        {busy && <p role="status">{lang === 'fr' ? 'Vérification et restauration…' : 'Verifying and restoring…'}</p>}
+        {result?.ok && <p role="status">{lang === 'fr'
+          ? 'Restauration vérifiée sur cet appareil.'
+          : 'Restore verified on this device.'} <a className="kb-link" href="#/import?calendars">{reconnectCalendars[lang]}</a></p>}
+        {result && !result.ok && <div role="alert" className="tiwi-error">
+          <span>{result.message}</span>
+          <div className="kb-row">
+            {result.file && <button type="button" className="tiwi-btn" onClick={() => downloadBackup(result.file!)}>
+              {lang === 'fr' ? 'Télécharger le fichier à restaurer' : 'Download the file to restore'}
+            </button>}
+            {result.rescue && <button type="button" className="tiwi-btn" onClick={() => downloadBackup(result.rescue!)}>
+              {lang === 'fr' ? 'Télécharger les données d’avant' : 'Download the previous data'}
+            </button>}
+          </div>
+        </div>}
+        {undoProgressImport && result?.ok !== false && (
           <div role="status" className="kb-row kb-caption">
             <span>{t.sidebar.progressReplaced}</span>
-            <button type="button" className="kb-link" onClick={undoProgressImport}>
+            <button type="button" className="kb-link" disabled={busy} onClick={() => void undoRestore()}>
               <ActivityGlyph name="reset" />
               <span>{t.sidebar.undoProgress}</span>
             </button>
@@ -132,14 +195,25 @@ export function ProfileView() {
           <ul>{atRisk.losses.map((loss) => <li key={loss}>{loss}</li>)}</ul>
         </ConfirmDialog>
       )}
-      {pendingProgress !== null && (
+      {pendingProgress && preview && (
         <ConfirmDialog
           title={t.sidebar.replaceProgressTitle}
           confirmLabel={t.sidebar.replaceProgress}
           onCancel={() => setPendingProgress(null)}
-          onConfirm={() => void applyProgress(pendingProgress)}
+          onConfirm={() => void applyProgress(pendingProgress.text)}
         >
           <p>{t.sidebar.replaceProgressBody}</p>
+          <ul>
+            <li>{savedOn}</li>
+            <li>{preview.catalog
+              ? (lang === 'fr' ? `${preview.catalog.courseCount} cours dans le fichier` : `${preview.catalog.courseCount} courses in the file`)
+              : (lang === 'fr' ? 'Aucun catalogue dans le fichier' : 'No catalog in the file')}</li>
+            <li>{lang === 'fr' ? `${answers} entrées de réponses et de révisions` : `${answers} answer and review records`}</li>
+          </ul>
+          <p>{backupExclusions[lang]}</p>
+          <button type="button" className="tiwi-btn" onClick={() => downloadBackup(exportProgressJSON())}>
+            {lang === 'fr' ? 'Sauvegarder mes données actuelles' : 'Back up my current data'}
+          </button>
         </ConfirmDialog>
       )}
     </>

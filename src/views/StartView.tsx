@@ -4,11 +4,12 @@ import { TiwiMark } from '../components/TiwiMark';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { type Google, GoogleDrive } from '../engine/GoogleDrive';
+import { GoogleDocuments } from '../engine/GoogleDocuments';
 import { Agent } from '../engine/Agent';
 import { post } from '../engine/api';
 import { engineChanged } from '../engine/client';
 import { Find } from '../engine/Find';
-import { type AppState, type ExamSetup, newCourse, startScreenOf, type StartScreen } from '../engine/setup';
+import { type AppState, type ExamSetup, newCourse, startScreenOf, type StartScreen, type Watching } from '../engine/setup';
 import { useAction } from '../engine/useAction';
 import { usePoll } from '../engine/usePoll';
 import { writeExams } from '../engine/write';
@@ -200,6 +201,7 @@ function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; o
 function Prepare({ app }: { app: AppState }) {
   const { t } = useI18n();
   const action = useAction();
+  const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
   const s = app.prepare;
   const ready = s.done > 0;
   // The first chapter is enough to start: the others are written behind
@@ -224,6 +226,7 @@ function Prepare({ app }: { app: AppState }) {
       )}
       {s.running && !s.pausedUntil && <p className="kb-caption">{s.doing}</p>}
       {s.errors.map((e) => <div key={e.title} className="tiwi-error">{e.title} : {e.message}</div>)}
+      <GoogleDocuments courses={watch?.google ?? []} reread={rewatch} />
       {!s.running && !ready && (
         <div>
           <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>

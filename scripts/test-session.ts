@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { assistantFor } from '../src/assistant/context';
+import { AssistedMock } from '../src/exercises/AssistedMock';
+import { sessionProgress } from '../src/session/progress';
 import { planSession, stepAfter, stepDone, stepShown, stillThere } from '../src/session/steps';
+import { mockSecondsLeft } from '../src/session/timedMock';
+import { CourseProvider } from '../src/store/courseStore';
 import { DEFAULT_STATE, type StudyPersistedState } from '../src/store/state';
-import type { Chapter } from '../src/types/course';
+import { StudyProvider } from '../src/store/useStudyStore';
+import type { Chapter, CourseMeta } from '../src/types/course';
 import { parseHash, routeToHash } from '../src/utils/router';
+import { examInProgress } from '../src/utils/examInProgress';
 import { computeNextSm2, deckCounts } from '../src/utils/sm2';
+import { chapterMastery } from '../src/utils/mastery';
 
 let n = 0;
 const test = (name: string, fn: () => void) => {
@@ -27,6 +36,107 @@ const chapter: Chapter = {
 const now = Date.parse('2027-01-05T10:00:00');
 const state = (patch: Partial<StudyPersistedState> = {}): StudyPersistedState => ({ ...DEFAULT_STATE, ...patch });
 const ids = (steps: { id: string }[]) => steps.map((s) => s.id);
+
+test('one rated card leaves the session partial until every remaining step is worked', () => {
+  const session = {
+    startedAt: now, read: [],
+    steps: [{ id: 'cards' as const, items: ['f1'] }, { id: 'quiz' as const, items: ['q1'] }],
+  };
+  const reviewed = { 'c:ch1:f1': computeNextSm2(undefined, 3, now) };
+  assert.equal(sessionProgress(session, chapter, state()).status, 'started');
+  const partial = sessionProgress(session, chapter, state({ sm2Cards: reviewed }));
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.next?.id, 'quiz');
+  // A wrong answer was still worked on; success is reported separately.
+  assert.equal(sessionProgress(session, chapter, state({
+    sm2Cards: reviewed,
+    quizResults: { 'c:ch1:q1': { correct: false, attempts: 1, lastAnswered: now } },
+  })).status, 'complete');
+});
+
+test('passing a step without doing it cannot validate an all-skipped session', () => {
+  const session = { startedAt: now, read: [], steps: [{ id: 'quiz' as const, items: ['q1'] }], passed: ['quiz'] };
+  const progress = sessionProgress(session, chapter, state());
+  assert.equal(progress.status, 'started');
+  assert.equal(progress.next?.id, 'quiz');
+});
+
+test('opening a talk registers activity but does not complete it', () => {
+  const session = { startedAt: now, read: [], steps: [{ id: 'oral' as const, items: [] }] };
+  assert.equal(sessionProgress(session, chapter, state()).status, 'started');
+  assert.equal(sessionProgress({ ...session, talks: { oral: 'opened' } }, chapter, state()).status, 'partial');
+  assert.equal(sessionProgress({ ...session, talks: { oral: 'done' } }, chapter, state()).status, 'complete');
+});
+
+test('forgetting early lowers mastery and starts just one ten-minute relearning window', () => {
+  const learned = { reps: 3, interval: 10, ease: 2.5, lapses: 0, lastReviewed: now - 8 * 86_400_000, due: now + 2 * 86_400_000 };
+  const missed = computeNextSm2(learned, 1, now);
+  const level = (card: typeof learned) => chapterMastery(chapter, state({ sm2Cards: { 'c:ch1:f1': card } }), now).level;
+  assert.ok(level(missed) < level(learned));
+  assert.equal(missed.reps, 0);
+  assert.equal(missed.due, now + 600_000);
+  assert.deepEqual(computeNextSm2(missed, 1, now + 10_000), { ...missed, lastReviewed: now + 10_000 });
+});
+test('three immediate successes do not advance the schedule but a later due lapse does', () => {
+  const first = computeNextSm2(undefined, 3, now);
+  const second = computeNextSm2(first, 3, now);
+  const third = computeNextSm2(second, 4, now);
+  assert.deepEqual(third, { interval: 1, ease: 2.5, reps: 1, lapses: 0, due: now + 86_400_000, lastReviewed: now });
+  const practice = computeNextSm2(third, 3, now + 60_000);
+  assert.deepEqual(practice, { ...third, lastReviewed: now + 60_000 });
+  const lapse = computeNextSm2(practice, 1, now + 86_400_000);
+  assert.deepEqual(lapse, { interval: 0, ease: 2.3, reps: 0, lapses: 1, due: now + 87_000_000, lastReviewed: now + 86_400_000 });
+});
+
+test('a timed mock counts down to its original deadline, not the current course duration', () => {
+  const mock = { since: now, endsAt: now + 30 * 60_000 };
+  assert.equal(mockSecondsLeft(mock, 120, mock.endsAt - 1), 1);
+  assert.equal(mockSecondsLeft(mock, 120, mock.endsAt), 0);
+  assert.equal(mockSecondsLeft(mock, 120, mock.endsAt + 60_000), 0);
+  assert.equal(mockSecondsLeft({ since: now }, 30, mock.endsAt), 0);
+});
+
+test('reopening an expired mock shows the saved copy without an editor and still offers marking', () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+  };
+  const course: CourseMeta = {
+    id: 'c', code: 'C', title: 'Synthetic course', shortTitle: 'Course', professor: '',
+    colorVar: '', softColorVar: '', chapters: [chapter], professorAdviceMarkdown: '', plannedChapters: [],
+    exam: { dateIso: '', dateLabel: '', timeLabel: '', durationLabel: '1h', format: 'Written', room: '', conditions: '', weightSummary: '' },
+  };
+  examInProgress('assisted', course.id, storage).save({
+    since: now - 30 * 60_000, endsAt: now,
+    questions: [{ id: 'q1', courseId: 'c', chapterId: 'ch1', kind: 'explanation', question: 'Explain graphs.', points: 2, hints: [] }],
+    drafts: { q1: { text: 'My saved draft', pages: [], unread: 1 } }, answers: {}, sheets: {}, visited: [0], at: 0,
+  });
+
+  const globals = { localStorage: storage, window: {} };
+  const originals = Object.keys(globals).map((key) => ({ key, descriptor: Object.getOwnPropertyDescriptor(globalThis, key) }));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value });
+  const previousNow = Date.now;
+  try {
+    const exam = createElement(CourseProvider, {
+      children: createElement(StudyProvider, { children: createElement(AssistedMock, { course }) }),
+    });
+    Date.now = () => now - 1;
+    assert.match(renderToStaticMarkup(exam), /<textarea/);
+    Date.now = () => now;
+    const html = renderToStaticMarkup(exam);
+    assert.match(html, /My saved draft/);
+    assert.match(html, /<button[^>]*>Finish and mark[^<]*<\/button>/i);
+    assert.doesNotMatch(html, /<textarea|<input/);
+  } finally {
+    Date.now = previousNow;
+    for (const { key, descriptor } of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});
 
 test('deck totals survive a reload and count each reviewed card once per local day', () => {
   const midnight = new Date(2027, 2, 28).getTime();

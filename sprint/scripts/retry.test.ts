@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { CoachError, type Ask, type Runner } from '../server/agents/types';
+
+const dir = mkdtempSync(join(tmpdir(), 'sprint-retry-'));
+process.env.SPRINT_HOME = dir;
+process.env.SPRINT_DATA = join(dir, 'data');
+process.env.SPRINT_DRIVE = join(dir, 'drive');
+process.env.SPRINT_AGY = join(dir, 'no-agy');
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+// These modules capture the synthetic profile paths during module loading.
+const { createApi } = await import('../server/api');
+const { createLibrary } = await import('../server/library');
+const { createPreparer } = await import('../server/prepare');
+
+const exam = { id: 'c1', code: '', title: 'Droit', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] };
+const written = { title: 'x', summary: 's', estimatedMinutes: 30, sections: [{ title: 'a', markdown: 'm', keyPoints: [] }], glossary: [], flashcards: [{ q: 'q', a: 'a' }], quiz: [{ q: 'q', options: ['a', 'b'], answer: 0, explain: '' }], exercises: [] };
+
+function course(name: string, files: string[], run: Runner, canHear?: () => Promise<boolean>) {
+  const data = join(dir, name);
+  const lib = createLibrary(data);
+  lib.saveSettings({ exams: [exam] });
+  const ids = files.map((f) => lib.addSource('c1', f, Buffer.from(f), 'upload')!.id);
+  const plan = (chosen: string[]) => lib.saveOutline('c1', { chapters: chosen.length ? [{ id: 'ch01', title: 'Un', description: '', files: chosen, include: true }] : [], examFiles: [] });
+  plan(ids);
+  mkdirSync(join(data, 'work'));
+  const preparer = createPreparer(lib, run, join(data, 'work'), () => {}, undefined, canHear);
+  const prepare = async () => {
+    await preparer.start();
+  };
+  return { data, lib, ids, plan, preparer, prepare };
+}
+
+test('a failure holds for the same files only, and goes away with its chapter', async () => {
+  let calls = 0;
+  const c = course('changed', ['a.txt'], async () => {
+    calls++;
+    throw new Error('down');
+  });
+  await c.prepare();
+  await c.prepare();
+  assert.equal(calls, 2, 'unchanged inputs are not tried again by themselves');
+  const other = c.lib.addSource('c1', 'b.txt', Buffer.from('b'), 'upload')!.id;
+  c.plan([other]);
+  assert.deepEqual(c.preparer.state().errors, [], 'the old error is not about these files');
+  await c.prepare();
+  assert.equal(calls, 4);
+  assert.equal(c.preparer.state().errors.length, 1);
+  c.plan([]);
+  assert.deepEqual(c.preparer.state().errors, []);
+});
+
+test('start after signing in again writes the chapter that was refused', async (t) => {
+  let signedIn = false;
+  const c = course('signin', ['a.txt'], async () => written);
+  const api = createApi(c.data, { run: async (ask) => {
+    if (!(ask.schema as { properties: Record<string, unknown> }).properties.sections) return { chapters: [], examFiles: [] };
+    if (!signedIn) throw new CoachError('signin', 'Connecte-toi.');
+    return written;
+  } });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const start = async () => {
+    await fetch(`${url}/api/start`, { method: 'POST', body: '{}' });
+    for (let i = 0; i < 200; i++) {
+      const state = await (await fetch(`${url}/api/prepare`)).json();
+      if (!state.running) return state;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.fail('preparation did not finish');
+  };
+  assert.equal((await start()).errors.length, 1);
+  signedIn = true;
+  assert.deepEqual((await start()).errors, []);
+  assert.ok(c.lib.hasChapter('c1', 'ch01'));
+});
+
+test('an unhearable recording added to a written chapter is noted without writing it again', async () => {
+  let gemini = false;
+  const asked: Ask[] = [];
+  const c = course('deferred', ['a.txt'], async (ask) => {
+    asked.push(ask);
+    if (ask.files?.length) return '[00:00:00] bonjour';
+    const props = (ask.schema as { properties: Record<string, unknown> }).properties;
+    return props.verdicts ? { verdicts: ['f1', 'q1'].map((id) => ({ id, holds: true })) } : written;
+  }, async () => gemini);
+  await c.prepare();
+  assert.equal(asked.length, 1);
+  // One second of MP3 frames and a little more, so that there is a piece to listen to
+  const frame = Buffer.alloc(417);
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  const sound = c.lib.addSource('c1', 'cours.mp3', Buffer.concat(Array(60).fill(frame)), 'upload')!.id;
+  c.plan([...c.ids, sound]);
+  await c.prepare();
+  await c.prepare();
+  assert.equal(asked.length, 1, 'unchanged documents are not written again');
+  const legacy = join(c.data, 'courses', 'c1', 'chapters', 'ch01.json.files');
+  assert.equal(readFileSync(legacy, 'utf8'), c.ids[0], 'a deferred recording must remain eligible on an older device');
+  assert.deepEqual(c.lib.written('c1', 'ch01')!.chapter.sourceCoverage!.files.map((f) => [f.status, f.reason]), [['sent', undefined], ['planned', 'deferred']]);
+  assert.match(c.preparer.state().warnings.join(), /cours\.mp3/);
+  gemini = true;
+  await c.prepare();
+  assert.deepEqual(c.preparer.state().errors, []);
+  assert.deepEqual(c.lib.written('c1', 'ch01')!.chapter.sourceCoverage!.files.map((f) => f.status), ['sent', 'sent']);
+  assert.equal(readFileSync(legacy, 'utf8'), [...c.ids, sound].sort().join());
+});
+
+test('removing the last deferred recording updates coverage without reviewing or rewriting the chapter', async () => {
+  let calls = 0;
+  const c = course('removed', ['a.txt', 'cours.mp3'], async () => {
+    calls++;
+    return written;
+  }, async () => false);
+  await c.prepare();
+  const [document, audio] = c.ids;
+  const before = c.lib.written('c1', 'ch01')!.chapter;
+  assert.equal(before.sourceCoverage!.files.find((f) => f.id === audio)?.reason, 'deferred');
+  calls = 0;
+  c.lib.removeSource('c1', audio);
+  await c.prepare();
+  assert.equal(calls, 0, 'a background preparation can run before the outline refresh');
+  assert.deepEqual(c.preparer.missing(), []);
+  await c.preparer.outline(exam);
+  await c.prepare();
+  assert.equal(calls, 0);
+  assert.deepEqual(c.preparer.state().errors, []);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.deepEqual(after.quiz, before.quiz);
+  assert.deepEqual(after.sourceCoverage!.files.map((f) => f.id), [document]);
+  assert.ok(c.lib.isCurrent('c1', c.lib.outline('c1').chapters[0]));
+});
+
+test('manual replacement waits for the refreshed outline before revising a written chapter', async () => {
+  let writes = 0, reviews = 0;
+  const c = course('manual', ['a.txt', 'b.txt'], async (ask) => {
+    assert.ok(ask.schema && 'properties' in ask.schema);
+    const props = ask.schema.properties;
+    assert.ok(props && typeof props === 'object');
+    if ('chapters' in props) return { chapters: [{ existing: 0, files: [0] }], examFiles: [] };
+    if ('verdicts' in props) {
+      reviews++;
+      return { verdicts: ['f1', 'q1'].map((id) => ({ id, holds: true })) };
+    }
+    writes++;
+    return written;
+  });
+  await c.prepare();
+  const before = c.lib.written('c1', 'ch01')!.chapter;
+  c.lib.removeSource('c1', c.ids[1]);
+  await c.prepare();
+  assert.deepEqual([reviews, writes], [0, 1]);
+  const replacement = c.lib.addSource('c1', 'b.txt', Buffer.from('new'), 'upload')!.id;
+  await c.prepare();
+  assert.deepEqual([reviews, writes], [0, 1]);
+  await c.preparer.outline(exam);
+  await c.prepare();
+  assert.deepEqual(c.preparer.state().errors, []);
+  assert.deepEqual([reviews, writes], [1, 2]);
+  const after = c.lib.written('c1', 'ch01')!;
+  assert.deepEqual(after.files, [c.ids[0], replacement]);
+  assert.deepEqual(after.chapter.quiz, before.quiz);
+});
+
+test('an unwritten chapter without remaining sources is not counted as done', async () => {
+  const c = course('no-sources', ['a.txt'], async () => written);
+  c.lib.removeSource('c1', c.ids[0]);
+  await c.prepare();
+  const { done, total, errors } = c.preparer.state();
+  assert.deepEqual([done, total, errors], [0, 1, []]);
+  assert.deepEqual(c.preparer.missing(), []);
+});
+
+test('an empty transcription is asked again on retry instead of being kept', async () => {
+  let answer = '';
+  let looked = 0;
+  const c = course('empty', ['page.png'], async (ask) => (ask.files?.length ? (looked++, answer) : written));
+  await c.prepare();
+  assert.equal(c.preparer.state().errors.length, 1);
+  const before = looked;
+  answer = '## Page 1: Cours\nTexte';
+  await c.preparer.retry();
+  assert.equal(looked, before + 1);
+  assert.deepEqual(c.preparer.state().errors, []);
+});

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { TransferBanner } from './web/Transfer';
-import { KIBO } from './store/webTransfer';
+import { downloadBackup, KIBO } from './store/webTransfer';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
 import { TiwiMark } from './components/TiwiMark';
@@ -38,9 +38,9 @@ import { WebStart, WELCOMED } from './web/WebStart';
 import { WriteChapter } from './web/WriteChapter';
 
 export function App() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
-  const { state, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, justHidden, showItems, clearJustHidden } = useStudyStore();
+  const { state, progressKey, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, unsavedProgress, retrySave, justHidden, showItems, clearJustHidden } = useStudyStore();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -244,7 +244,10 @@ export function App() {
   };
 
   // A new student in the browser starts with the setup; anyone with work or a link stays where they are.
-  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !saveIsNewer && !localStorage.getItem(WELCOMED);
+  const welcomed = () => {
+    try { return Boolean(localStorage.getItem(WELCOMED)); } catch { return true; }
+  };
+  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !saveIsNewer && !welcomed();
   useEffect(() => {
     if (newcomer && ['', '#', '#/'].includes(window.location.hash)) window.location.hash = '#/start';
   }, [newcomer]);
@@ -259,14 +262,55 @@ export function App() {
       </div>
     );
   }
-  // The first setup takes the whole window: the rest of Tiwi has nothing to show yet
-  if (route.name === 'start' && engine.present) return <main className="tiwi-page tiwi-start"><StartView /></main>;
+  const conflict = unsavedProgress.find(backup => backup.key === progressKey)?.conflict;
+  const recovery = unsavedProgress.length > 0 && (
+    <div className="tiwi-error" role="alert">
+      <strong>{lang === 'fr' ? 'Progression non enregistrée sur cet appareil' : 'Progress not saved on this device'}</strong>
+      {conflict ? (
+        <span>{lang === 'fr'
+          ? `Deux onglets ont modifié les mêmes éléments (${conflict.count}). Télécharge les deux copies pour les comparer. Choisis laquelle garder pour les différences ; les autres modifications seront conservées.`
+          : `Both tabs changed the same items (${conflict.count}). Download both copies to compare. Choose which version to keep for conflicts; other changes will be preserved.`}</span>
+      ) : (
+        <span>{lang === 'fr'
+          ? 'Télécharge tes réponses depuis cet onglet avant de le fermer. Le stockage est indisponible ou une autre page a changé la copie enregistrée.'
+          : 'Download your answers from this tab before closing it. Storage is unavailable or another page changed the saved copy.'}</span>
+      )}
+      <div className="kb-row">
+        {unsavedProgress.map(backup => (
+          <button key={backup.key} type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => downloadBackup(backup.exportJSON())}>
+            {lang === 'fr' ? 'Télécharger le secours JSON' : 'Download recovery JSON'}{unsavedProgress.length > 1 ? ` · ${backup.label}` : ''}
+          </button>
+        ))}
+        {conflict ? (
+          <>
+            <button type="button" className="tiwi-btn" onClick={() => downloadBackup(conflict.exportSaved())}>
+              {lang === 'fr' ? 'Télécharger la copie enregistrée' : 'Download saved copy'}
+            </button>
+            <button type="button" className="tiwi-btn" onClick={() => conflict.resolve(true)}>
+              {lang === 'fr' ? 'Garder ma version' : 'Keep my version'}
+            </button>
+            <button type="button" className="tiwi-btn" onClick={() => conflict.resolve(false)}>
+              {lang === 'fr' ? 'Garder la version enregistrée' : 'Keep saved version'}
+            </button>
+          </>
+        ) : unsavedProgress.some(backup => backup.key === progressKey) && (
+          <button type="button" className="tiwi-btn" onClick={retrySave}>
+            {lang === 'fr' ? 'Réessayer l’enregistrement' : 'Retry saving'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
-  if (route.name === 'start') return <main className="tiwi-page tiwi-start"><WebStart /></main>;
+  // The first setup takes the whole window: the rest of Tiwi has nothing to show yet.
+  if (route.name === 'start') return (
+    <main className="tiwi-page tiwi-start">{recovery}{engine.present ? <StartView /> : <WebStart />}</main>
+  );
 
   const warnings = (
     <>
-      {location.origin === KIBO && !saveIsNewer && !saveBlocked && <TransferBanner />}
+      {recovery}
+      {location.origin === KIBO && !saveIsNewer && <TransferBanner />}
       {(saveIsNewer || syncIsNewer || saveBlocked) && (
         <div className="tiwi-error" role="alert">
           <strong>{saveBlocked ? t.app.saveNoRoom : t.app.saveNewer}</strong>

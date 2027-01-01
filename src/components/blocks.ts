@@ -22,12 +22,14 @@ function curve(d: Record<string, unknown>, render: Render, plain: Render): strin
   };
   const x = span(0), y = span(1);
   const at = sorted.map(([a, b]) => [40 + ((a - x.min) / x.size) * 260, 130 - ((b - y.min) / y.size) * 110]);
-  const label = `${plain(text(d.x))} → ${plain(text(d.y))}`;
+  // The drawing says nothing to a screen reader: its name carries every point
+  const label = `${plain(text(d.x))} → ${plain(text(d.y))}: ${sorted.map(([a, b]) => `(${a}, ${b})`).join('; ')}`;
   const svg = `<svg viewBox="0 0 320 160" role="img" aria-label="${label}"><path d="M40 12V130H306" fill="none" stroke="currentColor"/><polyline fill="none" stroke="var(--cq-accent)" stroke-width="3" points="${at.map((p) => p.map(number).join(',')).join(' ')}"/>${d.slider ? `<circle class="kb-dot" r="5" fill="currentColor" cx="${number(at[0][0])}" cy="${number(at[0][1])}"/>` : ''}<g fill="currentColor" font-size="11"><text x="4" y="24">${number(y.min + y.size)}</text><text x="4" y="130">${number(y.min)}</text><text x="40" y="145">${number(x.min)}</text><text x="306" y="145" text-anchor="end">${number(x.min + x.size)}</text><text x="173" y="156" text-anchor="middle">${plain(text(d.x))}</text><text x="44" y="12">${plain(text(d.y))}</text></g></svg>`;
   if (!d.slider) return figure(svg, text(d.caption), render);
   const data = sorted.map((p, i) => `${number(p[0])}:${number(p[1])}:${number(at[i][0])}:${number(at[i][1])}`).join(' ');
+  const first = `${plain(text(d.x))} : ${number(sorted[0][0])} · ${plain(text(d.y))} : ${number(sorted[0][1])}`;
   return figure(
-    `${svg}<input type="range" class="kb-slider" min="0" max="${sorted.length - 1}" value="0" data-points="${data}" aria-label="${plain(text(d.x))}"><p class="kb-caption" role="status">${plain(text(d.x))} : <strong>${number(sorted[0][0])}</strong> · ${plain(text(d.y))} : <strong>${number(sorted[0][1])}</strong></p>`,
+    `${svg}<input type="range" class="kb-slider" min="0" max="${sorted.length - 1}" value="0" data-points="${data}" aria-label="${plain(text(d.x))}" aria-valuetext="${first}"><p class="kb-caption" role="status">${plain(text(d.x))} : <strong>${number(sorted[0][0])}</strong> · ${plain(text(d.y))} : <strong>${number(sorted[0][1])}</strong></p>`,
     text(d.caption),
     render
   );
@@ -175,5 +177,7 @@ export function actOnBlock(target: HTMLElement, say: { right: string; wrong: str
     const [first, second] = block.querySelectorAll('[role=status] strong');
     first.textContent = x;
     second.textContent = y;
+    // Without it, a screen reader says the rank of the point
+    target.setAttribute('aria-valuetext', first.parentElement!.textContent!);
   }
 }

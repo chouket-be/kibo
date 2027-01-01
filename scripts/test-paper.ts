@@ -34,6 +34,26 @@ const html = printDocument([chapter()], 'fr', fr.paper);
 const legacy = printDocument([chapter({ sections: [{ markdown: fence('reveal', { q: 'R2 ?', a: 'OLD_ANSWER' }).replace('tiwi-', 'kibo-') }] })], 'fr', fr.paper);
 assert.match(legacy, /kb-paper-answers[\s\S]*OLD_ANSWER/);
 assert.doesNotMatch(legacy, /kibo-reveal/);
+// What the screen draws as a block is a block on paper too, whatever the spaces and line ends
+const reveal = fence('reveal', { q: 'Q ?', a: 'LOOSE_ANSWER' });
+for (const loose of [
+  reveal.replace(/\n/g, '\r\n'),
+  reveal.replace(/\n/g, '\r'),
+  reveal + '  \t',
+  reveal.replace('reveal\n', 'reveal \n'),
+  reveal.replace(/```/g, '~~~'),
+  '- item\n\n' + reveal.replace(/^/gm, '  '),
+  ':::note\n' + reveal + ' \n:::',
+]) {
+  const page = printDocument([chapter({ sections: [{ markdown: loose }], exercises: [], quiz: [] })], 'fr', fr.paper);
+  const at = page.indexOf('class="kb-paper-answers"');
+  assert.ok(at > 0 && page.indexOf('LOOSE_ANSWER') > at && !page.slice(0, at).includes('LOOSE_ANSWER'), JSON.stringify(loose));
+  assert.doesNotMatch(page, /<details|language-tiwi/, JSON.stringify(loose));
+}
+const solved = printDocument([chapter({ sections: [], quiz: [], exercises: [{ statement: 'S', solution: reveal }] })], 'fr', fr.paper);
+assert.doesNotMatch(solved, /<details/, 'a block inside a solution is not left closed');
+assert.match(solved, /LOOSE_ANSWER/);
+
 const cut = html.indexOf('class="kb-paper-answers"');
 assert.ok(cut > 0, 'answers have their own part');
 const [body, answers] = [html.slice(0, cut), html.slice(cut)];

@@ -1,3 +1,5 @@
+import type { ChapterCoverage } from './course';
+
 export type Lang = 'fr' | 'en' | 'nl';
 
 /** Less, as usual or more. */
@@ -69,9 +71,10 @@ export interface PrepareState {
   pauseKnown: boolean;
   done: number;
   total: number;
-  errors: { courseId: string; title: string; message: string }[];
+  errors: { courseId: string; chapterId?: string; course?: string; title: string; message: string }[];
   /** What a chapter had to leave out. */
   warnings: string[];
+  coverage?: { courseId: string; course: string; chapterId: string; title: string; coverage?: ChapterCoverage }[];
   /** How far the file being read has got. */
   step?: { value: number; max: number } | null;
 }
@@ -85,5 +88,5 @@ export interface WatchState {
   /** Files or folders of the Drive that were not taken. */
   left: string[];
   news: { at: number; course: string; name: string; kind: 'added' | 'replaced'; where: string }[];
-  google: { courseId: string; title: string; count: number }[];
+  google: { courseId: string; title: string; count: number; lastFetchedAt: string | null }[];
 }

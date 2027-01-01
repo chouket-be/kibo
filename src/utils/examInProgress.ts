@@ -4,6 +4,8 @@ type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export function examInProgress<T>(kind: 'quiz' | 'assisted', courseId: string, storage?: Storage) {
   const key = `kibo:exam:${kind}:${courseId}`;
   const on = () => storage ?? localStorage;
+  const event = `${key}:changed`;
+  const writer = {};
   return {
     load(): T | null {
       try {
@@ -25,6 +27,41 @@ export function examInProgress<T>(kind: 'quiz' | 'assisted', courseId: string, s
       } catch {
         // Nothing to take away
       }
+    },
+    async replace(expected: T | null, next: T | null): Promise<'saved' | 'conflict' | 'unavailable'> {
+      const write = () => {
+        const target = on();
+        const raw = target.getItem(key);
+        if (raw !== (expected === null ? null : JSON.stringify(expected))) {
+          if (expected !== null || raw === null) return 'conflict' as const;
+          try {
+            if (JSON.parse(raw) !== null) return 'conflict' as const;
+          } catch {
+            // load() treats an unreadable entry as absent.
+          }
+        }
+        if (next === null) target.removeItem(key);
+        else target.setItem(key, JSON.stringify(next));
+        return 'saved' as const;
+      };
+      try {
+        const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+        const result = locks ? await locks.request(key, write) : write();
+        if (result === 'saved' && !storage) window.dispatchEvent(new CustomEvent(event, { detail: writer }));
+        return result;
+      } catch {
+        return 'unavailable';
+      }
+    },
+    subscribe(change: () => void): () => void {
+      const otherTab = (e: StorageEvent) => { if (e.key === key || e.key === null) change(); };
+      const sameTab = (e: Event) => { if ((e as CustomEvent).detail !== writer) change(); };
+      window.addEventListener('storage', otherTab);
+      window.addEventListener(event, sameTab);
+      return () => {
+        window.removeEventListener('storage', otherTab);
+        window.removeEventListener(event, sameTab);
+      };
     },
   };
 }

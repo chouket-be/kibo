@@ -3,7 +3,7 @@ import { ItemActions } from './ItemActions';
 import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
-import { deckCounts } from '../utils/sm2';
+import { deckCounts, isPracticeRating } from '../utils/sm2';
 import { Glyph, StatusIcon } from './Tiwi';
 import { RichContent } from './RichContent';
 
@@ -71,7 +71,8 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
 
   const current = filtered.length ? filtered[index % filtered.length] : undefined;
   const sm2State = current ? state.sm2Cards[current.key] : undefined;
-  const intervals = useMemo(() => previewIntervals(sm2State, t.common.sm2Units), [sm2State, t.common.sm2Units]);
+  const practice = isPracticeRating(sm2State);
+  const intervals = useMemo(() => practice ? null : previewIntervals(sm2State, t.common.sm2Units), [practice, sm2State, t.common.sm2Units]);
 
   const handleRate = useCallback(
     (rating: Sm2Rating) => {
@@ -175,6 +176,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
         </div>
       ) : (
         <>
+          {practice && <p className="kb-caption" role="status">{t.flashcardDeck.practice}</p>}
           <div
             className="tiwi-flashcard kb-flashcard"
             role="button"
@@ -218,7 +220,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
                 <button key={rating} type="button" onClick={() => handleRate(rating)}>
                   <span>{label}</span>
                   <span className="kb-caption kb-num">
-                    {intervals[rating]} <kbd className="tiwi-kbd">{rating}</kbd>
+                    {intervals?.[rating]} <kbd className="tiwi-kbd">{rating}</kbd>
                   </span>
                 </button>
               ))}

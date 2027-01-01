@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TERM_CONFIG, type PersonalScheduleConfig, type TermConfig } from '../src/term.config';
-import { applyProfile, backupText, DEFAULT_PROFILE, lighten, loadProfile, readBackup, profileOf, restoreProfile, readProfile, saveProfile, rhythmOf, withRhythm, type StudentProfile } from '../src/store/profile';
+import { applyProfile, backupText, DEFAULT_PROFILE, lighten, loadProfile, readBackup, profileOf, restoreBackup, readProfile, saveProfile, rhythmOf, withRhythm, type RestoredProgress, type StudentProfile } from '../src/store/profile';
 import { COURSES } from '../src/data';
 import { buildPlan } from '../src/utils/planner';
 import { DEFAULT_STATE, withDefaults } from '../src/store/state';
 import { validateImportJson } from '../src/utils/importValidation';
 import { withCalendars } from '../src/utils/calendarLinks';
 import { personalScheduleFor } from '../src/utils/personalSchedule';
-import { computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
+import { buildExamDayBlocks, computePersonalDay, enumerateDates } from '../src/utils/scheduleEngine';
 
 const store = new Map<string, string>();
 let full = false;
@@ -25,9 +25,13 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 
 let n = 0;
-const test = (name: string, fn: () => void) => {
+const test = (name: string, fn: () => void | Promise<void>) => {
   try {
-    fn();
+    const pending = fn();
+    if (pending) return pending.then(() => { n++; }, (err: Error) => {
+      console.error('FAIL', name, err.message.slice(0, 400));
+      process.exitCode = 1;
+    });
     n++;
   } catch (err) {
     console.error('FAIL', name, (err as Error).message.slice(0, 400));
@@ -120,6 +124,21 @@ test('an import keeps the best moment and refuses an unknown one', () => {
 });
 test('a new timetable keeps the best moment', () => {
   assert.equal(personalScheduleFor({ ...TERM_CONFIG, personalSchedule: { ...base, bestMoment: 'morning' } }, 'en', []).bestMoment, 'morning');
+});
+
+test('a meal taken by the trip to the exam moves before the trip, if there is room', () => {
+  const ps = { ...base, commuteMin: 30 };
+  const exam = { courseId: 'c1', courseCode: 'CS101', isOral: false, timeStart: '13:30', timeEnd: '15:30', room: '', format: '' };
+  const lunch = (change: Partial<PersonalScheduleConfig>) =>
+    buildExamDayBlocks('2027-02-01', exam, [], 'en', { ...ps, ...change }).filter((b) => b.title === 'Lunch').map((b) => `${b.start}-${b.end}`);
+  const busy = (start: string, end: string) => ({ day: 1, start, end, title: 'Work', location: 'home' as const });
+  assert.deepEqual(lunch({}), ['12:00-13:00']);
+  assert.deepEqual(lunch({ busyEvents: [busy('11:45', '12:15')] }), ['10:45-11:45']);
+  assert.deepEqual(lunch({ meals: [...base.meals!, { start: '11:30', end: '12:15', title: 'Snack' }] }), ['10:30-11:30']);
+  assert.deepEqual(lunch({ busyEvents: [busy('09:00', '12:15')] }), [], 'do not turn lunch into breakfast');
+  assert.deepEqual(lunch({ busyEvents: [busy('11:29', '12:15')] }), [], 'more than two hours early');
+  assert.deepEqual(lunch({ busyEvents: [busy('08:00', '12:15')] }), [], 'no room left');
+  assert.deepEqual(lunch({ busyEvents: [busy('12:30', '12:45')] }), [], 'a meal already taken by a commitment stays out');
 });
 
 /* ---- The profile and its storage ---- */
@@ -265,42 +284,53 @@ test('a backup carries the progress and the profile', () => {
   assert.deepEqual(profile, PROFILE);
 });
 
-test('a partial older backup restores the supplied progress and profile', () => {
+const restoreProfileFrom = async (text: string) => {
+  let restored: RestoredProgress | undefined;
+  const result = await restoreBackup(text, 'test-profile-progress', false, async () => ({ ok: false, errors: ['No catalog expected'] }),
+    (value) => { restored = value; return true; });
+  assert.equal(result.ok, true);
+  assert.ok(restored);
+  const { undo, previous, text: saved } = restored;
+  return async () => assert.ok(await undo.run({ ...previous, updatedAt: Date.now() + 1 }, saved, () => true));
+};
+
+await test('a partial older backup restores the supplied progress and profile', async () => {
   saveProfile(null);
-  const backup = backupOf(JSON.stringify({ version: 1, readSections: { a: true }, profile: PROFILE }));
+  const text = JSON.stringify({ version: 1, readSections: { a: true }, profile: PROFILE });
+  const backup = backupOf(text);
   assert.deepEqual(backup.progress.readSections, { a: true });
-  const undo = restoreProfile(backup.profile);
+  const undo = await restoreProfileFrom(text);
   assert.deepEqual(loadProfile(), PROFILE);
-  undo();
+  await undo();
   assert.equal(loadProfile(), null);
 });
 
-test('restoring brings the profile, undoing puts back the one of before', () => {
+await test('restoring brings the profile, undoing puts back the one of before', async () => {
   const mine = { ...PROFILE, studies: 'Médecine', updatedAt: 9 };
   for (const before of [mine, null]) {
     saveProfile(before);
-    const undo = restoreProfile(backupOf(backupText(STATE, PROFILE)).profile);
+    const undo = await restoreProfileFrom(backupText(STATE, PROFILE));
     assert.deepEqual(loadProfile(), PROFILE);
-    undo();
+    await undo();
     assert.deepEqual(loadProfile(), before);
   }
   store.clear();
 });
-test('an old backup leaves the profile of the device alone', () => {
+await test('an old backup leaves the profile of the device alone', async () => {
   saveProfile(PROFILE);
-  const undo = restoreProfile(backupOf(backupText(STATE, null)).profile);
+  const undo = await restoreProfileFrom(backupText(STATE, null));
   assert.deepEqual(loadProfile(), PROFILE);
   const later = { ...PROFILE, studies: 'Biologie', updatedAt: 10 };
   saveProfile(later);
-  undo();
+  await undo();
   assert.deepEqual(loadProfile(), later);
   store.clear();
 });
-test('undoing does not erase answers given after the restore', () => {
-  const undo = restoreProfile(backupOf(backupText(STATE, PROFILE)).profile);
+await test('undoing does not erase answers given after the restore', async () => {
+  const undo = await restoreProfileFrom(backupText(STATE, PROFILE));
   const later = { ...PROFILE, studies: 'Biologie', updatedAt: 10 };
   saveProfile(later);
-  undo();
+  await undo();
   assert.deepEqual(loadProfile(), later);
   store.clear();
 });

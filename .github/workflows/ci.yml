@@ -32,6 +32,15 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run site:build
+      - name: Check published desktop downloads
+        run: |
+          node --input-type=module <<'JS'
+          import { DOWNLOADS } from './site/device.js';
+          for (const url of Object.values(DOWNLOADS)) {
+            const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(15000) });
+            if (response.status !== 200) throw new Error(`${url}: HTTP ${response.status}`);
+          }
+          JS
       - uses: actions/upload-artifact@v7
         with:
           name: site

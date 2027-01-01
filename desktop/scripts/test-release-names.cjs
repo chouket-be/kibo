@@ -2,8 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { build } = require('../package.json');
 
-// The public page links to `releases/latest/download/<name>`: the name must not change from one version to the next.
-// GitHub also renames a released file whose name has spaces, and the installed application then asks for a file that is not there.
+// GitHub renames files with spaces, and the installed application then asks for a file that is not there.
 test('the released files keep their names from one version to the next', () => {
   assert.equal(build.nsis.artifactName, 'Tiwi-Setup.${ext}');
   assert.equal(build.dmg.artifactName, 'Tiwi.${ext}');

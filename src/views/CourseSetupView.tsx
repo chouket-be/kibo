@@ -3,12 +3,14 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { Downloads } from '../engine/Downloads';
+import { GoogleDocuments } from '../engine/GoogleDocuments';
+import { CoverageDetails, WritingFailures } from '../engine/PreparationDetails';
 import { NotionPages, notionTitle } from '../engine/NotionPages';
 import { useAction } from '../engine/useAction';
 import { writeExams } from '../engine/write';
 import { get, post, upload } from '../engine/api';
 import { engineChanged } from '../engine/client';
-import { type AppState, type ExamSetup, newCourse } from '../engine/setup';
+import { type AppState, type ExamSetup, type Watching, newCourse } from '../engine/setup';
 import { usePoll } from '../engine/usePoll';
 import { fmt, useI18n } from '../i18n';
 import { routeToHash } from '../utils/router';
@@ -111,7 +113,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
             if (folders.some((f) => notionTitle(f) !== null)) await post('/api/watch/check', {});
           })} />
           <Website exam={saved} save={(links) => keep({ links })} />
-          <Prepare exam={saved} prepare={app.prepare} />
+          <Prepare exam={saved} prepare={app.prepare} reread={reread} />
           <Remove title={saved.title} only={app.settings.exams.length === 1} onRemove={() => action.run(async () => {
             await write((all) => all.filter((e) => e.id !== saved.id));
             window.location.hash = '#/courses';
@@ -311,20 +313,24 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
   );
 }
 
-function Prepare({ exam, prepare }: { exam: ExamSetup; prepare: AppState['prepare'] }) {
+function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState['prepare']; reread: () => void }) {
   const { t } = useI18n();
   const action = useAction();
-  const problem = prepare.errors.find((e) => e.courseId === exam.id);
+  const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
+  const errors = prepare.errors.filter((e) => e.courseId === exam.id);
+  const coverage = prepare.coverage?.filter((row) => row.courseId === exam.id) ?? [];
   return (
     <section className="tiwi-card">
       {prepare.running && <p role="status">{prepare.doing}</p>}
       {prepare.pausedUntil && (
         <p>{fmt(t.setup.paused, { time: new Date(prepare.pausedUntil).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
       )}
-      {problem && <div className="tiwi-error" role="alert">{problem.message}</div>}
+      <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />
+      <CoverageDetails rows={coverage} />
+      <GoogleDocuments courses={watch?.google.filter((g) => g.courseId === exam.id) ?? []} reread={rewatch} />
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
-        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(() => post('/api/start', {}).then(engineChanged))}>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(async () => { await post('/api/start', {}); engineChanged(); reread(); })}>
           <ActivityGlyph name="play" />
           <span>{t.setup.prepare}</span>
         </button>
