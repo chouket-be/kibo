@@ -1,6 +1,7 @@
 import type { Chapter, CourseMeta, PlannedChapter } from '../types/course';
 import { fmt } from '../i18n';
 import { extractJsonPayload } from './importValidation';
+import { visualInstructions } from './visualInstructions';
 
 type Lang = 'en' | 'fr';
 
@@ -16,7 +17,7 @@ export function chapterMessage(template: string, noneYet: string, course: Course
     targetNum: target.num,
     targetTitle: target.title,
   });
-  return `${message}\n\n${
+  return `${message}\n\n${visualInstructions}\n\n${
     lang === 'fr'
       ? 'Ajoute aussi au chapitre "difficulty" : un entier de 1 (simple) à 5 (très exigeant) pour un étudiant de ce cours.'
       : 'Also add "difficulty" to the chapter: a whole number from 1 (straightforward) to 5 (very demanding) for a student of this course.'

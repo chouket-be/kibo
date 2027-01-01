@@ -3,7 +3,7 @@ import { getChapter, getCourse } from '../src/data';
 import type { CourseId } from '../src/types/course';
 import { CoachError, type Runner } from './agents/types';
 import { fixStamp } from './knowledge';
-import type { Ref } from './coach';
+import { stampOf, type Ref } from './coach';
 import { type Profile, profileFor, type Rating, RATINGS, type Sent } from './learner';
 import * as P from './prompts';
 import type { Store } from './store';
@@ -23,6 +23,7 @@ interface Entry {
   outdated?: boolean;
   /** What the student had corrected or forgotten when the script was written. */
   memory?: string;
+  from?: string;
 }
 export type Version = Pick<Entry, 'id' | 'at' | 'level' | 'label' | 'band' | 'feedback'>;
 export interface Status {
@@ -70,7 +71,10 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
   const put = (e: Entry) => store.writeJson('audio.json', { ...index(), [e.id]: e });
   const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;
   const memoryOf = (r: Ref) => fixStamp(store.fixes()[keyOf(r)]);
-  const current = (e: Entry) => !e.outdated && (e.memory ?? '') === memoryOf(e);
+  const current = (e: Entry) => {
+    const ch = getChapter(e.courseId, e.chapterId);
+    return !!ch && !e.outdated && (e.memory ?? '') === memoryOf(e) && (!e.from || e.from === stampOf(ch));
+  };
   const versions = (r: Ref) => Object.values(index()).filter((e) => keyOf(e) === keyOf(r) && current(e)).sort((a, b) => a.at - b.at);
   const jobs = new Map<string, { stage: 'writing' | 'speaking' | 'error'; error?: string }>();
 
@@ -102,7 +106,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
       const at = Date.now();
       const e: Entry = {
         id: `${r.courseId}-${r.chapterId}-${at}`, courseId: r.courseId, chapterId: r.chapterId, at,
-        level: profile.level, label: profile.label, band: profile.band, script: checked.script, ready: false, memory,
+        level: profile.level, label: profile.label, band: profile.band, script: checked.script, ready: false, memory, from: stampOf(ch),
       };
       put(e);
       return e;
@@ -118,7 +122,7 @@ export function createAudio(store: Store, { run, narrate, credits }: { run: Runn
     const e = draft ?? (await write(r, profile, memory));
     job.stage = 'speaking';
     await enough(e.script.length);
-    if (memoryOf(r) !== memory) throw new CoachError('invalid', 'What the assistant knows about you has changed. Try again.');
+    if (!current(e)) throw new CoachError('invalid', 'The chapter or your corrections have changed. Try again.');
     // Never retried by itself: a second call is a second charge
     const bytes = await narrate(e.script);
     writeFileSync(`${path(e.id)}.tmp`, bytes);

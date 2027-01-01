@@ -12,6 +12,15 @@
 
 /* ---- Lesson and table of contents ---- */
 .kb-study-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-8); min-width: 0; scroll-margin-top: var(--cq-space-4); }
+ @media screen {
+   .tiwi-page:has(.tiwi-study) { container-type: inline-size; max-width: calc(var(--kb-paper-width) + 240px + 3 * var(--cq-space-8)); }
+   .kb-study-main { width: min(100%, var(--kb-paper-width)); margin-inline: auto; }
+  /* Allow for subpixel rounding of the paper width beside the contents. */
+  @container (width < 1065px) {
+     .tiwi-study { grid-template-columns: minmax(0, 1fr); }
+     .tiwi-study .kb-toc { position: static; max-height: none; width: min(100%, var(--kb-paper-width)); margin-inline: auto; padding-left: 0; border-left: 0; }
+   }
+ }
 .kb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-4); scroll-margin-top: var(--cq-space-4); }
 /* HighlightArea wraps the text in one element. */
 .kb-section > div:has(> .kb-lesson-text) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-5); }
@@ -140,4 +149,21 @@
   .kb-study-main, .kb-section { display: block; }
   .kb-section > * { margin-bottom: var(--cq-space-4); }
   .sim-scroll { overflow: visible; }
+}
+
+/* Generated diagrams stay legible in grayscale, including long labels. */
+.kb-block:has(> .kb-diagram) { min-width: 0; overflow-wrap: anywhere; }
+.kb-diagram { width: 100%; max-width: 20rem; min-width: 0; }
+.kb-diagram-row { break-inside: avoid; }
+.kb-diagram-row + .kb-diagram-row { margin-top: var(--cq-space-3); }
+.kb-diagram-row > svg { display: block; }
+.kb-diagram-scale { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--cq-space-2); padding-inline: 2.5%; }
+.kb-diagram-scale > :last-child { text-align: right; }
+.kb-diagram-scale > :only-child { text-align: center; }
+.kb-diagram-scale, .kb-diagram-unit { font-size: var(--cq-size-caption); }
+.kb-diagram-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cq-space-2); text-align: center; }
+@media print {
+  .kb-block:has(> .kb-diagram) { display: block; break-inside: auto; color: black; }
+  .kb-block:has(> .kb-diagram) > figcaption { break-after: avoid; }
+  .kb-diagram-unit { break-after: avoid; }
 }

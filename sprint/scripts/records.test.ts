@@ -7,7 +7,7 @@ import { applyCourses } from '../src/setup-courses';
 import { COURSES } from '../src/data';
 import type { Ask } from '../server/agents/types';
 import { createAudio } from '../server/audio';
-import { createCoach, stampOf } from '../server/coach';
+import { createCoach, stampOf, summaryStamp } from '../server/coach';
 import { readSent } from '../server/learner';
 import { createStore } from '../server/store';
 import { chapterMastery, type Evidence } from '../src/utils/mastery';
@@ -51,7 +51,7 @@ test('a chapter never worked on asks and stamps as before', async () => {
   const { coach, asks, summaries } = setup('untouched');
   await coach.summary(ref, untouched);
   assert.doesNotMatch(asks[0].prompt, /<records>/);
-  assert.equal(readFileSync(join(summaries, 'c1-ch1.md.from'), 'utf8'), stampOf(chapter as never));
+  assert.equal(readFileSync(join(summaries, 'c1-ch1.md.from'), 'utf8'), summaryStamp(chapter as never, ''));
   await coach.summary(ref);
   assert.equal(asks.length, 1);
 });
