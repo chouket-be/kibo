@@ -7,10 +7,9 @@ export function device(agent, touchPoints) {
   return /Linux/.test(agent) ? 'linux' : 'web';
 }
 
-// Keep the published Kibo installers until all three Tiwi replacements are available.
-const release = 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/';
+const release = 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/';
 export const DOWNLOADS = {
-  win: release + 'Kibo-Setup.exe',
-  mac: release + 'Kibo.dmg',
-  linux: release + 'Kibo.AppImage',
+  win: release + 'Tiwi-Setup.exe',
+  mac: release + 'Tiwi.dmg',
+  linux: release + 'Tiwi.AppImage',
 };
