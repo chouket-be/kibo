@@ -572,6 +572,31 @@ function slugifyCourseId(input) {
   return slug;
 }
 
+// Downloads can finish while the study desk is still loading or being reloaded.
+let pendingUpdate;
+function presentUpdate() {
+  const contents = mainWindow?.webContents;
+  if (pendingUpdate && contents &&
+      isAppSender({ senderFrame: contents.mainFrame })) {
+    contents.send('tiwi:update', pendingUpdate.offer);
+  }
+}
+
+function showUpdate(offer) {
+  if (pendingUpdate) return Promise.resolve(2);
+  return new Promise((resolve) => {
+    pendingUpdate = { offer, resolve };
+    if (!mainWindow?.webContents.isLoadingMainFrame()) presentUpdate();
+  });
+}
+
+ipcMain.on('tiwi:update-choice', (event, choice) => {
+  if (!pendingUpdate || event.sender !== mainWindow?.webContents ||
+      event.senderFrame !== event.sender.mainFrame || !isAppSender(event) || ![0, 1, 2].includes(choice)) return;
+  pendingUpdate.resolve(choice);
+  pendingUpdate = null;
+});
+
 function ensureMainWindow() {
   if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
   const win = new BrowserWindow({
@@ -628,6 +653,7 @@ function ensureMainWindow() {
   });
 
   mainWindow = win;
+  win.webContents.on('did-finish-load', presentUpdate);
   return win;
 }
 
@@ -1235,7 +1261,7 @@ app.whenReady().then(async () => {
 
   buildMenu();
   createWindow();
-  startUpdates({ app, dialog, dt, openExternal: openExternalIfSafe });
+  startUpdates({ app, dialog, dt, getDesktopLang, showUpdate, openExternal: openExternalIfSafe });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

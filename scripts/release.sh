@@ -37,6 +37,11 @@ else
     echo "Rien à lire pour $version : ajoute son entrée dans landing/nouveautes.html, fusionne, puis recommence." >&2
     exit 1
   fi
+  summary="landing/updates/$version.json"
+  if ! git show "origin/main:$summary" 2>/dev/null | node "$(dirname "$0")/../desktop/update-summary.cjs" 2>/dev/null; then
+    echo "Ajoute dans $summary deux ou trois points par langue (fr et en, 120 caractères par point), puis fusionne." >&2
+    exit 1
+  fi
   echo "Depuis $last :"
   git log --format='  - %s' --no-merges "$last..origin/main"
   ask "Construire la version $version ?" || { echo "Rien n'a été envoyé."; exit 0; }
