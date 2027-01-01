@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Glyph, StatusIcon } from '../components/Kibo';
+import { Glyph, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
@@ -45,7 +45,7 @@ export function Agent({ onReady }: { onReady?: () => void }) {
     <div className="kb-stack">
       <div className="kb-stack kb-tight" role="radiogroup" aria-label={t.start.assistant}>
         {AGENTS.map((a) => (
-          <label key={a.id} className="kibo-card kb-row">
+          <label key={a.id} className="tiwi-card kb-row">
             <input type="radio" name="agent" checked={a.id === s.id} disabled={action.busy || !!s.running} onChange={() => { wanted.current = false; call('/api/settings', { agent: a.id }); }} />
             <ServiceLogo name={a.id} />
             <strong>{a.name}</strong>
@@ -65,7 +65,7 @@ export function Agent({ onReady }: { onReady?: () => void }) {
         <div>
           <button
             type="button"
-            className="kibo-btn kibo-btn-primary"
+            className="tiwi-btn tiwi-btn-primary"
             onClick={() => {
               wanted.current = !s.installed;
               call(s.installed ? '/api/setup/signin' : '/api/setup/install');
@@ -82,8 +82,8 @@ export function Agent({ onReady }: { onReady?: () => void }) {
           {s.url && <a className="kb-link kb-tap" href={s.url} target="_blank" rel="noreferrer">{t.start.openPage}</a>}
           {s.needsCode && (
             <form className="kb-row" onSubmit={(e) => { e.preventDefault(); call('/api/setup/code', { code }); }}>
-              <input className="kibo-input kb-grow" required value={code} onChange={(e) => setCode(e.target.value)} placeholder={fmt(t.start.code, { company })} aria-label={fmt(t.start.code, { company })} />
-              <button type="submit" className="kibo-btn">{t.common.save}</button>
+              <input className="tiwi-input kb-grow" required value={code} onChange={(e) => setCode(e.target.value)} placeholder={fmt(t.start.code, { company })} aria-label={fmt(t.start.code, { company })} />
+              <button type="submit" className="tiwi-btn">{t.common.save}</button>
             </form>
           )}
         </>
@@ -93,7 +93,7 @@ export function Agent({ onReady }: { onReady?: () => void }) {
           <p className="kb-caption">{s.plan === 'free' ? t.start.freePlan : t.start.billed}</p>
           {s.id !== 'gemini' && (
             <div>
-              <button type="button" className="kibo-btn" onClick={() => call('/api/settings', { agent: 'gemini' })}>
+              <button type="button" className="tiwi-btn" onClick={() => call('/api/settings', { agent: 'gemini' })}>
                 <ServiceLogo name="gemini" />
                 <span>{t.start.useGemini}</span>
               </button>
@@ -103,13 +103,13 @@ export function Agent({ onReady }: { onReady?: () => void }) {
       )}
       {s.signedIn && onReady && (
         <div>
-          <button type="button" className="kibo-btn kibo-btn-primary" onClick={onReady}>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={onReady}>
             <span>{t.start.next}</span>
             <Glyph name="next" />
           </button>
         </div>
       )}
-      {(action.error || s.error) && <div className="kibo-error" role="alert">{s.error ?? action.error}</div>}
+      {(action.error || s.error) && <div className="tiwi-error" role="alert">{s.error ?? action.error}</div>}
     </div>
   );
 }

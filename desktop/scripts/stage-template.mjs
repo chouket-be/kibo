@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { copyKiboPackage } from '../../scripts/kibo-package.mjs';
+import { copyTiwiPackage } from '../../scripts/tiwi-package.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptDir, '../..');
@@ -59,9 +59,8 @@ for (const name of ['playwright-core', ...readdirSync(join(modules, '@napi-rs'))
 cpSync(join(rootDir, 'functions/lib/calendar-reader.mjs'), join(resourcesDir, 'calendar-reader.mjs'));
 
 // Styles, fonts and artwork of the setup and capture pages. A file:// page may not
-// reference an external SVG sprite, so sprites-inline.js puts all Kibo symbols in the document.
-const kiboDir = join(resourcesDir, 'kibo');
-copyKiboPackage(kiboDir, ['k-pupitre.svg', 'k-pupitre-dark.svg', 'kibo-bookmark.svg', 'sprites-inline.js']);
+// reference an external SVG sprite, so sprites-inline.js puts all Tiwi symbols in the document.
+copyTiwiPackage(join(resourcesDir, 'tiwi'), ['t-pupitre.svg', 't-pupitre-dark.svg', 'tiwi-bookmark.svg', 'sprites-inline.js']);
 
 for (const entry of TEMPLATE_ENTRIES) {
   const src = join(rootDir, entry);

@@ -58,10 +58,10 @@ export const fr: TranslationDict = {
     dark: 'Nuit',
     system: 'Auto',
   },
-  share: { action: 'Envoyer Kibo à un ami', copied: 'Lien copié.' },
+  share: { action: 'Envoyer Tiwi à un ami', copied: 'Lien copié.' },
   web: {
     chooseFirst: 'Avec quel assistant ?',
-    documents: 'Tes documents en PDF : Kibo en lit le texte ici, sur ton appareil',
+    documents: 'Tes documents en PDF : Tiwi en lit le texte ici, sur ton appareil',
     reading: 'Lecture de tes documents…',
     joined: 'Ajoutés au message :',
     scanned: 'Ce sont des images : joins-les toi-même dans {name}.',
@@ -73,7 +73,7 @@ export const fr: TranslationDict = {
     oral: 'M’interroger à l’oral',
     copied: 'Message copié. Si {name} s’ouvre vide, colle-le.',
     copyFailed: 'La copie n’a pas marché. Réessaie.',
-    which: 'Il range tes cours en chapitres. Kibo te donne le message à lui envoyer, tu rapportes sa réponse.',
+    which: 'Il range tes cours en chapitres. Tiwi te donne le message à lui envoyer, tu rapportes sa réponse.',
     without: 'Continuer sans assistant',
     hasBackup: 'J’ai déjà une sauvegarde',
     welcome: 'Par où veux-tu commencer ?',
@@ -83,7 +83,7 @@ export const fr: TranslationDict = {
     createHint: 'Tu pars d’un cours vide. Ajoute ton contenu avec ou sans assistant.',
     desktop: 'Sur ordinateur, l’application fait travailler ton assistant toute seule.',
     download: 'La télécharger',
-    homeScreen: 'Avant de commencer, ajoute Kibo à ton écran d’accueil : bouton Partager, puis « Sur l’écran d’accueil ». Ouvre-le ensuite depuis cette icône.',
+    homeScreen: 'Avant de commencer, ajoute Tiwi à ton écran d’accueil : bouton Partager, puis « Sur l’écran d’accueil ». Ouvre-le ensuite depuis cette icône.',
     examDate: 'Date de l’examen (si tu la connais)',
     timetable: 'Ton horaire, fichier .ics (facultatif)',
     remove: 'Retirer',
@@ -99,7 +99,7 @@ export const fr: TranslationDict = {
     unreadable: 'La réponse de {name} n’est pas complète.',
     repair: 'Lui demander de la corriger',
     later: 'Le faire plus tard',
-    noAssistant: 'Kibo prépare huit chapitres par cours. Tu pourras les renommer sur la page du cours.',
+    noAssistant: 'Tiwi prépare huit chapitres par cours. Tu pourras les renommer sur la page du cours.',
     seeWeek: 'Voir ma semaine',
     chapter: 'Chapitre {n}',
     setup: 'Préparer mes cours avec mon assistant',
@@ -127,7 +127,7 @@ export const fr: TranslationDict = {
     sent: 'Envoyé, merci.',
     busy: 'Trop de messages pour le moment. Réessaie dans une minute.',
     failed: 'Le message n’est pas parti. Ton texte est toujours là : réessaie plus tard.',
-    noReply: 'Ton message est envoyé à l’équipe de Kibo. Comme on ne demande pas ton adresse, on ne pourra pas te répondre.',
+    noReply: 'Ton message est envoyé à l’équipe de Tiwi. Comme on ne demande pas ton adresse, on ne pourra pas te répondre.',
     back: 'Retour au profil',
   },
   nav: {
@@ -196,7 +196,7 @@ export const fr: TranslationDict = {
     replaced: 'mis à jour',
     pending: 'en attente',
     quota: 'Ton quota est presque épuisé : les nouveaux fichiers seront étudiés plus tard.',
-    failed: 'Les nouveaux fichiers n’ont pas pu être étudiés. Kibo réessaiera.',
+    failed: 'Les nouveaux fichiers n’ont pas pu être étudiés. Tiwi réessaiera.',
     seen: 'Vu',
     moved: 'L’examen de {title} passe du {from} au {to}.',
     gone: 'L’examen de {title} n’est plus à cette date dans ton calendrier. Vérifie auprès de ta faculté.',
@@ -256,10 +256,10 @@ export const fr: TranslationDict = {
     phoneOne: '1 page reçue.',
     phoneMany: '{n} pages reçues.',
     phoneNote: 'Téléphone et ordinateur sur le même Wi-Fi. Certains Wi-Fi d’université bloquent : essaie alors le partage de connexion du téléphone.',
-    followed: 'Ton carnet « Kibo » est suivi : ce que tu y écris arrive ici.',
+    followed: 'Ton carnet « Tiwi » est suivi : ce que tu y écris arrive ici.',
     lookNow: 'Chercher ma page',
     looking: 'Recherche dans ton carnet…',
-    noNotebook: 'Avec Goodnotes ou Notability : nomme un carnet « Kibo » et active sa sauvegarde automatique en PDF vers Drive, OneDrive ou Dropbox. Ses nouvelles pages arriveront ici.',
+    noNotebook: 'Avec Goodnotes ou Notability : nomme un carnet « Tiwi » et active sa sauvegarde automatique en PDF vers Drive, OneDrive ou Dropbox. Ses nouvelles pages arriveront ici.',
     adding: 'Ajout…',
     read: 'Lire ma page',
     reading: 'Lecture de ta page (20 à 60 secondes)…',
@@ -373,7 +373,7 @@ export const fr: TranslationDict = {
     take: 'Prendre ce dossier',
     vaults: 'Tes coffres Obsidian',
     follow: 'Suivre',
-    notionAllow: 'Autorise Kibo dans la page Notion qui vient de s’ouvrir dans ton navigateur.',
+    notionAllow: 'Autorise Tiwi dans la page Notion qui vient de s’ouvrir dans ton navigateur.',
     notionSearch: 'Chercher une page Notion',
     notionNone: 'Aucune page trouvée.',
     website: 'Page du cours en ligne',
@@ -414,19 +414,19 @@ export const fr: TranslationDict = {
   start: {
     assistant: 'Ton assistant',
     needs: { gemini: 'Un compte Google, même gratuit.', chatgpt: 'ChatGPT Plus ou Pro.', claude: 'Claude Pro ou Max.' },
-    claudeWarning: 'Kibo lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
+    claudeWarning: 'Tiwi lance le programme officiel de Claude, où tu te connectes toi-même. Anthropic ne dit pas clairement si une autre application peut s’en servir avec un abonnement : c’est à toi de l’accepter.',
     connect: 'Connecter {name}',
     connected: '{name} est connecté.',
     installing: 'Installation de {name} : 2 à 5 minutes.',
-    signingIn: 'Connecte-toi sur la page {company}. Kibo ne voit jamais ton mot de passe.',
+    signingIn: 'Connecte-toi sur la page {company}. Tiwi ne voit jamais ton mot de passe.',
     openPage: 'La page ne s’est pas ouverte ? Ouvre-la ici.',
     code: 'Code affiché par {company}',
     freePlan: 'Ce compte est gratuit ou d’entrée de gamme : la préparation de tes cours risque de s’arrêter souvent.',
-    billed: 'Ce compte n’a pas d’abonnement : chaque utilisation de Kibo sera facturée.',
+    billed: 'Ce compte n’a pas d’abonnement : chaque utilisation de Tiwi sera facturée.',
     useGemini: 'Utiliser Gemini, qui marche avec un compte gratuit',
     next: 'Continuer',
     noExam: 'Je n’ai pas d’examen à préparer',
-    otherComputer: 'J’utilise déjà Kibo sur un autre ordinateur',
+    otherComputer: 'J’utilise déjà Tiwi sur un autre ordinateur',
     useDrive: 'Chercher dans mon Drive',
     resume: 'Reprendre ma session',
     noSession: 'Aucune session dans ton Drive.',
@@ -438,7 +438,7 @@ export const fr: TranslationDict = {
     back: 'Changer d’assistant',
     start: 'Commencer',
     preparing: 'Préparation de tes cours',
-    wait: 'Kibo s’ouvre tout seul dès que le premier chapitre est prêt, dans quelques minutes.',
+    wait: 'Tiwi s’ouvre tout seul dès que le premier chapitre est prêt, dans quelques minutes.',
     chapters: '{done} chapitres prêts sur {total}',
     limit: 'Limite de ton compte atteinte : la préparation reprend toute seule.',
     retry: 'Réessayer',
@@ -446,7 +446,7 @@ export const fr: TranslationDict = {
   learning: {
     title: 'Ta façon d’apprendre',
     general: 'Toi, en général',
-    nothing: 'Rien pour le moment : réponds à des questions et Kibo apprendra comment tu travailles.',
+    nothing: 'Rien pour le moment : réponds à des questions et Tiwi apprendra comment tu travailles.',
     tooFew: 'Encore trop peu de réponses pour en dire quelque chose ({n}).',
     moment: { morning: 'Tu travailles surtout le matin.', afternoon: 'Tu travailles surtout l’après-midi.', evening: 'Tu travailles surtout le soir.' },
     best: { morning: 'Tu réussis mieux le matin ({rate}\u00a0% contre {other}\u00a0%).', afternoon: 'Tu réussis mieux l’après-midi ({rate}\u00a0% contre {other}\u00a0%).', evening: 'Tu réussis mieux le soir ({rate}\u00a0% contre {other}\u00a0%).' },
@@ -464,8 +464,8 @@ export const fr: TranslationDict = {
     kept: 'Ces chiffres restent sur cet appareil et dans tes sauvegardes.',
     erase: 'Effacer',
     eraseAria: 'Effacer : {name}',
-    eraseCourse: 'Effacer ce que Kibo a appris sur ce cours\u00a0? Ta progression reste.',
-    eraseHabits: 'Effacer ce que Kibo a appris de tes habitudes\u00a0? Ta progression et les cartes des cours restent.',
+    eraseCourse: 'Effacer ce que Tiwi a appris sur ce cours\u00a0? Ta progression reste.',
+    eraseHabits: 'Effacer ce que Tiwi a appris de tes habitudes\u00a0? Ta progression et les cartes des cours restent.',
   },
   difficulty: {
     title: 'Difficulté de ce cours pour toi',
@@ -506,9 +506,9 @@ export const fr: TranslationDict = {
     getRclone: 'Pour Google Drive, installe d’abord rclone',
     allow: 'Autoriser dans le navigateur',
     backup: 'Sauvegarde',
-    backupNote: 'Kibo y garde une copie de ton travail.',
+    backupNote: 'Tiwi y garde une copie de ton travail.',
     otherFolder: 'Un autre dossier',
-    notionOn: 'Connecté. Kibo lit seulement les pages que tu suis.',
+    notionOn: 'Connecté. Tiwi lit seulement les pages que tu suis.',
     voice: 'Voix',
     key: 'Clé ElevenLabs',
     getKey: 'Créer une clé sur elevenlabs.io',
@@ -525,18 +525,18 @@ export const fr: TranslationDict = {
   },
   app: {
     saveNoRoom: 'Il n’y a plus de place pour copier ton ancienne progression\u00a0: tes nouvelles réponses ne sont pas enregistrées.',
-    saveNewer: 'Ta progression vient d’une version plus récente de Kibo. Mets Kibo à jour\u00a0: rien n’a été modifié.',
+    saveNewer: 'Ta progression vient d’une version plus récente de Tiwi. Mets Tiwi à jour\u00a0: rien n’a été modifié.',
     opening: 'Ouverture de tes cours…',
     menu: 'Menu',
     workspaceConflict: 'Deux versions de tes cours',
-    workspaceConflictBody: 'Ton assistant a modifié le fichier de l’espace, et Kibo contient des changements qui n’y sont pas. Quelle version gardes-tu\u00a0?',
+    workspaceConflictBody: 'Ton assistant a modifié le fichier de l’espace, et Tiwi contient des changements qui n’y sont pas. Quelle version gardes-tu\u00a0?',
     workspaceUseFile: 'Prendre celle de mon assistant',
-    workspaceKeepMine: 'Garder celle de Kibo',
+    workspaceKeepMine: 'Garder celle de Tiwi',
     workspaceUnwritten: 'Ton dernier import n’est pas dans le fichier de l’espace',
-    workspaceUnwrittenBody: 'Il est enregistré dans Kibo, mais ton assistant ne le voit pas encore.',
+    workspaceUnwrittenBody: 'Il est enregistré dans Tiwi, mais ton assistant ne le voit pas encore.',
     workspaceRetry: 'Réessayer',
     workspaceInvalid: 'Le fichier de ton espace est illisible',
-    workspaceInvalidBody: 'Kibo n’a pas modifié workspace-bundle.json. Envoie ces erreurs à ton assistant, puis reviens ici.',
+    workspaceInvalidBody: 'Tiwi n’a pas modifié workspace-bundle.json. Envoie ces erreurs à ton assistant, puis reviens ici.',
     workspaceMoreErrors: 'Et {n} de plus.',
     studyHub: 'Bureau d’étude',
     dailyReview: 'Révision du jour',
@@ -622,7 +622,7 @@ export const fr: TranslationDict = {
     wholeChapter: 'Chapitre entier',
   },
   commandPalette: {
-    dialogAria: 'Rechercher dans Kibo',
+    dialogAria: 'Rechercher dans Tiwi',
     placeholder: 'Cours, chapitre, notion…',
     noMatches: 'Aucun résultat pour «\u00a0{query}\u00a0».',
     badgeCourse: 'Cours',
@@ -691,7 +691,7 @@ export const fr: TranslationDict = {
   },
   calendars: {
     title: 'Suivre un calendrier par lien',
-    lead: 'Colle le lien d’abonnement (.ics) de ton université, de Google Calendar ou d’Outlook. Kibo relit le calendrier à chaque ouverture. Le lien reste sur cet appareil\u00a0: ajoute-le aussi sur tes autres appareils.',
+    lead: 'Colle le lien d’abonnement (.ics) de ton université, de Google Calendar ou d’Outlook. Tiwi relit le calendrier à chaque ouverture. Le lien reste sur cet appareil\u00a0: ajoute-le aussi sur tes autres appareils.',
     link: 'Lien du calendrier',
     name: 'Nom (facultatif)',
     add: 'Suivre',
@@ -713,7 +713,7 @@ export const fr: TranslationDict = {
       'no-answer': 'Le calendrier ne répond pas. Vérifie ta connexion et réessaye.',
       'too-large': 'Ce calendrier est trop lourd (plus de 5\u00a0Mo).',
       'not-calendar': 'Ce lien n’ouvre pas un calendrier .ics. Copie le lien d’abonnement, pas l’adresse de la page.',
-      unavailable: 'Cette version de Kibo ne peut pas lire un lien. Utilise l’app de bureau ou importe un fichier .ics.',
+      unavailable: 'Cette version de Tiwi ne peut pas lire un lien. Utilise l’app de bureau ou importe un fichier .ics.',
     },
   },
   hub: {
@@ -1122,7 +1122,7 @@ export const fr: TranslationDict = {
     title: 'Importer des cours et des prompts pour ton assistant',
     lead: 'Workflow en deux étapes pour ChatGPT, Claude ou Gemini — sans code, ni GitHub, ni compilation. Les blocs Markdown autour du JSON sont retirés automatiquement.',
     tipLabel: 'Astuce\u00a0: limite de 10 fichiers sur le web et application recommandée',
-    tipBody: 'La plupart des discussions web limitent les pièces jointes à 10 fichiers par prompt. C’est pourquoi Kibo regroupe tes sources dans un seul fichier (PREPARED-FOR-AI.md ou <course>-synthesis-pack-YYYY-MM-DD.md). Pour les gros cours, utilise plutôt l’application de ton assistant (Claude Desktop, ChatGPT, Gemini…) qu’un onglet de navigateur.',
+    tipBody: 'La plupart des discussions web limitent les pièces jointes à 10 fichiers par prompt. C’est pourquoi Tiwi regroupe tes sources dans un seul fichier (PREPARED-FOR-AI.md ou <course>-synthesis-pack-YYYY-MM-DD.md). Pour les gros cours, utilise plutôt l’application de ton assistant (Claude Desktop, ChatGPT, Gemini…) qu’un onglet de navigateur.',
     lmsTitle: 'Récupérer et préparer depuis Moodle / LMS',
     lmsDesc: 'Connecte-toi dans une fenêtre temporaire, choisis les PDF/slides à télécharger et génère un résumé PREPARED-FOR-AI.md localement.',
     lmsBtn: 'Capturer depuis Moodle / LMS',
@@ -1156,7 +1156,7 @@ export const fr: TranslationDict = {
     exportJson: 'Exporter JSON',
     resetBuiltIn: 'Revenir au catalogue intégré',
     courseListMeta: '({authored} rédigés / {planned} prévus)',
-    promptSchedule: `Tu m’aides à configurer un emploi du temps d’étude personnel réaliste (avec gestion des trajets) pour Kibo.
+    promptSchedule: `Tu m’aides à configurer un emploi du temps d’étude personnel réaliste (avec gestion des trajets) pour Tiwi.
 
 TÂCHE :
 1. Lis l’horaire que je joins (PDF, capture, texte ou export calendrier). Extrais chaque cours, TP, TD ou séminaire récurrent avec son jour ISO (1=lun .. 7=dim) ou sa date exacte YYYY-MM-DD, début/fin HH:MM, titre, lieu ("campus", "home" ou "other") et nom exact du campus (ex. "ULB Solbosch", "ULB Erasme", "UCL LLN").
@@ -1195,18 +1195,18 @@ TÂCHE :
 }
 
 Règles : dayStart < dayEnd, chaque événement doit avoir start < end (HH:MM), trajets/transferts 0..240, transitionMin 0..30, location dans "campus"|"home"|"other".`,
-    promptSkeleton: `Tu crées le COURT squelette du trimestre pour Kibo (mon application d’étude interactive).
+    promptSkeleton: `Tu crées le COURT squelette du trimestre pour Tiwi (mon application d’étude interactive).
 Garde cette réponse compacte (PAS de contenu complet de chapitre pour l’instant — nous ajouterons un chapitre à la fois ensuite).
 Renvoie UNIQUEMENT du JSON brut correspondant à ce schéma :
 
 {
   "kind": "term-bundle",
   "term": {
-    "appName": "Kibo",
+    "appName": "Tiwi",
     "termBadge": "Printemps 2027",
     "sessionTitle": "Session d’examens Printemps 2027",
     "sessionSubtitle": "Bureau d’étude serein",
-    "storageKey": "kibo-spring-2027:v1",
+    "storageKey": "tiwi-spring-2027:v1",
     "schedulePreset": "semester",
     "period": { "start": "2027-02-01", "end": "2027-06-20", "label": "Planning d’étude" }
   },
@@ -1239,7 +1239,7 @@ Renvoie UNIQUEMENT du JSON brut correspondant à ce schéma :
 }
 
 Règles : utilise "TBA" pour les dates d’examen inconnues, des identifiants de cours en minuscules avec tirets, et des identifiants de chapitres uniques.`,
-    promptChapter: `Ajoute UN chapitre rigoureux et prêt pour l’examen à mon cours Kibo existant SANS réinitialiser ma progression.
+    promptChapter: `Ajoute UN chapitre rigoureux et prêt pour l’examen à mon cours Tiwi existant SANS réinitialiser ma progression.
 Cours : {code} — {title} (courseId : "{courseId}")
 Identifiants de chapitres déjà rédigés (NE PAS écraser sauf demande) : {existingIds}
 Chapitre cible : id="{targetId}", num={targetNum}, title="{targetTitle}"

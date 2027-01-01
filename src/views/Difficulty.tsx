@@ -21,14 +21,14 @@ export function Difficulty({ course }: { course: CourseMeta }) {
         : t.difficulty.unknown;
 
   return (
-    <section className="kibo-card kb-stack kb-tight">
+    <section className="tiwi-card kb-stack kb-tight">
       <strong>{t.difficulty.title}</strong>
       <div className="kb-row" role="group" aria-label={t.difficulty.title}>
         {CHOICES.map((c) => (
           <button
             key={c ?? 'auto'}
             type="button"
-            className={c === chosen ? 'kibo-btn kibo-btn-primary' : 'kibo-btn'}
+            className={c === chosen ? 'tiwi-btn tiwi-btn-primary' : 'tiwi-btn'}
             aria-pressed={c === chosen}
             onClick={() => saveCard(setLevel(card, course.id, c))}
           >

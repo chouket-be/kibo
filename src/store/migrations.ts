@@ -18,11 +18,11 @@ export function versionOf(raw: unknown): number {
   return Number.isInteger(version) && (version as number) >= 1 ? (version as number) : 1;
 }
 
-/** Written by a later Kibo: it may hold what this one would lose. */
+/** Written by a later Tiwi: it may hold what this one would lose. */
 export const isNewer = (raw: unknown, steps: Step[] = MIGRATIONS): boolean => versionOf(raw) > steps.length + 1;
 
 export function migrate(raw: Record<string, unknown>, steps: Step[] = MIGRATIONS): Record<string, unknown> {
-  if (isNewer(raw, steps)) throw new Error('This save is from a newer version of Kibo.');
+  if (isNewer(raw, steps)) throw new Error('This save is from a newer version of Tiwi.');
   let saved = raw;
   for (let version = versionOf(raw); version <= steps.length; version++) saved = { ...steps[version - 1](saved), version: version + 1 };
   return saved;

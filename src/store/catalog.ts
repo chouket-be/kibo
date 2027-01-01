@@ -8,7 +8,7 @@ import { getTodayDateStr } from '../utils/scheduleEngine';
 export interface Catalog {
   term: TermConfig;
   courses: CourseMeta[];
-  /** False only for the sample shipped with Kibo. */
+  /** False only for the sample shipped with Tiwi. */
   isCustom: boolean;
 }
 

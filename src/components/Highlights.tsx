@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { Highlight, useStudyStore } from '../store/useStudyStore';
 import { CourseId } from '../types/course';
-import { Glyph } from './Kibo';
+import { Glyph } from './Tiwi';
 
 /* The text is never changed: the browser paints the passages (CSS Custom Highlight API). */
 
@@ -58,8 +58,8 @@ const painted = new Map<string, { plain: Range[]; noted: Range[] }>();
 function paint() {
   if (!('Highlight' in window) || !('highlights' in CSS)) return;
   const all = [...painted.values()];
-  CSS.highlights.set('kibo-mark', new window.Highlight(...all.flatMap((x) => x.plain)));
-  CSS.highlights.set('kibo-note', new window.Highlight(...all.flatMap((x) => x.noted)));
+  CSS.highlights.set('tiwi-mark', new window.Highlight(...all.flatMap((x) => x.plain)));
+  CSS.highlights.set('tiwi-note', new window.Highlight(...all.flatMap((x) => x.noted)));
 }
 
 type Popup = { x: number; y: number } & (
@@ -118,7 +118,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   useEffect(() => {
     if (!popup) return;
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.kibo-hl-popup')) setPopup(null);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as Element).closest?.('.tiwi-hl-popup')) setPopup(null);
     };
     document.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -129,7 +129,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
   }, [popup]);
 
   const onClick = (e: React.MouseEvent) => {
-    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .kibo-hl-popup')) return;
+    if (!own.length || !window.getSelection()?.isCollapsed || (e.target as Element).closest('a, button, summary, .tiwi-hl-popup')) return;
     for (const [key, h] of own) {
       const r = rangeOf(root.current!, h);
       const box = r && [...r.range.getClientRects()].find((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom);
@@ -153,11 +153,11 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
     <div ref={root} onClick={onClick}>
       {children}
       {popup?.kind === 'new' && (
-        <div className="kibo-hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
-          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => add(false)}>
+        <div className="tiwi-hl-popup" style={{ left: popup.x, top: popup.y }} onPointerDown={(e) => e.preventDefault()}>
+          <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={() => add(false)}>
             {t.highlights.highlight}
           </button>
-          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => add(true)}>
+          <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={() => add(true)}>
             <Glyph name="notes" />
             <span>{t.highlights.addNote}</span>
           </button>
@@ -187,13 +187,13 @@ function NoteEditor({ x, y, note, onSave, onDelete }: { x: number; y: number; no
   const { t } = useI18n();
   const [text, setText] = useState(note);
   return (
-    <div className="kibo-hl-popup kb-hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
-      <textarea className="kibo-input kb-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="tiwi-hl-popup kb-hl-editor" style={{ left: x, top: Math.max(70, Math.min(y, window.innerHeight - 250)) }}>
+      <textarea className="tiwi-input kb-textarea" autoFocus aria-label={t.highlights.noteAria} placeholder={t.highlights.notePlaceholder} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="kb-row kb-split">
-        <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => onSave(text.trim())}>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => onSave(text.trim())}>
           {t.common.save}
         </button>
-        <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onDelete}>
+        <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={onDelete}>
           <Glyph name="delete" />
           <span>{t.highlights.removeHighlight}</span>
         </button>

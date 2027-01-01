@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fr } from '../src/i18n/fr';
 import { type PaperChapter, printDocument } from '../src/utils/printDocument';
 
-const fence = (kind: string, value: unknown) => '```kibo-' + kind + '\n' + JSON.stringify(value) + '\n```';
+const fence = (kind: string, value: unknown) => '```tiwi-' + kind + '\n' + JSON.stringify(value) + '\n```';
 
 const chapter = (over: Partial<PaperChapter> = {}): PaperChapter => ({
   kicker: 'RES101 · Chapitre 01',
@@ -29,6 +29,9 @@ const chapter = (over: Partial<PaperChapter> = {}): PaperChapter => ({
 });
 
 const html = printDocument([chapter()], 'fr', fr.paper);
+const legacy = printDocument([chapter({ sections: [{ markdown: fence('reveal', { q: 'R2 ?', a: 'OLD_ANSWER' }).replace('tiwi-', 'kibo-') }] })], 'fr', fr.paper);
+assert.match(legacy, /kb-paper-answers[\s\S]*OLD_ANSWER/);
+assert.doesNotMatch(legacy, /kibo-reveal/);
 const cut = html.indexOf('class="kb-paper-answers"');
 assert.ok(cut > 0, 'answers have their own part');
 const [body, answers] = [html.slice(0, cut), html.slice(cut)];

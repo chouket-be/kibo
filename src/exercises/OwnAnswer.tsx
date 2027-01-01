@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { post } from '../engine/api';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -53,7 +53,7 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
 
   return (
     <div className="kb-stack kb-tight">
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {busy && <p className="kb-caption" role="status">{t.exercise.marking}</p>}
       {mark ? (
         <>

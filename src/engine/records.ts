@@ -4,7 +4,7 @@ import { useStudyStore } from '../store/useStudyStore';
 import type { Chapter } from '../types/course';
 import { chapterMastery } from '../utils/mastery';
 
-/** What the assistant is told of one chapter. The engine keeps its own copy of the progress, which Kibo never writes. */
+/** What the assistant is told of one chapter. The engine keeps its own copy of the progress, which Tiwi never writes. */
 export function learnerRecords(chapter: Chapter, state: StudyPersistedState, now: number) {
   const key = `${chapter.courseId}:${chapter.id}`;
   const own = <T>(map: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(map).filter(([k]) => k.startsWith(`${key}:`)));

@@ -43,7 +43,7 @@ const post = (body: unknown, headers: Record<string, string> = {}, method = 'POS
   worker.fetch(
     new Request('https://retours.chouket.be/', {
       method,
-      headers: { origin: 'https://kibo.chouket.be', 'cf-connecting-ip': '192.0.2.7', ...headers },
+      headers: { origin: 'https://tiwi.chouket.be', 'cf-connecting-ip': '192.0.2.7', ...headers },
       ...(method === 'POST' ? { body: typeof body === 'string' ? body : JSON.stringify(body) } : {}),
     }),
     env
@@ -88,7 +88,7 @@ await test('a valid message becomes one labelled issue', async () => {
   reset();
   const res = await post({ kind: 'bug', message: 'Le planning est vide', data: DATA });
   assert.equal(res.status, 201);
-  assert.equal(res.headers.get('access-control-allow-origin'), 'https://kibo.chouket.be');
+  assert.equal(res.headers.get('access-control-allow-origin'), 'https://tiwi.chouket.be');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, 'https://api.github.com/repos/chouket-be/kibo-retours/issues');
   assert.equal(sent[0].headers.authorization, 'Bearer test-token');
@@ -169,7 +169,7 @@ await test('a failure of GitHub is reported without its details', async () => {
 await test('without its token the service says it is not ready', async () => {
   reset();
   const res = await worker.fetch(
-    new Request('https://retours.chouket.be/', { method: 'POST', headers: { origin: 'https://kibo.chouket.be' }, body: '{"kind":"bug","message":"x"}' }),
+    new Request('https://retours.chouket.be/', { method: 'POST', headers: { origin: 'https://tiwi.chouket.be' }, body: '{"kind":"bug","message":"x"}' }),
     { ...env, GITHUB_TOKEN: undefined }
   );
   assert.equal(res.status, 503);

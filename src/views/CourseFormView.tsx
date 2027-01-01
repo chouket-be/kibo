@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { addCourse, draftOf, minChapters, removeCourse, updateCourse, type CourseDraft } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
@@ -95,90 +95,90 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
     <>
       <PageHeader title={course ? f.editTitle : f.addTitle} actions={<a className="kb-link kb-tap" href={back}><Glyph name="back" /> <span>{t.common.back}</span></a>} />
       <form className="kb-form" onSubmit={(e) => void submit(e)} noValidate>
-        <div className="kibo-card">
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="cf-code">{f.code} {f.optional}</label>
-            <input id="cf-code" type="text" className="kibo-input" maxLength={24} autoComplete="off" value={draft.code} onChange={(e) => set({ code: e.target.value })} />
+        <div className="tiwi-card">
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="cf-code">{f.code} {f.optional}</label>
+            <input id="cf-code" type="text" className="tiwi-input" maxLength={24} autoComplete="off" value={draft.code} onChange={(e) => set({ code: e.target.value })} />
           </div>
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="cf-title">{f.name}</label>
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="cf-title">{f.name}</label>
             <input
-              ref={titleRef} id="cf-title" type="text" className="kibo-input" maxLength={120} autoComplete="off" required
+              ref={titleRef} id="cf-title" type="text" className="tiwi-input" maxLength={120} autoComplete="off" required
               aria-invalid={errors.title || undefined} aria-describedby={errors.title ? 'cf-title-error' : undefined}
               value={draft.title}
               onChange={(e) => { set({ title: e.target.value }); setErrors((x) => ({ ...x, title: false })); }}
             />
-            {errors.title && <p className="kibo-field-error kb-row" id="cf-title-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
+            {errors.title && <p className="tiwi-field-error kb-row" id="cf-title-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
           </div>
 
           <div className="kb-pair">
-            <div className="kibo-field">
-              <label className="kibo-label" htmlFor="cf-date">{t.course.examDate}</label>
+            <div className="tiwi-field">
+              <label className="tiwi-label" htmlFor="cf-date">{t.course.examDate}</label>
               <input
-                ref={dateRef} id="cf-date" type="date" className="kibo-input" min={today} disabled={unknown}
+                ref={dateRef} id="cf-date" type="date" className="tiwi-input" min={today} disabled={unknown}
                 aria-invalid={errors.date || undefined} aria-describedby={errors.date ? 'cf-date-error' : undefined}
                 value={draft.date}
                 onChange={(e) => { set({ date: e.target.value }); setErrors((x) => ({ ...x, date: false })); }}
               />
             </div>
-            <div className="kibo-field">
-              <label className="kibo-label" htmlFor="cf-time">{f.time}</label>
-              <input id="cf-time" type="time" className="kibo-input" disabled={unknown} value={draft.time} onChange={(e) => set({ time: e.target.value })} />
+            <div className="tiwi-field">
+              <label className="tiwi-label" htmlFor="cf-time">{f.time}</label>
+              <input id="cf-time" type="time" className="tiwi-input" disabled={unknown} value={draft.time} onChange={(e) => set({ time: e.target.value })} />
             </div>
           </div>
-          {errors.date && <p className="kibo-field-error kb-row" id="cf-date-error" role="alert"><StatusIcon name="error" />{f.datePast}</p>}
-          <label className="kibo-checkbox">
+          {errors.date && <p className="tiwi-field-error kb-row" id="cf-date-error" role="alert"><StatusIcon name="error" />{f.datePast}</p>}
+          <label className="tiwi-checkbox">
             <input type="checkbox" checked={unknown} onChange={(e) => { setUnknown(e.target.checked); setErrors((x) => ({ ...x, date: false })); }} />
             {f.dateUnknown}
           </label>
           {late && (
-            <fieldset className="kb-fieldset kibo-callout kibo-exam" aria-describedby="cf-extend-why">
+            <fieldset className="kb-fieldset tiwi-callout tiwi-exam" aria-describedby="cf-extend-why">
               <legend>{f.lateTitle}</legend>
-              <p className="kibo-page-lead" id="cf-extend-why">{f.lateBody}</p>
-              <label className="kibo-checkbox">
+              <p className="tiwi-page-lead" id="cf-extend-why">{f.lateBody}</p>
+              <label className="tiwi-checkbox">
                 <input type="radio" name="cf-extend" checked={extend} onChange={() => setExtend(true)} />
                 {fmt(f.lateExtend, { date: formatLongDate(date, t.locale) })}
               </label>
-              <label className="kibo-checkbox">
+              <label className="tiwi-checkbox">
                 <input type="radio" name="cf-extend" checked={!extend} onChange={() => setExtend(false)} />
                 {fmt(f.lateKeep, { date: formatLongDate(termConfig.period.end, t.locale) })}
               </label>
             </fieldset>
           )}
 
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="cf-count">{f.chapterCount}</label>
-            <div className="kibo-stepper">
-              <button type="button" className="kibo-btn kibo-btn-icon" aria-label={f.chapterLess} disabled={count <= min} onClick={() => changeCount(count - 1)}><Glyph name="minus" /></button>
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="cf-count">{f.chapterCount}</label>
+            <div className="tiwi-stepper">
+              <button type="button" className="tiwi-btn tiwi-btn-icon" aria-label={f.chapterLess} disabled={count <= min} onClick={() => changeCount(count - 1)}><Glyph name="minus" /></button>
               <input
-                id="cf-count" type="text" className="kibo-input" inputMode="numeric" value={countText}
+                id="cf-count" type="text" className="tiwi-input" inputMode="numeric" value={countText}
                 onChange={(e) => setCountText(e.target.value.replace(/\D/g, ''))}
                 onBlur={() => changeCount(parseInt(countText, 10))}
                 onKeyDown={(e) => { if (e.key === 'Enter') changeCount(parseInt(countText, 10)); }}
               />
-              <button type="button" className="kibo-btn kibo-btn-icon" aria-label={f.chapterMore} disabled={count >= MAX_CHAPTERS} onClick={() => changeCount(count + 1)}><Glyph name="plus" /></button>
+              <button type="button" className="tiwi-btn tiwi-btn-icon" aria-label={f.chapterMore} disabled={count >= MAX_CHAPTERS} onClick={() => changeCount(count + 1)}><Glyph name="plus" /></button>
             </div>
           </div>
 
           <div>
-            <button type="button" className="kibo-btn" aria-expanded={details} aria-controls="cf-details" onClick={() => setDetails(!details)}>
+            <button type="button" className="tiwi-btn" aria-expanded={details} aria-controls="cf-details" onClick={() => setDetails(!details)}>
               {f.details}
             </button>
           </div>
           <div className="kb-stack" id="cf-details" hidden={!details}>
-            <div className="kibo-field">
-              <label className="kibo-label" htmlFor="cf-professor">{f.professor}</label>
-              <input id="cf-professor" type="text" className="kibo-input" maxLength={80} autoComplete="off" value={draft.professor} onChange={(e) => set({ professor: e.target.value })} />
+            <div className="tiwi-field">
+              <label className="tiwi-label" htmlFor="cf-professor">{f.professor}</label>
+              <input id="cf-professor" type="text" className="tiwi-input" maxLength={80} autoComplete="off" value={draft.professor} onChange={(e) => set({ professor: e.target.value })} />
             </div>
-            <div className="kibo-field">
-              <label className="kibo-label" htmlFor="cf-room">{f.room}</label>
-              <input id="cf-room" type="text" className="kibo-input" maxLength={60} autoComplete="off" value={draft.room} onChange={(e) => set({ room: e.target.value })} />
+            <div className="tiwi-field">
+              <label className="tiwi-label" htmlFor="cf-room">{f.room}</label>
+              <input id="cf-room" type="text" className="tiwi-input" maxLength={60} autoComplete="off" value={draft.room} onChange={(e) => set({ room: e.target.value })} />
             </div>
             <fieldset className="kb-fieldset">
               <legend>{f.format}</legend>
               <div className="kb-row">
                 {(['Written', 'Oral'] as const).map((v) => (
-                  <label key={v} className="kibo-checkbox">
+                  <label key={v} className="tiwi-checkbox">
                     <input type="radio" name="cf-format" checked={draft.format === v} onChange={() => set({ format: v })} />
                     {v === 'Oral' ? f.oral : f.written}
                   </label>
@@ -187,10 +187,10 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
             </fieldset>
             <fieldset className="kb-fieldset">
               <legend>{f.chapters}</legend>
-              <div className="kibo-field">
+              <div className="tiwi-field">
                 {Array.from({ length: count }, (_, i) => (
                   <input
-                    key={i} type="text" className="kibo-input" maxLength={120} autoComplete="off"
+                    key={i} type="text" className="tiwi-input" maxLength={120} autoComplete="off"
                     aria-label={fmt(f.chapterNameAria, { n: i + 1 })}
                     placeholder={defaultName(i)}
                     value={titles[i]?.title ?? ''}
@@ -207,14 +207,14 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
         </div>
 
         {errors.save && (
-          <div className="kibo-error" role="alert">
+          <div className="tiwi-error" role="alert">
             <strong>{f.notSaved}</strong>
             {errors.save.slice(0, 5).map((x, i) => <span key={i}>{x}</span>)}
           </div>
         )}
         <div className="kb-row kb-split">
-          <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>{course ? t.common.save : f.add}</button>
-          {course && <button type="button" className="kibo-btn kibo-btn-danger" disabled={busy} onClick={() => void remove()}><Glyph name="delete" /><span>{f.remove}</span></button>}
+          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={busy}>{course ? t.common.save : f.add}</button>
+          {course && <button type="button" className="tiwi-btn tiwi-btn-danger" disabled={busy} onClick={() => void remove()}><Glyph name="delete" /><span>{f.remove}</span></button>}
         </div>
       </form>
     </>

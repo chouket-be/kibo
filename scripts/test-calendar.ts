@@ -88,13 +88,13 @@ await test('each failure has its own reason and never repeats the link', async (
 
 const ask = (headers: Record<string, string>, body: unknown = { url: LINK }, env: object = { STUDY_SYNC: {} }) =>
   onRequestPost({
-    request: new Request('https://kibo.example/api/calendar', { method: 'POST', headers, body: JSON.stringify(body) }),
+    request: new Request('https://tiwi.example/api/calendar', { method: 'POST', headers, body: JSON.stringify(body) }),
     env,
   } as Parameters<typeof onRequestPost>[0]);
 
 await test('the hosted function answers signed-in users of the same site only', async () => {
   const signedIn = { 'Cf-Access-Authenticated-User-Email': 'student@example.org' };
-  const same = { origin: 'https://kibo.example' };
+  const same = { origin: 'https://tiwi.example' };
   assert.equal((await ask(same)).status, 401);
   assert.equal((await ask({ ...signedIn, ...same }, undefined, {})).status, 501);
   assert.equal((await ask({ ...signedIn, origin: 'https://evil.example' })).status, 403);

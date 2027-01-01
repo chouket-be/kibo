@@ -49,7 +49,7 @@ async function startExamServer({ execPath, serverFile, dataDir, logFile, port = 
     await new Promise((r) => setTimeout(r, 200));
   }
   await stop();
-  throw new Error(`Le moteur de Kibo ne répond pas. Journal : ${logFile}`);
+  throw new Error(`Le moteur de Tiwi ne répond pas. Journal : ${logFile}`);
 }
 
 module.exports = { startExamServer };

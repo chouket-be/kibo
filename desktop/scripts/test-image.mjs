@@ -29,7 +29,7 @@ function verifyResources(resourcesDir, label) {
   const required = [
     path.join(resourcesDir, 'app-dist', 'index.html'),
     path.join(resourcesDir, 'template', 'package.json'),
-    path.join(resourcesDir, 'template', 'skills', 'kibo', 'SKILL.md'),
+    path.join(resourcesDir, 'template', 'skills', 'tiwi', 'SKILL.md'),
     path.join(resourcesDir, 'exam', 'server.mjs'),
     path.join(resourcesDir, 'exam', 'node_modules', 'playwright-core', 'package.json'),
   ];
@@ -116,7 +116,7 @@ function testLinux() {
       verifyResources(path.join(squashfsRoot, 'resources'), label);
 
       const candidateBins = [
-        path.join(squashfsRoot, 'kibo-desktop'),
+        path.join(squashfsRoot, 'tiwi-desktop'),
         path.join(squashfsRoot, 'AppRun'),
       ];
       const bin = candidateBins.find((p) => fs.existsSync(p));
@@ -150,8 +150,8 @@ function testMac() {
       );
       attached = true;
 
-      const appPath = path.join(mountPoint, 'Kibo.app');
-      assert(fs.existsSync(appPath), `[${label}] Missing Kibo.app inside mounted DMG`);
+      const appPath = path.join(mountPoint, 'Tiwi.app');
+      assert(fs.existsSync(appPath), `[${label}] Missing Tiwi.app inside mounted DMG`);
       verifyResources(path.join(appPath, 'Contents', 'Resources'), label);
 
       console.log(`[test-image] ${label}: verifying codesign signature...`);
@@ -160,7 +160,7 @@ function testMac() {
       });
       console.log(`[test-image] ${label}: codesign OK`);
 
-      const binPath = path.join(appPath, 'Contents', 'MacOS', 'Kibo');
+      const binPath = path.join(appPath, 'Contents', 'MacOS', 'Tiwi');
       assert(fs.existsSync(binPath), `[${label}] Missing macOS executable at ${binPath}`);
       const lipoOut = execFileSync('lipo', ['-info', binPath], { encoding: 'utf8' }).trim();
       console.log(`[test-image] ${label}: ${lipoOut}`);
@@ -181,6 +181,31 @@ function testMac() {
   }
 }
 
+function testMacUpdates() {
+  const archives = listFilesByExt(releaseDir, '.zip');
+  assert(archives.length === 2, 'Expected one macOS update archive per processor');
+
+  for (const archive of archives) {
+    const label = path.basename(archive);
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-mac-update-test-'));
+    try {
+      execFileSync('/usr/bin/ditto', ['-x', '-k', archive, directory], { timeout: 60_000 });
+      const bundle = path.join(directory, 'Kibo.app');
+      execFileSync('codesign', ['--verify', '--deep', '--strict', bundle], { stdio: 'inherit' });
+
+      // The released 2.6.0 binary swaps Kibo.app in place and relaunches this exact executable.
+      const legacyExe = path.join(bundle, 'Contents', 'MacOS', 'Kibo');
+      fs.accessSync(legacyExe, fs.constants.X_OK);
+      const architectures = execFileSync('lipo', ['-archs', legacyExe], { encoding: 'utf8' }).trim();
+      const arch = label.includes('arm64') ? 'arm64' : 'x64';
+      assert(architectures === (arch === 'arm64' ? 'arm64' : 'x86_64'), `[${label}] Unexpected processors: ${architectures}`);
+      if (process.arch === arch) runSmokeTest(legacyExe, [], label);
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  }
+}
+
 function testWindows() {
   verifyUpdateList('latest.yml');
   const exes = listFilesByExt(releaseDir, '.exe');
@@ -196,7 +221,7 @@ function testWindows() {
   assert(fs.existsSync(unpackedDir), `Missing win-unpacked directory at ${unpackedDir}`);
   verifyResources(path.join(unpackedDir, 'resources'), 'win-unpacked');
 
-  const binPath = path.join(unpackedDir, 'Kibo.exe');
+  const binPath = path.join(unpackedDir, 'Tiwi.exe');
   assert(fs.existsSync(binPath), `Missing Windows executable at ${binPath}`);
   runSmokeTest(binPath, ['--disable-gpu'], 'win-unpacked', false);
 }
@@ -206,6 +231,7 @@ try {
     testLinux();
   } else if (process.platform === 'darwin') {
     testMac();
+    testMacUpdates();
   } else if (process.platform === 'win32') {
     testWindows();
   } else {

@@ -1,8 +1,8 @@
-/* Kibo pedagogy styles: long-form syllabus, KaTeX display styling, callouts,
+/* Tiwi pedagogy styles: long-form syllabus, KaTeX display styling, callouts,
    SVG-without-text HTML label contract, highlights, revision sheets and print.
    Complements lesson.css (kept untouched). Uses only --cq-* tokens. */
 
-.kibo-syllabus {
+.tiwi-syllabus {
   max-width: 68ch;
   font-family: var(--cq-font-body);
   font-size: var(--cq-size-reading);
@@ -13,11 +13,11 @@
   overflow-wrap: anywhere;
 }
 
-.kibo-syllabus > * {
+.tiwi-syllabus > * {
   min-width: 0;
 }
 
-.kibo-syllabus :not(pre) > code {
+.tiwi-syllabus :not(pre) > code {
   padding: 1px var(--cq-space-1);
   border-radius: var(--cq-radius-control);
   background: var(--cq-well);
@@ -26,22 +26,22 @@
   font-size: 0.9em;
 }
 
-.kibo-syllabus-compact,
-.kibo-syllabus[data-density="compact"] {
+.tiwi-syllabus-compact,
+.tiwi-syllabus[data-density="compact"] {
   font-size: var(--cq-size-caption);
   line-height: var(--cq-leading-body);
   gap: var(--cq-space-3);
 }
 
 /* Two-column study layout with sticky table of contents. */
-.kibo-study {
+.tiwi-study {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 240px;
   align-items: start;
   gap: var(--cq-space-8);
 }
 
-.kibo-toc {
+.tiwi-toc {
   position: sticky;
   top: var(--cq-space-5);
   display: grid;
@@ -51,7 +51,7 @@
   font-size: var(--cq-size-caption);
 }
 
-.kibo-toc-item {
+.tiwi-toc-item {
   display: flex;
   align-items: center;
   gap: var(--cq-space-2);
@@ -62,26 +62,26 @@
   transition: var(--cq-move-touch);
 }
 
-.kibo-toc-item:hover {
+.tiwi-toc-item:hover {
   background: var(--cq-well);
   color: var(--cq-text);
 }
 
-.kibo-toc-item[aria-current="location"] {
+.tiwi-toc-item[aria-current="location"] {
   background: var(--cq-selected);
   color: var(--cq-on-selected);
   font-weight: 700;
 }
 
-.kibo-toc-item[data-read="true"] {
+.tiwi-toc-item[data-read="true"] {
   color: var(--cq-success);
 }
 
 @media (max-width: 1120px) {
-  .kibo-study {
+  .tiwi-study {
     grid-template-columns: minmax(0, 1fr);
   }
-  .kibo-toc {
+  .tiwi-toc {
     position: static;
     border-left: 0;
     padding-left: 0;
@@ -90,7 +90,7 @@
   }
 }
 
-.kibo-syllabus :is(h1, h2, h3) {
+.tiwi-syllabus :is(h1, h2, h3) {
   font-family: var(--cq-font-display);
   font-weight: 400;
   line-height: var(--cq-leading-title);
@@ -99,21 +99,21 @@
   color: var(--cq-text);
 }
 
-.kibo-syllabus h1 { font-size: var(--cq-size-page); }
-.kibo-syllabus h2 { font-size: var(--cq-size-heading); margin-top: var(--cq-space-4); }
-.kibo-syllabus h3 { font-size: 1.25rem; margin-top: var(--cq-space-2); }
+.tiwi-syllabus h1 { font-size: var(--cq-size-page); }
+.tiwi-syllabus h2 { font-size: var(--cq-size-heading); margin-top: var(--cq-space-4); }
+.tiwi-syllabus h3 { font-size: 1.25rem; margin-top: var(--cq-space-2); }
 
-.kibo-syllabus :is(p, ul, ol, blockquote) { margin: 0; }
-.kibo-syllabus :is(ul, ol) { padding-left: 1.4rem; display: grid; gap: var(--cq-space-1); }
+.tiwi-syllabus :is(p, ul, ol, blockquote) { margin: 0; }
+.tiwi-syllabus :is(ul, ol) { padding-left: 1.4rem; display: grid; gap: var(--cq-space-1); }
 
-.kibo-syllabus blockquote {
+.tiwi-syllabus blockquote {
   padding: var(--cq-space-3) var(--cq-space-5);
   border-left: 3px solid var(--cq-line);
   color: var(--cq-muted);
   font-style: italic;
 }
 
-.kibo-syllabus table {
+.tiwi-syllabus table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--cq-size-caption);
@@ -123,20 +123,20 @@
   overflow: hidden;
 }
 
-.kibo-syllabus :is(th, td) {
+.tiwi-syllabus :is(th, td) {
   padding: var(--cq-space-2) var(--cq-space-3);
   border-bottom: var(--cq-border-thin) solid var(--cq-hair);
   text-align: left;
   vertical-align: top;
 }
 
-.kibo-syllabus th {
+.tiwi-syllabus th {
   background: var(--cq-well);
   font-weight: 700;
 }
 
 /* Code and numbered pseudocode blocks. */
-.kibo-code {
+.tiwi-code {
   display: grid;
   gap: 2px;
   padding: var(--cq-space-4);
@@ -150,7 +150,7 @@
   break-inside: avoid;
 }
 
-.kibo-code-line {
+.tiwi-code-line {
   display: grid;
   grid-template-columns: 3ch minmax(0, 1fr);
   gap: var(--cq-space-3);
@@ -158,7 +158,7 @@
   border-radius: var(--cq-radius-control);
 }
 
-.kibo-code-line > .kibo-ln {
+.tiwi-code-line > .tiwi-ln {
   color: var(--cq-muted);
   font-family: var(--cq-font-mono);
   font-variant-numeric: tabular-nums;
@@ -166,12 +166,12 @@
   user-select: none;
 }
 
-.kibo-code-key {
+.tiwi-code-key {
   background: var(--cq-warning-soft);
 }
 
 /* Code notebook cells (source, text output, rendered media). */
-.kibo-notebook-cell {
+.tiwi-notebook-cell {
   display: grid;
   gap: var(--cq-space-2);
   padding: var(--cq-space-4);
@@ -181,7 +181,7 @@
   break-inside: avoid;
 }
 
-.kibo-notebook-out {
+.tiwi-notebook-out {
   margin: 0;
   padding: var(--cq-space-3) var(--cq-space-4);
   border-radius: var(--cq-radius-control);
@@ -195,7 +195,7 @@
   white-space: pre-wrap;
 }
 
-.kibo-notebook-media {
+.tiwi-notebook-media {
   display: grid;
   justify-items: center;
   padding: var(--cq-space-3);
@@ -204,19 +204,19 @@
   border: var(--cq-border-thin) solid var(--cq-hair);
 }
 
-.kibo-notebook-media :is(img, svg) {
+.tiwi-notebook-media :is(img, svg) {
   display: block;
   max-width: 100%;
   height: auto;
 }
 
-/* KaTeX styling only: math engine stays inside Kibo. */
-.kibo-syllabus .katex {
+/* KaTeX styling only: math engine stays inside Tiwi. */
+.tiwi-syllabus .katex {
   font-size: 1.04em;
 }
 
-.kibo-syllabus .katex-display,
-.kibo-eq-row {
+.tiwi-syllabus .katex-display,
+.tiwi-eq-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -231,7 +231,7 @@
   break-inside: avoid;
 }
 
-.kibo-eq-tag {
+.tiwi-eq-tag {
   margin-left: auto;
   font-family: var(--cq-font-mono);
   font-size: var(--cq-size-label);
@@ -240,7 +240,7 @@
 }
 
 /* Ten pedagogical callout roles: always label + icon + left border, never color alone. */
-.kibo-callout {
+.tiwi-callout {
   display: grid;
   gap: var(--cq-space-2);
   padding: var(--cq-space-4) var(--cq-space-5);
@@ -251,7 +251,7 @@
   break-inside: avoid;
 }
 
-.kibo-callout-label {
+.tiwi-callout-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -262,24 +262,24 @@
   color: var(--cq-text);
 }
 
-.kibo-def { border-left-color: var(--cq-focus); background: var(--cq-selected); color: var(--cq-on-selected); }
-.kibo-def .kibo-callout-label { color: var(--cq-on-selected); }
-.kibo-thm { border-left-color: var(--cq-focus); background: var(--cq-surface); border-top: var(--cq-border-thin) solid var(--cq-hair); border-right: var(--cq-border-thin) solid var(--cq-hair); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
-.kibo-algo { border-left-color: var(--cq-control); background: var(--cq-well); }
-.kibo-ex { border-left-color: var(--cq-success); background: var(--cq-surface); }
-.kibo-intuition { border-left-color: var(--cq-action); background: var(--cq-action-soft); }
-.kibo-intuition .kibo-callout-label { color: var(--cq-action); }
-.kibo-warn { border-left-color: var(--cq-danger); background: var(--cq-danger-soft); }
-.kibo-warn .kibo-callout-label { color: var(--cq-danger); }
-.kibo-exam { border-left-color: var(--cq-warning); background: var(--cq-warning-soft); }
-.kibo-exam .kibo-callout-label { color: var(--cq-warning); }
-.kibo-code-block { border-left-color: var(--cq-control); background: var(--cq-surface); }
-.kibo-note { border-left-color: var(--cq-line); background: var(--cq-well); }
-.kibo-tip { border-left-color: var(--cq-success); background: var(--cq-success-soft); }
-.kibo-tip .kibo-callout-label { color: var(--cq-success); }
+.tiwi-def { border-left-color: var(--cq-focus); background: var(--cq-selected); color: var(--cq-on-selected); }
+.tiwi-def .tiwi-callout-label { color: var(--cq-on-selected); }
+.tiwi-thm { border-left-color: var(--cq-focus); background: var(--cq-surface); border-top: var(--cq-border-thin) solid var(--cq-hair); border-right: var(--cq-border-thin) solid var(--cq-hair); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
+.tiwi-algo { border-left-color: var(--cq-control); background: var(--cq-well); }
+.tiwi-ex { border-left-color: var(--cq-success); background: var(--cq-surface); }
+.tiwi-intuition { border-left-color: var(--cq-action); background: var(--cq-action-soft); }
+.tiwi-intuition .tiwi-callout-label { color: var(--cq-action); }
+.tiwi-warn { border-left-color: var(--cq-danger); background: var(--cq-danger-soft); }
+.tiwi-warn .tiwi-callout-label { color: var(--cq-danger); }
+.tiwi-exam { border-left-color: var(--cq-warning); background: var(--cq-warning-soft); }
+.tiwi-exam .tiwi-callout-label { color: var(--cq-warning); }
+.tiwi-code-block { border-left-color: var(--cq-control); background: var(--cq-surface); }
+.tiwi-note { border-left-color: var(--cq-line); background: var(--cq-well); }
+.tiwi-tip { border-left-color: var(--cq-success); background: var(--cq-success-soft); }
+.tiwi-tip .tiwi-callout-label { color: var(--cq-success); }
 
 /* SVG-without-text + accessible HTML label placement contract. */
-.kibo-figure {
+.tiwi-figure {
   display: grid;
   gap: var(--cq-space-3);
   margin: var(--cq-space-2) 0;
@@ -290,7 +290,7 @@
   break-inside: avoid;
 }
 
-.kibo-figure-toolbar {
+.tiwi-figure-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -299,7 +299,7 @@
   color: var(--cq-muted);
 }
 
-.kibo-figure-stage {
+.tiwi-figure-stage {
   position: relative;
   width: 100%;
   margin-inline: auto;
@@ -310,18 +310,18 @@
   background: var(--cq-well);
 }
 
-.kibo-figure-stage[data-paper="light"] {
+.tiwi-figure-stage[data-paper="light"] {
   background: var(--cq-brand-cream);
 }
 
-.kibo-figure-stage > :is(img, svg) {
+.tiwi-figure-stage > :is(img, svg) {
   display: block;
   width: 100%;
   height: auto;
   margin: 0;
 }
 
-.kibo-figure-label {
+.tiwi-figure-label {
   position: absolute;
   left: var(--x, 50%);
   top: var(--y, 50%);
@@ -335,43 +335,43 @@
   pointer-events: none;
 }
 
-.kibo-figure-stage[data-paper="light"] .kibo-figure-label {
+.tiwi-figure-stage[data-paper="light"] .tiwi-figure-label {
   color: var(--cq-brand-night);
 }
 
 /* SVG diagram tone classes following the active theme. */
-.kibo-svg-text { fill: var(--cq-text); font-family: var(--cq-font-body); }
-.kibo-svg-muted { fill: var(--cq-muted); font-family: var(--cq-font-mono); }
-.kibo-svg-box { fill: var(--cq-surface); stroke: var(--cq-control); stroke-width: 1.5; }
-.kibo-svg-accent { fill: var(--cq-selected); stroke: var(--cq-focus); stroke-width: 1.5; }
-.kibo-svg-line { fill: none; stroke: var(--cq-control); stroke-width: 1.75; }
-.kibo-svg-grid { fill: none; stroke: var(--cq-hair); stroke-width: 1; }
-.kibo-svg-series-1 { fill: none; stroke: var(--cq-chart-1); stroke-width: 2; }
-.kibo-svg-series-2 { fill: none; stroke: var(--cq-chart-2); stroke-width: 2; }
-.kibo-svg-series-3 { fill: none; stroke: var(--cq-chart-3); stroke-width: 2; }
-.kibo-svg-series-4 { fill: none; stroke: var(--cq-chart-4); stroke-width: 2; }
-.kibo-svg-series-5 { fill: none; stroke: var(--cq-chart-5); stroke-width: 2; }
-.kibo-svg-series-6 { fill: none; stroke: var(--cq-chart-6); stroke-width: 2; }
+.tiwi-svg-text { fill: var(--cq-text); font-family: var(--cq-font-body); }
+.tiwi-svg-muted { fill: var(--cq-muted); font-family: var(--cq-font-mono); }
+.tiwi-svg-box { fill: var(--cq-surface); stroke: var(--cq-control); stroke-width: 1.5; }
+.tiwi-svg-accent { fill: var(--cq-selected); stroke: var(--cq-focus); stroke-width: 1.5; }
+.tiwi-svg-line { fill: none; stroke: var(--cq-control); stroke-width: 1.75; }
+.tiwi-svg-grid { fill: none; stroke: var(--cq-hair); stroke-width: 1; }
+.tiwi-svg-series-1 { fill: none; stroke: var(--cq-chart-1); stroke-width: 2; }
+.tiwi-svg-series-2 { fill: none; stroke: var(--cq-chart-2); stroke-width: 2; }
+.tiwi-svg-series-3 { fill: none; stroke: var(--cq-chart-3); stroke-width: 2; }
+.tiwi-svg-series-4 { fill: none; stroke: var(--cq-chart-4); stroke-width: 2; }
+.tiwi-svg-series-5 { fill: none; stroke: var(--cq-chart-5); stroke-width: 2; }
+.tiwi-svg-series-6 { fill: none; stroke: var(--cq-chart-6); stroke-width: 2; }
 
-.kibo-figure-legend {
+.tiwi-figure-legend {
   font-size: var(--cq-size-caption);
   color: var(--cq-muted);
   text-align: center;
   line-height: 1.45;
 }
 
-.kibo-figure-source {
+.tiwi-figure-source {
   font-size: var(--cq-size-label);
   color: var(--cq-muted);
   text-align: right;
 }
 
-.kibo-figure-zoom {
+.tiwi-figure-zoom {
   cursor: zoom-in;
 }
 
 /* Highlights, annotations, takeaways and comprehension checks. */
-.kibo-highlight {
+.tiwi-highlight {
   padding: 1px var(--cq-space-1);
   border-radius: var(--cq-radius-control);
   background: var(--cq-warning-soft);
@@ -379,17 +379,17 @@
   color: var(--cq-text);
 }
 
-::highlight(kibo-mark) {
+::highlight(tiwi-mark) {
   background-color: var(--cq-warning-soft);
   color: var(--cq-text);
 }
 
-::highlight(kibo-note) {
+::highlight(tiwi-note) {
   background-color: var(--cq-selected);
   color: var(--cq-on-selected);
 }
 
-.kibo-hl-popup {
+.tiwi-hl-popup {
   position: fixed;
   z-index: 45;
   display: inline-flex;
@@ -403,7 +403,7 @@
   animation: var(--cq-move-open);
 }
 
-.kibo-annotation {
+.tiwi-annotation {
   display: flex;
   align-items: baseline;
   gap: var(--cq-space-3);
@@ -414,7 +414,7 @@
   color: var(--cq-text);
 }
 
-.kibo-takeaway {
+.tiwi-takeaway {
   display: grid;
   gap: var(--cq-space-2);
   padding: var(--cq-space-4) var(--cq-space-5);
@@ -424,7 +424,7 @@
   break-inside: avoid;
 }
 
-.kibo-check {
+.tiwi-check {
   display: grid;
   gap: var(--cq-space-3);
   padding: var(--cq-space-4) var(--cq-space-5);
@@ -434,16 +434,16 @@
   break-inside: avoid;
 }
 
-.kibo-correction {
-  animation: var(--cq-kibo-reveal, var(--cq-move-open));
+.tiwi-correction {
+  animation: var(--cq-tiwi-reveal, var(--cq-move-open));
 }
 
-.kibo-correction[hidden] {
+.tiwi-correction[hidden] {
   display: none;
 }
 
 /* Flashcard (front/back with reveal animation). */
-.kibo-flashcard {
+.tiwi-flashcard {
   display: grid;
   gap: var(--cq-space-4);
   padding: var(--cq-space-5) var(--cq-space-6);
@@ -453,7 +453,7 @@
   break-inside: avoid;
 }
 
-.kibo-flashcard-head {
+.tiwi-flashcard-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -464,23 +464,23 @@
   color: var(--cq-muted);
 }
 
-.kibo-flashcard-front {
+.tiwi-flashcard-front {
   font-size: var(--cq-size-reading);
   line-height: var(--cq-leading-body);
   color: var(--cq-text);
 }
 
-.kibo-flashcard-back {
+.tiwi-flashcard-back {
   padding-top: var(--cq-space-4);
   border-top: var(--cq-border-thin) solid var(--cq-hair);
-  animation: var(--cq-kibo-reveal, var(--cq-move-open));
+  animation: var(--cq-tiwi-reveal, var(--cq-move-open));
 }
 
-.kibo-flashcard-back[hidden] {
+.tiwi-flashcard-back[hidden] {
   display: none;
 }
 
-.kibo-flashcard-actions {
+.tiwi-flashcard-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -488,7 +488,7 @@
 }
 
 /* Multiple-choice option (idle, selected, correct, incorrect). */
-.kibo-option {
+.tiwi-option {
   display: flex;
   align-items: center;
   gap: var(--cq-space-3);
@@ -506,18 +506,18 @@
   transition: var(--cq-move-touch);
 }
 
-.kibo-option:hover:not(:disabled) {
+.tiwi-option:hover:not(:disabled) {
   background: var(--cq-well);
 }
 
-.kibo-option:is([aria-checked="true"], [aria-pressed="true"], [data-state="selected"]) {
+.tiwi-option:is([aria-checked="true"], [aria-pressed="true"], [data-state="selected"]) {
   background: var(--cq-selected);
   color: var(--cq-on-selected);
   border-color: var(--cq-focus);
   border-width: var(--cq-border-strong);
 }
 
-.kibo-option[data-state="correct"] {
+.tiwi-option[data-state="correct"] {
   background: var(--cq-success-soft);
   color: var(--cq-success);
   border-color: var(--cq-success);
@@ -525,7 +525,7 @@
   border-width: var(--cq-border-strong);
 }
 
-.kibo-option[data-state="incorrect"] {
+.tiwi-option[data-state="incorrect"] {
   background: var(--cq-danger-soft);
   color: var(--cq-danger);
   border-color: var(--cq-danger);
@@ -533,12 +533,12 @@
   border-width: 4px;
 }
 
-.kibo-option:disabled {
+.tiwi-option:disabled {
   cursor: not-allowed;
 }
 
 /* Previous / next chapter navigation. */
-.kibo-pager {
+.tiwi-pager {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
@@ -548,7 +548,7 @@
   border-top: var(--cq-border-thin) solid var(--cq-hair);
 }
 
-.kibo-pager > a {
+.tiwi-pager > a {
   display: inline-flex;
   align-items: center;
   gap: var(--cq-space-2);
@@ -564,12 +564,12 @@
   transition: var(--cq-move-touch);
 }
 
-.kibo-pager > a:hover {
+.tiwi-pager > a:hover {
   background: var(--cq-well);
 }
 
 /* Visually distinct revision sheet vs full syllabus. */
-.kibo-sheet {
+.tiwi-sheet {
   max-width: 58ch;
   display: grid;
   gap: var(--cq-space-3);
@@ -583,20 +583,20 @@
 }
 
 @media print {
-  .kibo-figure-toolbar button,
-  .kibo-figure-zoom {
+  .tiwi-figure-toolbar button,
+  .tiwi-figure-zoom {
     display: none !important;
   }
-  .kibo-syllabus,
-  .kibo-sheet {
+  .tiwi-syllabus,
+  .tiwi-sheet {
     max-width: none;
   }
-  .kibo-figure,
-  .kibo-callout,
-  .kibo-takeaway,
-  .kibo-check,
-  .kibo-code,
-  .kibo-sheet {
+  .tiwi-figure,
+  .tiwi-callout,
+  .tiwi-takeaway,
+  .tiwi-check,
+  .tiwi-code,
+  .tiwi-sheet {
     break-inside: avoid;
   }
 }

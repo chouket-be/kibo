@@ -5,7 +5,7 @@ import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
 import { actOnBlock, renderBlock } from './blocks';
 import { type Lang, useI18n } from '../i18n';
-import type { StatusName } from './Kibo';
+import type { StatusName } from './Tiwi';
 
 function escapeHtml(str: string): string {
   return str
@@ -45,7 +45,7 @@ marked.use({
   },
   renderer: {
     code({ text, lang }) {
-      const kind = lang?.match(/^kibo-([a-z]+)$/)?.[1];
+      const kind = lang?.match(/^(?:tiwi|kibo)-([a-z]+)$/)?.[1];
       // false: an ordinary code block, also for a block that does not hold up
       return (kind && renderBlock(kind, text, renderInlineHtml, (t) => escapeAttr(t))) || false;
     },
@@ -102,21 +102,21 @@ const TRY_SIM_LABEL: Record<Lang, string> = {
 
 /** Package class of each callout role, and its icon where the status sprite has one. */
 const CALLOUT_STYLES: Record<string, [className: string, icon: StatusName]> = {
-  def: ['kibo-def', 'definition'],
-  theorem: ['kibo-thm', 'theorem'],
-  algo: ['kibo-algo', 'algorithm'],
-  example: ['kibo-ex', 'example'],
-  intuition: ['kibo-intuition', 'intuition'],
-  warn: ['kibo-warn', 'warning'],
-  exam: ['kibo-exam', 'exam'],
-  code: ['kibo-code-block', 'code'],
-  note: ['kibo-note', 'note'],
-  tip: ['kibo-tip', 'tip'],
+  def: ['tiwi-def', 'definition'],
+  theorem: ['tiwi-thm', 'theorem'],
+  algo: ['tiwi-algo', 'algorithm'],
+  example: ['tiwi-ex', 'example'],
+  intuition: ['tiwi-intuition', 'intuition'],
+  warn: ['tiwi-warn', 'warning'],
+  exam: ['tiwi-exam', 'exam'],
+  code: ['tiwi-code-block', 'code'],
+  note: ['tiwi-note', 'note'],
+  tip: ['tiwi-tip', 'tip'],
 };
 
 /** Written without spaces: highlights count the characters of the text. */
 const statusIconHtml = (name: StatusName) =>
-  `<svg class="kibo-chip-icon" aria-hidden="true" focusable="false"><use href="./kibo/kibo-status-sprite.svg#kibo-st-${name}"></use></svg>`;
+  `<svg class="tiwi-chip-icon" aria-hidden="true" focusable="false"><use href="./tiwi/tiwi-status-sprite.svg#tiwi-st-${name}"></use></svg>`;
 
 function renderMathSafe(tex: string, displayMode: boolean): string {
   try {
@@ -202,7 +202,7 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
     const [className, icon] = CALLOUT_STYLES[type];
     const token = `\n\n\uE002CALLOUT${calloutBlocks.length}\uE003\n\n`;
     calloutBlocks.push(
-      `<aside class="kibo-callout ${className}"><div class="kibo-callout-label">${icon ? statusIconHtml(icon) : ''}${renderInlineHtml(label)}</div><div class="kb-callout-body">${bodyHtml}</div></aside>`
+      `<aside class="tiwi-callout ${className}"><div class="tiwi-callout-label">${icon ? statusIconHtml(icon) : ''}${renderInlineHtml(label)}</div><div class="kb-callout-body">${bodyHtml}</div></aside>`
     );
     return token;
   });
@@ -214,7 +214,7 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
   // Raw HTML is escaped above, so every <pre> here comes from the Markdown renderer.
   // Added tags carry no text, so highlights keep their positions.
   return html
-    .replace(/<pre>/g, '<pre class="kibo-code">')
+    .replace(/<pre>/g, '<pre class="tiwi-code">')
     .replace(/<table>/g, '<div class="kb-table"><table>')
     .replace(/<\/table>/g, '</table></div>');
 }
@@ -239,7 +239,7 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
     const f = figures[Number(i)];
     if (!f) return '';
     const link = f.sim && simHref && isSafeUrl(simHref) ? ` <a href="${escapeAttr(simHref)}">${TRY_SIM_LABEL[lang]}</a>` : '';
-    return `<figure class="kibo-figure"><div class="kibo-figure-stage fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption class="kibo-figure-legend">${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
+    return `<figure class="tiwi-figure"><div class="tiwi-figure-stage fig-scroll">${f.svg.replace('<svg ', `<svg aria-label="${escapeAttr(f.caption)}" `)}</div><figcaption class="tiwi-figure-legend">${renderInlineHtml(f.caption)}${link}</figcaption></figure>`;
   });
 }
 
@@ -248,7 +248,7 @@ export function RichContent({ markdown, className, figures, simHref }: RichConte
   const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang), [markdown, figures, simHref, lang]);
   return (
     <div
-      className={`rich-content kibo-syllabus kibo-lesson${className ? ` ${className}` : ''}`}
+      className={`rich-content tiwi-syllabus tiwi-lesson${className ? ` ${className}` : ''}`}
       onClick={(e) => actOnBlock(e.target as HTMLElement, t.style)}
       onInput={(e) => actOnBlock(e.target as HTMLElement, t.style)}
       dangerouslySetInnerHTML={{ __html: html }}

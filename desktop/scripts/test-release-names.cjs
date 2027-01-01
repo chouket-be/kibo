@@ -5,11 +5,11 @@ const { build } = require('../package.json');
 // The public page links to `releases/latest/download/<name>`: the name must not change from one version to the next.
 // GitHub also renames a released file whose name has spaces, and the installed application then asks for a file that is not there.
 test('the released files keep their names from one version to the next', () => {
-  assert.equal(build.nsis.artifactName, 'Kibo-Setup.${ext}');
-  assert.equal(build.dmg.artifactName, 'Kibo.${ext}');
-  assert.equal(build.appImage.artifactName, 'Kibo.${ext}');
+  assert.equal(build.nsis.artifactName, 'Tiwi-Setup.${ext}');
+  assert.equal(build.dmg.artifactName, 'Tiwi.${ext}');
+  assert.equal(build.appImage.artifactName, 'Tiwi.${ext}');
   // One archive per processor, for the updates of installed Macs
-  assert.equal(build.mac.artifactName, 'Kibo-${arch}-mac.${ext}');
+  assert.equal(build.mac.artifactName, 'Tiwi-${arch}-mac.${ext}');
 });
 
 // Safari does not tell the processor, so the page offers one file for every Mac.

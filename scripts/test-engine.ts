@@ -63,7 +63,7 @@ test('a student comes back to the setup screen they left', () => {
   assert.equal(startScreenOf('done'), 'done');
 });
 
-test('the courses of the engine are added, each with a Kibo color', () => {
+test('the courses of the engine are added, each with a Tiwi color', () => {
   const list = addEngineCourses([course('mine', '2027-01-10', 'var(--course-1)')], [course('cabc', '2027-01-20')], true);
   assert.deepEqual(list.map((c) => c.id), ['mine', 'cabc']);
   assert.equal(list[1].colorVar, 'var(--course-2)');
@@ -88,6 +88,12 @@ test('the period covers the exams of the engine', () => {
   const sample = engineTerm(term, [course('cabc', '2027-01-12')], '2027-01-03', false);
   assert.deepEqual([sample.period.start, sample.period.end], ['2027-01-03', '2027-01-12']);
   assert.equal(engineTerm(term, [], '', true), term);
+  const prior = { ...term, appName: 'Kibo', storageKey: 'kibo:session-2026-12-01:v1' };
+  const displayed = engineTerm(prior, [], '', true);
+  assert.equal(displayed.appName, 'Tiwi');
+  assert.equal(displayed.storageKey, prior.storageKey);
+  assert.equal(prior.appName, 'Kibo');
+  assert.equal(engineTerm({ ...prior, appName: 'My desk' }, [], '', true).appName, 'My desk');
 });
 
 test('results of the engine courses come in, and only those', () => {
@@ -108,7 +114,7 @@ test('results of the engine courses come in, and only those', () => {
   assert.equal(merged.theme, local.theme);
 });
 
-test('a fresh start of the engine erases nothing in Kibo', () => {
+test('a fresh start of the engine erases nothing in Tiwi', () => {
   const local = state({ readSections: { 'mine:ch1:s1': true }, updatedAt: 10 });
   const engine = { ...state({ updatedAt: 9000 }), resetAt: 9000 };
   assert.equal(importEngineProgress(local, engine, ['cabc']).readSections['mine:ch1:s1'], true);

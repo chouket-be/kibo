@@ -3,7 +3,7 @@ import { labsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
 import { useCourseCatalog } from '../store/courseStore';
-import { Glyph, type GlyphName } from './Kibo';
+import { Glyph, type GlyphName } from './Tiwi';
 import { known } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 
@@ -167,30 +167,30 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   return (
     <div role="dialog" aria-modal="true" aria-label={t.commandPalette.dialogAria}>
       <div className="kb-scrim" onClick={onClose} />
-      <div className="kibo-dialog kibo-palette kb-palette" onKeyDown={onKeyDown}>
+      <div className="tiwi-dialog tiwi-palette kb-palette" onKeyDown={onKeyDown}>
         <div className="kb-row kb-palette-head">
           <input
             ref={inputRef}
-            className="kibo-input"
+            className="tiwi-input"
             aria-label={t.common.search}
             placeholder={t.commandPalette.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onClose} aria-label={t.common.close}>
+          <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={onClose} aria-label={t.common.close}>
             <Glyph name="close" />
           </button>
         </div>
 
         <div className="kb-results">
           {results.length === 0 ? (
-            <p className="kibo-empty">{fmt(t.commandPalette.noMatches, { query })}</p>
+            <p className="tiwi-empty">{fmt(t.commandPalette.noMatches, { query })}</p>
           ) : (
             results.map((item, idx) => (
               <button
                 key={item.id}
                 type="button"
-                className="kibo-result"
+                className="tiwi-result"
                 data-active={idx === activeIdx ? 'true' : undefined}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => go(item)}

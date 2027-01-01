@@ -1,6 +1,6 @@
 # Feedback service
 
-Receives what students send from Kibo and files one issue per message in the private repository `chouket-be/kibo-retours`.
+Receives what students send from Tiwi and files one issue per message in the private repository `chouket-be/kibo-retours`.
 It has its own deployment: the site itself stays without server code (`docs/deployment.md`).
 
 ## Put it online

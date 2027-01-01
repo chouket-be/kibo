@@ -4,7 +4,7 @@
 
 **Goal:** Each merge into `main` puts the public page and the web app online, and each pull request gets its own address.
 
-**Architecture:** One script assembles a folder `site/`: the content of `landing/` at the root, the built app under `app/`. The existing `Check` workflow builds it once; a second job uploads that same folder with Wrangler to the Pages project `kibo`, created by direct upload.
+**Architecture:** One script assembles a folder `site/`: the content of `landing/` at the root, the built app under `app/`. The existing `Check` workflow builds it once; a second job uploads that same folder with Wrangler to the Pages project `tiwi`, created by direct upload.
 
 **Tech Stack:** Node 22, `tsx` test scripts, GitHub Actions, Wrangler 4.177.0 through `npx`. No new dependency.
 
@@ -15,7 +15,7 @@
 - The present public page does not change. The app at `/app/` is not linked from it.
 - No server function is deployed: `functions/` never reaches `site/`, and Wrangler runs from inside `site/`.
 - Nothing goes online unless every check passes.
-- Pages project `kibo`, production branch `main` (read from Cloudflare on 29 December 2026).
+- Pages project `tiwi`, production branch `main` (read from Cloudflare on 29 December 2026).
 - A branch name never enters a shell command as text: it goes through an environment variable.
 - The checks run with read access only; the Cloudflare secrets exist only in the deployment job.
 
@@ -77,7 +77,7 @@ test('a landing folder named app is refused, it would be overwritten', () => {
 - [ ] **Step 2: Write the test**, with a minimal in-memory `localStorage` on `globalThis`, for every file `scripts/fixtures/saved-*.json`:
 
 ```ts
-const kept = loadState('kibo:old:v1');
+const kept = loadState('tiwi:old:v1');
 for (const [field, value] of Object.entries(fixture.state)) assert.deepEqual(kept[field], value, field);
 const desk = chooseCatalog(fixture.catalog, null, false);
 assert.deepEqual([desk.isCustom, desk.courses.map((c) => c.id)], [true, fixture.catalog.courses.map((c) => c.id)]);
@@ -124,7 +124,7 @@ assert.equal(desk.term.storageKey, fixture.catalog.term.storageKey);
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -o pipefail
-          npx --yes wrangler@4.177.0 pages deploy . --project-name=kibo --branch="$BRANCH" --commit-hash="$COMMIT" | tee ../out.txt
+          npx --yes wrangler@4.177.0 pages deploy . --project-name=tiwi --branch="$BRANCH" --commit-hash="$COMMIT" | tee ../out.txt
           echo "url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' ../out.txt | tail -1)" >> "$GITHUB_OUTPUT"
 ```
 
@@ -139,4 +139,4 @@ assert.equal(desk.term.storageKey, fixture.catalog.term.storageKey);
 - [ ] **Step 1: Locally**, `npx --yes wrangler@4.177.0 pages dev site`, then with Chrome at 390 px and 1280 px: `/` as before; `/app/` opens with no failed request and no console error; `/app` leads to `/app/`; `/nothing` and `/app/api/calendar` answer 404; `/app/` carries the `Content-Security-Policy`; `/app/` opens again with the server stopped.
 - [ ] **Step 2: Matteo** creates the token (Cloudflare, "Account / Cloudflare Pages / Edit", this account only) and stores both secrets with `gh secret set`, so no agent sees them.
 - [ ] **Step 3: Open the pull request.** Expected: both jobs green, an address shown on it, and the checks of Step 1 pass there. Matteo opens it on his iPhone.
-- [ ] **Step 4: After Matteo merges**: `kibo.chouket.be` shows the same page as before, `/app/` opens, `/nothing` answers 404.
+- [ ] **Step 4: After Matteo merges**: `tiwi.chouket.be` shows the same page as before, `/app/` opens, `/nothing` answers 404.

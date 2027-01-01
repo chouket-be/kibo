@@ -1,4 +1,4 @@
-/** Receives the feedback sent from Kibo and files it as an issue of a private repository. */
+/** Receives the feedback sent from Tiwi and files it as an issue of a private repository. */
 import { json, readBoundedText } from '../../functions/api/sync';
 import { parseFeedback, type Feedback } from '../../src/utils/feedback';
 
@@ -18,7 +18,7 @@ export interface Env {
 const MAX_BYTES = 16 * 1024;
 const TITLE = 60;
 /** The site, and the window of the desktop app, which is served by this computer. */
-const ORIGINS = /^(https:\/\/kibo\.chouket\.be|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+const ORIGINS = /^(https:\/\/(?:tiwi|kibo)\.chouket\.be|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 
 function issueOf({ kind, message, data }: Feedback) {
   const line = message.split('\n')[0].replace(/@/g, '(at)');
@@ -53,7 +53,7 @@ async function receive(request: Request, env: Env): Promise<Response> {
       authorization: `Bearer ${env.GITHUB_TOKEN}`,
       accept: 'application/vnd.github+json',
       'x-github-api-version': '2022-11-28',
-      'user-agent': 'kibo-feedback',
+      'user-agent': 'tiwi-feedback',
     },
     body: JSON.stringify(issueOf(feedback)),
   });

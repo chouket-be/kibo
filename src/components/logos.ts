@@ -1,6 +1,6 @@
 /**
- * Marks of the services Kibo connects to. They belong to their owners and only say which service a line is about:
- * no tie with Kibo, no endorsement. Sources: simple-icons 16.42.0 (CC0), except ChatGPT's from
+ * Marks of the services Tiwi connects to. They belong to their owners and only say which service a line is about:
+ * no tie with Tiwi, no endorsement. Sources: simple-icons 16.42.0 (CC0), except ChatGPT's from
  * @lobehub/icons-static-svg 1.107.0 (MIT). No import here: both windows read this file.
  */
 export const LOGOS = {

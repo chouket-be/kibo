@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { Glyph } from './Kibo';
+import { Glyph } from './Tiwi';
 
 /** Copies validation errors as a ready prompt for the student's agent. */
 export function CopyErrorsButton({ errors }: { errors: string[] }) {
@@ -17,7 +17,7 @@ export function CopyErrorsButton({ errors }: { errors: string[] }) {
   };
   return (
     <>
-      <button type="button" className="kibo-btn" onClick={() => void copy()}>
+      <button type="button" className="tiwi-btn" onClick={() => void copy()}>
         <Glyph name="copy" />
         <span>{state === 'copied' ? t.importView.copiedErrors : t.importView.copyErrors}</span>
       </button>

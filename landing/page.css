@@ -15,7 +15,7 @@ a{color:var(--cq-action)}
 .brand{display:inline-flex;gap:var(--cq-space-3);align-items:center;min-height:44px;text-decoration:none}
 .d{display:none}
 @media (prefers-color-scheme:dark){.l{display:none}.d{display:block}}
-.kibo-keys button{min-width:44px;font-family:inherit}
+.tiwi-keys button{min-width:44px;font-family:inherit}
 .cover{position:relative;background:var(--cq-canvas);color:var(--cq-text)}
 @media (prefers-color-scheme:dark){.cover{background:var(--cq-well)}}
 .hero{display:grid;gap:var(--cq-space-10);padding-block:var(--cq-space-8) 72px}

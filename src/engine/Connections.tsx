@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { Agent } from './Agent';
@@ -15,7 +15,7 @@ export function Connections() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
-    <details className="kibo-disclosure" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="tiwi-disclosure" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t.links.title}</summary>
       {/* Nothing is asked of the engine while folded */}
       {open && (
@@ -56,7 +56,7 @@ function Drive() {
         <>
           <p>{drive.google?.connected ? 'Google Drive' : drive.connected}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>
+            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>
               <Glyph name="upload" />
               <span>{t.links.save}</span>
             </button>
@@ -70,7 +70,7 @@ function Drive() {
           {!none && (
             <div className="kb-row">
               {drive.detected && (
-                <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>
+                <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => send('/api/settings', { drive: true })}>
                   <ServiceLogo name="drive" />
                   <span>Google Drive</span>
                 </button>
@@ -78,7 +78,7 @@ function Drive() {
               {drive.clouds.map((c) => {
                 const logo = cloudLogoFor(c.name);
                 return (
-                  <button key={c.path} type="button" className="kibo-btn" disabled={action.busy} onClick={() => send('/api/settings', { folder: c.path })}>
+                  <button key={c.path} type="button" className="tiwi-btn" disabled={action.busy} onClick={() => send('/api/settings', { folder: c.path })}>
                     {logo && <ServiceLogo name={logo} />}
                     <span>{c.name}</span>
                   </button>
@@ -95,8 +95,8 @@ function Drive() {
           )}
           {other ? (
             <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/settings', { folder: folder.trim() }); }}>
-              <input className="kibo-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
-              <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.folder}</button>
+              <input className="tiwi-input kb-grow" required value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="~/GoogleDrive" aria-label={t.links.folder} />
+              <button type="submit" className="tiwi-btn" disabled={action.busy}>{t.links.folder}</button>
             </form>
           ) : (
             <div>
@@ -105,7 +105,7 @@ function Drive() {
           )}
         </>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>
   );
 }
@@ -149,12 +149,12 @@ function Voice() {
         <>
           <a className="kb-link kb-tap" href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer">{t.links.getKey}</a>
           <form className="kb-row" onSubmit={(e) => { e.preventDefault(); send('/api/connectors/voice', { key: key.trim() }); }}>
-            <input className="kibo-input kb-grow" type="password" required value={key} onChange={(e) => setKey(e.target.value)} placeholder={t.links.key} aria-label={t.links.key} />
-            <button type="submit" className="kibo-btn" disabled={action.busy}>{t.links.connect}</button>
+            <input className="tiwi-input kb-grow" type="password" required value={key} onChange={(e) => setKey(e.target.value)} placeholder={t.links.key} aria-label={t.links.key} />
+            <button type="submit" className="tiwi-btn" disabled={action.busy}>{t.links.connect}</button>
           </form>
         </>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       {leaving && (
         <ConfirmDialog
           title={t.links.voiceLeave}
@@ -175,7 +175,7 @@ function Help() {
   const action = useAction();
   return (
     <div className="kb-row">
-      <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/watch/check', {}); setDone(t.links.checking); })}>
+      <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/watch/check', {}); setDone(t.links.checking); })}>
         <Glyph name="refresh" />
         <span>{t.links.check}</span>
       </button>
@@ -192,7 +192,7 @@ function Help() {
         <span>{t.links.diagnostic}</span>
       </button>
       {done && <span className="kb-caption" role="status">{done}</span>}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
 }

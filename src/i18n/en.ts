@@ -56,10 +56,10 @@ export const en = {
     dark: 'Dark',
     system: 'Auto',
   },
-  share: { action: 'Send Kibo to a friend', copied: 'Link copied.' },
+  share: { action: 'Send Tiwi to a friend', copied: 'Link copied.' },
   web: {
     chooseFirst: 'With which assistant?',
-    documents: 'Your PDF documents: Kibo reads their text here, on your device',
+    documents: 'Your PDF documents: Tiwi reads their text here, on your device',
     reading: 'Reading your documents…',
     joined: 'Added to the message:',
     scanned: 'These are pictures: attach them yourself in {name}.',
@@ -71,7 +71,7 @@ export const en = {
     oral: 'Examine me aloud',
     copied: 'Message copied. If {name} opens empty, paste it.',
     copyFailed: 'Copying did not work. Try again.',
-    which: 'It sorts your courses into chapters. Kibo gives you the message to send, you bring back the answer.',
+    which: 'It sorts your courses into chapters. Tiwi gives you the message to send, you bring back the answer.',
     without: 'Continue without an assistant',
     hasBackup: 'I already have a backup',
     welcome: 'Where would you like to start?',
@@ -81,7 +81,7 @@ export const en = {
     createHint: 'Start with an empty course. Add your material with or without an assistant.',
     desktop: 'On a computer, the app puts your assistant to work by itself.',
     download: 'Download it',
-    homeScreen: 'Before you start, add Kibo to your home screen: the Share button, then “Add to Home Screen”. Then open it from that icon.',
+    homeScreen: 'Before you start, add Tiwi to your home screen: the Share button, then “Add to Home Screen”. Then open it from that icon.',
     examDate: 'Exam date (if you know it)',
     timetable: 'Your timetable, .ics file (optional)',
     remove: 'Remove',
@@ -97,7 +97,7 @@ export const en = {
     unreadable: 'The answer from {name} is not complete.',
     repair: 'Ask for a fix',
     later: 'Do it later',
-    noAssistant: 'Kibo prepares eight chapters per course. You can rename them on the course page.',
+    noAssistant: 'Tiwi prepares eight chapters per course. You can rename them on the course page.',
     seeWeek: 'See my week',
     chapter: 'Chapter {n}',
     setup: 'Prepare my courses with my assistant',
@@ -125,7 +125,7 @@ export const en = {
     sent: 'Sent, thank you.',
     busy: 'Too many messages for now. Try again in a minute.',
     failed: 'The message was not sent. Your text is still here: try again later.',
-    noReply: 'Your message goes to the Kibo team. We do not ask for your address, so we cannot answer you.',
+    noReply: 'Your message goes to the Tiwi team. We do not ask for your address, so we cannot answer you.',
     back: 'Back to profile',
   },
   nav: {
@@ -194,7 +194,7 @@ export const en = {
     replaced: 'updated',
     pending: 'waiting',
     quota: 'Your quota is almost used up: new files will be studied later.',
-    failed: 'The new files could not be studied. Kibo will try again.',
+    failed: 'The new files could not be studied. Tiwi will try again.',
     seen: 'Seen',
     moved: 'The exam of {title} moves from {from} to {to}.',
     gone: 'The exam of {title} is no longer on that date in your calendar. Check with your faculty.',
@@ -254,10 +254,10 @@ export const en = {
     phoneOne: '1 page received.',
     phoneMany: '{n} pages received.',
     phoneNote: 'Phone and computer on the same Wi-Fi. Some university networks block this: then try your phone’s hotspot.',
-    followed: 'Your notebook “Kibo” is followed: what you write there arrives here.',
+    followed: 'Your notebook “Tiwi” is followed: what you write there arrives here.',
     lookNow: 'Look for my page',
     looking: 'Looking in your notebook…',
-    noNotebook: 'With Goodnotes or Notability: name a notebook “Kibo” and turn on its automatic PDF backup to Drive, OneDrive or Dropbox. Its new pages will arrive here.',
+    noNotebook: 'With Goodnotes or Notability: name a notebook “Tiwi” and turn on its automatic PDF backup to Drive, OneDrive or Dropbox. Its new pages will arrive here.',
     adding: 'Adding…',
     read: 'Read my page',
     reading: 'Reading your page (20 to 60 seconds)…',
@@ -371,7 +371,7 @@ export const en = {
     take: 'Take this folder',
     vaults: 'Your Obsidian vaults',
     follow: 'Follow',
-    notionAllow: 'Allow Kibo in the Notion page that just opened in your browser.',
+    notionAllow: 'Allow Tiwi in the Notion page that just opened in your browser.',
     notionSearch: 'Search a Notion page',
     notionNone: 'No page found.',
     website: 'Course page online',
@@ -412,19 +412,19 @@ export const en = {
   start: {
     assistant: 'Your assistant',
     needs: { gemini: 'A Google account, even free.', chatgpt: 'ChatGPT Plus or Pro.', claude: 'Claude Pro or Max.' },
-    claudeWarning: 'Kibo runs Claude’s official program, where you sign in yourself. Anthropic does not say clearly whether another app may use it with a subscription: accepting that is up to you.',
+    claudeWarning: 'Tiwi runs Claude’s official program, where you sign in yourself. Anthropic does not say clearly whether another app may use it with a subscription: accepting that is up to you.',
     connect: 'Connect {name}',
     connected: '{name} is connected.',
     installing: 'Installing {name}: 2 to 5 minutes.',
-    signingIn: 'Sign in on the {company} page. Kibo never sees your password.',
+    signingIn: 'Sign in on the {company} page. Tiwi never sees your password.',
     openPage: 'The page did not open? Open it here.',
     code: 'Code shown by {company}',
     freePlan: 'This account is free or entry level: preparing your courses may stop often.',
-    billed: 'This account has no subscription: each use of Kibo will be billed.',
+    billed: 'This account has no subscription: each use of Tiwi will be billed.',
     useGemini: 'Use Gemini, which works with a free account',
     next: 'Continue',
     noExam: 'I have no exam to prepare',
-    otherComputer: 'I already use Kibo on another computer',
+    otherComputer: 'I already use Tiwi on another computer',
     useDrive: 'Look in my Drive',
     resume: 'Resume my session',
     noSession: 'No session in your Drive.',
@@ -436,7 +436,7 @@ export const en = {
     back: 'Change assistant',
     start: 'Start',
     preparing: 'Preparing your courses',
-    wait: 'Kibo opens by itself when the first chapter is ready, in a few minutes.',
+    wait: 'Tiwi opens by itself when the first chapter is ready, in a few minutes.',
     chapters: '{done} of {total} chapters ready',
     limit: 'Your account limit is reached: the preparation resumes by itself.',
     retry: 'Try again',
@@ -444,7 +444,7 @@ export const en = {
   learning: {
     title: 'How you learn',
     general: 'You, in general',
-    nothing: 'Nothing yet: answer some questions and Kibo will learn how you work.',
+    nothing: 'Nothing yet: answer some questions and Tiwi will learn how you work.',
     tooFew: 'Still too few answers to say anything ({n}).',
     moment: { morning: 'You mostly work in the morning.', afternoon: 'You mostly work in the afternoon.', evening: 'You mostly work in the evening.' },
     best: { morning: 'You do better in the morning ({rate}% against {other}%).', afternoon: 'You do better in the afternoon ({rate}% against {other}%).', evening: 'You do better in the evening ({rate}% against {other}%).' },
@@ -462,8 +462,8 @@ export const en = {
     kept: 'These figures stay on this device and in your backups.',
     erase: 'Erase',
     eraseAria: 'Erase: {name}',
-    eraseCourse: 'Erase what Kibo learned about this course? Your progress stays.',
-    eraseHabits: 'Erase what Kibo learned about your habits? Your progress and the course cards stay.',
+    eraseCourse: 'Erase what Tiwi learned about this course? Your progress stays.',
+    eraseHabits: 'Erase what Tiwi learned about your habits? Your progress and the course cards stay.',
   },
   difficulty: {
     title: 'How hard this course is for you',
@@ -504,9 +504,9 @@ export const en = {
     getRclone: 'For Google Drive, install rclone first',
     allow: 'Allow in the browser',
     backup: 'Backup',
-    backupNote: 'Kibo keeps a copy of your work there.',
+    backupNote: 'Tiwi keeps a copy of your work there.',
     otherFolder: 'Another folder',
-    notionOn: 'Connected. Kibo only reads the pages you follow.',
+    notionOn: 'Connected. Tiwi only reads the pages you follow.',
     voice: 'Voice',
     key: 'ElevenLabs key',
     getKey: 'Create a key on elevenlabs.io',
@@ -523,18 +523,18 @@ export const en = {
   },
   app: {
     saveNoRoom: 'There is no room left to copy your older progress: your new answers are not saved.',
-    saveNewer: 'Your progress comes from a newer version of Kibo. Update Kibo: nothing has been changed.',
+    saveNewer: 'Your progress comes from a newer version of Tiwi. Update Tiwi: nothing has been changed.',
     opening: 'Opening your courses…',
     menu: 'Menu',
     workspaceConflict: 'Two versions of your courses',
-    workspaceConflictBody: 'Your assistant changed the workspace file, and Kibo holds changes that are not in it. Which version do you keep?',
+    workspaceConflictBody: 'Your assistant changed the workspace file, and Tiwi holds changes that are not in it. Which version do you keep?',
     workspaceUseFile: 'Use my assistant’s version',
-    workspaceKeepMine: 'Keep the one in Kibo',
+    workspaceKeepMine: 'Keep the one in Tiwi',
     workspaceUnwritten: 'Your last import is not in the workspace file',
-    workspaceUnwrittenBody: 'It is saved in Kibo, but your assistant cannot see it yet.',
+    workspaceUnwrittenBody: 'It is saved in Tiwi, but your assistant cannot see it yet.',
     workspaceRetry: 'Try again',
     workspaceInvalid: 'Your workspace file cannot be read',
-    workspaceInvalidBody: 'Kibo has not changed workspace-bundle.json. Send these errors to your assistant, then come back here.',
+    workspaceInvalidBody: 'Tiwi has not changed workspace-bundle.json. Send these errors to your assistant, then come back here.',
     workspaceMoreErrors: 'And {n} more.',
     studyHub: 'Study Hub',
     dailyReview: 'Daily review',
@@ -689,7 +689,7 @@ export const en = {
   },
   calendars: {
     title: 'Follow a calendar by link',
-    lead: 'Paste the subscription link (.ics) from your university, Google Calendar or Outlook. Kibo reads the calendar again each time it opens. The link stays on this device: add it on your other devices too.',
+    lead: 'Paste the subscription link (.ics) from your university, Google Calendar or Outlook. Tiwi reads the calendar again each time it opens. The link stays on this device: add it on your other devices too.',
     link: 'Calendar link',
     name: 'Name (optional)',
     add: 'Follow',
@@ -711,7 +711,7 @@ export const en = {
       'no-answer': 'The calendar does not answer. Check your connection and try again.',
       'too-large': 'This calendar is too large (more than 5 MB).',
       'not-calendar': 'This link does not open an .ics calendar. Copy the subscription link, not the address of the page.',
-      unavailable: 'This copy of Kibo cannot read a link. Use the desktop app or import an .ics file.',
+      unavailable: 'This copy of Tiwi cannot read a link. Use the desktop app or import an .ics file.',
     },
   },
   hub: {
@@ -1120,7 +1120,7 @@ export const en = {
     title: 'Import Courses & Prompts for Your Assistant',
     lead: 'Two-step workflow for ChatGPT, Claude, or Gemini — no coding, GitHub, or build step required. Markdown code fences around JSON are stripped automatically.',
     tipLabel: 'Tip: 10-file web upload limit & recommended app',
-    tipBody: 'Most web chats limit uploads to 10 files per prompt. That is why Kibo bundles your sources into a single file (PREPARED-FOR-AI.md or <course>-synthesis-pack-YYYY-MM-DD.md). For large courses, use your assistant’s app (Claude Desktop, ChatGPT, Gemini…) rather than a browser tab.',
+    tipBody: 'Most web chats limit uploads to 10 files per prompt. That is why Tiwi bundles your sources into a single file (PREPARED-FOR-AI.md or <course>-synthesis-pack-YYYY-MM-DD.md). For large courses, use your assistant’s app (Claude Desktop, ChatGPT, Gemini…) rather than a browser tab.',
     lmsTitle: 'Gather & preprocess from Moodle / LMS',
     lmsDesc: 'Sign in yourself inside a temporary window, pick which PDFs/slides to download, and generate a clean PREPARED-FOR-AI.md digest locally.',
     lmsBtn: 'Capture from Moodle / LMS',
@@ -1154,7 +1154,7 @@ export const en = {
     exportJson: 'Export JSON',
     resetBuiltIn: 'Reset to built-in',
     courseListMeta: '({authored} authored / {planned} planned)',
-    promptSchedule: `You are helping me configure a realistic, commute-aware personal study timetable for Kibo.
+    promptSchedule: `You are helping me configure a realistic, commute-aware personal study timetable for Tiwi.
 
 TASK:
 1. Read the timetable I attach (PDF, screenshot, text, or calendar export). Extract every recurring class, lab, TD, or seminar with its ISO weekday (1=Mon .. 7=Sun) or exact YYYY-MM-DD date, start/end HH:MM, title, location ("campus", "home", or "other"), and exact "campus" name (e.g. "ULB Solbosch", "ULB Erasme", "UCL LLN").
@@ -1193,18 +1193,18 @@ TASK:
 }
 
 Rules: dayStart < dayEnd, every event must have start < end (HH:MM), commute/transfer times 0..240, transitionMin 0..30, location in "campus"|"home"|"other".`,
-    promptSkeleton: `You are creating the SHORT term skeleton for Kibo (my interactive study app).
+    promptSkeleton: `You are creating the SHORT term skeleton for Tiwi (my interactive study app).
 Keep this response compact (NO full chapter bodies yet — we will add one chapter at a time next).
 Output ONLY raw JSON matching this schema:
 
 {
   "kind": "term-bundle",
   "term": {
-    "appName": "Kibo",
+    "appName": "Tiwi",
     "termBadge": "Spring 2027",
     "sessionTitle": "Spring 2027 Exam Session",
     "sessionSubtitle": "Focused study desk",
-    "storageKey": "kibo-spring-2027:v1",
+    "storageKey": "tiwi-spring-2027:v1",
     "schedulePreset": "semester",
     "period": { "start": "2027-02-01", "end": "2027-06-20", "label": "Study schedule" }
   },
@@ -1237,7 +1237,7 @@ Output ONLY raw JSON matching this schema:
 }
 
 Rules: use "TBA" for unknown exam dates, lowercase hyphenated course IDs, and unique chapter IDs.`,
-    promptChapter: `Add ONE rigorous, exam-ready chapter to my existing Kibo course WITHOUT resetting my progress.
+    promptChapter: `Add ONE rigorous, exam-ready chapter to my existing Tiwi course WITHOUT resetting my progress.
 Course: {code} — {title} (courseId: "{courseId}")
 Already authored chapter IDs (DO NOT overwrite unless asked): {existingIds}
 Target chapter: id="{targetId}", num={targetNum}, title="{targetTitle}"

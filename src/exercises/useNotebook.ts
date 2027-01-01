@@ -4,7 +4,7 @@ import { post } from '../engine/api';
 interface Pull { state: 'missing' | 'found'; pages: string[]; replaced: Record<string, string> }
 const EVERY_MS = 20_000;
 
-/** The pages of the notebook « Kibo » written since this question was opened. */
+/** The pages of the notebook « Tiwi » written since this question was opened. */
 export function useNotebook(take: (pages: string[], replaced: Record<string, string>) => void, active = true) {
   const [state, setState] = useState<Pull['state'] | null>(null);
   // A question left and opened again does not take what was written for another one meanwhile

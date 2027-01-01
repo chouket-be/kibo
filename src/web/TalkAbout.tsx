@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AssistantChoice, ASSISTANTS, savedAssistant, sendTo } from '../assistant/Handoff';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import type { Chapter } from '../types/course';
 import { talkMessage } from '../utils/assistantMessages';
@@ -18,7 +18,7 @@ export function TalkAbout({ chapter }: { chapter: Chapter }) {
     );
   };
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>
         <span className="kb-row">
           <Glyph name="assistant" />
@@ -29,11 +29,11 @@ export function TalkAbout({ chapter }: { chapter: Chapter }) {
         <AssistantChoice chosen={assistant} onChoose={setAssistant} />
         {assistant && (
           <div className="kb-row">
-            <button type="button" className="kibo-btn" onClick={() => send('ask')}>
+            <button type="button" className="tiwi-btn" onClick={() => send('ask')}>
               <Glyph name="assistant" />
               <span>{t.web.askQuestion}</span>
             </button>
-            <button type="button" className="kibo-btn" onClick={() => send('oral')}>
+            <button type="button" className="tiwi-btn" onClick={() => send('oral')}>
               <Glyph name="assistant" />
               <span>{t.web.oral}</span>
             </button>

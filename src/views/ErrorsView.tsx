@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Chip, Glyph, PageHeader } from '../components/Kibo';
+import { Chip, Glyph, PageHeader } from '../components/Tiwi';
 import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -69,7 +69,7 @@ export function ErrorsView() {
       <PageHeader title={t.nav.review} tabs={<ReviewTabs current="errors" />} />
 
       <div className="kb-row kb-split kb-measure">
-        <div className="kibo-filters" role="group" aria-label={t.errors.courseAria}>
+        <div className="tiwi-filters" role="group" aria-label={t.errors.courseAria}>
           {(['all', ...courses.map((c) => c.id)] as (CourseId | 'all')[]).map((id) => (
             <button key={id} type="button" aria-pressed={course === id} onClick={() => setCourse(id)}>
               {id === 'all' ? t.common.all : getCourse(id).code}
@@ -82,7 +82,7 @@ export function ErrorsView() {
       </div>
 
       {list.length === 0 ? (
-        <div className="kibo-empty kb-measure">{t.errors.empty}</div>
+        <div className="tiwi-empty kb-measure">{t.errors.empty}</div>
       ) : (
         <div className="kb-stack kb-measure">
           {list.map((x, i) => (
@@ -98,7 +98,7 @@ export function ErrorsView() {
           ))}
           {answered > 0 && live.questions.length > 0 && (
             <div>
-              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => { setRound((r) => r + 1); window.scrollTo({ top: 0 }); }}>
                 <span>{fmt(t.errors.nextQuestions, { n: live.questions.length })}</span>
                 <Glyph name="next" />
               </button>
@@ -110,16 +110,16 @@ export function ErrorsView() {
       {live.exercises.length > 0 && (
         <section className="kb-stack kb-measure">
           <h2 className="kb-heading">{t.errors.exercisesTitle}</h2>
-          <ul className="kibo-course-list">
+          <ul className="tiwi-course-list">
             {live.exercises.map((x) => (
-              <li key={x.key} className="kibo-entry" data-course={x.chapter.courseId}>
-                <div className="kibo-entry-body">
+              <li key={x.key} className="tiwi-entry" data-course={x.chapter.courseId}>
+                <div className="tiwi-entry-body">
                   <span className="kb-caption">{code(x.chapter)}</span>
-                  <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
+                  <a className="tiwi-entry-link" href={routeToHash({ name: 'chapter', courseId: x.chapter.courseId, chapterId: x.chapter.id, tab: 'exercises' })}>
                     {x.exercise.title}
                   </a>
                 </div>
-                <div className="kibo-entry-actions">
+                <div className="tiwi-entry-actions">
                   <Chip tone={x.failed ? 'err' : 'warn'} icon={x.failed ? 'error' : 'revisit'}>
                     {x.failed ? t.errors.failed : t.errors.withHelp}
                   </Chip>

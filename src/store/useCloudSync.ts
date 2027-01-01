@@ -83,7 +83,7 @@ export function useCloudSync(
     const myEpoch = epochRef.current;
     const endpoint = `/api/sync?key=${encodeURIComponent(myKey)}`;
     const isStale = () => epochRef.current !== myEpoch || activeKeyRef.current !== myKey;
-    // Saved online by a later Kibo: say so, and stop asking until this one is updated
+    // Saved online by a later Tiwi: say so, and stop asking until this one is updated
     const newerOnline = (data: unknown) => {
       if (!data || !isNewer(data)) return false;
       permanentErrorRef.current = true;

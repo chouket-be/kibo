@@ -1,7 +1,7 @@
 # Engine
 
 What the desktop application runs beside its window to prepare courses: a small local server and the agents (Gemini,
-ChatGPT, Claude) that read documents, write chapters and mark answers. It only answers `/api`; Kibo shows everything
+ChatGPT, Claude) that read documents, write chapters and mark answers. It only answers `/api`; Tiwi shows everything
 (`../src`).
 
 ```bash

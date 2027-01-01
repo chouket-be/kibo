@@ -38,11 +38,11 @@ type Keep = (kind: 'answer' | 'exercise' | 'quiz', markdown: string) => number;
 
 /** The interactive blocks of a restyled text, as they can be done with a pen. */
 function paperBlocks(markdown: string, keep: Keep, t: PaperLabels): string {
-  return markdown.replace(/^```kibo-(reveal|order|curve)\n([\s\S]*?)\n```$/gm, (fence, kind: string, body: string) => {
+  return markdown.replace(/^```(?:tiwi|kibo)-(reveal|order|curve)\n([\s\S]*?)\n```$/gm, (fence, kind: string, body: string) => {
     // What does not hold up on screen stays text here too
     if (!renderBlock(kind, body, (s) => s, (s) => s)) return fence;
     const d = JSON.parse(body) as { q?: string; a?: string; steps?: string[] };
-    if (kind === 'curve') return '```kibo-curve\n' + JSON.stringify({ ...d, slider: false }) + '\n```';
+    if (kind === 'curve') return '```tiwi-curve\n' + JSON.stringify({ ...d, slider: false }) + '\n```';
     const n = keep('answer', kind === 'reveal' ? d.a! : d.steps!.join(' → '));
     const asked = kind === 'reveal' ? `**${d.q}**` : [d.q ? `**${d.q}**` : '', mixed(d.steps!).map((i) => `☐ ${d.steps![i]}`).join('  \n')].filter(Boolean).join('\n\n');
     return `${asked}\n\n*${fmt(t.later, { n })}*`;
@@ -70,7 +70,7 @@ export function printDocument(chapters: PaperChapter[], lang: Lang, t: PaperLabe
   const parts = chapters.map((ch) => {
     const sections = ch.sections.map((s) => {
       const points = s.keyPoints?.length
-        ? `<div class="kibo-callout kibo-note"><div class="kibo-callout-label">${t.keyPoints}</div><ul>${s.keyPoints.map((p) => `<li>${renderInlineHtml(p)}</li>`).join('')}</ul></div>`
+        ? `<div class="tiwi-callout tiwi-note"><div class="tiwi-callout-label">${t.keyPoints}</div><ul>${s.keyPoints.map((p) => `<li>${renderInlineHtml(p)}</li>`).join('')}</ul></div>`
         : '';
       return `${s.title ? `<h2>${renderInlineHtml(s.title)}</h2>` : ''}${rich(s.markdown, s.figures)}${points}`;
     });
@@ -87,5 +87,5 @@ export function printDocument(chapters: PaperChapter[], lang: Lang, t: PaperLabe
   const end = answers.length
     ? `<section class="kb-paper-answers"><h2>${t.answers}</h2>${answers.map((a) => `<div class="kb-paper-item"><h3>${a.label}</h3>${renderRichHtml(a.markdown, lang)}</div>`).join('')}</section>`
     : '';
-  return `<div class="rich-content kibo-syllabus kibo-lesson">${parts.join('')}${formulas}${end}</div>`;
+  return `<div class="rich-content tiwi-syllabus tiwi-lesson">${parts.join('')}${formulas}${end}</div>`;
 }

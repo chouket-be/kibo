@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Chip, ChipTone, Glyph, GlyphName, PageHeader, StatusIcon, StatusName } from '../components/Kibo';
+import { Chip, ChipTone, Glyph, GlyphName, PageHeader, StatusIcon, StatusName } from '../components/Tiwi';
 import { useCourseCatalog } from '../store/courseStore';
 import { fmt, useI18n } from '../i18n';
 import { usePlan } from '../store/usePlan';
@@ -125,7 +125,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
     return (
       <>
         <PageHeader title={title} lead={t.schedule.emptyLead} />
-        <div className="kibo-empty">{t.schedule.emptyBody}</div>
+        <div className="tiwi-empty">{t.schedule.emptyBody}</div>
       </>
     );
   }
@@ -155,12 +155,12 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
         title={title}
         lead={`${hours}${todayStr < periodStart ? ` · ${fmt(t.schedule.startsOnSentence, { date: formatLongDate(periodStart, t.locale) })}` : ''}`}
         tabs={
-          <div className="kibo-tabs" role="tablist">
+          <div className="tiwi-tabs" role="tablist">
             {tabs.map(([id, label]) => (
-              <button key={id} type="button" role="tab" className="kibo-tab" aria-selected={viewTab === id} onClick={() => setViewTab(id)}>
+              <button key={id} type="button" role="tab" className="tiwi-tab" aria-selected={viewTab === id} onClick={() => setViewTab(id)}>
                 <Glyph name={tabGlyph[id]} />
                 <span>{label}</span>
-                {id === 'trends' && loggedDays.length > 0 && <span className="kibo-nav-count">{loggedDays.length}</span>}
+                {id === 'trends' && loggedDays.length > 0 && <span className="tiwi-nav-count">{loggedDays.length}</span>}
               </button>
             ))}
           </div>
@@ -176,7 +176,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
       {viewTab === 'daily' ? (
         <>
           {studyPlan.courses.filter((c) => c.status === 'late').map((c) => (
-            <button key={c.courseId} type="button" className="kibo-error kb-late" onClick={() => setViewTab('readiness')}>
+            <button key={c.courseId} type="button" className="tiwi-error kb-late" onClick={() => setViewTab('readiness')}>
               <Chip tone="err" icon="error">{t.readiness.statusLate}</Chip>
               <span>{fmt(t.schedule.lateBanner, { code: getCourse(c.courseId).code, projected: c.projected, count: c.atRisk.length })}</span>
             </button>
@@ -184,7 +184,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
 
           {/* Horizontal date ribbon */}
           <div className="kb-row kb-ribbon-wrap">
-            <div className="kibo-ribbon kb-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
+            <div className="tiwi-ribbon kb-ribbon" ref={ribbonRef} role="tablist" aria-label={t.schedule.blocusDaysAria}>
               {plan.map((d) => {
                 const examCourse = d.examCourseId ? getCourse(d.examCourseId) : null;
                 return (
@@ -195,7 +195,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                     aria-selected={d.date === day.date}
                     aria-current={d.date === todayStr ? 'date' : undefined}
                     data-exam={examCourse ? 'true' : undefined}
-                    className="kibo-day kb-day"
+                    className="tiwi-day kb-day"
                     onClick={() => selectDate(d.date)}
                   >
                     <span>{formatWeekdayShort(d.date, t.locale)}</span>
@@ -221,7 +221,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             </div>
 
             {todayStr >= periodStart && todayStr <= periodEnd && day.date !== todayStr && (
-              <button type="button" className="kibo-btn" onClick={() => selectDate(todayStr)}>
+              <button type="button" className="tiwi-btn" onClick={() => selectDate(todayStr)}>
                 {t.common.today}
               </button>
             )}
@@ -233,7 +233,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             {!day.isExamDay && (
               <div className="kb-row">
                 <span className="kb-caption">{t.schedule.dayPacing}</span>
-                <div className="kibo-keys kb-pacing" role="group" aria-label={t.schedule.dayModeAria}>
+                <div className="tiwi-keys kb-pacing" role="group" aria-label={t.schedule.dayModeAria}>
                   {(['normal', 'light', 'rest'] as DayMode[]).map((m) => (
                     <button key={m} type="button" aria-pressed={day.mode === m} onClick={() => setDayMode(day.date, m)}>
                       {modeLabel[m]}
@@ -249,11 +249,11 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
               </div>
             )}
           </div>
-          {day.adaptiveNote && <div className="kibo-annotation">{day.adaptiveNote}</div>}
+          {day.adaptiveNote && <div className="tiwi-annotation">{day.adaptiveNote}</div>}
 
           {/* Main 2-column grid: Timetable | Check-in */}
-          <div className="kibo-bilan">
-            <ol className="kibo-plan-list" aria-label={t.schedule.timetableAria}>
+          <div className="tiwi-bilan">
+            <ol className="tiwi-plan-list" aria-label={t.schedule.timetableAria}>
               {day.blocks.map((block) => {
                 const isNow = isBlockCurrentNow(day.date, block.start, block.end);
                 const course = block.courseId ? getCourse(block.courseId) : null;
@@ -278,9 +278,9 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                   : block.kind === 'commute' ? t.schedule.kindCommute
                   : null;
                 const variant =
-                  block.kind === 'meal' || block.kind === 'relax' ? 'kibo-plan-break'
-                  : block.kind === 'commute' ? 'kibo-plan-commute'
-                  : block.purpose === 'review' || block.purpose === 'reinforce' ? 'kibo-plan-revoir'
+                  block.kind === 'meal' || block.kind === 'relax' ? 'tiwi-plan-break'
+                  : block.kind === 'commute' ? 'tiwi-plan-commute'
+                  : block.purpose === 'review' || block.purpose === 'reinforce' ? 'tiwi-plan-revoir'
                   : '';
                 const slotState =
                   block.kind === 'exam' ? 'exam'
@@ -290,8 +290,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                   : undefined;
 
                 return (
-                  <li key={block.id} className={`kibo-plan-slot ${variant}`} data-state={slotState} data-course={block.courseId}>
-                    <div className="kibo-plan-time">
+                  <li key={block.id} className={`tiwi-plan-slot ${variant}`} data-state={slotState} data-course={block.courseId}>
+                    <div className="tiwi-plan-time">
                       <div>{block.start}</div>
                       <div>{block.end}</div>
                       <div>{block.durationMin}m</div>
@@ -301,7 +301,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                       <div className="kb-row">
                         {course && (
                           <strong className="kb-row kb-tight">
-                            <span className="kibo-dot" style={{ background: course.colorVar }} />
+                            <span className="tiwi-dot" style={{ background: course.colorVar }} />
                             {course.code}
                             {block.chapterNum !== undefined ? ` · ${String(block.chapterNum).padStart(2, '0')}` : ''}
                           </strong>
@@ -379,7 +379,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             </ol>
             {day.freed?.map((free) => (
               <div key={free.slot}>
-                <button type="button" className="kibo-btn" onClick={() => pinSession(day.date, free.slot, null)}>
+                <button type="button" className="tiwi-btn" onClick={() => pinSession(day.date, free.slot, null)}>
                   <Glyph name="refresh" />
                   <span>{fmt(t.schedule.restore, { start: free.start, end: free.end })}</span>
                 </button>
@@ -434,10 +434,10 @@ function SessionEditor({
   const apply = (f: () => void) => { f(); onClose(); };
 
   return (
-    <div className="kibo-plan-edit">
-      <label className="kibo-field">
-        <span className="kibo-label">{t.schedule.anotherChapter}</span>
-        <select className="kibo-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
+    <div className="tiwi-plan-edit">
+      <label className="tiwi-field">
+        <span className="tiwi-label">{t.schedule.anotherChapter}</span>
+        <select className="tiwi-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
           {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
             <optgroup key={c.id} label={c.code}>
               {studyChapters(c).map((ch) => (
@@ -449,10 +449,10 @@ function SessionEditor({
           ))}
         </select>
       </label>
-      <label className="kibo-field">
-        <span className="kibo-label">{t.schedule.swapWith}</span>
+      <label className="tiwi-field">
+        <span className="tiwi-label">{t.schedule.swapWith}</span>
         <select
-          className="kibo-input"
+          className="tiwi-input"
           value=""
           onChange={(e) => {
             const o = others[Number(e.target.value)];
@@ -470,16 +470,16 @@ function SessionEditor({
       </label>
       <div className="kb-row">
         {block.pinned ? (
-          <button type="button" className="kibo-btn" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
+          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
             {t.schedule.letPlanDecide}
           </button>
         ) : (
-          <button type="button" className="kibo-btn" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
+          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
             <Glyph name="pin" />
             <span>{t.schedule.keepItHere}</span>
           </button>
         )}
-        <button type="button" className="kibo-btn kibo-btn-quiet" onClick={onClose}>
+        <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={onClose}>
           {t.common.cancel}
         </button>
       </div>
@@ -562,14 +562,14 @@ function DayCheckinPanel({
 
   if (future)
     return (
-      <aside className="kibo-tomorrow">
+      <aside className="tiwi-tomorrow">
         <h3 className="kb-heading">{t.schedule.checkinTitle}</h3>
         <p className="kb-caption kb-flat">{t.schedule.checkinFuture}</p>
       </aside>
     );
 
   return (
-    <aside className="kibo-tomorrow" aria-label={t.schedule.checkinAria}>
+    <aside className="tiwi-tomorrow" aria-label={t.schedule.checkinAria}>
       <form className="kb-stack" onSubmit={handleSubmit}>
         <div className="kb-row kb-split kb-caption">
           <strong>{t.schedule.checkinTitle}{checkinTime && ` (${checkinTime})`}</strong>
@@ -595,7 +595,7 @@ function DayCheckinPanel({
             value={dayFeeling}
             onChange={(e) => setDayFeeling(Number(e.target.value))}
           />
-          <div className="kibo-keys kb-two-lines" data-lines="2">
+          <div className="tiwi-keys kb-two-lines" data-lines="2">
             {[
               [35, t.schedule.presetTough],
               [55, t.schedule.presetOkay],
@@ -623,7 +623,7 @@ function DayCheckinPanel({
               return (
                 <div key={l.key} className="sim-control kb-lesson">
                   <span className="kb-caption">
-                    <span className="kibo-dot kb-inline-dot" style={{ background: course.colorVar }} />
+                    <span className="tiwi-dot kb-inline-dot" style={{ background: course.colorVar }} />
                     {course.code}
                     {l.chapterNum !== undefined ? `·${String(l.chapterNum).padStart(2, '0')}` : ''}
                     {!l.planned && ` · ${t.schedule.offPlan}`}
@@ -631,7 +631,7 @@ function DayCheckinPanel({
                   <span>{l.title}</span>
                   <button
                     type="button"
-                    className="kibo-btn kb-start"
+                    className="tiwi-btn kb-start"
                     aria-pressed={studied}
                     onClick={() => setToggled((p) => ({ ...p, [l.key]: !studied }))}
                   >
@@ -670,18 +670,18 @@ function DayCheckinPanel({
         )}
 
         {/* Reflection note */}
-        <div className="kibo-field">
-          <label className="kibo-label" htmlFor="ci-note">{t.schedule.reflectionOptional}</label>
+        <div className="tiwi-field">
+          <label className="tiwi-label" htmlFor="ci-note">{t.schedule.reflectionOptional}</label>
           <textarea
             id="ci-note"
-            className="kibo-input kb-textarea"
+            className="tiwi-input kb-textarea"
             placeholder={t.schedule.reflectionPlaceholder}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
-        <button type="submit" className="kibo-btn kibo-btn-primary">
+        <button type="submit" className="tiwi-btn tiwi-btn-primary">
           {justSaved ? (
             <>
               <StatusIcon name="corrected" />
@@ -734,7 +734,7 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
   }, [logged]);
 
   return (
-    <section className="kibo-card">
+    <section className="tiwi-card">
       <div className="kb-stack kb-tight">
         <h2 className="kb-heading">{t.schedule.trendsTitle}</h2>
         <p className="kb-caption kb-flat">{t.schedule.trendsSub}</p>
@@ -747,7 +747,7 @@ function TrendsPanel({ plan }: { plan: DailySchedule[] }) {
       )}
 
         {logged.length === 0 ? (
-          <div className="kibo-empty">
+          <div className="tiwi-empty">
             {t.schedule.trendsEmptyPrefix} <strong>{t.schedule.trendsEmptyTab}</strong> {t.schedule.trendsEmptySuffix}
           </div>
         ) : (

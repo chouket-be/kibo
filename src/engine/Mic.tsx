@@ -47,7 +47,7 @@ export function Mic({ onText, onError }: { onText: (text: string) => void; onErr
   };
 
   return (
-    <button type="button" className="kibo-btn" aria-pressed={state === 'on'} disabled={state === 'busy'} onClick={() => void toggle()}>
+    <button type="button" className="tiwi-btn" aria-pressed={state === 'on'} disabled={state === 'busy'} onClick={() => void toggle()}>
       {state === 'on' ? t.exercise.stop : state === 'busy' ? t.exercise.transcribing : t.exercise.dictate}
     </button>
   );

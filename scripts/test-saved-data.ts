@@ -37,7 +37,7 @@ for (const file of files) {
     for (const [field, value] of Object.entries(state)) assert.deepEqual(kept[field], value, field);
   });
 
-  test(`${file}: the data is what Kibo accepts`, () => {
+  test(`${file}: the data is what Tiwi accepts`, () => {
     const checked = validateImportJson(JSON.stringify({ kind: 'term-bundle', term: catalog.term, courses: catalog.courses }));
     assert.deepEqual(checked.ok ? [] : checked.errors, []);
     const backup = readBackup(JSON.stringify({ ...state, catalog }));

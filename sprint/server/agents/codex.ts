@@ -111,7 +111,7 @@ export function codexAccount(binary: string, cwd: string, timeoutMs = 15_000): P
       if (answer) end(answer.result?.account);
     });
     child.stdin.on('error', () => {});
-    const clientInfo = { name: 'kibo', title: 'Kibo', version: '1.0.0' };
+    const clientInfo = { name: 'tiwi', title: 'Tiwi', version: '1.0.0' };
     child.stdin.write([{ id: 1, method: 'initialize', params: { clientInfo } }, { method: 'initialized' }, { id: 2, method: 'account/read', params: {} }].map((m) => `${JSON.stringify(m)}\n`).join(''));
   });
 }

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { eraseCourse, eraseHabits } from '../store/journal';
 import { ENOUGH, habitsOf, isEmptyCard, loadCard, paceOf, summaryOf } from '../store/learner';
 
-/** What Kibo learned of the student: one card for them, one for each course, each erased on its own. */
+/** What Tiwi learned of the student: one card for them, one for each course, each erased on its own. */
 export function LearningCards() {
   const { t } = useI18n();
   const { courses } = useCourseCatalog();
@@ -22,7 +22,7 @@ export function LearningCards() {
   return (
     <section className="kb-stack kb-tight kb-measure">
       <h2 className="kb-heading">{t.learning.title}</h2>
-      {!habits.answers && !summaryOf(card).length && <p className="kibo-empty">{t.learning.nothing}</p>}
+      {!habits.answers && !summaryOf(card).length && <p className="tiwi-empty">{t.learning.nothing}</p>}
 
       {habits.answers > 0 && (
         <Card name={t.learning.general} question={t.learning.eraseHabits} onErase={() => erase(eraseHabits())}>
@@ -80,9 +80,9 @@ function Card({ name, color, question, onErase, children }: { name: string; colo
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
   return (
-    <div className="kibo-card kb-stack kb-tight">
+    <div className="tiwi-card kb-stack kb-tight">
       <span className="kb-row">
-        {color && <span className="kibo-dot" style={{ background: color }} />}
+        {color && <span className="tiwi-dot" style={{ background: color }} />}
         <strong>{name}</strong>
       </span>
       {children}
@@ -90,8 +90,8 @@ function Card({ name, color, question, onErase, children }: { name: string; colo
         <>
           <p>{question}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { setAsking(false); onErase(); }}>{t.learning.erase}</button>
-            <button type="button" className="kibo-btn" onClick={() => setAsking(false)}>{t.common.cancel}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => { setAsking(false); onErase(); }}>{t.learning.erase}</button>
+            <button type="button" className="tiwi-btn" onClick={() => setAsking(false)}>{t.common.cancel}</button>
           </div>
         </>
       ) : (

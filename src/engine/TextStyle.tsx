@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
 
@@ -50,7 +50,7 @@ export function TextStyle({ style, onClose }: { style: ReturnType<typeof useText
   const keys = (label: string, options: [string, boolean, () => void][]) => (
     <div className="kb-stack kb-tight" role="group" aria-label={label}>
       <span className="kb-caption">{label}</span>
-      <div className="kibo-keys">
+      <div className="tiwi-keys">
         {options.map(([text, pressed, pick]) => (
           <button key={text} type="button" aria-pressed={pressed} onClick={pick}>{text}</button>
         ))}
@@ -59,15 +59,15 @@ export function TextStyle({ style, onClose }: { style: ReturnType<typeof useText
   );
 
   return (
-    <div className="kibo-sheet kb-stack">
+    <div className="tiwi-sheet kb-stack">
       {confirm ? (
         <>
           <h3 className="kb-heading">{whole ? fmt(t.style.askAll, { n: view.chapters }) : t.style.askOne}</h3>
           <p>{t.style.cost}</p>
           <p className="kb-caption">{t.style.kept}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void run()}>{t.style.rewrite}</button>
-            <button type="button" className="kibo-btn" onClick={() => setConfirm(false)}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void run()}>{t.style.rewrite}</button>
+            <button type="button" className="tiwi-btn" onClick={() => setConfirm(false)}>
               <Glyph name="back" />
               <span>{t.style.back}</span>
             </button>
@@ -84,15 +84,15 @@ export function TextStyle({ style, onClose }: { style: ReturnType<typeof useText
           <p className="kb-caption">{usual ? t.style.asWritten : t.style.nothingYet}</p>
           <div className="kb-row">
             {/* Back to usual writes nothing: no need to ask */}
-            <button type="button" className="kibo-btn kibo-btn-primary" disabled={!changed} onClick={() => (usual ? void run() : setConfirm(true))}>{t.style.go}</button>
-            <button type="button" className="kibo-btn" onClick={onClose}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!changed} onClick={() => (usual ? void run() : setConfirm(true))}>{t.style.go}</button>
+            <button type="button" className="tiwi-btn" onClick={onClose}>
               <Glyph name="close" />
               <span>{t.style.close}</span>
             </button>
           </div>
         </>
       )}
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
     </div>
   );
 }

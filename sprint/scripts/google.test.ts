@@ -15,12 +15,12 @@ process.env.SPRINT_RCLONE = binary;
 process.env.FAKE_CLOUD = cloud;
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-// Stands for rclone: the remote « kibo: » is a folder, a sign-in succeeds at once
+// Stands for rclone: the remote is a folder, a sign-in succeeds at once
 writeFileSync(binary, `#!/usr/bin/env node
 const fs = require('fs');
 const [command, ...rest] = process.argv.slice(2);
 const config = rest[rest.indexOf('--config') + 1];
-const at = (p) => (p === 'kibo:' ? process.env.FAKE_CLOUD : p);
+const at = (p) => (p === 'tiwi:' || p === 'kibo:' ? process.env.FAKE_CLOUD : p);
 if (command === 'config') {
   console.error('Make sure your Redirect URL is set to "http://127.0.0.1:53682/" in your custom config.');
   console.error('go to the following link: http://127.0.0.1:53682/auth?state=x');
@@ -67,10 +67,10 @@ test('a Linux computer saves to Google Drive through rclone, and another one tak
   const drive = await first.until(() => first.call('/api/drive'), (d) => d.connected);
   assert.deepEqual([drive.google.connected, drive.google.installed], [true, true]);
   assert.equal(drive.google.url, 'http://127.0.0.1:53682/auth?state=x', 'the link to allow the access');
-  assert.match(readFileSync(join(first.data, 'rclone.conf'), 'utf8'), /config_template .*Retourne dans Kibo/, 'the page shown after allowing is ours');
+  assert.match(readFileSync(join(first.data, 'rclone.conf'), 'utf8'), /config_template .*Retourne dans Tiwi/, 'the page shown after allowing is ours');
   assert.match(readFileSync(join(first.data, 'rclone.conf'), 'utf8'), /scope drive\.file/);
   await first.call('/api/drive/export', {});
-  assert.ok(existsSync(join(cloud, 'Kibo/Sauvegarde/settings.json')), 'the session is in the Drive');
+  assert.ok(existsSync(join(cloud, 'Tiwi/Sauvegarde/settings.json')), 'the session is in the Drive');
 
   const second = await device(t, 'second');
   await second.call('/api/drive/google', {});
@@ -98,4 +98,29 @@ test('copies asked while one is under way do not pile up', async (t) => {
   await one.call('/api/drive/export', {});
   const copies = readFileSync(cloud + '.log', 'utf8').trim().split('\n').length;
   assert.ok(copies <= 6, `${copies} copies`);
+});
+
+test('a session and an access saved before the rename are taken over once, and left as they were', async (t) => {
+  const { createLibrary } = await import('../server/library');
+  rmSync(cloud, { recursive: true, force: true });
+  const former = join(cloud, 'Kibo/Sauvegarde');
+  mkdirSync(join(former, 'notes'), { recursive: true });
+  writeFileSync(join(former, 'notes/a.md'), 'ancienne note');
+  writeFileSync(join(former, 'settings.json'), JSON.stringify({ step: 'done', drive: null, exams: [exam] }));
+
+  const one = await device(t, 'renamed');
+  writeFileSync(join(one.data, 'rclone.conf'), '[kibo]\ntype = drive\n');
+  mkdirSync(join(one.data, 'google-drive'));
+  createLibrary(one.data).saveSettings({ drive: join(one.data, 'google-drive') });
+  await one.call('/api/drive/export', {});
+  assert.deepEqual((await one.call('/api/drive/session')).session.courses, ['Droit']);
+  await one.call('/api/drive/restore', {});
+  assert.equal(readFileSync(join(one.data, 'notes/a.md'), 'utf8'), 'ancienne note');
+  await one.call('/api/drive/export', {});
+  assert.equal(readFileSync(join(cloud, 'Tiwi/Sauvegarde/notes/a.md'), 'utf8'), 'ancienne note');
+
+  writeFileSync(join(former, 'notes/b.md'), 'écrite après');
+  await one.call('/api/drive/export', {});
+  assert.equal(existsSync(join(one.data, 'notes/b.md')), false, 'taken over once only');
+  assert.equal(readFileSync(join(former, 'notes/a.md'), 'utf8'), 'ancienne note');
 });

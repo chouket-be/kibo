@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityGlyph } from '../components/Kibo';
+import { ActivityGlyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
 import { useLearnerRecords } from './records';
@@ -41,7 +41,7 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
     return () => window.clearInterval(id);
   }, [running, load]);
 
-  if (!s) return error ? <div className="kibo-error" role="alert">{error}</div> : null;
+  if (!s) return error ? <div className="tiwi-error" role="alert">{error}</div> : null;
   const { latest } = s;
 
   const make = async () => {
@@ -60,7 +60,7 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
       {latest && (
         <>
           <audio key={latest.id} controls preload="metadata" src={`/api/audio/file/${latest.id}`} />
-          <div className="kibo-filters">
+          <div className="tiwi-filters">
             {(['clear', 'dense', 'basic', 'analogies'] as Rating[]).map((id) => (
               <button
                 key={id}
@@ -75,7 +75,7 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
         </>
       )}
       <div className="kb-row">
-        <button type="button" className="kibo-btn" disabled={busy || running} onClick={() => void make()}>
+        <button type="button" className="tiwi-btn" disabled={busy || running} onClick={() => void make()}>
           {!running && <ActivityGlyph name="play" />}
           <span>{running ? t.exercise.recording : latest ? t.exercise.newVersion : t.exercise.listen}</span>
         </button>
@@ -84,7 +84,7 @@ export function Listen({ courseId, chapterId }: { courseId: string; chapterId: s
           {s.credits === null ? '' : ` ${fmt(t.exercise.credits, { n: s.credits.toLocaleString(t.locale) })}`}
         </span>
       </div>
-      {(error || s.error) && <div className="kibo-error" role="alert">{error || s.error}</div>}
+      {(error || s.error) && <div className="tiwi-error" role="alert">{error || s.error}</div>}
     </div>
   );
 }

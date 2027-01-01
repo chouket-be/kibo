@@ -7,12 +7,12 @@ import { routeToHash } from './router';
 import { lessonKey } from './scheduleEngine';
 import { isSelfStudy } from './selfStudy';
 
-/** Where a planned block leads: its study session, or the course when Kibo holds no chapter for it. */
+/** Where a planned block leads: its study session, or the course when Tiwi holds no chapter for it. */
 export function studyTarget(block: ScheduleBlock, course: CourseMeta, date?: string) {
   const chapter = course.chapters.find((ch) => ch.id === block.chapterId);
   if (!chapter) return { href: routeToHash({ name: 'course', courseId: course.id }), authored: false, work: false };
   const chapterHref = routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study' });
-  // Nothing to work on in Kibo: the chapter itself, for the notes
+  // Nothing to work on in Tiwi: the chapter itself, for the notes
   if (isSelfStudy(chapter)) return { href: chapterHref, authored: true, work: false };
   const href = routeToHash({ name: 'work', courseId: course.id, chapterId: chapter.id, purpose: block.purpose ?? 'learn', ...(date ? { date } : {}) });
   return { href, authored: true, work: true, chapterHref };

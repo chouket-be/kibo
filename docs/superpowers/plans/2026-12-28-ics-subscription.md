@@ -56,7 +56,7 @@
 
 ### Task 3: Refresh and screen
 
-**Files:** create `src/store/useCalendarLinks.ts`, `src/components/CalendarLinks.tsx`; modify `src/store/courseStore.tsx`, `src/store/usePlan.ts`, `src/views/ScheduleView.tsx`, `src/views/ImportView.tsx`, `src/views/EmptyHub.tsx`, `src/components/ConfirmDialog.tsx`, `src/i18n/{fr,en}.ts`, `README.md`, `LOCAL-GUIDE.md`, `skills/kibo/SKILL.md`.
+**Files:** create `src/store/useCalendarLinks.ts`, `src/components/CalendarLinks.tsx`; modify `src/store/courseStore.tsx`, `src/store/usePlan.ts`, `src/views/ScheduleView.tsx`, `src/views/ImportView.tsx`, `src/views/EmptyHub.tsx`, `src/components/ConfirmDialog.tsx`, `src/i18n/{fr,en}.ts`, `README.md`, `LOCAL-GUIDE.md`, `skills/tiwi/SKILL.md`.
 
 **Produces:** `useCourseCatalog()` gains `planTerm: TermConfig` (used by the planner and the schedule page) and `calendars: { links, busy, add, refresh, remove }`. `termConfig` stays free of calendar events.
 

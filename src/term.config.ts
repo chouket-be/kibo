@@ -83,7 +83,7 @@ export interface TermConfig {
 }
 
 export const TERM_CONFIG: TermConfig = {
-  appName: 'Kibo',
+  appName: 'Tiwi',
   termBadge: 'Term',
   sessionTitle: 'Sample Exam Session',
   sessionSubtitle: 'Configure your term in the Setup Wizard, or import JSON / .ics on the Import tab.',

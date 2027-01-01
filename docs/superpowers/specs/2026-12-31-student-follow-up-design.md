@@ -4,7 +4,7 @@ Approved by Matteo on 31/12/2026.
 
 ## Why
 
-Plans and content must fit the student better and better, over all their study years. Today Kibo keeps only the last
+Plans and content must fit the student better and better, over all their study years. Today Tiwi keeps only the last
 result of each item, per session, measures no time, and the assistant does not see most of what is done in the app.
 
 ## Approaches
@@ -17,7 +17,7 @@ result of each item, per session, measures no time, and the assistant does not s
 
 - **Journal** (`src/store/journal.ts`): append only, IndexedDB. One line: date, `course:chapter`, item, kind, result 0..1,
   seconds, difficulty. Time runs from display to answer, window visible only, capped (question 10 min, exercise 45 min).
-- **Learner card** (`src/store/learner.ts`, key `kibo:learner:v1`, outside the session): totals per
+- **Learner card** (`src/store/learner.ts`, key `tiwi:learner:v1`, outside the session): totals per
   `device|course|month` (answers, first-try successes, real and expected time, mistake types). A device only writes its
   own lines. In the backup file, shown in plain sentences in Profile, can be erased.
 - **Difficulty** per course: easy / normal / hard, computed (first-try success, share of `hard` exercises), the student's

@@ -1,6 +1,6 @@
 import { DragEvent, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { Downloads } from '../engine/Downloads';
 import { NotionPages, notionTitle } from '../engine/NotionPages';
@@ -27,7 +27,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
 
   const saved = app.settings.exams.find((e) => e.id === setupId);
   const isNew = setupId === 'new';
-  if (!isNew && !saved) return <div className="kibo-empty"><a className="kb-link" href="#/courses">{t.nav.courses}</a></div>;
+  if (!isNew && !saved) return <div className="tiwi-empty"><a className="kb-link" href="#/courses">{t.nav.courses}</a></div>;
   const exam = edited ?? saved ?? fresh;
   const set = (patch: Partial<ExamSetup>) => setEdited({ ...exam, ...patch });
 
@@ -51,7 +51,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
     <>
       <PageHeader title={isNew ? t.hub.addCourse : saved!.title} />
       <form
-        className="kibo-card"
+        className="tiwi-card"
         onSubmit={(e) => {
           e.preventDefault();
           void action.run(async () => {
@@ -60,47 +60,47 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
           });
         }}
       >
-        <label className="kibo-field">
+        <label className="tiwi-field">
           {t.setup.name}
-          <input className="kibo-input" required value={exam.title} onChange={(e) => set({ title: e.target.value })} />
+          <input className="tiwi-input" required value={exam.title} onChange={(e) => set({ title: e.target.value })} />
         </label>
         <div className="kb-row">
-          <label className="kibo-field">
+          <label className="tiwi-field">
             {t.setup.date}
-            <input className="kibo-input" type="date" required value={exam.date} onChange={(e) => set({ date: e.target.value })} />
+            <input className="tiwi-input" type="date" required value={exam.date} onChange={(e) => set({ date: e.target.value })} />
           </label>
-          <label className="kibo-field">
+          <label className="tiwi-field">
             {t.setup.time}
-            <input className="kibo-input" type="time" required value={exam.time} onChange={(e) => set({ time: e.target.value })} />
+            <input className="tiwi-input" type="time" required value={exam.time} onChange={(e) => set({ time: e.target.value })} />
           </label>
         </div>
-        <details className="kibo-disclosure">
+        <details className="tiwi-disclosure">
           <summary>{t.setup.details}</summary>
           <div className="kb-stack">
-            <label className="kibo-field">
+            <label className="tiwi-field">
               {t.setup.minutes}
-              <input className="kibo-input" type="number" min={10} max={360} step={5} value={exam.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} />
+              <input className="tiwi-input" type="number" min={10} max={360} step={5} value={exam.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })} />
             </label>
-            <div className="kibo-filters">
+            <div className="tiwi-filters">
               {([false, true] as const).map((oral) => (
                 <button key={String(oral)} type="button" aria-pressed={exam.oral === oral} onClick={() => set({ oral })}>
                   {oral ? t.courseForm.oral : t.courseForm.written}
                 </button>
               ))}
             </div>
-            <label className="kibo-field">
+            <label className="tiwi-field">
               {t.setup.conditions}
-              <input className="kibo-input" value={exam.conditions} onChange={(e) => set({ conditions: e.target.value })} />
+              <input className="tiwi-input" value={exam.conditions} onChange={(e) => set({ conditions: e.target.value })} />
             </label>
           </div>
         </details>
         {(isNew || edited) && (
           <div>
-            <button type="submit" className="kibo-btn kibo-btn-primary" disabled={action.busy || !complete}>{t.common.save}</button>
+            <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || !complete}>{t.common.save}</button>
           </div>
         )}
       </form>
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
 
       {saved && (
         <>
@@ -143,7 +143,7 @@ export function Documents({ exam }: { exam: ExamSetup }) {
 
   return (
     <section
-      className="kibo-card"
+      className="tiwi-card"
       onDragOver={(e: DragEvent) => e.preventDefault()}
       onDrop={(e: DragEvent) => {
         e.preventDefault();
@@ -151,12 +151,12 @@ export function Documents({ exam }: { exam: ExamSetup }) {
       }}
     >
       <h2 className="kb-heading">{t.setup.documents}</h2>
-      <label className="kibo-drop">
+      <label className="tiwi-drop">
         <Glyph name="upload" />
         <span>{sending || t.setup.drop}</span>
         <input type="file" multiple hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ''; }} />
       </label>
-      {refused.map((line) => <div key={line} className="kibo-error" role="alert">{line}</div>)}
+      {refused.map((line) => <div key={line} className="tiwi-error" role="alert">{line}</div>)}
       {list?.files.map((f) => (
         <div key={f.id} className="kb-row kb-split">
           <span>{f.name}</span>
@@ -166,7 +166,7 @@ export function Documents({ exam }: { exam: ExamSetup }) {
           </button>
         </div>
       ))}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>
   );
 }
@@ -190,7 +190,7 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
     });
 
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{t.setup.folders}{exam.folders.length > 0 && ` (${exam.folders.length})`}</summary>
       <div className="kb-stack">
         {exam.folders.map((f) => (
@@ -207,9 +207,9 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
         ))}
         {!from ? (
           <div className="kb-row">
-            <button type="button" className="kibo-btn" onClick={() => void open('folders', '')}>{t.setup.fromComputer}</button>
+            <button type="button" className="tiwi-btn" onClick={() => void open('folders', '')}>{t.setup.fromComputer}</button>
             {drive?.connected && !drive.google?.connected && (
-              <button type="button" className="kibo-btn" onClick={() => void open('drive/folders', '')}>
+              <button type="button" className="tiwi-btn" onClick={() => void open('drive/folders', '')}>
                 <ServiceLogo name="drive" />
                 <span>{t.setup.fromDrive}</span>
               </button>
@@ -217,19 +217,19 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
             {places?.clouds.map((c) => {
               const logo = cloudLogoFor(c.name);
               return (
-                <button key={c.path} type="button" className="kibo-btn" onClick={() => void open('folders', c.path)}>
+                <button key={c.path} type="button" className="tiwi-btn" onClick={() => void open('folders', c.path)}>
                   {logo && <ServiceLogo name={logo} />}
                   <span>{c.name}</span>
                 </button>
               );
             })}
             {!!places?.vaults.length && (
-              <button type="button" className="kibo-btn" aria-pressed={obsidian} onClick={() => setObsidian((now) => !now)}>
+              <button type="button" className="tiwi-btn" aria-pressed={obsidian} onClick={() => setObsidian((now) => !now)}>
                 <ServiceLogo name="obsidian" />
                 <span>Obsidian</span>
               </button>
             )}
-            <button type="button" className="kibo-btn" aria-pressed={notion} onClick={() => setNotion((now) => !now)}>
+            <button type="button" className="tiwi-btn" aria-pressed={notion} onClick={() => setNotion((now) => !now)}>
               <ServiceLogo name="notion" />
               <span>Notion</span>
             </button>
@@ -240,7 +240,7 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
             <div className="kb-row">
               {at.path && (
                 <>
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => { follow(at.folder); setFrom(''); }}>{t.setup.take}</button>
+                  <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => { follow(at.folder); setFrom(''); }}>{t.setup.take}</button>
                   <button type="button" className="kb-link kb-tap" onClick={() => void open(from, at.path.split('/').slice(0, -1).join('/'))}>
                     <Glyph name="back" />
                     <span>{t.common.back}</span>
@@ -265,13 +265,13 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
             {places?.vaults.filter((x) => !exam.folders.includes(x.path)).map((x) => (
               <div key={x.path} className="kb-row kb-split">
                 <span>{x.name}</span>
-                <button type="button" className="kibo-btn" onClick={() => follow(x.path)}>{t.setup.follow}</button>
+                <button type="button" className="tiwi-btn" onClick={() => follow(x.path)}>{t.setup.follow}</button>
               </div>
             ))}
           </div>
         )}
         {!from && notion && <NotionPages search={exam.title} taken={exam.folders} onFollow={(f) => onChange([...exam.folders, f])} onClose={() => setNotion(false)} />}
-        {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+        {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       </div>
     </details>
   );
@@ -284,7 +284,7 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
   const action = useAction();
 
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{t.setup.website}</summary>
       <div className="kb-stack">
         <form
@@ -298,14 +298,14 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
             });
           }}
         >
-          <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} />
-          <button type="submit" className="kibo-btn" disabled={action.busy}>
+          <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} />
+          <button type="submit" className="tiwi-btn" disabled={action.busy}>
             <Glyph name="download" />
             <span>{t.setup.fetch}</span>
           </button>
         </form>
         <Downloads courseId={exam.id} />
-        {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+        {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       </div>
     </details>
   );
@@ -316,15 +316,15 @@ function Prepare({ exam, prepare }: { exam: ExamSetup; prepare: AppState['prepar
   const action = useAction();
   const problem = prepare.errors.find((e) => e.courseId === exam.id);
   return (
-    <section className="kibo-card">
+    <section className="tiwi-card">
       {prepare.running && <p role="status">{prepare.doing}</p>}
       {prepare.pausedUntil && (
         <p>{fmt(t.setup.paused, { time: new Date(prepare.pausedUntil).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
       )}
-      {problem && <div className="kibo-error" role="alert">{problem.message}</div>}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {problem && <div className="tiwi-error" role="alert">{problem.message}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
-        <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(() => post('/api/start', {}).then(engineChanged))}>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(() => post('/api/start', {}).then(engineChanged))}>
           <ActivityGlyph name="play" />
           <span>{t.setup.prepare}</span>
         </button>

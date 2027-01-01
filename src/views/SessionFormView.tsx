@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { useI18n } from '../i18n';
 import { updateSession } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
@@ -38,38 +38,38 @@ export function SessionFormView() {
     <>
       <PageHeader title={f.title} actions={<a className="kb-link kb-tap" href="#/"><Glyph name="back" /> <span>{t.common.back}</span></a>} />
       <form className="kb-form" onSubmit={(e) => void submit(e)} noValidate>
-        <div className="kibo-card">
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="sf-name">{f.name}</label>
+        <div className="tiwi-card">
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="sf-name">{f.name}</label>
             <input
-              ref={nameRef} id="sf-name" type="text" className="kibo-input" maxLength={80} autoComplete="off" required value={session.name}
+              ref={nameRef} id="sf-name" type="text" className="tiwi-input" maxLength={80} autoComplete="off" required value={session.name}
               aria-invalid={errors.name || undefined} aria-describedby={errors.name ? 'sf-name-error' : undefined}
               onChange={(e) => set({ name: e.target.value })}
             />
-            {errors.name && <p className="kibo-field-error kb-row" id="sf-name-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
+            {errors.name && <p className="tiwi-field-error kb-row" id="sf-name-error" role="alert"><StatusIcon name="error" />{f.nameMissing}</p>}
           </div>
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="sf-start">{f.start}</label>
-            <input id="sf-start" type="date" className="kibo-input" value={session.start} onChange={(e) => set({ start: e.target.value })} />
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="sf-start">{f.start}</label>
+            <input id="sf-start" type="date" className="tiwi-input" value={session.start} onChange={(e) => set({ start: e.target.value })} />
           </div>
-          <div className="kibo-field">
-            <label className="kibo-label" htmlFor="sf-end">{f.end}</label>
+          <div className="tiwi-field">
+            <label className="tiwi-label" htmlFor="sf-end">{f.end}</label>
             <input
-              ref={endRef} id="sf-end" type="date" className="kibo-input" value={session.end}
+              ref={endRef} id="sf-end" type="date" className="tiwi-input" value={session.end}
               aria-invalid={errors.dates || undefined} aria-describedby={errors.dates ? 'sf-end-error' : undefined}
               onChange={(e) => set({ end: e.target.value })}
             />
-            {errors.dates && <p className="kibo-field-error kb-row" id="sf-end-error" role="alert"><StatusIcon name="error" />{f.datesWrong}</p>}
+            {errors.dates && <p className="tiwi-field-error kb-row" id="sf-end-error" role="alert"><StatusIcon name="error" />{f.datesWrong}</p>}
           </div>
         </div>
         {errors.save && (
-          <div className="kibo-error" role="alert">
+          <div className="tiwi-error" role="alert">
             <strong>{t.courseForm.notSaved}</strong>
             {errors.save.slice(0, 5).map((x, i) => <span key={i}>{x}</span>)}
           </div>
         )}
         <div>
-          <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>{t.common.save}</button>
+          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={busy}>{t.common.save}</button>
         </div>
       </form>
     </>

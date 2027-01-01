@@ -82,7 +82,7 @@ test('a changed file takes the place of the old one', async () => {
   assert.deepEqual(s.watcher.state().news.map((n) => n.kind), ['replaced'], 'the old version is no longer news');
 });
 
-test('nothing is erased with the Drive, and nothing removed in Kibo comes back', async () => {
+test('nothing is erased with the Drive, and nothing removed in Tiwi comes back', async () => {
   const s = setup('removed');
   const a = s.put('a.txt', 'un');
   s.put('b.txt', 'deux');

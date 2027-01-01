@@ -1,0 +1,249 @@
+/* Tiwi public product landing page layout and compact app preview frame.
+   Load @chouket-be/tokens (tokens.css, fonts.css, motion.css) and carnet.css before this file.
+   Uses only --cq-* tokens so light, dark and system themes work with zero hardcoded colors. */
+
+.tiwi-landing {
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  line-height: var(--cq-leading-body);
+  overflow-x: clip;
+}
+
+.tiwi-landing :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: var(--cq-border-focus) solid var(--cq-focus);
+  outline-offset: var(--cq-border-focus);
+}
+
+.tiwi-landing-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: var(--cq-space-4);
+}
+
+/* Header and auto-switching light/dark brand mark. */
+.tiwi-landing-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  padding-block: var(--cq-space-4);
+}
+
+.tiwi-landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-3);
+  min-height: var(--cq-control-min);
+  color: var(--cq-text);
+  text-decoration: none;
+}
+
+.tiwi-mark-light {
+  display: block;
+}
+
+.tiwi-mark-dark {
+  display: none;
+}
+
+[data-cq-theme="dark"] .tiwi-mark-light {
+  display: none;
+}
+
+[data-cq-theme="dark"] .tiwi-mark-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-cq-theme]) .tiwi-mark-light {
+    display: none;
+  }
+  :root:not([data-cq-theme]) .tiwi-mark-dark {
+    display: block;
+  }
+}
+
+/* Hero block. */
+.tiwi-landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cq-space-12);
+  padding-block: var(--cq-space-12) var(--cq-space-16);
+  align-items: center;
+}
+
+.tiwi-landing-pitch {
+  display: grid;
+  gap: var(--cq-space-6);
+  justify-items: start;
+}
+
+.tiwi-landing-title {
+  margin: 0;
+  font-family: var(--cq-font-display);
+  font-size: var(--cq-size-display);
+  font-weight: 400;
+  line-height: var(--cq-leading-display);
+  letter-spacing: -0.02em;
+  color: var(--cq-text);
+}
+
+.tiwi-landing-lead {
+  margin: 0;
+  max-width: 46ch;
+  font-size: var(--cq-size-reading);
+  line-height: var(--cq-leading-body);
+  color: var(--cq-muted);
+}
+
+.tiwi-landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-3) var(--cq-space-5);
+}
+
+.tiwi-landing-cta {
+  min-height: var(--cq-space-12);
+  padding-inline: var(--cq-space-6);
+  font-size: var(--cq-size-body);
+}
+
+/* Two-column product sections and grids. */
+.tiwi-landing-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cq-space-8);
+  padding-block: var(--cq-space-16);
+  border-top: var(--cq-border-thin) solid var(--cq-line);
+  align-items: center;
+}
+
+.tiwi-landing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cq-space-8);
+}
+
+/* Footer. */
+.tiwi-landing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  padding-block: var(--cq-space-6);
+  border-top: var(--cq-border-thin) solid var(--cq-line);
+}
+
+/* Official app preview frame and compact preview modifiers. */
+.tiwi-preview {
+  position: relative;
+  display: grid;
+  gap: var(--cq-space-3);
+  min-width: 0;
+}
+
+.tiwi-preview-bookmark {
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--cq-space-2));
+  right: var(--cq-space-6);
+  width: var(--cq-space-6);
+  height: auto;
+}
+
+.tiwi-preview-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--cq-border-thin) solid var(--cq-line);
+  border-radius: var(--cq-radius-sheet);
+  background: var(--cq-canvas);
+  box-shadow: var(--cq-shadow-overlay);
+}
+
+.tiwi-preview-rail {
+  display: none;
+  background: var(--cq-canvas);
+  color: var(--cq-text);
+  padding: var(--cq-space-5) var(--cq-space-2);
+}
+
+.tiwi-preview-rail .tiwi-nav-item {
+  font-size: var(--cq-size-caption);
+  gap: var(--cq-space-2);
+  padding-inline: var(--cq-space-2);
+}
+
+.tiwi-preview-rail .tiwi-nav-item:not([aria-current]):hover {
+  background: transparent;
+}
+
+.tiwi-preview-screen {
+  display: grid;
+  align-content: start;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-4);
+  min-width: 0;
+}
+
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-home-primary {
+  padding: var(--cq-space-4) var(--cq-space-5);
+  gap: var(--cq-space-3);
+}
+
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-plan-slot {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-2) var(--cq-space-3);
+}
+
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-page-title {
+  font-size: var(--cq-size-heading);
+}
+
+.tiwi-preview-screen :is(.tiwi-btn, .tiwi-nav-item) {
+  pointer-events: none;
+  cursor: default;
+}
+
+@media (min-width: 640px) {
+  .tiwi-landing-wrap {
+    padding-inline: var(--cq-space-8);
+  }
+  .tiwi-preview-window {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .tiwi-preview-rail {
+    display: block;
+  }
+  .tiwi-landing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cq-space-12);
+  }
+}
+
+@media (min-width: 1000px) {
+  .tiwi-landing-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+  .tiwi-landing-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cq-space-16);
+  }
+  .tiwi-landing-section[data-flip="true"] > :first-child,
+  .tiwi-landing-flip > :first-child {
+    order: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tiwi-landing * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

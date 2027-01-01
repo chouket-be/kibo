@@ -1,5 +1,5 @@
 import { Difficulty } from './Difficulty';
-import { Chip, Glyph, PageHeader, type ChipTone, type GlyphName, type StatusName } from '../components/Kibo';
+import { Chip, Glyph, PageHeader, type ChipTone, type GlyphName, type StatusName } from '../components/Tiwi';
 import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
@@ -104,14 +104,14 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         }
       />
 
-      <section className="kibo-card">
+      <section className="tiwi-card">
         {course.chapters.length > 0 && (
           <div className="kb-row kb-split kb-caption">
             <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
             <span className="kb-num">{stats.authoredCount}/{stats.plannedCount}</span>
           </div>
         )}
-        <div className="kibo-segments" role="img" aria-label={t.course.segmentsAria}>
+        <div className="tiwi-segments" role="img" aria-label={t.course.segmentsAria}>
           {course.plannedChapters.map((pc) => {
             const ch = course.chapters.find((c) => c.id === pc.id);
             const chPct = ch ? getChapterStats(ch).pct : 0;
@@ -133,7 +133,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         {!course.chapters.length && (
           <div>
-            <a href={prepareHref(course, !engine.present && isCustom)} className="kibo-btn kibo-btn-primary">
+            <a href={prepareHref(course, !engine.present && isCustom)} className="tiwi-btn tiwi-btn-primary">
               <Glyph name="assistant" />
               <span>{t.course.prepareWithAgent}</span>
             </a>
@@ -141,41 +141,41 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         )}
         {course.chapters.length > 0 && (
           <div className="kb-row">
-            <a href={routeToHash({ name: 'course-exam', courseId: course.id })} className="kibo-btn kibo-btn-primary">
+            <a href={routeToHash({ name: 'course-exam', courseId: course.id })} className="tiwi-btn tiwi-btn-primary">
               <Glyph name="mock-exam" />
               {t.course.mockExam}
             </a>
-            <a href={routeToHash({ name: 'course-flashcards', courseId: course.id })} className="kibo-btn">
+            <a href={routeToHash({ name: 'course-flashcards', courseId: course.id })} className="tiwi-btn">
               <Glyph name="flashcards" />
               {fmt(t.course.courseFlashcards, { n: stats.cardsTotal })}
             </a>
-            <a href={routeToHash({ name: 'course-glossary', courseId: course.id })} className="kibo-btn">
+            <a href={routeToHash({ name: 'course-glossary', courseId: course.id })} className="tiwi-btn">
               <Glyph name="glossary" />
               {t.course.courseGlossary}
             </a>
             {course.formulaSheetMarkdown && (
-              <button type="button" className="kibo-btn" onClick={onOpenFormula}>
+              <button type="button" className="tiwi-btn" onClick={onOpenFormula}>
                 <Glyph name="formulas" />
                 {t.common.formulaSheetKey}
               </button>
             )}
             <button
               type="button"
-              className="kibo-btn"
+              className="tiwi-btn"
               onClick={() => downloadSynthesisPack(course, state)}
               title={t.course.synthesisPackTitle}
             >
               <Glyph name="sheet" />
               {t.course.synthesisPack}
             </button>
-            <PdfButton name={`${course.code} - ${course.title}`} label={t.paper.course} className="kibo-btn" icon={<Glyph name="sheet" />} build={wholeCourse} />
+            <PdfButton name={`${course.code} - ${course.title}`} label={t.paper.course} className="tiwi-btn" icon={<Glyph name="sheet" />} build={wholeCourse} />
           </div>
         )}
       </section>
 
       {course.chapters.length > 0 && <Difficulty course={course} />}
 
-      <details className="kibo-disclosure">
+      <details className="tiwi-disclosure">
         <summary>{t.course.examDetails}</summary>
         <div className="kb-stack">
           {examFacts.map((x) => <span key={x}>{x}</span>)}
@@ -183,7 +183,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       </details>
 
       {course.professorAdviceMarkdown.trim() && (
-        <details className="kibo-disclosure">
+        <details className="tiwi-disclosure">
           <summary>{t.course.professorGuidance}</summary>
           <div>
             <RichContent markdown={course.professorAdviceMarkdown} />
@@ -196,24 +196,24 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
           <Glyph name="syllabus" />
           <span>{t.course.syllabus}</span>
         </h2>
-        <ul className="kibo-course-list">
+        <ul className="tiwi-course-list">
           {course.plannedChapters.map((pc) => {
             const authored = course.chapters.find((ch) => ch.id === pc.id);
             if (authored) {
               const st = getChapterStats(authored);
               const [tone, icon] = LEVEL_CHIP[st.pct >= 85 ? 'ok' : st.pct > 0 ? 'accent' : ''];
               return (
-                <li key={pc.id} className="kibo-entry">
-                  <span className="kibo-entry-num">{pad(pc.num)}</span>
-                  <div className="kibo-entry-body">
-                    <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>
+                <li key={pc.id} className="tiwi-entry">
+                  <span className="tiwi-entry-num">{pad(pc.num)}</span>
+                  <div className="tiwi-entry-body">
+                    <a className="tiwi-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>
                       {pc.title}
                     </a>
                     <span className="kb-caption">
                       {[pc.sourceLabel, fmt(t.course.chapterCounts, { sec: st.sectionsTotal, q: st.quizTotal, ex: st.exercisesTotal })].filter(Boolean).join(' · ')}
                     </span>
                   </div>
-                  <div className="kibo-entry-actions">
+                  <div className="tiwi-entry-actions">
                     <Chip tone={tone} icon={icon}>{st.pct}%</Chip>
                   </div>
                 </li>
@@ -224,13 +224,13 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
             const level = own ? levelLabel(own, t.mastery) : null;
             const [tone, icon] = LEVEL_CHIP[level?.cls ?? ''];
             return (
-              <li key={pc.id} className="kibo-entry">
-                <span className="kibo-entry-num">{pad(pc.num)}</span>
-                <div className="kibo-entry-body">
+              <li key={pc.id} className="tiwi-entry">
+                <span className="tiwi-entry-num">{pad(pc.num)}</span>
+                <div className="tiwi-entry-body">
                   <strong>{pc.title}</strong>
                   {!level && <span className="kb-caption">{[pc.sourceLabel, pc.description && `${pc.description.slice(0, 32)}…`].filter(Boolean).join(' · ')}</span>}
                 </div>
-                <div className="kibo-entry-actions">
+                <div className="tiwi-entry-actions">
                   <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
                   {!engine.present && isCustom && (
                     <a className="kb-link kb-tap" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>{t.web.write}</a>
@@ -245,12 +245,12 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
       {tools.length > 0 && (
         <section className="kb-stack">
           <h2 className="kb-heading">{t.course.simsAndLabs}</h2>
-          <ul className="kibo-course-list">
+          <ul className="tiwi-course-list">
             {tools.map((x) => (
-              <li key={x.key} className="kibo-entry">
+              <li key={x.key} className="tiwi-entry">
                 <Glyph name={x.glyph} />
-                <div className="kibo-entry-body">
-                  <a className="kibo-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
+                <div className="tiwi-entry-body">
+                  <a className="tiwi-entry-link" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: x.ch, tab: x.tab })}>
                     {x.title}
                   </a>
                   <span className="kb-caption">{x.note}</span>

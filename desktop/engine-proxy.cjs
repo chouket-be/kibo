@@ -1,7 +1,7 @@
 /** The window keeps its own address: what it asks the engine goes through its server. */
 const http = require('node:http');
 
-/** Never for the window: quitting, and the progress, which Kibo must not write. */
+/** Never for the window: quitting, and the progress, which Tiwi must not write. */
 const CLOSED = ['/api/sync', '/api/quit'];
 const PROGRESS = '/api/engine/progress';
 

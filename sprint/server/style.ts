@@ -21,8 +21,8 @@ const RULES: Record<(typeof AXES)[number], [less: string, more: string]> = {
   interactivity: ['No interactive blocks and no questions in the text.', 'Make the student act: in each section add one or two interactive blocks on what was just explained.'],
 };
 
-const FLOW = 'A figure is a fenced block whose language names it and whose body is JSON:\n```kibo-flow\n{"caption":"…","steps":["…","…"]}\n```\n```kibo-timeline\n{"caption":"…","events":[{"when":"…","what":"…"}]}\n```\n```kibo-curve\n{"caption":"…","x":"…","y":"…","points":[[0,1],[1,3]]}\n```\nA curve only when the text gives the relation. A comparison is a Markdown table.';
-const PLAY = 'An interactive block is a fenced block too:\n```kibo-reveal\n{"q":"…","a":"…"}\n```\n```kibo-order\n{"q":"…","steps":["first","second","third"]}\n```\n(steps given in the right order, 3 to 6), and a curve with "slider":true, which the student moves.';
+const FLOW = 'A figure is a fenced block whose language names it and whose body is JSON:\n```tiwi-flow\n{"caption":"…","steps":["…","…"]}\n```\n```tiwi-timeline\n{"caption":"…","events":[{"when":"…","what":"…"}]}\n```\n```tiwi-curve\n{"caption":"…","x":"…","y":"…","points":[[0,1],[1,3]]}\n```\nA curve only when the text gives the relation. A comparison is a Markdown table.';
+const PLAY = 'An interactive block is a fenced block too:\n```tiwi-reveal\n{"q":"…","a":"…"}\n```\n```tiwi-order\n{"q":"…","steps":["first","second","third"]}\n```\n(steps given in the right order, 3 to 6), and a curve with "slider":true, which the student moves.';
 
 export function styleInstructions(style: CourseStyle): string {
   const rules = AXES.flatMap((a) => (style[a] ? [`- ${RULES[a][style[a]! < 0 ? 0 : 1]}`] : []));

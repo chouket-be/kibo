@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { renderLine } from './transcriptLine';
 
@@ -27,12 +27,12 @@ export function Transcript({ ids, texts, onChange, onRemove }: { ids: string[]; 
     <div className="kb-stack kb-tight">
       {ids.length > 1 && (
         <div className="kb-row">
-          <button type="button" className="kibo-btn" disabled={page === 0} onClick={() => go(page - 1)}>
+          <button type="button" className="tiwi-btn" disabled={page === 0} onClick={() => go(page - 1)}>
             <Glyph name="prev" />
             <span>{t.pages.previous}</span>
           </button>
           <span className="kb-caption">{fmt(t.pages.page, { i: page + 1, n: ids.length })}</span>
-          <button type="button" className="kibo-btn" disabled={page === ids.length - 1} onClick={() => go(page + 1)}>
+          <button type="button" className="tiwi-btn" disabled={page === ids.length - 1} onClick={() => go(page + 1)}>
             <span>{t.pages.next}</span>
             <Glyph name="next" />
           </button>
@@ -44,13 +44,13 @@ export function Transcript({ ids, texts, onChange, onRemove }: { ids: string[]; 
         </a>
         <div className="kb-reading-text">
           {plain ? (
-            <textarea className="kibo-input" rows={12} value={text} onChange={(e) => set(e.target.value)} aria-label={t.pages.asText} />
+            <textarea className="tiwi-input" rows={12} value={text} onChange={(e) => set(e.target.value)} aria-label={t.pages.asText} />
           ) : (
             lines.map((line, i) => {
               if (editing?.line === i)
                 return (
                   <input
-                    key={i} className="kibo-input" autoFocus value={editing.value} aria-label={t.pages.correct}
+                    key={i} className="tiwi-input" autoFocus value={editing.value} aria-label={t.pages.correct}
                     onChange={(e) => setEditing({ line: i, value: e.target.value })}
                     onBlur={commit}
                     onKeyDown={(e) => {

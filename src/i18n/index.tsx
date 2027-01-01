@@ -4,13 +4,13 @@ import { fr } from './fr';
 
 export type Lang = 'en' | 'fr';
 
-export const LANG_STORAGE_KEY = 'kibo-lang';
+export const LANG_STORAGE_KEY = 'tiwi-lang';
 
 const DICTS: Record<Lang, TranslationDict> = { en, fr };
 
 export function detectInitialLang(): Lang {
   try {
-    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_STORAGE_KEY) : null;
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_STORAGE_KEY) ?? localStorage.getItem('kibo-lang') : null;
     if (stored === 'fr' || stored === 'en') return stored;
   } catch {
     // Ignore storage access failures.

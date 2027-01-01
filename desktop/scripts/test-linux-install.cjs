@@ -7,14 +7,14 @@ const { installLinuxAppImage } = require('../linux-install.cjs');
 const desktopPkg = require('../package.json');
 
 function makeTempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-linux-install-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-linux-install-'));
 }
 
 test('installs AppImage, icon and .desktop entry into XDG_DATA_HOME', () => {
   const dir = makeTempDir();
   try {
     const xdgDataHome = path.join(dir, 'share');
-    const sourceAppImage = path.join(dir, 'Downloads', 'Kibo.AppImage');
+    const sourceAppImage = path.join(dir, 'Downloads', 'Tiwi.AppImage');
     const sourceIcon = path.join(dir, 'icon.png');
     fs.mkdirSync(path.dirname(sourceAppImage), { recursive: true });
     fs.writeFileSync(sourceAppImage, 'fake-appimage-v1');
@@ -28,10 +28,10 @@ test('installs AppImage, icon and .desktop entry into XDG_DATA_HOME', () => {
     });
 
     assert.equal(res.installed, true);
-    const expectedAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
-    const expectedIcon = path.join(xdgDataHome, 'kibo', 'icon.png');
-    const expectedHicolor = path.join(xdgDataHome, 'icons', 'hicolor', '512x512', 'apps', 'be.chouket.kibo.png');
-    const expectedDesktop = path.join(xdgDataHome, 'applications', 'be.chouket.kibo.desktop');
+    const expectedAppImage = path.join(xdgDataHome, 'tiwi', 'Tiwi.AppImage');
+    const expectedIcon = path.join(xdgDataHome, 'tiwi', 'icon.png');
+    const expectedHicolor = path.join(xdgDataHome, 'icons', 'hicolor', '512x512', 'apps', 'be.chouket.tiwi.png');
+    const expectedDesktop = path.join(xdgDataHome, 'applications', 'be.chouket.tiwi.desktop');
 
     assert.equal(res.targetAppImage, expectedAppImage);
     assert.equal(res.iconPath, expectedIcon);
@@ -46,7 +46,7 @@ test('installs AppImage, icon and .desktop entry into XDG_DATA_HOME', () => {
     assert.match(entry, /^\[Desktop Entry\]/m);
     assert.match(entry, new RegExp(`^Exec="${expectedAppImage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" %U$`, 'm'));
     assert.match(entry, new RegExp(`^Icon=${expectedIcon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
-    assert.match(entry, /^StartupWMClass=kibo-desktop$/m);
+    assert.match(entry, /^StartupWMClass=tiwi-desktop$/m);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -56,7 +56,7 @@ test('is idempotent when launched from installed targetAppImage', () => {
   const dir = makeTempDir();
   try {
     const xdgDataHome = path.join(dir, 'share');
-    const targetAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const targetAppImage = path.join(xdgDataHome, 'tiwi', 'Tiwi.AppImage');
     const sourceIcon = path.join(dir, 'icon.png');
     fs.mkdirSync(path.dirname(targetAppImage), { recursive: true });
     fs.writeFileSync(targetAppImage, 'installed-binary');
@@ -82,8 +82,8 @@ test('updates installed AppImage when a newer AppImage is launched elsewhere', (
   const dir = makeTempDir();
   try {
     const xdgDataHome = path.join(dir, 'share');
-    const targetAppImage = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
-    const newerAppImage = path.join(dir, 'Downloads', 'Kibo.AppImage');
+    const targetAppImage = path.join(xdgDataHome, 'tiwi', 'Tiwi.AppImage');
+    const newerAppImage = path.join(dir, 'Downloads', 'Tiwi.AppImage');
     fs.mkdirSync(path.dirname(targetAppImage), { recursive: true });
     fs.mkdirSync(path.dirname(newerAppImage), { recursive: true });
     fs.writeFileSync(targetAppImage, 'old');
@@ -107,26 +107,49 @@ test('an older AppImage opened later does not replace the installed newer one', 
   const dir = makeTempDir();
   try {
     const xdgDataHome = path.join(dir, 'share');
-    const target = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const target = path.join(xdgDataHome, 'tiwi', 'Tiwi.AppImage');
     const open = (name, version) => {
       const file = path.join(dir, name);
       fs.writeFileSync(file, name);
       return installLinuxAppImage({ appImagePath: file, version, xdgDataHome, runUpdateDb: false });
     };
 
-    open('Kibo-2.10.0.AppImage', '2.10.0');
-    assert.equal(open('Kibo-2.9.1.AppImage', '2.9.1').installed, true);
-    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.10.0.AppImage');
+    open('Tiwi-2.10.0.AppImage', '2.10.0');
+    assert.equal(open('Tiwi-2.9.1.AppImage', '2.9.1').installed, true);
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Tiwi-2.10.0.AppImage');
 
-    open('Kibo-2.11.0.AppImage', '2.11.0');
-    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.11.0.AppImage');
+    open('Tiwi-2.11.0.AppImage', '2.11.0');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Tiwi-2.11.0.AppImage');
 
     // A copy the student removed comes back, whatever was written about it
     fs.rmSync(target);
-    open('Kibo-2.9.1.AppImage', '2.9.1');
-    assert.equal(fs.readFileSync(target, 'utf8'), 'Kibo-2.9.1.AppImage');
+    open('Tiwi-2.9.1.AppImage', '2.9.1');
+    assert.equal(fs.readFileSync(target, 'utf8'), 'Tiwi-2.9.1.AppImage');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an upgraded launcher keeps its pinned desktop ID and old AppImage path', () => {
+  const xdgDataHome = makeTempDir();
+  try {
+    const legacy = path.join(xdgDataHome, 'kibo', 'Kibo.AppImage');
+    const launcher = path.join(xdgDataHome, 'applications', 'be.chouket.kibo.desktop');
+    fs.mkdirSync(path.dirname(launcher));
+    fs.writeFileSync(launcher, '[Desktop Entry]\nName=Kibo\n');
+    const next = path.join(xdgDataHome, 'Tiwi.AppImage');
+    fs.writeFileSync(next, 'upgraded-binary');
+
+    // The updater may have already removed or replaced the old executable; the pin survives.
+    const installed = installLinuxAppImage({ appImagePath: next, version: '2.7.0', xdgDataHome, runUpdateDb: false });
+    assert.equal(installed.desktopFile, launcher);
+    assert.equal(fs.readFileSync(legacy, 'utf8'), 'upgraded-binary');
+    const entry = fs.readFileSync(launcher, 'utf8');
+    assert.match(entry, /^Name=Tiwi$/m);
+    assert.ok(entry.includes(`Exec="${legacy}" %U`));
+    assert.match(entry, /^StartupWMClass=tiwi-desktop$/m);
+  } finally {
+    fs.rmSync(xdgDataHome, { recursive: true, force: true });
   }
 });
 
@@ -149,5 +172,5 @@ test('no-ops safely when appImagePath is empty or missing', () => {
 test('desktop/package.json bundles linux-install.cjs, build/icon.png and sets StartupWMClass', () => {
   assert.ok(desktopPkg.build.files.includes('linux-install.cjs'));
   assert.ok(desktopPkg.build.files.includes('build/icon.png'));
-  assert.equal(desktopPkg.build.linux.desktop.entry.StartupWMClass, 'kibo-desktop');
+  assert.equal(desktopPkg.build.linux.desktop.entry.StartupWMClass, 'tiwi-desktop');
 });

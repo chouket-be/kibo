@@ -88,7 +88,7 @@ test('a course takes a folder of the computer, chosen from the home directory, w
 
   const top = await call('/api/folders?path=');
   assert.ok(top.folders.includes('Cours locaux'));
-  assert.ok(!top.folders.includes('.cache') && !top.folders.includes('data'), 'neither hidden folders nor Kibo’s own');
+  assert.ok(!top.folders.includes('.cache') && !top.folders.includes('data'), 'neither hidden folders nor Tiwi’s own');
   const inside = await call(`/api/folders?path=${encodeURIComponent('Cours locaux')}`);
   assert.equal(inside.folder, join(dir, 'Cours locaux'));
 

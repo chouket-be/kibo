@@ -10,7 +10,7 @@ const PER_COURSE = [
 ] as const;
 
 /**
- * Adds to Kibo what was done in the engine on its courses. One way: the engine is never written. Returns
+ * Adds to Tiwi what was done in the engine on its courses. One way: the engine is never written. Returns
  * `local` itself when there is nothing new.
  */
 export function importEngineProgress(local: StudyPersistedState, engine: StudyPersistedState | null, courseIds: string[]): StudyPersistedState {

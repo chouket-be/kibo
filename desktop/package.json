@@ -1,11 +1,12 @@
 {
-  "name": "kibo-desktop",
-  "desktopName": "be.chouket.kibo.desktop",
-  "version": "2.3.0",
+  "name": "tiwi-desktop",
+  "productName": "Tiwi",
+  "desktopName": "be.chouket.tiwi.desktop",
+  "version": "2.6.1",
   "private": true,
   "author": "Chouket",
   "license": "Apache-2.0",
-  "description": "Cross-platform desktop app and setup for Kibo",
+  "description": "Cross-platform desktop app and setup for Tiwi",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -20,7 +21,6 @@
   },
   "build": {
     "appId": "be.chouket.kibo",
-    "productName": "Kibo",
     "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "release",
@@ -42,7 +42,7 @@
       "linux-install.cjs",
       "build/icon.png",
       "resources/calendar-reader.mjs",
-      "resources/kibo/**/*",
+      "resources/tiwi/**/*",
       "saved-setup.cjs",
       "save-pdf.cjs",
       "capture.html",
@@ -75,9 +75,9 @@
       "syncDesktopName": true,
       "desktop": {
         "entry": {
-          "Name": "Kibo",
+          "Name": "Tiwi",
           "Comment": "Open-core interactive exam study desk",
-          "StartupWMClass": "kibo-desktop"
+          "StartupWMClass": "tiwi-desktop"
         }
       }
     },
@@ -105,9 +105,9 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "notarize": false,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Kibo utilise le micro pour dicter tes réponses."
+        "NSMicrophoneUsageDescription": "Tiwi utilise le micro pour dicter tes réponses."
       },
-      "artifactName": "Kibo-${arch}-mac.${ext}",
+      "artifactName": "Tiwi-${arch}-mac.${ext}",
       "x64ArchFiles": "Contents/Resources/exam/node_modules/**"
     },
     "win": {
@@ -117,20 +117,20 @@
       "icon": "build/icon.png"
     },
     "nsis": {
-      "artifactName": "Kibo-Setup.${ext}",
+      "artifactName": "Tiwi-Setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
     "publish": {
       "provider": "github",
       "owner": "chouket-be",
-      "repo": "kibo"
+      "repo": "tiwi"
     },
     "dmg": {
-      "artifactName": "Kibo.${ext}"
+      "artifactName": "Tiwi.${ext}"
     },
     "appImage": {
-      "artifactName": "Kibo.${ext}"
+      "artifactName": "Tiwi.${ext}"
     }
   },
   "dependencies": {

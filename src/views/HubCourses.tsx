@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
@@ -39,7 +39,7 @@ export function HubCourses({ titled = true, children }: { titled?: boolean; chil
           {isPast ? null : outside ? (
             <span className="kb-caption">{t.hub.outsidePeriod}</span>
           ) : (
-            <div className="kibo-segments" aria-hidden="true">
+            <div className="tiwi-segments" aria-hidden="true">
               {course.plannedChapters.map((pc) => {
                 const m = studyPlan.chapters.find((x) => x.courseId === course.id && x.chapter.id === pc.id)?.mastery;
                 const cls = m ? levelLabel(m, t.mastery).cls : '';
@@ -59,11 +59,11 @@ export function HubCourses({ titled = true, children }: { titled?: boolean; chil
   return (
     <section className="kb-stack">
       {titled && <h2 className="kb-heading">{t.hub.courses}</h2>}
-      {active.length > 0 && <ul className="kibo-course-list">{active.map((c) => row(c, false))}</ul>}
+      {active.length > 0 && <ul className="tiwi-course-list">{active.map((c) => row(c, false))}</ul>}
       {past.length > 0 && (
-        <details className="kibo-disclosure">
+        <details className="tiwi-disclosure">
           <summary>{t.common.pastExams}</summary>
-          <ul className="kibo-course-list">{past.map((c) => row(c, true))}</ul>
+          <ul className="tiwi-course-list">{past.map((c) => row(c, true))}</ul>
         </details>
       )}
       {children}

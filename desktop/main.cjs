@@ -8,7 +8,7 @@ const { execFileSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { preprocessCourseFolder } = require('./preprocess.cjs');
 const { saveBundle } = require('./bundle-store.cjs');
-const { freshFolder, startScreen, afterReset, setAside } = require('./saved-setup.cjs');
+const { freshFolder, startScreen, afterReset, setAside, profilePath } = require('./saved-setup.cjs');
 
 const { startExamServer } = require('./exam-server.cjs');
 const { relayToEngine } = require('./engine-proxy.cjs');
@@ -18,10 +18,19 @@ const { startUpdates } = require('./updates.cjs');
 const { savePdf } = require('./save-pdf.cjs');
 const { installLinuxAppImage } = require('./linux-install.cjs');
 
+const currentProfile = app.getPath('userData');
+const profile = profilePath(app.getPath('appData'), currentProfile);
+if (profile !== currentProfile) {
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
+}
+// Match the existing NSIS shortcuts and taskbar identity, even after the executable is renamed.
+if (process.platform === 'win32') app.setAppUserModelId('be.chouket.kibo');
+
 const APP_ICON = path.join(__dirname, 'build', 'icon.png');
 
 /** A link of the app: its window cannot do this itself. */
-const RESET_URL = 'kibo://reset';
+const RESET_URL = 'tiwi://reset';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -45,32 +54,32 @@ const IS_SMOKE_TEST = process.argv.includes('--smoke-test');
 
 const DESKTOP_I18N = {
   en: {
-    captureTitle: 'Kibo — Moodle / LMS Capture',
+    captureTitle: 'Tiwi — Moodle / LMS Capture',
     lmsLoginTitle: 'Sign in to your Course Platform (Ephemeral Session)',
     menuReset: 'Restart the setup…',
     resetMsg: 'Restart the setup from the beginning?',
-    resetDetail: 'Kibo goes back to its first screen. Your study folders and files are not erased; the courses the assistant prepared are put aside.',
+    resetDetail: 'Tiwi goes back to its first screen. Your study folders and files are not erased; the courses the assistant prepared are put aside.',
     resetBtn: 'Restart the setup',
     menuCapture: 'Capture Course Materials (Moodle / LMS)…',
     menuOpenFolder: 'Open Workspace Folder',
     menuReload: 'Reload',
     menuDevTools: 'Toggle Developer Tools',
     menuQuit: 'Quit',
-    loading: 'Opening Kibo…',
+    loading: 'Opening Tiwi…',
     keepMsg: 'Keep your courses from the previous installation?',
     keepBtn: 'Keep them',
     startOverBtn: 'Start over',
-    keepDetail: 'Keep them: Kibo opens with these courses. Start over: the setup begins again. Nothing is erased either way.',
-    engineFailed: 'Kibo cannot prepare courses on this computer',
+    keepDetail: 'Keep them: Tiwi opens with these courses. Start over: the setup begins again. Nothing is erased either way.',
+    engineFailed: 'Tiwi cannot prepare courses on this computer',
     updateReady: 'ready to install.',
     updateNow: 'Restart now',
     updateNews: 'See what is new',
     updateLater: 'Later',
-    updateMove: 'is available. Move Kibo to your Applications folder to receive updates.',
+    updateMove: 'is available. Move Tiwi to your Applications folder to receive updates.',
     menuEdit: 'Edit',
-    pickFolderTitle: 'Choose folder for your Kibo workspace',
+    pickFolderTitle: 'Choose folder for your Tiwi workspace',
     overwriteTitle: 'Workspace Already Exists',
-    overwriteMsg: 'This folder already contains a Kibo workspace.',
+    overwriteMsg: 'This folder already contains a Tiwi workspace.',
     overwriteDetail: 'Continuing will overwrite src/term.config.ts, src/data/index.ts, starter chapters, and workspace-bundle.json.',
     cancel: 'Cancel',
     overwriteBtn: 'Overwrite Workspace',
@@ -84,32 +93,32 @@ const DESKTOP_I18N = {
     errBlockedUrl: 'Local or private network URLs are not allowed.',
   },
   fr: {
-    captureTitle: 'Kibo — Capture Moodle / LMS',
+    captureTitle: 'Tiwi — Capture Moodle / LMS',
     lmsLoginTitle: 'Connexion à ta plateforme de cours (session temporaire)',
     menuReset: 'Recommencer la configuration…',
     resetMsg: 'Recommencer la configuration depuis le début\u00a0?',
-    resetDetail: 'Kibo revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; les cours préparés par l’assistant sont mis de côté.',
+    resetDetail: 'Tiwi revient à son premier écran. Tes dossiers et fichiers d’étude ne sont pas effacés\u00a0; les cours préparés par l’assistant sont mis de côté.',
     resetBtn: 'Recommencer',
     menuCapture: 'Capturer les supports de cours (Moodle / LMS)…',
     menuOpenFolder: 'Ouvrir le dossier d’étude',
     menuReload: 'Recharger',
     menuDevTools: 'Outils de développement',
     menuQuit: 'Quitter',
-    loading: 'Ouverture de Kibo…',
+    loading: 'Ouverture de Tiwi…',
     keepMsg: 'Garder les cours de ta précédente installation ?',
     keepBtn: 'Les garder',
     startOverBtn: 'Recommencer',
-    keepDetail: 'Les garder : Kibo s’ouvre avec ces cours. Recommencer : la configuration repart du début. Dans les deux cas, rien n’est effacé.',
-    engineFailed: 'Kibo ne peut pas préparer de cours sur cet ordinateur',
+    keepDetail: 'Les garder : Tiwi s’ouvre avec ces cours. Recommencer : la configuration repart du début. Dans les deux cas, rien n’est effacé.',
+    engineFailed: 'Tiwi ne peut pas préparer de cours sur cet ordinateur',
     updateReady: 'prêt à être installé.',
     updateNow: 'Redémarrer',
     updateNews: 'Voir les nouveautés',
     updateLater: 'Plus tard',
-    updateMove: 'est disponible. Glisse Kibo dans le dossier Applications pour recevoir les mises à jour.',
+    updateMove: 'est disponible. Glisse Tiwi dans le dossier Applications pour recevoir les mises à jour.',
     menuEdit: 'Édition',
-    pickFolderTitle: 'Choisir le dossier de ton espace Kibo',
+    pickFolderTitle: 'Choisir le dossier de ton espace Tiwi',
     overwriteTitle: 'Espace déjà existant',
-    overwriteMsg: 'Ce dossier contient déjà un espace Kibo.',
+    overwriteMsg: 'Ce dossier contient déjà un espace Tiwi.',
     overwriteDetail: 'Continuer écrasera src/term.config.ts, src/data/index.ts, les chapitres de départ et workspace-bundle.json.',
     cancel: 'Annuler',
     overwriteBtn: 'Écraser l’espace',
@@ -361,7 +370,7 @@ function getResourcePath(name) {
   return path.join(__dirname, 'resources', name);
 }
 
-/** Courses were set up with the assistant on this computer: the engine runs beside Kibo. */
+/** Courses were set up with the assistant on this computer: the engine runs beside Tiwi. */
 function hasEngineData() {
   return fs.existsSync(path.join(app.getPath('userData'), 'exam', 'settings.json'));
 }
@@ -552,7 +561,7 @@ function ensureMainWindow() {
     height: 820,
     minWidth: 760,
     minHeight: 560,
-    title: 'Kibo',
+    title: 'Tiwi',
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
     backgroundColor: '#F7F9F9',
     webPreferences: {
@@ -569,9 +578,10 @@ function ensureMainWindow() {
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    if (url === RESET_URL) {
+    // A student may still be using an older build of their workspace.
+    if (url === RESET_URL || url === 'kibo://reset') {
       event.preventDefault();
-      resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message));
+      resetTiwi().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message));
       return;
     }
     let allowed = false;
@@ -613,13 +623,13 @@ function startExam(dataDir, logFile, onExit) {
 
 const engineLog = () => path.join(app.getPath('logs'), 'exam.log');
 
-/** Without its engine Kibo goes on: it is started again, and the student is told when that stops working. */
+/** Without its engine Tiwi goes on: it is started again, and the student is told when that stops working. */
 const engine = keepEngine({
   start: (onExit) => startExam(path.join(app.getPath('userData'), 'exam'), engineLog(), onExit),
   onGiveUp: (error) => dialog.showErrorBox(dt('engineFailed'), `${error.message}\n${engineLog()}`),
 });
 
-async function resetKibo() {
+async function resetTiwi() {
   const options = {
     type: 'question',
     buttons: [dt('cancel'), dt('resetBtn')],
@@ -641,7 +651,7 @@ async function resetKibo() {
 function ensureWorkspace() {
   const saved = readSavedConfig();
   if (saved.workspacePath && fs.existsSync(saved.workspacePath)) return saved.workspacePath;
-  const folder = freshFolder(path.join(app.getPath('documents'), 'Kibo'));
+  const folder = freshFolder(path.join(app.getPath('documents'), 'Tiwi'));
   fs.mkdirSync(folder, { recursive: true });
   writeSavedConfig({ ...saved, workspacePath: folder, saveConfirmed: true });
   return folder;
@@ -670,21 +680,21 @@ async function loadApp(page = '') {
   writeSavedConfig({ ...readSavedConfig(), mode: 'app', setupPending: page === '#/start' });
   const distDir = resolveAppDistDir();
   const url = await startStaticServer(distDir);
-  // Not waited for: Kibo opens at once, the courses of the engine follow
+  // Not waited for: Tiwi opens at once, the courses of the engine follow
   // For everyone: the assistant, the connections and the search of courses live in it
   engine.ensure().catch((error) => console.error(error.message));
   const win = ensureMainWindow();
   await win.loadURL(`${url}?lang=${getDesktopLang()}${page}`);
 }
 
-/** The first setup, inside Kibo. It comes back at the next launch until the student leaves it. */
+/** The first setup, inside Tiwi. It comes back at the next launch until the student leaves it. */
 async function openSetup() {
   ensureWorkspace();
   if (engine.state() !== 'ready') {
     const loading = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('loading')}`;
     await ensureMainWindow().loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`);
   }
-  // Without its engine Kibo still opens; loadApp and the window try again
+  // Without its engine Tiwi still opens; loadApp and the window try again
   await engine.ensure().catch((error) => console.error(error.message));
   await loadApp('#/start');
 }
@@ -742,11 +752,11 @@ function sanitizeFilename(rawName, fallbackExt = '') {
 function buildMenu() {
   const template = [
     {
-      label: 'Kibo',
+      label: 'Tiwi',
       submenu: [
         {
           label: dt('menuReset'),
-          click: () => resetKibo().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message)),
+          click: () => resetTiwi().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message)),
         },
         {
           label: dt('menuCapture'),
@@ -784,7 +794,7 @@ function buildMenu() {
 function createWindow() {
   const screen = startScreen(readSavedConfig(), isPrepared());
   const open = screen === 'app' ? loadApp : screen === 'ask' ? askToKeep : openSetup;
-  open().catch((error) => dialog.showErrorBox('Kibo', error.message));
+  open().catch((error) => dialog.showErrorBox('Tiwi', error.message));
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
@@ -814,7 +824,7 @@ async function runSmokeTest() {
   const required = [
     path.join(getResourcePath('app-dist'), 'index.html'),
     path.join(getResourcePath('template'), 'package.json'),
-    path.join(getResourcePath('template'), 'skills', 'kibo', 'SKILL.md'),
+    path.join(getResourcePath('template'), 'skills', 'tiwi', 'SKILL.md'),
     examFiles(),
   ];
   for (const file of required) {
@@ -825,7 +835,7 @@ async function runSmokeTest() {
 
   const canvas = path.join(getResourcePath('exam'), 'node_modules/@napi-rs/canvas');
   execFileSync(process.execPath, ['-e', `require(${JSON.stringify(canvas)}).createCanvas(2, 2)`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, timeout: 20_000 });
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-smoke-'));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-smoke-'));
   try {
     const smokeServer = await startExam(data, path.join(data, 'exam.log'));
     try {

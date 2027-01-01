@@ -1,6 +1,6 @@
-# Kibo — Authoring & Import Schema
+# Tiwi — Authoring & Import Schema
 
-Contract for coding agents, chat workflows, and humans authoring or updating courses in **Kibo**.
+Contract for coding agents, chat workflows, and humans authoring or updating courses in **Tiwi**.
 
 ## 1. Global configuration (`src/term.config.ts`)
 

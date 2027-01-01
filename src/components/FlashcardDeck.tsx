@@ -4,7 +4,7 @@ import { fmt, useI18n } from '../i18n';
 import type { Sm2State } from '../store/state';
 import { previewIntervals, Sm2Rating, useStudyStore } from '../store/useStudyStore';
 import { deckCounts } from '../utils/sm2';
-import { Glyph, StatusIcon } from './Kibo';
+import { Glyph, StatusIcon } from './Tiwi';
 import { RichContent } from './RichContent';
 
 export interface DeckCard {
@@ -108,7 +108,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
   }, [current, flipped, handleRate]);
 
   if (!cards.length) {
-    return <div className="kibo-empty">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
+    return <div className="tiwi-empty">{emptyMessage ?? t.flashcardDeck.defaultEmpty}</div>;
   }
 
   const filters: [DeckFilter, string, number][] = [
@@ -120,7 +120,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
   return (
     <div className="kb-stack kb-measure">
       <div className="kb-row kb-split">
-        <div className="kibo-filters" role="group" aria-label={t.flashcardDeck.filterAria}>
+        <div className="tiwi-filters" role="group" aria-label={t.flashcardDeck.filterAria}>
           {filters.map(([id, label, n]) => (
             <button
               key={id}
@@ -141,7 +141,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
           <span className="kb-caption">{fmt(t.flashcardDeck.ratedToday, { n: rated })}</span>
           <button
             type="button"
-            className="kibo-btn"
+            className="tiwi-btn"
             onClick={() => {
               setShuffleSeed((s) => s + 1);
               setIndex(0);
@@ -155,7 +155,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
       </div>
 
       {!current ? (
-        <div className="kibo-empty">
+        <div className="tiwi-empty">
           <span className="kb-row">
             <StatusIcon name="mastered" />
             <span>{filter === 'due' ? t.flashcardDeck.allClearedDue : t.flashcardDeck.allClearedUnseen}</span>
@@ -163,7 +163,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
           <div>
             <button
               type="button"
-              className="kibo-btn"
+              className="tiwi-btn"
               onClick={() => {
                 setFilter('all');
                 setIndex(0);
@@ -176,7 +176,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
       ) : (
         <>
           <div
-            className="kibo-flashcard kb-flashcard"
+            className="tiwi-flashcard kb-flashcard"
             role="button"
             tabIndex={0}
             aria-label={flipped ? t.flashcardDeck.answerAria : t.flashcardDeck.questionAria}
@@ -188,7 +188,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               }
             }}
           >
-            <div className="kibo-flashcard-head">
+            <div className="tiwi-flashcard-head">
               <span>
                 {flipped ? t.flashcardDeck.answerLabel : t.flashcardDeck.promptLabel}
                 {current.contextLabel ? ` · ${current.contextLabel}` : ''}
@@ -199,7 +199,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               </span>
             </div>
 
-            <div key={`${current.key}-${flipped}`} className={flipped ? 'kibo-flashcard-front kibo-flashcard-back kb-flashcard-body' : 'kibo-flashcard-front kb-flashcard-body'}>
+            <div key={`${current.key}-${flipped}`} className={flipped ? 'tiwi-flashcard-front tiwi-flashcard-back kb-flashcard-body' : 'tiwi-flashcard-front kb-flashcard-body'}>
               <RichContent markdown={flipped ? current.a : current.q} />
             </div>
 
@@ -208,7 +208,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
 
           {flipped ? (
             <>
-            <div className="kibo-keys kb-ratings" data-lines="2" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
+            <div className="tiwi-keys kb-ratings" data-lines="2" role="group" aria-label={t.flashcardDeck.rateRecallAria}>
               {([
                 [1, t.flashcardDeck.again],
                 [2, t.flashcardDeck.hard],
@@ -218,7 +218,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
                 <button key={rating} type="button" onClick={() => handleRate(rating)}>
                   <span>{label}</span>
                   <span className="kb-caption kb-num">
-                    {intervals[rating]} <kbd className="kibo-kbd">{rating}</kbd>
+                    {intervals[rating]} <kbd className="tiwi-kbd">{rating}</kbd>
                   </span>
                 </button>
               ))}
@@ -226,8 +226,8 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
             <Report key={current.key} cardKey={current.key} onHidden={() => setFlipped(false)} />
             </>
           ) : (
-            <div className="kibo-flashcard-actions">
-              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setFlipped(true)}>
+            <div className="tiwi-flashcard-actions">
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => setFlipped(true)}>
                 {t.flashcardDeck.revealAnswer}
               </button>
             </div>

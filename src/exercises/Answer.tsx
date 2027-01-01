@@ -1,5 +1,5 @@
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { post, sendFile } from '../engine/api';
 import { Mic } from '../engine/Mic';
 import { fmt, useI18n } from '../i18n';
@@ -137,20 +137,20 @@ export function Answer({ busy, action, onSubmit, onDraft, initial, active = true
           onChange={(texts) => setRead((old) => ({ ...old, ...Object.fromEntries(done.map((id, i) => [id, { ...old[id], text: texts[i] }])) }))}
         />
       )}
-      <textarea className="kibo-input" rows={done.length ? 2 : 6} value={text} onChange={(e) => setText(e.target.value)} placeholder={done.length ? t.pages.more : t.exercise.yourAnswer} aria-label={t.exercise.yourAnswer} />
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      <textarea className="tiwi-input" rows={done.length ? 2 : 6} value={text} onChange={(e) => setText(e.target.value)} placeholder={done.length ? t.pages.more : t.exercise.yourAnswer} aria-label={t.exercise.yourAnswer} />
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {working && <p className="kb-caption" role="status">{working}</p>}
       <div className="kb-row">
         {fresh.length ? (
-          <button type="button" className="kibo-btn kibo-btn-primary" disabled={!!working} onClick={() => void readPages()}>{t.pages.read}</button>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!!working} onClick={() => void readPages()}>{t.pages.read}</button>
         ) : (
-          <button type="button" className="kibo-btn kibo-btn-primary" disabled={busy || !!working || !answer.trim()} onClick={submit}>{action}</button>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={busy || !!working || !answer.trim()} onClick={submit}>{action}</button>
         )}
-        <button type="button" className="kibo-btn" disabled={!!working} onClick={() => input.current?.click()}>
+        <button type="button" className="tiwi-btn" disabled={!!working} onClick={() => input.current?.click()}>
           <Glyph name="upload" />
           <span>{t.pages.add}</span>
         </button>
-        <button type="button" className="kibo-btn" aria-pressed={phone} onClick={() => setPhone((now) => !now)}>{t.pages.phone}</button>
+        <button type="button" className="tiwi-btn" aria-pressed={phone} onClick={() => setPhone((now) => !now)}>{t.pages.phone}</button>
         {engine.voice && <Mic onText={(x) => setText((now) => (now ? `${now}\n${x}` : x))} onError={setError} />}
         <input ref={input} type="file" hidden multiple accept={ACCEPT} onChange={(e) => { add(e.target.files ?? []); e.target.value = ''; }} />
       </div>

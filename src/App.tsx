@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { CommandPalette } from './components/CommandPalette';
-import { Glyph, HeaderSlot, StatusIcon } from './components/Kibo';
-import { KiboMark } from './components/KiboMark';
+import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
+import { TiwiMark } from './components/TiwiMark';
 import { FormulaDrawer } from './components/FormulaDrawer';
 import { ReadingMenu } from './components/ReadingMenu';
 import { Sidebar, useEntries } from './components/Sidebar';
@@ -219,7 +219,7 @@ export function App() {
           const planned = course.plannedChapters.find((p) => p.id === route.chapterId);
           if (!engine.present && planned && isCustom) return <WriteChapter key={planned.id} course={course} chapter={planned} />;
           return (
-            <div className="kibo-empty">
+            <div className="tiwi-empty">
               <p>{fmt(t.app.chapterQueued, { id: route.chapterId })}</p>
               <a href={routeToHash({ name: 'course', courseId: course.id })} className="kb-link">
                 {fmt(t.app.returnToSyllabus, { code: course.code })}
@@ -251,26 +251,26 @@ export function App() {
   if (!isLoaded) return null;
   if ((isSample || route.name === 'start') && !engine.known) {
     return (
-      <div className="kibo-empty kibo-opening" role="status">
-        <KiboMark height={28} label="" />
+      <div className="tiwi-empty tiwi-opening" role="status">
+        <TiwiMark height={28} label="" />
         <p>{t.app.opening}</p>
       </div>
     );
   }
-  // The first setup takes the whole window: the rest of Kibo has nothing to show yet
-  if (route.name === 'start' && engine.present) return <main className="kibo-page kibo-start"><StartView /></main>;
+  // The first setup takes the whole window: the rest of Tiwi has nothing to show yet
+  if (route.name === 'start' && engine.present) return <main className="tiwi-page tiwi-start"><StartView /></main>;
 
-  if (route.name === 'start') return <main className="kibo-page kibo-start"><WebStart /></main>;
+  if (route.name === 'start') return <main className="tiwi-page tiwi-start"><WebStart /></main>;
 
   const warnings = (
     <>
       {(saveIsNewer || syncIsNewer || saveBlocked) && (
-        <div className="kibo-error" role="alert">
+        <div className="tiwi-error" role="alert">
           <strong>{saveBlocked ? t.app.saveNoRoom : t.app.saveNewer}</strong>
         </div>
       )}
       {workspaceStatus !== 'ok' && (
-        <div className="kibo-error" role="alert">
+        <div className="tiwi-error" role="alert">
           <strong>
             <StatusIcon name={workspaceStatus === 'conflict' ? 'warning' : 'error'} />
             {workspaceStatus === 'conflict' ? t.app.workspaceConflict : t.app.workspaceUnwritten}
@@ -278,11 +278,11 @@ export function App() {
           <span>{workspaceStatus === 'conflict' ? t.app.workspaceConflictBody : t.app.workspaceUnwrittenBody}</span>
           <div className="kb-row">
             {workspaceStatus === 'conflict' && (
-              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void settleWorkspace('file')}>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void settleWorkspace('file')}>
                 {t.app.workspaceUseFile}
               </button>
             )}
-            <button type="button" className="kibo-btn" onClick={() => void settleWorkspace('mine')}>
+            <button type="button" className="tiwi-btn" onClick={() => void settleWorkspace('mine')}>
               {workspaceStatus !== 'conflict' && <Glyph name="refresh" />}
               {workspaceStatus === 'conflict' ? t.app.workspaceKeepMine : t.app.workspaceRetry}
             </button>
@@ -290,7 +290,7 @@ export function App() {
         </div>
       )}
       {workspaceErrors.length > 0 && (
-        <div className="kibo-error" role="alert">
+        <div className="tiwi-error" role="alert">
           <strong>
             <StatusIcon name="error" />
             {t.app.workspaceInvalid}
@@ -324,9 +324,9 @@ export function App() {
   // A study session takes the whole window: no menu, one thing at a time
   if (route.name === 'work')
     return (
-      <div className="kibo-shell" data-work data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={route.courseId}>
-        <div className="kibo-workspace">
-          <main className="kibo-page">
+      <div className="tiwi-shell" data-work data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={route.courseId}>
+        <div className="tiwi-workspace">
+          <main className="tiwi-page">
             {warnings}
             {renderMain()}
           </main>
@@ -334,7 +334,7 @@ export function App() {
         {panel}
         <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
         {assistant && !assistantOpen && (
-          <button type="button" className="kibo-btn kb-ask" onClick={() => setAssistantOpen(true)}>
+          <button type="button" className="tiwi-btn kb-ask" onClick={() => setAssistantOpen(true)}>
             <Glyph name="assistant" />
             <span>{t.assistant.ask}</span>
           </button>
@@ -345,16 +345,16 @@ export function App() {
     );
 
   return (
-    <div className="kibo-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
+    <div className="tiwi-shell" data-focus={state.focusMode ? 'true' : 'false'} data-assistant={assistant && assistantOpen ? 'open' : undefined} data-course={activeCourseId ?? undefined}>
       <Sidebar route={route} onOpenSearch={() => setPaletteOpen(true)} />
 
-      <div className="kibo-workspace">
-        <header className="kibo-header">
-          <div className="kibo-header-top">
-            <a href="#/" className="kb-phone-only kibo-brand-mini" aria-label="Kibo">
-              <KiboMark height={20} label="" />
+      <div className="tiwi-workspace">
+        <header className="tiwi-header">
+          <div className="tiwi-header-top">
+            <a href="#/" className="kb-phone-only tiwi-brand-mini" aria-label="Tiwi">
+              <TiwiMark height={20} label="" />
             </a>
-            <nav className="kibo-crumbs" aria-label={t.app.breadcrumb}>
+            <nav className="tiwi-crumbs" aria-label={t.app.breadcrumb}>
               <ol>
                 {crumbs().map((c, i) =>
                   c.href ? (
@@ -369,25 +369,25 @@ export function App() {
                 )}
               </ol>
             </nav>
-            <div className="kibo-header-actions">
-              <button type="button" className="kibo-btn kibo-btn-quiet kb-phone-only" onClick={() => setPaletteOpen(true)} aria-label={t.common.search}>
+            <div className="tiwi-header-actions">
+              <button type="button" className="tiwi-btn tiwi-btn-quiet kb-phone-only" onClick={() => setPaletteOpen(true)} aria-label={t.common.search}>
                 <Glyph name="search" />
               </button>
               {assistant && (
-                <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => setAssistantOpen((o) => !o)} aria-pressed={assistantOpen}>
+                <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={() => setAssistantOpen((o) => !o)} aria-pressed={assistantOpen}>
                   <Glyph name="assistant" />
                   <span>{t.assistant.ask}</span>
                 </button>
               )}
               {route.name === 'chapter' && <ReadingMenu />}
               {activeCourse?.formulaSheetMarkdown && (
-                <button type="button" className="kibo-btn kibo-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
+                <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={() => setFormulaOpen(true)} title={t.app.formulaSheetTitle} aria-label={t.app.openFormulaSheet}>
                   <Glyph name="formulas" />
                 </button>
               )}
               <button
                 type="button"
-                className="kibo-btn kibo-btn-quiet"
+                className="tiwi-btn tiwi-btn-quiet"
                 onClick={toggleFocusMode}
                 data-role="focus"
                 aria-pressed={state.focusMode}
@@ -401,7 +401,7 @@ export function App() {
           <div className="kb-header-body" ref={setHeaderSlot} />
         </header>
 
-        <main className="kibo-page">
+        <main className="tiwi-page">
           <HeaderSlot.Provider value={headerSlot}>
           {warnings}
           {!(workspaceErrors.length > 0 && !courses.length && route.name === 'hub') && renderMain()}
@@ -421,7 +421,7 @@ export function App() {
         {hiddenToast}
       </div>
 
-      <nav className="kibo-tabbar" aria-label={t.app.mobileQuickNav}>
+      <nav className="tiwi-tabbar" aria-label={t.app.mobileQuickNav}>
         {entries.map((e) => (
           <a key={e.id} href={e.href} aria-current={e.current}>
             <Glyph name={e.glyph} />

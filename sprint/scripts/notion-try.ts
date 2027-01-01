@@ -8,8 +8,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createNotion } from '../server/notion';
 
-const wanted = process.argv[2] ?? 'Essai Kibo';
-const dir = join(homedir(), '.cache/kibo-essai-notion');
+const wanted = process.argv[2] ?? 'Essai Tiwi';
+const dir = join(homedir(), '.cache/tiwi-essai-notion');
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 const report: string[] = [];
 const note = (line: string) => (console.log(line), report.push(line));
@@ -19,7 +19,7 @@ const notion = createNotion(join(dir, 'notion.json'));
 try {
   if (!notion.connected()) {
     const { url } = await notion.connect();
-    console.log(`Approve Kibo in the browser. If nothing opens, open this address:\n${url}\n`);
+    console.log(`Approve Tiwi in the browser. If nothing opens, open this address:\n${url}\n`);
     execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {});
     for (let i = 0; i < 600 && !notion.connected(); i++) await new Promise((r) => setTimeout(r, 1000));
     if (!notion.connected()) throw new Error('No approval within 10 minutes.');

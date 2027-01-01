@@ -1,4 +1,16 @@
 const fs = require('node:fs');
+const path = require('node:path');
+
+/** Reuse the old profile in place so Chromium state and absolute engine paths remain valid. */
+function profilePath(appData, current) {
+  const hasSetup = (folder) => fs.existsSync(path.join(folder, 'config.json'));
+  if (hasSetup(current)) return current;
+  // Older packages may have used their display name or npm package name.
+  const previous = [path.join(appData, 'Kibo'), path.join(appData, 'kibo-desktop')];
+  return previous.find(hasSetup)
+    ?? previous.find((folder) => fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
+    ?? current;
+}
 
 /**
  * The configuration survives a reinstall. A folder left by an older version would open the app
@@ -36,4 +48,4 @@ function setAside(folder) {
   if (fs.existsSync(folder)) fs.renameSync(folder, freshFolder(`${folder}.ancien`));
 }
 
-module.exports = { mustAskToKeep, freshFolder, startScreen, afterReset, setAside };
+module.exports = { mustAskToKeep, freshFolder, startScreen, afterReset, setAside, profilePath };

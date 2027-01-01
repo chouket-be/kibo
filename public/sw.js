@@ -1,5 +1,5 @@
-const CACHE_NAME = `kibo-${self.KIBO_FILES?.find(file => /^assets\/index-.*\.js$/.test(file)) ?? 'v1'}`;
-const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', ...(self.KIBO_FILES ?? [])];
+const CACHE_NAME = `tiwi-${self.TIWI_FILES?.find(file => /^assets\/index-.*\.js$/.test(file)) ?? 'v1'}`;
+const SHELL_URLS = ['./', './index.html', './manifest.webmanifest', ...(self.TIWI_FILES ?? [])];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -11,7 +11,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('kibo-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith('tiwi-') || k.startsWith('kibo-')) && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

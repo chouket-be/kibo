@@ -99,7 +99,7 @@ function ownSession(today: string, date: string, lang: ScheduleLang): Catalog {
   const name = lang === 'fr' ? 'Ma session' : 'My session';
   return {
     term: {
-      ...BUILTIN_TERM, sessionTitle: name, sessionSubtitle: name, termBadge: name, storageKey: `kibo:session-${today}:v1`,
+      ...BUILTIN_TERM, sessionTitle: name, sessionSubtitle: name, termBadge: name, storageKey: `tiwi:session-${today}:v1`,
       period: { ...BUILTIN_TERM.period, start: today, end },
     },
     courses: [],

@@ -1,5 +1,5 @@
 /**
- * The notebook « Kibo » that Goodnotes, Notability or any other application backs up as a PDF to a cloud. The pages
+ * The notebook « Tiwi » that Goodnotes, Notability or any other application backs up as a PDF to a cloud. The pages
  * that were not there at the last look are saved like pages the student adds themselves.
  */
 import { execFile } from 'node:child_process';
@@ -13,14 +13,14 @@ import { detectClouds, detectDrive } from './drive';
 import type { Store } from './store';
 
 const exec = promisify(execFile);
-/** « Sprint » is the name the earlier exam tool asked for. */
-const NAMES = ['kibo.pdf', 'sprint.pdf'];
+/** « Kibo » and « Sprint » are former names: notebooks already backed up keep them. */
+const NAMES = ['tiwi.pdf', 'kibo.pdf', 'sprint.pdf'];
 /** Where the applications put their backup, inside a service's folder or remote. */
 const FOLDERS = ['GoodNotes', 'Goodnotes', 'Notability', 'Apps/Goodnotes 6', 'Apps/GoodNotes 5'];
 const LOOKED_AT = 15;
 const SEARCH_AGAIN = 5 * 60_000;
 
-/** The folders of the cloud services on this computer, the one the student chose for Kibo first. */
+/** The folders of the cloud services on this computer, the one the student chose for Tiwi first. */
 function cloudRoots(chosen: string | null): string[] {
   return [...new Set([chosen, detectDrive(), ...detectClouds().map((c) => c.path)].filter((r): r is string => !!r && existsSync(r)))];
 }

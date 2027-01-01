@@ -175,7 +175,7 @@ export function createLibrary(data: string) {
       softColorVar: 'var(--accent-soft)',
       language: e.language,
       exam: {
-        // Without a date, Kibo's own word for it: an hour without a day would sort after every exam
+        // Without a date, Tiwi's own word for it: an hour without a day would sort after every exam
         dateIso: e.date ? `${e.date}T${e.time}:00` : 'TBA',
         dateLabel: e.date ? new Date(`${e.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }) : 'TBA',
         timeLabel: e.date ? `${e.time} – ${clock}` : 'TBA',

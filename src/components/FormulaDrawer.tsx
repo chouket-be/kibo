@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { CourseMeta } from '../types/course';
-import { Glyph } from './Kibo';
+import { Glyph } from './Tiwi';
 import { RichContent } from './RichContent';
 
 interface FormulaDrawerProps {
@@ -26,19 +26,19 @@ export function FormulaDrawer({ open, course, onClose }: FormulaDrawerProps) {
   return (
     <>
       <div className="kb-scrim" onClick={onClose} />
-      <aside className="kibo-drawer kb-drawer-right" role="dialog" aria-modal="true" aria-label={fmt(t.formulaDrawer.dialogAria, { code: course.code })}>
+      <aside className="tiwi-drawer kb-drawer-right" role="dialog" aria-modal="true" aria-label={fmt(t.formulaDrawer.dialogAria, { code: course.code })}>
         <div className="kb-stack">
           <div className="kb-row kb-split kb-nowrap">
             <div className="kb-stack kb-tight">
               <strong>{fmt(t.formulaDrawer.title, { code: course.code })}</strong>
               <span className="kb-caption">{t.formulaDrawer.hint}</span>
             </div>
-            <button type="button" className="kibo-btn" onClick={onClose} aria-label={t.formulaDrawer.closeAria}>
+            <button type="button" className="tiwi-btn" onClick={onClose} aria-label={t.formulaDrawer.closeAria}>
               <Glyph name="close" />
               <span>{t.common.close}</span>
             </button>
           </div>
-          <div className="kibo-sheet">
+          <div className="tiwi-sheet">
             <RichContent markdown={course.formulaSheetMarkdown} />
           </div>
         </div>

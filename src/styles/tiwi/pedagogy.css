@@ -1,0 +1,608 @@
+/* Tiwi pedagogy styles: long-form syllabus, KaTeX display styling, callouts,
+   SVG-without-text HTML label contract, highlights, revision sheets and print.
+   Complements lesson.css (kept untouched). Uses only --cq-* tokens. */
+
+.tiwi-syllabus {
+  max-width: 68ch;
+  font-family: var(--cq-font-body);
+  font-size: var(--cq-size-reading);
+  line-height: 1.65;
+  color: var(--cq-text);
+  display: grid;
+  gap: var(--cq-space-5);
+  overflow-wrap: anywhere;
+}
+
+.tiwi-syllabus > * {
+  min-width: 0;
+}
+
+.tiwi-syllabus :not(pre) > code {
+  padding: 1px var(--cq-space-1);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-well);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  font-family: var(--cq-font-code);
+  font-size: 0.9em;
+}
+
+.tiwi-syllabus-compact,
+.tiwi-syllabus[data-density="compact"] {
+  font-size: var(--cq-size-caption);
+  line-height: var(--cq-leading-body);
+  gap: var(--cq-space-3);
+}
+
+/* Two-column study layout with sticky table of contents. */
+.tiwi-study {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: start;
+  gap: var(--cq-space-8);
+}
+
+.tiwi-toc {
+  position: sticky;
+  top: var(--cq-space-5);
+  display: grid;
+  gap: var(--cq-space-1);
+  padding-left: var(--cq-space-3);
+  border-left: var(--cq-border-thin) solid var(--cq-hair);
+  font-size: var(--cq-size-caption);
+}
+
+.tiwi-toc-item {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-1) var(--cq-space-2);
+  border-radius: var(--cq-radius-control);
+  color: var(--cq-muted);
+  text-decoration: none;
+  transition: var(--cq-move-touch);
+}
+
+.tiwi-toc-item:hover {
+  background: var(--cq-well);
+  color: var(--cq-text);
+}
+
+.tiwi-toc-item[aria-current="location"] {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  font-weight: 700;
+}
+
+.tiwi-toc-item[data-read="true"] {
+  color: var(--cq-success);
+}
+
+@media (max-width: 1120px) {
+  .tiwi-study {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tiwi-toc {
+    position: static;
+    border-left: 0;
+    padding-left: 0;
+    padding-bottom: var(--cq-space-3);
+    border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+  }
+}
+
+.tiwi-syllabus :is(h1, h2, h3) {
+  font-family: var(--cq-font-display);
+  font-weight: 400;
+  line-height: var(--cq-leading-title);
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--cq-text);
+}
+
+.tiwi-syllabus :is(h2, h3) {
+  font-family: var(--cq-font-body);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.tiwi-syllabus h1 { font-size: var(--cq-size-page); }
+.tiwi-syllabus h2 { font-size: var(--cq-size-heading); margin-top: var(--cq-space-4); }
+.tiwi-syllabus h3 { font-size: 1.25rem; margin-top: var(--cq-space-2); }
+
+.tiwi-syllabus :is(p, ul, ol, blockquote) { margin: 0; }
+.tiwi-syllabus :is(ul, ol) { padding-left: 1.4rem; display: grid; gap: var(--cq-space-1); }
+
+.tiwi-syllabus blockquote {
+  padding: var(--cq-space-3) var(--cq-space-5);
+  border-left: 3px solid var(--cq-line);
+  color: var(--cq-muted);
+  font-style: italic;
+}
+
+.tiwi-syllabus table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cq-size-caption);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  border-radius: var(--cq-radius-soft);
+  overflow: hidden;
+}
+
+.tiwi-syllabus :is(th, td) {
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border-bottom: var(--cq-border-thin) solid var(--cq-hair);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tiwi-syllabus th {
+  background: var(--cq-well);
+  font-weight: 700;
+}
+
+/* Code and numbered pseudocode blocks. */
+.tiwi-code {
+  display: grid;
+  gap: 2px;
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  font-family: var(--cq-font-code);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-x: auto;
+  break-inside: avoid;
+}
+
+.tiwi-code-line {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  gap: var(--cq-space-3);
+  padding: 1px var(--cq-space-2);
+  border-radius: var(--cq-radius-control);
+}
+
+.tiwi-code-line > .tiwi-ln {
+  color: var(--cq-muted);
+  font-family: var(--cq-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  user-select: none;
+}
+
+.tiwi-code-key {
+  background: var(--cq-warning-soft);
+}
+
+/* Code notebook cells (source, text output, rendered media). */
+.tiwi-notebook-cell {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  break-inside: avoid;
+}
+
+.tiwi-notebook-out {
+  margin: 0;
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-well);
+  border-left: 3px solid var(--cq-line);
+  font-family: var(--cq-font-code);
+  font-size: var(--cq-size-caption);
+  line-height: var(--cq-leading-body);
+  color: var(--cq-text);
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.tiwi-notebook-media {
+  display: grid;
+  justify-items: center;
+  padding: var(--cq-space-3);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-canvas);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.tiwi-notebook-media :is(img, svg) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* KaTeX styling only: math engine stays inside Tiwi. */
+.tiwi-syllabus .katex {
+  font-size: 1.04em;
+}
+
+.tiwi-syllabus .katex-display,
+.tiwi-eq-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  overflow-x: auto;
+  overflow-y: hidden;
+  break-inside: avoid;
+}
+
+.tiwi-eq-tag {
+  margin-left: auto;
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ten pedagogical callout roles: always label + icon + left border, never color alone. */
+.tiwi-callout {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-left: 4px solid var(--cq-control);
+  border-radius: 0 var(--cq-radius-soft) var(--cq-radius-soft) 0;
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  break-inside: avoid;
+}
+
+.tiwi-callout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cq-text);
+}
+
+.tiwi-def { border-left-color: var(--cq-focus); background: var(--cq-selected); color: var(--cq-on-selected); }
+.tiwi-def .tiwi-callout-label { color: var(--cq-on-selected); }
+.tiwi-thm { border-left-color: var(--cq-focus); background: var(--cq-surface); border-top: var(--cq-border-thin) solid var(--cq-hair); border-right: var(--cq-border-thin) solid var(--cq-hair); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
+.tiwi-algo { border-left-color: var(--cq-control); background: var(--cq-well); }
+.tiwi-ex { border-left-color: var(--cq-success); background: var(--cq-surface); }
+.tiwi-intuition { border-left-color: var(--cq-action); background: var(--cq-action-soft); }
+.tiwi-intuition .tiwi-callout-label { color: var(--cq-action); }
+.tiwi-warn { border-left-color: var(--cq-danger); background: var(--cq-danger-soft); }
+.tiwi-warn .tiwi-callout-label { color: var(--cq-danger); }
+.tiwi-exam { border-left-color: var(--cq-warning); background: var(--cq-warning-soft); }
+.tiwi-exam .tiwi-callout-label { color: var(--cq-warning); }
+.tiwi-code-block { border-left-color: var(--cq-control); background: var(--cq-surface); }
+.tiwi-note { border-left-color: var(--cq-line); background: var(--cq-well); }
+.tiwi-tip { border-left-color: var(--cq-success); background: var(--cq-success-soft); }
+.tiwi-tip .tiwi-callout-label { color: var(--cq-success); }
+
+/* SVG-without-text + accessible HTML label placement contract. */
+.tiwi-figure {
+  display: grid;
+  gap: var(--cq-space-3);
+  margin: var(--cq-space-2) 0;
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  break-inside: avoid;
+}
+
+.tiwi-figure-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+}
+
+.tiwi-figure-stage {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+  border-radius: var(--cq-radius-soft);
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  background: var(--cq-well);
+}
+
+.tiwi-figure-stage[data-paper="light"] {
+  background: var(--cq-brand-cream);
+}
+
+.tiwi-figure-stage > :is(img, svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.tiwi-figure-label {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  transform: translate(-50%, var(--ty, 0));
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--cq-text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tiwi-figure-stage[data-paper="light"] .tiwi-figure-label {
+  color: var(--cq-brand-night);
+}
+
+/* SVG diagram tone classes following the active theme. */
+.tiwi-svg-text { fill: var(--cq-text); font-family: var(--cq-font-body); }
+.tiwi-svg-muted { fill: var(--cq-muted); font-family: var(--cq-font-mono); }
+.tiwi-svg-box { fill: var(--cq-surface); stroke: var(--cq-control); stroke-width: 1.5; }
+.tiwi-svg-accent { fill: var(--cq-selected); stroke: var(--cq-focus); stroke-width: 1.5; }
+.tiwi-svg-line { fill: none; stroke: var(--cq-control); stroke-width: 1.75; }
+.tiwi-svg-grid { fill: none; stroke: var(--cq-hair); stroke-width: 1; }
+.tiwi-svg-series-1 { fill: none; stroke: var(--cq-chart-1); stroke-width: 2; }
+.tiwi-svg-series-2 { fill: none; stroke: var(--cq-chart-2); stroke-width: 2; }
+.tiwi-svg-series-3 { fill: none; stroke: var(--cq-chart-3); stroke-width: 2; }
+.tiwi-svg-series-4 { fill: none; stroke: var(--cq-chart-4); stroke-width: 2; }
+.tiwi-svg-series-5 { fill: none; stroke: var(--cq-chart-5); stroke-width: 2; }
+.tiwi-svg-series-6 { fill: none; stroke: var(--cq-chart-6); stroke-width: 2; }
+
+.tiwi-figure-legend {
+  font-size: var(--cq-size-caption);
+  color: var(--cq-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.tiwi-figure-source {
+  font-size: var(--cq-size-label);
+  color: var(--cq-muted);
+  text-align: right;
+}
+
+.tiwi-figure-zoom {
+  cursor: zoom-in;
+}
+
+/* Highlights, annotations, takeaways and comprehension checks. */
+.tiwi-highlight {
+  padding: 1px var(--cq-space-1);
+  border-radius: var(--cq-radius-control);
+  background: var(--cq-warning-soft);
+  border-bottom: var(--cq-border-strong) solid var(--cq-warning);
+  color: var(--cq-text);
+}
+
+::highlight(tiwi-mark) {
+  background-color: var(--cq-warning-soft);
+  color: var(--cq-text);
+}
+
+::highlight(tiwi-note) {
+  background-color: var(--cq-selected);
+  color: var(--cq-on-selected);
+}
+
+.tiwi-hl-popup {
+  position: fixed;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-1);
+  padding: var(--cq-space-1);
+  border-radius: var(--cq-radius-panel);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  box-shadow: var(--cq-shadow-overlay);
+  animation: var(--cq-move-open);
+}
+
+.tiwi-annotation {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-2) var(--cq-space-3);
+  border-radius: var(--cq-radius-panel);
+  background: var(--cq-well);
+  font-size: var(--cq-size-caption);
+  color: var(--cq-text);
+}
+
+.tiwi-takeaway {
+  display: grid;
+  gap: var(--cq-space-2);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-left: 4px solid var(--cq-success);
+  border-radius: 0 var(--cq-radius-soft) var(--cq-radius-soft) 0;
+  background: var(--cq-success-soft);
+  break-inside: avoid;
+}
+
+.tiwi-check {
+  display: grid;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-4) var(--cq-space-5);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  break-inside: avoid;
+}
+
+.tiwi-correction {
+  animation: var(--cq-tiwi-reveal, var(--cq-move-open));
+}
+
+.tiwi-correction[hidden] {
+  display: none;
+}
+
+/* Flashcard (front/back with reveal animation). */
+.tiwi-flashcard {
+  display: grid;
+  gap: var(--cq-space-4);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-surface);
+  border: var(--cq-border-thin) solid var(--cq-line);
+  break-inside: avoid;
+}
+
+.tiwi-flashcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  font-family: var(--cq-font-mono);
+  font-size: var(--cq-size-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--cq-muted);
+}
+
+.tiwi-flashcard-front {
+  font-size: var(--cq-size-reading);
+  line-height: var(--cq-leading-body);
+  color: var(--cq-text);
+}
+
+.tiwi-flashcard-back {
+  padding-top: var(--cq-space-4);
+  border-top: var(--cq-border-thin) solid var(--cq-hair);
+  animation: var(--cq-tiwi-reveal, var(--cq-move-open));
+}
+
+.tiwi-flashcard-back[hidden] {
+  display: none;
+}
+
+.tiwi-flashcard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cq-space-2);
+}
+
+/* Multiple-choice option (idle, selected, correct, incorrect). */
+.tiwi-option {
+  display: flex;
+  align-items: center;
+  gap: var(--cq-space-3);
+  width: 100%;
+  min-height: var(--cq-control-min);
+  padding: var(--cq-space-3) var(--cq-space-4);
+  border: var(--cq-border-thin) solid var(--cq-control);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  font-family: var(--cq-font-body);
+  font-size: var(--cq-size-body);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--cq-move-touch);
+}
+
+.tiwi-option:hover:not(:disabled) {
+  background: var(--cq-well);
+}
+
+.tiwi-option:is([aria-checked="true"], [aria-pressed="true"], [data-state="selected"]) {
+  background: var(--cq-selected);
+  color: var(--cq-on-selected);
+  border-color: var(--cq-focus);
+  border-width: var(--cq-border-strong);
+}
+
+.tiwi-option[data-state="correct"] {
+  background: var(--cq-success-soft);
+  color: var(--cq-success);
+  border-color: var(--cq-success);
+  border-style: solid;
+  border-width: var(--cq-border-strong);
+}
+
+.tiwi-option[data-state="incorrect"] {
+  background: var(--cq-danger-soft);
+  color: var(--cq-danger);
+  border-color: var(--cq-danger);
+  border-style: double;
+  border-width: 4px;
+}
+
+.tiwi-option:disabled {
+  cursor: not-allowed;
+}
+
+/* Previous / next chapter navigation. */
+.tiwi-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--cq-space-3);
+  padding-top: var(--cq-space-5);
+  border-top: var(--cq-border-thin) solid var(--cq-hair);
+}
+
+.tiwi-pager > a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cq-space-2);
+  min-height: var(--cq-control-min);
+  padding: var(--cq-space-2) var(--cq-space-4);
+  border: var(--cq-border-thin) solid var(--cq-hair);
+  border-radius: var(--cq-radius-soft);
+  background: var(--cq-surface);
+  color: var(--cq-text);
+  font-size: var(--cq-size-caption);
+  font-weight: 700;
+  text-decoration: none;
+  transition: var(--cq-move-touch);
+}
+
+.tiwi-pager > a:hover {
+  background: var(--cq-well);
+}
+
+/* Visually distinct revision sheet vs full syllabus. */
+.tiwi-sheet {
+  max-width: 58ch;
+  display: grid;
+  gap: var(--cq-space-3);
+  padding: var(--cq-space-5) var(--cq-space-6);
+  border-radius: var(--cq-radius-card);
+  background: var(--cq-well);
+  border: 1.5px dashed var(--cq-line);
+  font-size: 0.9375rem;
+  line-height: 1.48;
+  break-inside: avoid;
+}
+
+@media print {
+  .tiwi-figure-toolbar button,
+  .tiwi-figure-zoom {
+    display: none !important;
+  }
+  .tiwi-syllabus,
+  .tiwi-sheet {
+    max-width: none;
+  }
+  .tiwi-figure,
+  .tiwi-callout,
+  .tiwi-takeaway,
+  .tiwi-check,
+  .tiwi-code,
+  .tiwi-sheet {
+    break-inside: avoid;
+  }
+}

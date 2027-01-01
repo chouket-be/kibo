@@ -28,7 +28,7 @@ export function setupMessage(names: string[], period: { start: string; end: stri
   return (
     fr
       ? [
-          'Tu m’aides à préparer mes cours dans Kibo, mon application d’étude.',
+          'Tu m’aides à préparer mes cours dans Tiwi, mon application d’étude.',
           [`Mon trimestre : du ${period.start} au ${period.end}, examens compris.`, `Je me concentre environ ${blockMin} min d’affilée : garde des chapitres de taille raisonnable.`],
           `Mes cours :\n${list}`,
           [
@@ -44,7 +44,7 @@ export function setupMessage(names: string[], period: { start: string; end: stri
           example(true),
         ]
       : [
-          'Help me prepare my courses in Kibo, my study app.',
+          'Help me prepare my courses in Tiwi, my study app.',
           [`My term: from ${period.start} to ${period.end}, exams included.`, `I can focus for about ${blockMin} min at a time: keep chapters to a reasonable size.`],
           `My courses:\n${list}`,
           [
@@ -67,6 +67,6 @@ export function setupMessage(names: string[], period: { start: string; end: stri
 /** Sent back to the assistant when its answer cannot be read. */
 export const repairMessage = (errors: string[], lang: 'en' | 'fr'): string =>
   (lang === 'fr'
-    ? 'Kibo ne peut pas lire ta réponse. Corrige ceci et renvoie tout le JSON, sans rien d’autre :'
-    : 'Kibo cannot read your answer. Fix this and send the whole JSON again, with nothing else:') +
+    ? 'Tiwi ne peut pas lire ta réponse. Corrige ceci et renvoie tout le JSON, sans rien d’autre :'
+    : 'Tiwi cannot read your answer. Fix this and send the whole JSON again, with nothing else:') +
   `\n${errors.slice(0, 20).map((e) => `- ${e}`).join('\n')}`;

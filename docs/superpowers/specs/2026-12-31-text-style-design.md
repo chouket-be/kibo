@@ -7,8 +7,8 @@ more figures and interaction, for one chapter or a whole course. Mock-up approve
 shown in its place, so exercises, cards, results and the highlights of the original are untouched. All four settings on
 « normal » removes it: exactly today's text. A chapter prepared again falls back to its new original.
 
-**Blocks**: figures and interaction are data in fenced blocks (`kibo-flow`, `kibo-timeline`, `kibo-curve`,
-`kibo-reveal`, `kibo-order`), drawn by Kibo. No code comes from the assistant. A malformed block shows as text.
+**Blocks**: figures and interaction are data in fenced blocks (`tiwi-flow`, `tiwi-timeline`, `tiwi-curve`,
+`tiwi-reveal`, `tiwi-order`), drawn by Tiwi. No code comes from the assistant. A malformed block shows as text.
 
 **Differences from the mock-up**: no instant preview (it would cost a request per try); no page extract figure.
 

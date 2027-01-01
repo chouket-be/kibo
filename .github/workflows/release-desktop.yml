@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -37,10 +37,12 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -76,7 +78,7 @@ jobs:
         working-directory: desktop
         run: npm ci
 
-      # The tag is the version: it is what an installed Kibo compares to know it is out of date.
+      # The tag is the version that installed copies compare with their own.
       - name: Take the version from the tag
         if: startsWith(github.ref, 'refs/tags/v')
         working-directory: desktop
@@ -109,6 +111,31 @@ jobs:
             npm run ${{ matrix.script }}
           fi
 
+      # The 2.6.0 updater only extracts Kibo.app. Renaming the outer directory does
+      # not change the signed contents. Tiwi.dmg still contains Tiwi.app.
+      - name: Keep the update archives readable by macOS 2.6.0
+        if: matrix.os == 'macos-latest'
+        working-directory: desktop/release
+        shell: bash
+        run: |
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          for archive in Tiwi*-mac.zip; do
+            mkdir "$stage/unpacked"
+            /usr/bin/ditto -x -k "$archive" "$stage/unpacked"
+            case "$(lipo -archs "$stage/unpacked/Tiwi.app/Contents/MacOS/Tiwi")" in
+              arm64) arch=arm64 ;;
+              x86_64) arch=x64 ;;
+              *) echo "Unexpected architecture in $archive" >&2; exit 1 ;;
+            esac
+            mv "$stage/unpacked/Tiwi.app" "$stage/unpacked/Kibo.app"
+            /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$stage/unpacked/Kibo.app" "$stage/update.zip"
+            rm "$archive"
+            test ! -e "Tiwi-$arch-mac.zip"
+            mv "$stage/update.zip" "Tiwi-$arch-mac.zip"
+            rm -r "$stage/unpacked"
+          done
+
       - name: Test packaged desktop image (Linux)
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -138,9 +165,9 @@ jobs:
           } | Out-File -Encoding utf8 desktop/release/SHA256SUMS-windows-latest.txt
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: kibo-${{ matrix.os }}
+          name: tiwi-${{ matrix.os }}
           path: |
             ${{ matrix.artifact }}
             ${{ matrix.updates }}
@@ -150,26 +177,45 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository_id == '1515238434'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check public update routes before signing
+        run: node desktop/scripts/check-channel.mjs after-rename "$GITHUB_REF_NAME"
 
       - name: Download all installer artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: release-assets
           merge-multiple: true
 
       - name: Sign the list of Mac archives
         env:
-          KIBO_UPDATE_KEY: ${{ secrets.KIBO_UPDATE_KEY }}
+          TIWI_UPDATE_KEY: ${{ secrets.KIBO_UPDATE_KEY }}
         run: node desktop/scripts/sign-mac-update.mjs release-assets "${GITHUB_REF_NAME#v}"
+
+      # Old public links use these names; both names must deliver the same installer.
+      - name: Keep historical installer download names
+        working-directory: release-assets
+        shell: bash
+        run: |
+          ln Tiwi.dmg Kibo.dmg
+          ln Tiwi-Setup.exe Kibo-Setup.exe
+          ln Tiwi.AppImage Kibo.AppImage
+          sha256sum Kibo.dmg >> SHA256SUMS-macos-latest.txt
+          sha256sum Kibo-Setup.exe >> SHA256SUMS-windows-latest.txt
+          sha256sum Kibo.AppImage >> SHA256SUMS-ubuntu-latest.txt
 
       # A draft is seen by nobody: publishing it is what sends the update to installed copies.
       - name: Attach installers to GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           files: release-assets/*
           draft: true

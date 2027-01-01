@@ -6,8 +6,8 @@ const path = require('node:path');
 const { studyCopy } = require('../app-dist.cjs');
 
 /** A study folder with a built copy of the app, beside the template this version ships. */
-function folder({ bundle = true, built = true, own } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-dist-'));
+function folder({ bundle = true, built = true, own, oldArtwork = false } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-dist-'));
   const write = (file) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), 'x');
@@ -15,6 +15,12 @@ function folder({ bundle = true, built = true, own } = {}) {
   for (const file of ['src/simulators/registry.tsx', 'src/figures/index.ts', 'public/icon.png']) {
     write(`template/${file}`);
     write(`study/${file}`);
+  }
+  if (oldArtwork) {
+    write('study/public/kibo/k-pupitre.svg');
+    write('template/public/tiwi/t-pupitre.svg');
+    write('study/public/kibo-mark.svg');
+    write('template/public/tiwi-mark.svg');
   }
   if (bundle) write('study/workspace-bundle.json');
   if (built) write('study/dist/index.html');
@@ -30,6 +36,11 @@ const chosen = (options) => {
 
 test('an old copy that holds nothing of its own does not hide the updated app', () => {
   assert.equal(chosen(), null);
+});
+
+test('renamed bundled artwork does not keep a workspace on its old build', () => {
+  assert.equal(chosen({ oldArtwork: true }), null);
+  assert.equal(chosen({ oldArtwork: true, own: 'public/kibo/student-diagram.svg' }), 'dist');
 });
 
 test('courses that exist only in the built copy stay on screen', () => {

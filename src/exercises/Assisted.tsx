@@ -2,7 +2,7 @@ import { useLearnerCard } from '../store/learner';
 import { courseDifficulty } from '../utils/effort';
 import { useCallback, useEffect, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
-import { ActivityGlyph, Glyph } from '../components/Kibo';
+import { ActivityGlyph, Glyph } from '../components/Tiwi';
 import { RichContent, RichInline } from '../components/RichContent';
 import { post } from '../engine/api';
 import { ReportError } from '../engine/ReportError';
@@ -74,14 +74,14 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
   const theory = routeToHash({ name: 'chapter', ...ref, tab: 'study', section: mark?.sectionId || undefined });
 
   return (
-    <section className="kibo-card">
+    <section className="tiwi-card">
       {error && (
-        <div className="kibo-error" role="alert">
+        <div className="tiwi-error" role="alert">
           <span>{error}</span>
           {/* With a question on screen, its own buttons try again: reloading would erase the answer */}
           {!ex && (
             <div>
-              <button type="button" className="kibo-btn" onClick={load}>
+              <button type="button" className="tiwi-btn" onClick={load}>
                 <Glyph name="refresh" />
                 <span>{t.app.workspaceRetry}</span>
               </button>
@@ -125,7 +125,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
           </div>
           <RichContent markdown={ex.question} />
           {ex.hints.map((h, i) => (
-            <p key={i} className="kibo-callout kibo-note"><RichInline text={h} /></p>
+            <p key={i} className="tiwi-callout tiwi-note"><RichInline text={h} /></p>
           ))}
           {!mark ? (
             <Answer key={ex.id} busy={!!busy} action={t.exercise.check} onSubmit={(text, sheets) => void submit(text, sheets)} />
@@ -133,16 +133,16 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
             <>
               <MarkView mark={mark} answer={answer} />
               <div>
-                <button type="button" className="kibo-btn kibo-btn-primary" onClick={load}>
+                <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={load}>
                   <span>{t.exercise.next}</span>
                   <Glyph name="next" />
                 </button>
               </div>
-              <details className="kibo-disclosure">
+              <details className="tiwi-disclosure">
                 <summary>{t.exercise.disagree}</summary>
                 <div className="kb-row">
-                  <input className="kibo-input kb-grow" value={objection} onChange={(e) => setObjection(e.target.value)} placeholder={t.exercise.why} aria-label={t.exercise.why} />
-                  <button type="button" className="kibo-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, pages, objection)}>{t.exercise.contest}</button>
+                  <input className="tiwi-input kb-grow" value={objection} onChange={(e) => setObjection(e.target.value)} placeholder={t.exercise.why} aria-label={t.exercise.why} />
+                  <button type="button" className="tiwi-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, pages, objection)}>{t.exercise.contest}</button>
                 </div>
               </details>
             </>

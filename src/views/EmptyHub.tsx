@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Glyph, PageHeader } from '../components/Kibo';
-import { KiboMark } from '../components/KiboMark';
+import { Glyph, PageHeader } from '../components/Tiwi';
+import { TiwiMark } from '../components/TiwiMark';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useLinkReader } from '../store/useCalendarLinks';
@@ -27,15 +27,15 @@ export function EmptyHub() {
   return (
     <>
       <PageHeader title={termConfig.sessionTitle} actions={<a className="kb-link" href="#/session">{t.hub.editSession}</a>} />
-      <section className="kibo-home-primary">
-        <KiboMark height={28} label="" />
-        <h2 className="kibo-page-title">{t.hub.emptyTitle}</h2>
+      <section className="tiwi-home-primary">
+        <TiwiMark height={28} label="" />
+        <h2 className="tiwi-page-title">{t.hub.emptyTitle}</h2>
         <div className="kb-row">
-          <a href="#/add-course" className="kibo-btn kibo-btn-primary">
+          <a href="#/add-course" className="tiwi-btn tiwi-btn-primary">
             <Glyph name="plus" />
             <span>{t.hub.addCourse}</span>
           </a>
-          <button type="button" className="kibo-btn" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="tiwi-btn" onClick={() => fileRef.current?.click()}>
             <Glyph name="planning" /> {t.hub.emptyTimetable}
           </button>
           <input
@@ -63,7 +63,7 @@ export function EmptyHub() {
         </div>
       </section>
       {notice && (
-        <div className={notice.ok ? 'kibo-confirm' : 'kibo-error'} role={notice.ok ? 'status' : 'alert'}>
+        <div className={notice.ok ? 'tiwi-confirm' : 'tiwi-error'} role={notice.ok ? 'status' : 'alert'}>
           {notice.text}
         </div>
       )}

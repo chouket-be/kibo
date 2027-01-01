@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
-import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { chapterMessage } from '../utils/assistantMessages';
@@ -13,7 +13,7 @@ import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/sy
 function Manual({ closed, label, children }: { closed: boolean; label: string; children: React.ReactNode }) {
   if (!closed) return <>{children}</>;
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{label}</summary>
       <div className="kb-stack">{children}</div>
     </details>
@@ -96,7 +96,7 @@ export function ImportView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `kibo-catalog-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `tiwi-catalog-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -105,7 +105,7 @@ export function ImportView() {
     <>
       <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
       {!engine.present && (
-        <div><a className="kibo-btn kibo-btn-primary" href="#/start">{t.web.setup}</a></div>
+        <div><a className="tiwi-btn tiwi-btn-primary" href="#/start">{t.web.setup}</a></div>
       )}
       <Manual closed={!engine.present} label={t.web.advanced}>
       <div className="kb-row">
@@ -115,8 +115,8 @@ export function ImportView() {
           </span>
         ))}
       </div>
-      <div className="kibo-callout kibo-tip">
-        <span className="kibo-callout-label">
+      <div className="tiwi-callout tiwi-tip">
+        <span className="tiwi-callout-label">
           <StatusIcon name="tip" />
           {t.importView.tipLabel}
         </span>
@@ -124,11 +124,11 @@ export function ImportView() {
       </div>
 
       {canCaptureLms && (
-        <section className="kibo-card">
+        <section className="tiwi-card">
           <h2 className="kb-heading">{t.importView.lmsTitle}</h2>
-          <p className="kibo-page-lead">{t.importView.lmsDesc}</p>
+          <p className="tiwi-page-lead">{t.importView.lmsDesc}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void window.atelierInstaller?.openCapture?.()}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void window.atelierInstaller?.openCapture?.()}>
               <Glyph name="download" />
               <span>{t.importView.lmsBtn}</span>
             </button>
@@ -136,16 +136,16 @@ export function ImportView() {
         </section>
       )}
 
-      <section className="kibo-card">
+      <section className="tiwi-card">
         <h2 className="kb-heading">{t.importView.step1Title}</h2>
-        <p className="kibo-page-lead">{t.importView.step1Lead}</p>
+        <p className="tiwi-page-lead">{t.importView.step1Lead}</p>
 
         <div className="kb-row">
-          <button type="button" className="kibo-btn" onClick={() => void copyText('schedule', schedulePrompt)}>
+          <button type="button" className="tiwi-btn" onClick={() => void copyText('schedule', schedulePrompt)}>
             <Glyph name="copy" />
             <span>{copiedKey === 'schedule' ? t.common.copied : t.importView.btnSchedulePrompt}</span>
           </button>
-          <button type="button" className={selectedCourse ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'} onClick={() => void copyText('skeleton', skeletonPrompt)}>
+          <button type="button" className={selectedCourse ? 'tiwi-btn' : 'tiwi-btn tiwi-btn-primary'} onClick={() => void copyText('skeleton', skeletonPrompt)}>
             <Glyph name="copy" />
             <span>{copiedKey === 'skeleton' ? t.common.copied : t.importView.btnSkeletonPrompt}</span>
           </button>
@@ -153,9 +153,9 @@ export function ImportView() {
 
         {selectedCourse && (
           <>
-            <label className="kibo-field">
-              <span className="kibo-label">{t.importView.targetCourse}</span>
-              <select className="kibo-input" value={selectedCourse.id} onChange={(e) => setSelectedCourseId(e.target.value)}>
+            <label className="tiwi-field">
+              <span className="tiwi-label">{t.importView.targetCourse}</span>
+              <select className="tiwi-input" value={selectedCourse.id} onChange={(e) => setSelectedCourseId(e.target.value)}>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code} — {c.title}
@@ -164,7 +164,7 @@ export function ImportView() {
               </select>
             </label>
             <div>
-              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void copyText('chapter', chapterPrompt)}>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void copyText('chapter', chapterPrompt)}>
                 <Glyph name="copy" />
                 <span>{copiedKey === 'chapter' ? t.common.copied : fmt(t.importView.btnChapterPrompt, { code: selectedCourse.code })}</span>
               </button>
@@ -175,13 +175,13 @@ export function ImportView() {
 
       <CalendarLinks commuteMin={commuteMin} />
 
-      <section className="kibo-card">
+      <section className="tiwi-card">
         <h2 className="kb-heading">{t.importView.step2Title}</h2>
-        <label className="kibo-field">
-          <span className="kibo-label">{t.importView.commuteLabel}</span>
+        <label className="tiwi-field">
+          <span className="tiwi-label">{t.importView.commuteLabel}</span>
           <input
             type="number"
-            className="kibo-input kb-count"
+            className="tiwi-input kb-count"
             min={0}
             max={240}
             step={5}
@@ -190,7 +190,7 @@ export function ImportView() {
           />
         </label>
         <div
-          className="kibo-drop"
+          className="tiwi-drop"
           data-state={dragging ? 'over' : undefined}
           onDragOver={(e) => {
             e.preventDefault();
@@ -220,7 +220,7 @@ export function ImportView() {
         </div>
 
         <textarea
-          className="kibo-input kb-paste"
+          className="tiwi-input kb-paste"
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
           placeholder={t.importView.pastePlaceholder}
@@ -228,14 +228,14 @@ export function ImportView() {
         />
 
         <div>
-          <button type="button" className="kibo-btn kibo-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
             <Glyph name="import" />
             <span>{t.importView.validateBtn}</span>
           </button>
         </div>
 
         {status?.kind === 'ok' && (
-          <div className="kibo-confirm">
+          <div className="tiwi-confirm">
             <strong className="kb-row">
               <StatusIcon name="mastered" />
               {t.importView.importedLabel}
@@ -245,7 +245,7 @@ export function ImportView() {
               <div>
                 <button
                   type="button"
-                  className="kibo-btn"
+                  className="tiwi-btn"
                   onClick={() => void undoImport().then((done) =>
                     setStatus(done ? { kind: 'ok', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
                   )}
@@ -259,7 +259,7 @@ export function ImportView() {
         )}
 
         {status?.kind === 'error' && (
-          <div className="kibo-error">
+          <div className="tiwi-error">
             <strong className="kb-row">
               <StatusIcon name="error" />
               {status.message}
@@ -277,15 +277,15 @@ export function ImportView() {
       </section>
 
       {selectedCourse && (
-        <section className="kibo-card">
+        <section className="tiwi-card">
           <h2 className="kb-heading">{t.importView.step3Title}</h2>
-          <p className="kibo-page-lead">{fmt(t.importView.step3Desc, { code: selectedCourse.code })}</p>
+          <p className="tiwi-page-lead">{fmt(t.importView.step3Desc, { code: selectedCourse.code })}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => downloadSynthesisPack(selectedCourse, state)}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => downloadSynthesisPack(selectedCourse, state)}>
               <Glyph name="download" />
               <span>{t.importView.downloadSynthesis}</span>
             </button>
-            <button type="button" className="kibo-btn" onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}>
+            <button type="button" className="tiwi-btn" onClick={() => void copyText('synthesis', buildCourseSynthesisMarkdown(selectedCourse, state))}>
               <Glyph name="copy" />
               <span>{copiedKey === 'synthesis' ? t.common.copied : t.importView.copySynthesis}</span>
             </button>
@@ -293,11 +293,11 @@ export function ImportView() {
         </section>
       )}
 
-      <section className="kibo-card">
+      <section className="tiwi-card">
         <h2 className="kb-heading">
           {fmt(t.importView.catalogTitle, { mode: isCustom ? t.importView.catalogCustom : t.importView.catalogBuiltIn })}
         </h2>
-        <p className="kibo-page-lead">
+        <p className="tiwi-page-lead">
           {fmt(t.importView.catalogMeta, {
             appName: termConfig.appName,
             termBadge: termConfig.termBadge,
@@ -313,12 +313,12 @@ export function ImportView() {
           ))}
         </ul>
         <div className="kb-row">
-          <button type="button" className="kibo-btn" onClick={handleExport}>
+          <button type="button" className="tiwi-btn" onClick={handleExport}>
             <Glyph name="export" />
             <span>{t.importView.exportJson}</span>
           </button>
           {canShowSample && (
-            <button type="button" className="kibo-btn" onClick={() => setAskSample(true)}>
+            <button type="button" className="tiwi-btn" onClick={() => setAskSample(true)}>
               <Glyph name="refresh" />
               <span>{t.importView.resetBuiltIn}</span>
             </button>

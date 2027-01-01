@@ -1,7 +1,7 @@
 import { device, DOWNLOADS } from './device.js';
 import { EN } from './en.js';
 
-const LATEST = 'https://github.com/chouket-be/kibo/releases/latest/download/';
+const LATEST = 'https://github.com/chouket-be/tiwi/releases/latest/download/';
 
 const BUTTONS = {
   fr: { win: 'Télécharger pour Windows', mac: 'Télécharger pour Mac', linux: 'Télécharger pour Linux' },
@@ -12,13 +12,13 @@ const BUTTONS = {
 const HELP = {
   fr: {
     win: ['Ouvre le fichier téléchargé.', 'Si Windows affiche un écran bleu, choisis <strong>Informations complémentaires</strong>.', 'Puis <strong>Exécuter quand même</strong>.'],
-    mac: ['Ouvre le fichier, puis glisse Kibo dans Applications.', 'Lance Kibo. Si ton Mac le bloque, ferme le message.', 'Va dans <strong>Réglages Système</strong>, puis <strong>Confidentialité et sécurité</strong>.', 'Tout en bas, clique sur <strong>Ouvrir quand même</strong>.'],
-    linux: ['Autorise le fichier à s’ouvrir.', 'Clic droit sur le fichier, puis <strong>Propriétés</strong>.', 'Active <strong>Exécutable comme programme</strong>.', 'Double-clique pour lancer Kibo.'],
+    mac: ['Ouvre le fichier, puis glisse Tiwi dans Applications.', 'Lance Tiwi. Si ton Mac le bloque, ferme le message.', 'Va dans <strong>Réglages Système</strong>, puis <strong>Confidentialité et sécurité</strong>.', 'Tout en bas, clique sur <strong>Ouvrir quand même</strong>.'],
+    linux: ['Autorise le fichier à s’ouvrir.', 'Clic droit sur le fichier, puis <strong>Propriétés</strong>.', 'Active <strong>Exécutable comme programme</strong>.', 'Double-clique pour lancer Tiwi.'],
   },
   en: {
     win: ['Open the downloaded file.', 'If Windows shows a blue screen, choose <strong>More info</strong>.', 'Then <strong>Run anyway</strong>.'],
-    mac: ['Open the file, then drag Kibo into Applications.', 'Start Kibo. If your Mac blocks it, close the message.', 'Go to <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.', 'At the bottom, click <strong>Open Anyway</strong>.'],
-    linux: ['Allow the file to run.', 'Right-click the file, then <strong>Properties</strong>.', 'Turn on <strong>Executable as program</strong>.', 'Double-click to start Kibo.'],
+    mac: ['Open the file, then drag Tiwi into Applications.', 'Start Tiwi. If your Mac blocks it, close the message.', 'Go to <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.', 'At the bottom, click <strong>Open Anyway</strong>.'],
+    linux: ['Allow the file to run.', 'Right-click the file, then <strong>Properties</strong>.', 'Turn on <strong>Executable as program</strong>.', 'Double-click to start Tiwi.'],
   },
 };
 
@@ -48,7 +48,7 @@ document.getElementById('help-close').addEventListener('click', () => help.close
 
 function saved() {
   try {
-    return localStorage.getItem('kibo-lang');
+    return localStorage.getItem('tiwi-lang') ?? localStorage.getItem('kibo-lang');
   } catch {
     return null;
   }
@@ -57,7 +57,7 @@ all('[data-lang]').forEach((button) => {
   button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   button.addEventListener('click', () => {
     try {
-      localStorage.setItem('kibo-lang', button.dataset.lang);
+      localStorage.setItem('tiwi-lang', button.dataset.lang);
     } catch {
       // Storage blocked: the address alone keeps the choice.
     }
@@ -76,9 +76,9 @@ if (wanted !== lang) location.replace(HOME[wanted]);
 all('[data-share]').forEach((button) => {
   button.hidden = false;
   button.addEventListener('click', async () => {
-    const url = `https://kibo.chouket.be${HOME[lang]}`;
+    const url = `https://tiwi.chouket.be${HOME[lang]}`;
     try {
-      if (navigator.share) return await navigator.share({ title: 'Kibo', url });
+      if (navigator.share) return await navigator.share({ title: 'Tiwi', url });
       await navigator.clipboard.writeText(url);
       button.textContent = lang === 'en' ? EN.copied : 'Lien copié';
     } catch {

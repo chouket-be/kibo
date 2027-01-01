@@ -19,7 +19,7 @@ const course = (id: string, chapters = COURSES[0].chapters): CourseMeta => ({
 });
 const personalSchedule = { commuteMin: 20, dayStart: '08:00', dayEnd: '20:00', busyEvents: [] };
 const desk: Catalog = {
-  term: { ...TERM_CONFIG, storageKey: 'kibo:mine:v1', personalSchedule }, courses: [course('algo'), course('nets')], isCustom: true,
+  term: { ...TERM_CONFIG, storageKey: 'tiwi:mine:v1', personalSchedule }, courses: [course('algo'), course('nets')], isCustom: true,
 };
 const stored = (extra: Partial<StoredCatalog>, courses = desk.courses): StoredCatalog => ({ term: desk.term, courses, updatedAt: 1, ...extra });
 
@@ -49,18 +49,18 @@ test('changes waiting in the browser are remembered while the file cannot be rea
 });
 
 test('updating known courses keeps the progress key and the timetable', () => {
-  const next = applyTermImport(desk, { storageKey: 'kibo-spring-2027:v1', sessionTitle: 'New title' }, [course('algo'), course('nets')]);
-  assert.deepEqual([next.term.storageKey, next.term.sessionTitle], ['kibo:mine:v1', 'New title']);
+  const next = applyTermImport(desk, { storageKey: 'tiwi-spring-2027:v1', sessionTitle: 'New title' }, [course('algo'), course('nets')]);
+  assert.deepEqual([next.term.storageKey, next.term.sessionTitle], ['tiwi:mine:v1', 'New title']);
   assert.deepEqual(next.term.personalSchedule, personalSchedule);
   const first = applyTermImport({ ...desk, courses: [] }, { storageKey: 'other' }, [course('algo')]);
-  assert.equal(first.term.storageKey, 'kibo:mine:v1');
+  assert.equal(first.term.storageKey, 'tiwi:mine:v1');
 });
 
 test('unrelated courses start a new term with its own key, without the old timetable', () => {
-  const next = applyTermImport(desk, { storageKey: 'kibo:autumn:v1' }, [course('law')]);
-  assert.deepEqual([next.term.storageKey, next.term.personalSchedule], ['kibo:autumn:v1', undefined]);
-  const fromSample = applyTermImport({ ...desk, isCustom: false }, { storageKey: 'kibo:x:v1' }, [course('algo')]);
-  assert.equal(fromSample.term.storageKey, 'kibo:x:v1');
+  const next = applyTermImport(desk, { storageKey: 'tiwi:autumn:v1' }, [course('law')]);
+  assert.deepEqual([next.term.storageKey, next.term.personalSchedule], ['tiwi:autumn:v1', undefined]);
+  const fromSample = applyTermImport({ ...desk, isCustom: false }, { storageKey: 'tiwi:x:v1' }, [course('algo')]);
+  assert.equal(fromSample.term.storageKey, 'tiwi:x:v1');
 });
 
 test('missing courses and missing written chapters are both reported; the sample is no loss', () => {

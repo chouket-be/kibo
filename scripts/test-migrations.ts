@@ -1,4 +1,4 @@
-// The saved format changes one step at a time; a save from a newer Kibo is never touched.
+// The saved format changes one step at a time; a save from a newer Tiwi is never touched.
 import assert from 'node:assert/strict';
 import { isNewer, migrate, MIGRATIONS, type Step } from '../src/store/migrations';
 import { engineProgress } from '../src/engine/client';
@@ -32,7 +32,7 @@ const test = (name: string, fn: () => void) => {
     process.exitCode = 1;
   }
 };
-/** As if this Kibo had one more format than the released one. */
+/** As if this Tiwi had one more format than the released one. */
 const withStep = (step: Step, fn: () => void) => {
   MIGRATIONS.push(step);
   try {
@@ -96,7 +96,7 @@ test('a conversion that fails leaves the save as it was', () => {
   });
 });
 
-test('a backup from newer Kibo reports why it is refused; a partial older backup is converted', () => {
+test('a backup from newer Tiwi reports why it is refused; a partial older backup is converted', () => {
   const backup = (version: number) => JSON.stringify({ version, readSections: { a: true }, theme: 'nordic' });
   assert.deepEqual(readBackup(backup(99)), { ok: false, reason: 'newer' });
   withStep((s) => ({ ...s, readSections: { b: true } }), () => {

@@ -114,9 +114,9 @@ export interface StudyContextValue {
   /** Present after a progress import, until the student works again. */
   undoProgressImport: (() => void) | null;
   resetAllProgress: () => void;
-  /** The stored progress is from a newer Kibo: nothing is read, written or synced. */
+  /** The stored progress is from a newer Tiwi: nothing is read, written or synced. */
   saveIsNewer: boolean;
-  /** The progress saved online is from a newer Kibo: it is left there. */
+  /** The progress saved online is from a newer Tiwi: it is left there. */
   syncIsNewer: boolean;
   /** No room to copy the older progress aside: new work is not stored. */
   saveBlocked: boolean;

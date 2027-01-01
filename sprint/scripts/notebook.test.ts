@@ -16,7 +16,7 @@ function setup(name: string) {
   mkdirSync(folder, { recursive: true });
   const store = createStore(join(root, 'data'));
   let tick = Date.now() - 100_000;
-  const write = (content: string, at = (tick += 1000), file = 'Kibo.pdf') => {
+  const write = (content: string, at = (tick += 1000), file = 'Tiwi.pdf') => {
     writeFileSync(join(folder, file), content);
     utimesSync(join(folder, file), at / 1000, at / 1000);
   };
@@ -45,7 +45,7 @@ test('only what is new arrives, and a page written further takes the place of it
   write('old one,old two,my answer');
   got = await notebook.pull(since);
   assert.deepEqual(words(got.pages), ['my answer']);
-  assert.deepEqual(readdirSync(join(dir, 'flow/drive/GoodNotes/Notes')), ['Kibo.pdf'], 'nothing is written beside the notebook');
+  assert.deepEqual(readdirSync(join(dir, 'flow/drive/GoodNotes/Notes')), ['Tiwi.pdf'], 'nothing is written beside the notebook');
   const first = got.pages[0];
 
   write('old one,old two,my answer and more');
@@ -95,7 +95,7 @@ test('without a folder of a service, an rclone remote is looked at', async () =>
   writeFileSync(binary, `#!/bin/sh
 case "$1" in
   listremotes) echo "gdrive:" ;;
-  lsjson) case "$*" in *gdrive:GoodNotes*) echo '[{"Path":"Kibo.pdf","Size":14,"ModTime":"2099-01-01T00:00:00Z"}]' ;; *) exit 3 ;; esac ;;
+  lsjson) case "$*" in *gdrive:GoodNotes*) echo '[{"Path":"Tiwi.pdf","Size":14,"ModTime":"2099-01-01T00:00:00Z"}]' ;; *) exit 3 ;; esac ;;
   copyto) cp "${source}" "$3" ;;
 esac
 `);

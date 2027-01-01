@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { DeckCard, FlashcardDeck } from '../components/FlashcardDeck';
-import { PageHeader } from '../components/Kibo';
+import { PageHeader } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { cardKey } from '../store/useStudyStore';
@@ -90,7 +90,7 @@ export function CourseGlossaryView({ course }: { course: CourseMeta }) {
       {items.length ? (
         <GlossaryTab items={items} />
       ) : (
-        <div className="kibo-empty">{fmt(t.review.courseGlossaryEmpty, { code: course.code })}</div>
+        <div className="tiwi-empty">{fmt(t.review.courseGlossaryEmpty, { code: course.code })}</div>
       )}
     </>
   );

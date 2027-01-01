@@ -1,5 +1,5 @@
 import { sessionMinutes } from '../utils/effort';
-import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { News } from '../engine/News';
 import { fmt, useI18n } from '../i18n';
 import { planSession } from '../session/steps';
@@ -64,7 +64,7 @@ export function HubView() {
       <PageHeader title={t.common.today} lead={new Intl.DateTimeFormat(t.locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(now)} />
 
       {isSample && (
-        <div className="kibo-sync-strip">
+        <div className="tiwi-sync-strip">
           <span>{t.hub.sampleNotice}</span>
           <a className="kb-link" href="#/import">
             <Glyph name="import" />
@@ -76,7 +76,7 @@ export function HubView() {
       {over ? (
         <SessionOverCard ahead={nextExam(courses, now)} />
       ) : (
-        <section className="kibo-home-primary" aria-label={t.hub.todayScheduleAria}>
+        <section className="tiwi-home-primary" aria-label={t.hub.todayScheduleAria}>
           {course ? (
             <>
               <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
@@ -85,8 +85,8 @@ export function HubView() {
                   {first && <span className="kb-num"> · {first.start}–{first.end}</span>}
                   {first && notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
                 </div>
-                <h2 className="kibo-page-title">{first?.title ?? chapter?.title}</h2>
-                {first?.adaptiveReason && <p className="kibo-page-lead">{first.adaptiveReason}</p>}
+                <h2 className="tiwi-page-title">{first?.title ?? chapter?.title}</h2>
+                {first?.adaptiveReason && <p className="tiwi-page-lead">{first.adaptiveReason}</p>}
                 {length && (
                   <div className="kb-num">
                     ≈ {fmt(t.profile.minutes, { n: length })}
@@ -96,20 +96,20 @@ export function HubView() {
               </div>
               <div className="kb-row">
                 {chapter ? (
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>
+                  <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={start}>
                     <ActivityGlyph name="play" />
                     <span>{t.session.start}</span>
                   </button>
                 ) : (
-                  <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'course', courseId: course.id })}>{t.schedule.openCourseSyllabus}</a>
+                  <a className="tiwi-btn tiwi-btn-primary" href={routeToHash({ name: 'course', courseId: course.id })}>{t.schedule.openCourseSyllabus}</a>
                 )}
                 <a className="kb-link kb-tap" href="#/courses">{t.session.other}</a>
               </div>
             </>
           ) : (
             <>
-              <h2 className="kibo-page-title">{t.session.done}</h2>
-              <div><a className="kibo-btn" href="#/courses">{t.session.other}</a></div>
+              <h2 className="tiwi-page-title">{t.session.done}</h2>
+              <div><a className="tiwi-btn" href="#/courses">{t.session.other}</a></div>
             </>
           )}
         </section>
@@ -118,7 +118,7 @@ export function HubView() {
       {!over && later.length > 0 && (
         <section className="kb-stack">
           <h2 className="kb-heading">{t.session.later}</h2>
-          <ul className="kibo-course-list">
+          <ul className="tiwi-course-list">
             {later.map((b) => (
               <li key={b.id} data-course={b.courseId}>
                 <a className="kb-course-name" href={studyTarget(b, getCourse(b.courseId!), todayPlan.date).href}>{b.title}</a>
@@ -132,7 +132,7 @@ export function HubView() {
       {engine.present && <News />}
 
       {(dueCount > 0 || newCount > 0) && (
-        <div className="kibo-sync-strip">
+        <div className="tiwi-sync-strip">
           <a className="kb-link kb-row" href="#/review">
             <Glyph name="flashcards" />
             {dueCount > 0

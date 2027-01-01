@@ -1,5 +1,5 @@
-import { Glyph, type GlyphName } from './Kibo';
-import { KiboMark } from './KiboMark';
+import { Glyph, type GlyphName } from './Tiwi';
+import { TiwiMark } from './TiwiMark';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
@@ -50,25 +50,25 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
   const entries = useEntries(route);
 
   return (
-    <aside className="kibo-sidebar" aria-label={t.sidebar.primaryNav}>
-      <a href="#/" className="kibo-brand" style={{ textDecoration: 'none' }}>
-        <KiboMark height={26} label="" />
-        <span className="kibo-wordmark">{termConfig.appName}</span>
+    <aside className="tiwi-sidebar" aria-label={t.sidebar.primaryNav}>
+      <a href="#/" className="tiwi-brand" style={{ textDecoration: 'none' }}>
+        <TiwiMark height={26} label="" />
+        <span className="tiwi-wordmark">{termConfig.appName}</span>
       </a>
-      <nav className="kibo-nav">
+      <nav className="tiwi-nav">
         {entries.map((e) => (
-          <a key={e.id} href={e.href} className="kibo-nav-item" aria-current={e.current}>
+          <a key={e.id} href={e.href} className="tiwi-nav-item" aria-current={e.current}>
             <Glyph name={e.glyph} />
             <span>{e.label}</span>
-            {!!e.count && <span className="kibo-nav-count">{e.count}</span>}
+            {!!e.count && <span className="tiwi-nav-count">{e.count}</span>}
           </a>
         ))}
       </nav>
       <div className="kb-sidebar-foot">
-        <button type="button" className="kibo-nav-item" onClick={onOpenSearch}>
+        <button type="button" className="tiwi-nav-item" onClick={onOpenSearch}>
           <Glyph name="search" />
           <span>{t.common.search}</span>
-          <kbd className="kibo-nav-note">⌘K</kbd>
+          <kbd className="tiwi-nav-note">⌘K</kbd>
         </button>
       </div>
     </aside>

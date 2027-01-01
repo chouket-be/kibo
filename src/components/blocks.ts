@@ -58,11 +58,11 @@ export function renderBlock(kind: string, body: string, render: Render, plain: R
   }
   if (kind === 'curve') return curve(d, render, plain);
   if (kind === 'reveal')
-    return text(d.q) && text(d.a) ? `<details class="kibo-disclosure kb-block-reveal"><summary>${render(text(d.q))}</summary><p>${render(text(d.a))}</p></details>` : null;
+    return text(d.q) && text(d.a) ? `<details class="tiwi-disclosure kb-block-reveal"><summary>${render(text(d.q))}</summary><p>${render(text(d.a))}</p></details>` : null;
   if (kind === 'order') {
     const steps = texts(d.steps, 3, 6);
     if (!steps) return null;
-    const buttons = mixed(steps).map((i) => `<button type="button" class="kibo-btn" data-rank="${i}">${render(steps[i])}</button>`);
+    const buttons = mixed(steps).map((i) => `<button type="button" class="tiwi-btn" data-rank="${i}">${render(steps[i])}</button>`);
     return `<div class="kb-block kb-order" data-next="0">${text(d.q) ? `<p class="kb-caption">${render(text(d.q))}</p>` : ''}<div class="kb-row">${buttons.join('')}</div><p class="kb-caption" role="status"></p></div>`;
   }
   return null;

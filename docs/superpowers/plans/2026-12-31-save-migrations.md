@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** a student who updates Kibo keeps their progress when the saved format changes.
+**Goal:** a student who updates Tiwi keeps their progress when the saved format changes.
 
 **Architecture:** one pure module converts a save step by step; every reader of a save goes through it. Writers refuse
 to replace a save of a newer version.
@@ -22,7 +22,7 @@ to replace a save of a newer version.
 
 ## Review Focus
 
-- Opening an older Kibo on a newer save: nothing on screen or on disk may replace it (Task 2).
+- Opening an older Tiwi on a newer save: nothing on screen or on disk may replace it (Task 2).
 - "Save my courses and progress" while blocked: exports the stored newer save, not an empty one (Task 2).
 - A conversion step that throws: the stored save is left as it was (Task 1).
 - Two computers on different versions sharing a folder (Task 4).
@@ -78,13 +78,13 @@ Also, with a step pushed onto `MIGRATIONS` for the test and popped after: `loadS
   object for an older one; `backupText` is not used when the stored save is newer (export returns the stored text:
   extract `exportText(key, fallback: () => string): string` into `state.ts` and assert on it).
 - [ ] **Step 2:** Run; expected: fail.
-- [ ] **Step 3:** `importProgressJSON` replaces `parsed.version !== 1`: newer gives the "update Kibo" error, other invalid
+- [ ] **Step 3:** `importProgressJSON` replaces `parsed.version !== 1`: newer gives the "update Tiwi" error, other invalid
   values keep today's message. While `saveIsNewer`: no sync, no engine import, and `App.tsx` shows a `role="alert"` block.
-  Copy (fr): « Ta progression vient d’une version plus récente de Kibo. Mets Kibo à jour : rien n’a été modifié. »
-  Copy (en): "Your progress comes from a newer version of Kibo. Update Kibo: nothing has been changed."
-- [ ] **Step 4:** `npm test && npm run typecheck`; then in a browser put `{"version":99}` under `kibo:sample:v1`, reload:
+  Copy (fr): « Ta progression vient d’une version plus récente de Tiwi. Mets Tiwi à jour : rien n’a été modifié. »
+  Copy (en): "Your progress comes from a newer version of Tiwi. Update Tiwi: nothing has been changed."
+- [ ] **Step 4:** `npm test && npm run typecheck`; then in a browser put `{"version":99}` under `tiwi:sample:v1`, reload:
   the message shows and the stored text is unchanged.
-- [ ] **Step 5:** Commit `feat: keep a save from a newer Kibo untouched`.
+- [ ] **Step 5:** Commit `feat: keep a save from a newer Tiwi untouched`.
 
 ### Task 3: Online sync
 
@@ -104,7 +104,7 @@ Also, with a step pushed onto `MIGRATIONS` for the test and popped after: `loadS
 ### Task 4: Desktop engine
 
 **Dropped during execution (31/12):** the engine has its own format (`sprint/src/store`) and `desktop/engine-proxy.cjs`
-closes `PUT /api/sync` to Kibo. Only the note on how to add a version is kept.
+closes `PUT /api/sync` to Tiwi. Only the note on how to add a version is kept.
 
 **Files:** Modify `sprint/server/api.ts` (`PUT /api/sync`), `sprint/server/store.ts` (`saveProgress`),
 `sprint/server/backup.ts` (progress merge). Test: `sprint/scripts/save-version.test.ts`, run as the other tests there.
@@ -112,7 +112,7 @@ closes `PUT /api/sync` to Kibo. Only the note on how to add a version is kept.
 **Interfaces (consumes):** `isNewer`, `migrate`, `versionOf`.
 
 - [ ] **Step 1: Failing tests** on temporary folders: a PUT older than the stored progress changes nothing; a PUT that
-  `isNewer` is refused with « Mets Kibo à jour. »; `saveProgress` over an older version keeps
+  `isNewer` is refused with « Mets Tiwi à jour. »; `saveProgress` over an older version keeps
   `backup/progress-before-v1.json`; the folder merge leaves both `progress.json` untouched when either side is newer,
   and converts both sides before `mergeStates` otherwise.
 - [ ] **Step 2:** Run; expected: fail.

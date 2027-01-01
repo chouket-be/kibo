@@ -1,8 +1,8 @@
-# Kibo
+# Tiwi
 
 **Open-core student study desk by [Chouket](https://github.com/chouket-be).** Adaptive multi-campus scheduling, SM-2 flashcards, quizzes, exercises, error notebook, mock exams, and agent-powered course authoring — local-first in your browser or desktop app.
 
-> **Open-core & free local core:** Kibo's local-first desktop app, web app (PWA), importer, and agent skill (`skills/kibo/SKILL.md`) are open-source under **Apache-2.0** — bring your own coding agent or chat subscription and keep 100% of your data on your device. Optional managed cloud services (hosted cross-device sync, built-in managed agents) are planned separately as paid **Chouket Cloud** add-ons outside the open-source core.
+> **Open-core & free local core:** Tiwi's local-first desktop app, web app (PWA), importer, and agent skill (`skills/tiwi/SKILL.md`) are open-source under **Apache-2.0** — bring your own coding agent or chat subscription and keep 100% of your data on your device. Optional managed cloud services (hosted cross-device sync, built-in managed agents) are planned separately as paid **Chouket Cloud** add-ons outside the open-source core.
 
 > **No OS warnings?** Host the static build once as an **Installable Web App (PWA)** — students click **Install App** in Chrome, Edge, or Safari for a dedicated offline app window with **zero Gatekeeper/SmartScreen warnings**. Or grab the **Desktop App** (`.dmg` for Apple Silicon & Intel, `.exe`, `.AppImage` with SHA-256 checksums), or follow **[LOCAL-GUIDE.md](./LOCAL-GUIDE.md)**.
 
@@ -10,7 +10,7 @@ A standalone landing page lives in [`landing/index.html`](./landing/index.html).
 
 ## Desktop App (macOS / Windows / Linux)
 
-A cross-platform Electron desktop app lives in [`desktop/`](./desktop/). It opens Kibo itself, with a first setup in three screens (your assistant, your courses, Kibo prepares); the courses are prepared by the engine in [`sprint/`](./sprint/), which runs beside the window:
+A cross-platform Electron desktop app lives in [`desktop/`](./desktop/). It opens Tiwi itself, with a first setup in three screens (your assistant, your courses, Tiwi prepares); the courses are prepared by the engine in [`sprint/`](./sprint/), which runs beside the window:
 
 - Installs and signs in the assistant you choose (Gemini through Antigravity, ChatGPT or Claude), which writes your chapters without any prompt to copy.
 - Includes an ephemeral **Moodle / LMS Capture** window (memory-only login session, never stores passwords) that downloads selected files and generates `COURSE-INDEX.md` + `PREPARED-FOR-AI.md`.
@@ -26,13 +26,13 @@ npm run desktop:build
 ```
 
 Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to build, **smoke-test**, checksum, and publish installers via [`.github/workflows/release-desktop.yml`](./.github/workflows/release-desktop.yml):
-- **macOS (one universal `.dmg` for Apple Silicon and Intel)**: ad-hoc signed and strictly verified with `codesign --verify --deep --strict`. On first launch if macOS Gatekeeper blocks an unnotarized download, drag **Kibo.app** to `/Applications` and run:
+- **macOS (one universal `.dmg` for Apple Silicon and Intel)**: ad-hoc signed and strictly verified with `codesign --verify --deep --strict`. On first launch if macOS Gatekeeper blocks an unnotarized download, drag **Tiwi.app** to `/Applications` and run:
   ```bash
-  xattr -cr "/Applications/Kibo.app"
+  xattr -cr "/Applications/Tiwi.app"
   ```
   *(or System Settings → Privacy & Security → Open Anyway.)*
 - **Windows (`.exe`)**: if SmartScreen warns about an unsigned build, click **More info → Run anyway**.
-- **Linux (`.AppImage`)**: run `chmod +x Kibo*.AppImage` then launch it.
+- **Linux (`.AppImage`)**: run `chmod +x Tiwi*.AppImage` then launch it.
 
 ## Key Features
 
@@ -45,36 +45,36 @@ Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to
 
 ---
 
-## Using Kibo With Any Coding Agent
+## Using Tiwi With Any Coding Agent
 
 This repository ships everything an agent needs:
-- **[`skills/kibo/SKILL.md`](./skills/kibo/SKILL.md)** — Complete workflow for initializing a term (including optional student-assisted Moodle capture), performing safe weekly updates, exporting synthesis packs, and deploying.
+- **[`skills/tiwi/SKILL.md`](./skills/tiwi/SKILL.md)** — Complete workflow for initializing a term (including optional student-assisted Moodle capture), performing safe weekly updates, exporting synthesis packs, and deploying.
 - **[`SCHEMA.md`](./SCHEMA.md)** — Strict TypeScript, JSON bundle, callout, and progress-preservation contract.
 - **`npm run validate`** — Automated gate checking TypeScript types, math delimiter balance, unique IDs, MCQ bounds, figure anchors, simulator/lab paths, schedule coverage, and all test suites.
 
-### 1. Clone Kibo
+### 1. Clone Tiwi
 
 ```bash
-git clone https://github.com/chouket-be/kibo.git my-kibo
-cd my-kibo
+git clone https://github.com/chouket-be/tiwi.git my-tiwi
+cd my-tiwi
 ```
 
 ### 2. Install the skill in your agent tool
 
-| Agent Tool | How to install / load `skills/kibo/SKILL.md` |
+| Agent Tool | How to install / load `skills/tiwi/SKILL.md` |
 | --- | --- |
-| **Antigravity / `.agents` tools** | `mkdir -p ~/.agents/skills && cp -r skills/kibo ~/.agents/skills/` |
-| **Claude Code** | `mkdir -p ~/.claude/skills && cp -r skills/kibo ~/.claude/skills/` *(or reference it from `CLAUDE.md`)* |
-| **Codex CLI** | `mkdir -p ~/.codex/skills && cp -r skills/kibo ~/.codex/skills/` *(or reference it from `AGENTS.md`)* |
-| **Cursor / Windsurf / Copilot** | Copy `skills/kibo/SKILL.md` into your workspace rules (e.g. `.cursor/rules/kibo.mdc` or `.github/copilot-instructions.md`) |
-| **Chat apps** | Attach or paste `skills/kibo/SKILL.md` and `SCHEMA.md` along with your syllabus or consolidated `PREPARED-FOR-AI.md` |
+| **Antigravity / `.agents` tools** | `mkdir -p ~/.agents/skills && cp -r skills/tiwi ~/.agents/skills/` |
+| **Claude Code** | `mkdir -p ~/.claude/skills && cp -r skills/tiwi ~/.claude/skills/` *(or reference it from `CLAUDE.md`)* |
+| **Codex CLI** | `mkdir -p ~/.codex/skills && cp -r skills/tiwi ~/.codex/skills/` *(or reference it from `AGENTS.md`)* |
+| **Cursor / Windsurf / Copilot** | Copy `skills/tiwi/SKILL.md` into your workspace rules (e.g. `.cursor/rules/tiwi.mdc` or `.github/copilot-instructions.md`) |
+| **Chat apps** | Attach or paste `skills/tiwi/SKILL.md` and `SCHEMA.md` along with your syllabus or consolidated `PREPARED-FOR-AI.md` |
 
 ### 3. Copy-paste prompt recipes
 
 #### Start a new term (`init` — local folders)
 
 ```text
-Use the kibo skill (skills/kibo/SKILL.md) and SCHEMA.md to initialize my Kibo
+Use the tiwi skill (skills/tiwi/SKILL.md) and SCHEMA.md to initialize my Tiwi
 workspace in this repo.
 
 - Term: Spring 2027 (study period: 2027-05-15 to 2027-06-20, preset: semester)
@@ -93,7 +93,7 @@ queued), then run `npm run validate && npm run build`.
 #### Start a new term (`init` — student-assisted Moodle capture)
 
 ```text
-Use the kibo skill (skills/kibo/SKILL.md) to initialize Kibo using Moodle
+Use the tiwi skill (skills/tiwi/SKILL.md) to initialize Tiwi using Moodle
 assisted capture.
 
 1. Open my Moodle URL (https://moodle.example.edu) in the browser and wait for
@@ -108,7 +108,7 @@ assisted capture.
 #### Weekly incremental update (`update`)
 
 ```text
-Use the kibo skill (update workflow) to add this week's new lectures and
+Use the tiwi skill (update workflow) to add this week's new lectures and
 exercise sheets from ./sources/ (or check Moodle again after I log in).
 
 Keep TERM_CONFIG.storageKey and all existing course/chapter/item IDs unchanged
@@ -162,7 +162,7 @@ npm run preview
 ├── LICENSE                        # Apache License 2.0 (open-core)
 ├── SCHEMA.md                      # Content, bundle & ID-stability contract
 ├── LOCAL-GUIDE.md                 # Beginner guide (no deployment needed)
-├── skills/kibo/SKILL.md           # Portable agent skill (init / update / synthesis / deploy)
+├── skills/tiwi/SKILL.md           # Portable agent skill (init / update / synthesis / deploy)
 ├── desktop/                       # Electron app, LMS capture & image smoke tests
 ├── landing/index.html             # Standalone product landing page
 ├── wrangler.toml.example          # Self-hosted Cloudflare Pages + KV config

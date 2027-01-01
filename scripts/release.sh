@@ -61,7 +61,8 @@ if [ "$draft" != true ]; then
 fi
 
 if ask "Publier $version ? Les applications installées se mettront à jour."; then
-  gh release edit "$version" --draft=false --latest
+  node desktop/scripts/check-channel.mjs draft "$version"
+  gh release edit "$version" --repo github.com/chouket-be/tiwi --draft=false --latest
   echo "$version est publiée."
 else
   echo "$version reste en brouillon. Pour la publier plus tard : npm run release"
