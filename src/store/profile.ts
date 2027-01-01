@@ -6,6 +6,7 @@ import { EMPTY_CARD, isEmptyCard, readCard, restoreCard, type LearnerCard } from
 import { hasBackupProgress, restoreRefused, saveState, withDefaults, type StudyPersistedState } from './state';
 
 const LS_KEY = 'kibo:profile:v1';
+export { LS_KEY as PROFILE_KEY };
 
 type Hours = [string, string];
 
@@ -250,7 +251,7 @@ export function readBackup(text: string): { ok: true; backup: Backup } | BackupE
     if ('catalog' in raw) {
       if (!isObject(raw.catalog)) return { ok: false, reason: 'invalid' };
       const bundleText = JSON.stringify({ ...raw.catalog, kind: 'term-bundle' });
-      const checked = validateImportJson(bundleText);
+      const checked = validateImportJson(bundleText, { allowEmptyCourses: true });
       if (!checked.ok) return checked;
       if (checked.bundle.kind !== 'term-bundle') return { ok: false, reason: 'invalid' };
       catalog = { text: bundleText, storageKey: checked.bundle.term?.storageKey };

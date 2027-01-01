@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
+import { TransferBanner } from './web/Transfer';
+import { KIBO } from './store/webTransfer';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
 import { TiwiMark } from './components/TiwiMark';
@@ -264,6 +266,7 @@ export function App() {
 
   const warnings = (
     <>
+      {location.origin === KIBO && !saveIsNewer && !saveBlocked && <TransferBanner />}
       {(saveIsNewer || syncIsNewer || saveBlocked) && (
         <div className="tiwi-error" role="alert">
           <strong>{saveBlocked ? t.app.saveNoRoom : t.app.saveNewer}</strong>

@@ -521,7 +521,7 @@ export function extractJsonPayload(rawText: string): string {
 }
 
 export interface ImportOptions {
-  /** A workspace file may have no course yet; a file the student imports may not. */
+  /** Workspaces and full backups may have no courses; standalone course imports may not. */
   allowEmptyCourses?: boolean;
 }
 
