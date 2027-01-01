@@ -2,6 +2,7 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { updateSummary } = require('./update-summary.cjs');
 const { download, readUpdate, replaceable, swap, unpackedApp } = require('./update-mac.cjs');
 
 const RELEASES = 'https://github.com/chouket-be/tiwi/releases';
@@ -60,21 +61,23 @@ async function showAbout({ app, dialog, dt, lang, window, openExternal }) {
 }
 
 /** Offers the update. Reading what changes first brings the question back. */
-function asker({ showMessageBox }, openNews, dt) {
-  return async (message) => {
+function asker(showUpdate, openNews, dt, getDesktopLang, request = fetch) {
+  return async (version) => {
+    const detail = await updateSummary(version, getDesktopLang(), request);
+    const message = `Tiwi ${version} : ${dt('updateReady')}`;
     for (;;) {
-      const { response } = await showMessageBox({ type: 'info', message, buttons: [dt('updateNow'), dt('updateNews'), dt('updateLater')], defaultId: 0, cancelId: 2 });
+      const response = await showUpdate({ message, detail, buttons: [dt('updateNow'), dt('updateNews'), dt('updateLater')] });
       if (response !== 1) return response === 0;
-      await openNews(NEWS);
+      await openNews(`${NEWS}#v${version}`);
     }
   };
 }
 
-function startUpdates({ app, dialog, dt, openExternal }) {
+function startUpdates({ app, dialog, dt, getDesktopLang, showUpdate, openExternal }) {
   // Run from the sources, there is nothing to replace
   if (!app.isPackaged) return;
-  const ask = asker(dialog, openExternal, dt);
-  const check = process.platform === 'darwin' ? mac({ app, dialog, dt, ask }) : others({ app, dt, ask });
+  const ask = asker(showUpdate, openExternal, dt, getDesktopLang);
+  const check = process.platform === 'darwin' ? mac({ app, dialog, dt, ask }) : others({ app, ask });
   if (!check) return;
   automatic = true;
   const run = () => check().catch((error) => console.error('Update check failed:', error.message));
@@ -83,13 +86,13 @@ function startUpdates({ app, dialog, dt, openExternal }) {
 }
 
 /** Windows and Linux: electron-updater. */
-function others({ app, dt, ask }) {
+function others({ app, ask }) {
   // On Linux only the AppImage can replace itself
   if (process.platform === 'linux' && !process.env.APPIMAGE) return null;
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('error', (error) => console.error('Update failed:', error.message));
   autoUpdater.on('update-downloaded', async ({ version }) => {
-    if (await ask(`Tiwi ${version} : ${dt('updateReady')}`)) autoUpdater.quitAndInstall();
+    if (await ask(version)) autoUpdater.quitAndInstall();
   });
   return async () => {
     const result = await look(app, () => autoUpdater.checkForUpdates());
@@ -130,7 +133,7 @@ function mac({ app, dialog, dt, ask }) {
       await download(res.body, update.sha256, zip);
       execFileSync('/usr/bin/ditto', ['-x', '-k', zip, staging]);
       const next = unpackedApp(staging);
-      if (!(await ask(`Tiwi ${update.version} : ${dt('updateReady')}`))) return;
+      if (!(await ask(update.version))) return;
       swap(appPath, next);
       app.relaunch();
       app.quit();

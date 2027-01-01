@@ -26,7 +26,8 @@ function installLinuxAppImage({
   const desktopId = legacy ? 'be.chouket.kibo' : 'be.chouket.tiwi';
   const appDir = path.join(dataHome, legacy ? 'kibo' : 'tiwi');
   const targetAppImage = path.join(appDir, legacy ? 'Kibo.AppImage' : 'Tiwi.AppImage');
-  const appIcon = path.join(appDir, 'icon.png');
+  // GNOME can keep the Kibo texture cached by absolute path even after the PNG changes.
+  const appIcon = path.join(appDir, legacy ? 'tiwi.png' : 'icon.png');
   const hicolorIcon = path.join(dataHome, 'icons', 'hicolor', '512x512', 'apps', `${desktopId}.png`);
   const desktopFile = path.join(desktopDir, `${desktopId}.desktop`);
 

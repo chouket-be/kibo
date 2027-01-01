@@ -19,9 +19,11 @@ esac
 GH
 cat > "$tmp/bin/node" <<'NODE'
 #!/usr/bin/env bash
+if [[ $1 == */update-summary.cjs ]]; then exec "$REAL_NODE" "$@"; fi
 [[ $1 == desktop/scripts/check-channel.mjs && $2 == draft && -f "$GH_STATE/$3" && -z ${CHANNEL_FAILS:-} ]]
 NODE
 chmod +x "$tmp/bin/gh" "$tmp/bin/node"
+export REAL_NODE="$(command -v node)"
 export PATH="$tmp/bin:$PATH" GH_LOG="$tmp/gh.log" GH_STATE="$tmp/state" REMOTE="$tmp/remote.git" RELEASE_WAIT=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
 
@@ -32,7 +34,10 @@ NOTES='<section id="v2.3.10"></section><section id="v2.4.0"></section><section i
 commit() {
   local blob page tree parent=()
   blob=$(printf '%s' "$NOTES" | git -C "$REMOTE" hash-object -w --stdin)
-  page=$(printf '100644 blob %s\tnouveautes.html\n' "$blob" | git -C "$REMOTE" mktree)
+  local summary updates
+  summary=$(printf '%s' "${SUMMARY:-}" | git -C "$REMOTE" hash-object -w --stdin)
+  updates=$(printf '100644 blob %s\t%s.json\n' "$summary" v2.3.10 "$summary" v2.4.0 "$summary" v2.4.1 | git -C "$REMOTE" mktree)
+  page=$(printf '100644 blob %s\tnouveautes.html\n040000 tree %s\tupdates\n' "$blob" "$updates" | git -C "$REMOTE" mktree)
   tree=$(printf '040000 tree %s\tlanding\n' "$page" | git -C "$REMOTE" mktree)
   if git -C "$REMOTE" rev-parse -q --verify main > /dev/null; then parent=(-p main); fi
   git -C "$REMOTE" update-ref refs/heads/main "$(git -C "$REMOTE" commit-tree "$tree" "${parent[@]}" -m "$1")"
@@ -54,6 +59,11 @@ commit silent
 if release <<< "o" > /dev/null 2>&1; then fail "a version nobody can read about is refused"; fi
 [ "$(tags)" = "v2.3.9 " ] || fail "no tag without its entry: $(tags)"
 NOTES=$NOTES_ALL
+SUMMARY='{"fr":["Planning","Cours"]}'
+commit untranslated
+if release <<< "o" > /dev/null 2>&1; then fail "missing English summary"; fi
+[ "$(tags)" = "v2.3.9 " ] || fail "tag without bilingual summary"
+SUMMARY='{"fr":["Planning","Cours"],"en":["Schedule","Courses"]}'
 commit two
 release <<< "n" > /dev/null
 [ "$(tags)" = "v2.3.9 " ] || fail "a refusal sends nothing"

@@ -141,7 +141,12 @@ test('an upgraded launcher keeps its pinned desktop ID and old AppImage path', (
     fs.writeFileSync(next, 'upgraded-binary');
 
     // The updater may have already removed or replaced the old executable; the pin survives.
-    const installed = installLinuxAppImage({ appImagePath: next, version: '2.7.0', xdgDataHome, runUpdateDb: false });
+    const iconSourcePath = path.join(xdgDataHome, 'tiwi.png');
+    fs.writeFileSync(iconSourcePath, 'new-logo');
+    const installed = installLinuxAppImage({ appImagePath: next, iconSourcePath, version: '2.6.2', xdgDataHome, runUpdateDb: false });
+    assert.notEqual(installed.iconPath, path.join(xdgDataHome, 'kibo', 'icon.png'));
+    assert.equal(fs.readFileSync(installed.iconPath, 'utf8'), 'new-logo');
+    assert.ok(fs.readFileSync(launcher, 'utf8').includes(`Icon=${installed.iconPath}\n`));
     assert.equal(installed.desktopFile, launcher);
     assert.equal(fs.readFileSync(legacy, 'utf8'), 'upgraded-binary');
     const entry = fs.readFileSync(launcher, 'utf8');
