@@ -33,6 +33,86 @@ function curve(d: Record<string, unknown>, render: Render, plain: Render): strin
   );
 }
 
+function diagramLabel(value: unknown, limit: number): string {
+  if (typeof value !== 'string' || value.length > limit) return '';
+  const label = value.trim().replace(/\s+/g, ' ');
+  // RichContent reserves these private-use characters for its markup placeholders.
+  return /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ue000-\ue005]/.test(label) ? '' : label;
+}
+
+function numbers(value: unknown, minCount: number, maxCount: number, min: number, max: number): number[] | null {
+  if (!Array.isArray(value) || value.length < minCount || value.length > maxCount) return null;
+  return value.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max) ? value : null;
+}
+
+function dots(d: Record<string, unknown>, plain: Render): string | null {
+  const caption = diagramLabel(d.caption, 240);
+  const unit = diagramLabel(d.unit, 24);
+  if (!caption || !unit || !Array.isArray(d.series) || d.series.length < 1 || d.series.length > 4) return null;
+
+  const series: { label: string; values: number[] }[] = [];
+  let min = Infinity, max = -Infinity;
+  for (const item of d.series as (Record<string, unknown> | null)[]) {
+    const label = diagramLabel(item?.label, 48);
+    const values = numbers(item?.values, 1, 24, -1e9, 1e9);
+    if (!label || !values || series.some((row) => row.label === label)) return null;
+    series.push({ label, values });
+    min = Math.min(min, ...values);
+    max = Math.max(max, ...values);
+  }
+
+  const span = max - min;
+  const ends = span ? `<span>${min}</span><span>${max}</span>` : `<span>${min}</span>`;
+  const scale = `<div class="kb-diagram-scale" dir="ltr">${ends}</div>`;
+  const rows = series.map(({ label, values }) => {
+    const lanes: number[] = [];
+    const marks: [number, number][] = [];
+    for (const value of values.sort((a, b) => a - b)) {
+      const x = span ? 8 + ((value - min) / span) * 304 : 160;
+      // Keep every dot on scale, lifting it only when its neighbors would touch.
+      const free = lanes.findIndex((last) => x - last >= 9);
+      const lane = free === -1 ? lanes.length : free;
+      lanes[lane] = x;
+      marks.push([x, lane]);
+    }
+    const height = 14 + (lanes.length - 1) * 9;
+    const points = marks.map(([x, lane]) => `<circle cx="${x}" cy="${height - 8 - lane * 9}" r="4"/>`).join('');
+    const description = plain(`${label} (${unit}): ${values.join(', ')}`);
+    return `<div class="kb-diagram-row"><strong dir="auto" aria-hidden="true">${plain(label)}</strong><svg viewBox="0 0 320 ${height}" role="img" aria-label="${description}"><path d="M8 ${height - 2}H312" stroke="currentColor"/><g fill="currentColor">${points}</g></svg>${scale}</div>`;
+  });
+  return figure(`<div class="kb-diagram"><div class="kb-diagram-unit" dir="auto" aria-hidden="true">${plain(unit)}</div>${rows.join('')}</div>`, caption, plain);
+}
+
+function markov(d: Record<string, unknown>, plain: Render): string | null {
+  const caption = diagramLabel(d.caption, 240);
+  if (!caption || !Array.isArray(d.states) || d.states.length !== 2 || !Array.isArray(d.matrix) || d.matrix.length !== 2) return null;
+  const a = diagramLabel(d.states[0], 48), b = diagramLabel(d.states[1], 48);
+  const fromA = numbers(d.matrix[0], 2, 2, 0, 1), fromB = numbers(d.matrix[1], 2, 2, 0, 1);
+  if (!a || !b || a === b || !fromA || !fromB || [fromA, fromB].some(([p, q]) => Math.abs(p + q - 1) > 1e-6)) return null;
+  const [aa, ab] = fromA, [ba, bb] = fromB;
+  const description = plain(`${a} → ${a}: ${aa}; ${a} → ${b}: ${ab}; ${b} → ${a}: ${ba}; ${b} → ${b}: ${bb}`);
+
+  const edgeLabel = (x: number, y: number, probability: number) => {
+    const value = String(probability);
+    return `<text x="${x}" y="${y}" font-size="${value.length > 18 ? 10 : 13}">${value}</text>`;
+  };
+  // Inline arrowheads avoid document-wide IDs when the same diagram is repeated.
+  const svg = `<svg viewBox="0 0 320 128" role="img" aria-label="${description}">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M66 74C38 47 62 20 82 35C95 44 91 61 84 74m1-8-1 8 7-4"/>
+      <path d="M66 74C38 47 62 20 82 35C95 44 91 61 84 74m1-8-1 8 7-4" transform="translate(170 0)"/>
+      <path d="M91 82H229m-7-4 7 4-7 4M229 96H91m7-4-7 4 7 4"/>
+      <circle cx="75" cy="89" r="17"/><circle cx="245" cy="89" r="17"/>
+    </g>
+    <g fill="currentColor" font-family="monospace" font-size="13" text-anchor="middle" direction="ltr">
+      ${edgeLabel(75, 20, aa)}${edgeLabel(245, 20, bb)}
+      ${edgeLabel(160, 68, ab)}${edgeLabel(160, 120, ba)}
+      <text x="75" y="93">1</text><text x="245" y="93">2</text>
+    </g>
+  </svg>`;
+  return figure(`<div class="kb-diagram kb-diagram-row">${svg}<div class="kb-diagram-states" dir="ltr" aria-hidden="true"><strong dir="auto">1 · ${plain(a)}</strong><strong dir="auto">2 · ${plain(b)}</strong></div></div>`, caption, plain);
+}
+
 /** The same order every time the page is drawn, and never the right one. */
 export const mixed = <T>(items: T[]): number[] => {
   const order = items.map((_, i) => i).sort((a, b) => ((a * 7 + 3) % items.length) - ((b * 7 + 3) % items.length) || a - b);
@@ -40,6 +120,7 @@ export const mixed = <T>(items: T[]): number[] => {
 };
 
 export function renderBlock(kind: string, body: string, render: Render, plain: Render): string | null {
+  if ((kind === 'dots' || kind === 'markov') && body.length > 12_000) return null;
   let d: Record<string, unknown>;
   try {
     d = JSON.parse(body) as Record<string, unknown>;
@@ -57,6 +138,8 @@ export function renderBlock(kind: string, body: string, render: Render, plain: R
     return figure(`<ol class="kb-timeline">${events.map((e) => `<li><strong>${render(text(e.when))}</strong> ${render(text(e.what))}</li>`).join('')}</ol>`, text(d.caption), render);
   }
   if (kind === 'curve') return curve(d, render, plain);
+  if (kind === 'dots') return dots(d, plain);
+  if (kind === 'markov') return markov(d, plain);
   if (kind === 'reveal')
     return text(d.q) && text(d.a) ? `<details class="tiwi-disclosure kb-block-reveal"><summary>${render(text(d.q))}</summary><p>${render(text(d.a))}</p></details>` : null;
   if (kind === 'order') {

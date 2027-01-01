@@ -1,4 +1,4 @@
-import { correct, fixStamp, forgotten, knownLines, withoutFixed } from './knowledge';
+import { correct, forgotten, knownLines, withoutFixed } from './knowledge';
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ import { createAudio, type Voice } from './audio';
 import { savedSession, syncSession } from './backup';
 import { createScanner } from './browser';
 import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
-import { createCoach, stampOf } from './coach';
+import { createCoach, keptSummary, summaryStamp } from './coach';
 import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
 import { detectClouds, detectDrive, exportToDrive, listFolders, localFolder } from './drive';
@@ -31,10 +31,23 @@ import { checks } from './setup';
 import { createStore, type Store } from './store';
 import { createNotion } from './notion';
 import { followed, mirrorDir, mirrorPage } from './notion-pages';
+import { styleNoteOf } from './style';
 import { createWatcher } from './watch';
 
 const MAX_FILE = 3 * 1024 ** 3;
 const HOSTS = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+/** A Drive document draws nothing: a figure leaves its caption, an interactive block leaves nothing, so no answer shows. */
+const captions = (markdown: string) =>
+  markdown.replace(/^```(?:tiwi|kibo)-(\w+)[^\n]*\n([\s\S]*?)^```[^\n]*$/gm, (_, kind: string, body: string) => {
+    if (!['flow', 'timeline', 'curve', 'dots', 'markov'].includes(kind)) return '';
+    try {
+      const { caption } = JSON.parse(body) as { caption?: unknown };
+      return typeof caption === 'string' && caption ? `_Figure : ${caption}_` : '';
+    } catch {
+      return '';
+    }
+  });
 
 /** What goes to the Drive for one course: summaries, corrected exercises and weak points. */
 export function driveFiles(library: Library, store: Store, summaries: string) {
@@ -46,11 +59,9 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
     const text = [...titles].flatMap(([id, title]) => {
       const f = join(summaries, `${c.id}-${id}.md`);
       if (!existsSync(f)) return [];
-      const ch = c.chapters.find((x) => x.id === id);
-      const from = existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8').split(':') : null;
-      const memory = fixStamp(fixes[`${c.id}:${id}`]);
-      const stale = (ch && from && from[0] !== stampOf(ch)) || (memory && !from?.includes(memory));
-      return [`# ${title}\n\n${stale ? '_Ce résumé n’est plus à jour : ouvre son résumé dans Tiwi pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```(?:tiwi|kibo)-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
+      const ch = c.chapters.find((x) => x.id === id)!;
+      const kept = keptSummary(f, summaryStamp(ch, styleNoteOf(store, c.id, id), fixes[`${c.id}:${id}`]));
+      return [`# ${title}\n\n${kept === undefined ? '_Ce résumé n’est plus à jour : ouvre son résumé dans Tiwi pour le mettre à jour._' : captions(kept).replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
     const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);
@@ -565,7 +576,6 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   /** After a restart, the chapters still missing are written without being asked. */
   void sync();
-  coach.adopt();
   check();
   setInterval(watch, 5 * 60_000).unref();
   void calendar.refresh();

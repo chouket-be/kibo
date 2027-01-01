@@ -1,4 +1,4 @@
-import { fixStamp, forgotten } from './knowledge';
+import { type Fix, fixStamp, forgotten } from './knowledge';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,8 +6,9 @@ import { COURSES, getChapter, getCourse } from '../src/data';
 import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
 import { type AskFile, CoachError, type Runner } from './agents/types';
 import { styleNoteOf } from './style';
-import { profileFor, type Sent } from './learner';
+import { type Profile, profileFor, type Sent } from './learner';
 import * as P from './prompts';
+import { checkSheet } from './sheet';
 import type { Store } from './store';
 
 export interface Ref { courseId: CourseId; chapterId: string }
@@ -71,6 +72,19 @@ const pub = (e: Exercise): PublicExercise => ({
 
 export const stampOf = (ch: Pick<Chapter, 'sections'>) => createHash('sha1').update(ch.sections.map((s) => `${s.title}\n${s.markdown}`).join('\n')).digest('hex').slice(0, 16);
 
+/** Bumped when the way a summary is asked changes: those already written are written again on request. Exercises keep their own stamp. */
+const SUMMARY_VERSION = 'v2';
+/** What a summary is written from. The level band of the student, when one is known, follows it. */
+export const summaryStamp = (ch: Pick<Chapter, 'sections'>, note: string, fixes?: Fix[]) =>
+  [SUMMARY_VERSION, stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), fixStamp(fixes)].join(':');
+
+/** The summary on disk while it still matches `stamp`; asked without a band, one written for any level does. */
+export function keptSummary(file: string, stamp: string, band?: Profile['band']): string | undefined {
+  const written = existsSync(file) && existsSync(`${file}.from`) ? readFileSync(`${file}.from`, 'utf8') : '';
+  const ends = band ? [`:${band}`] : ['', ':weak', ':fragile', ':solid'];
+  return ends.some((end) => written === stamp + end) ? readFileSync(file, 'utf8') : undefined;
+}
+
 /** `styleNote` says how the student wants a course written; nothing when they asked for nothing. */
 export function createCoach(store: Store, run: Runner, summaryDir: string, styleNote: (courseId: CourseId, chapterId: string) => string = (c, ch) => styleNoteOf(store, c, ch), wish: () => string = () => '') {
   const bank = () => store.readJson<Record<string, Exercise>>('exercises.json', {});
@@ -89,38 +103,37 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   };
   const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;
 
-  const summaryFile = (r: Ref) => join(summaryDir, `${r.courseId}-${r.chapterId}.md`);
-  /** Summaries of an earlier version carry no stamp: they count as written from the chapter as it is today. */
-  function adopt() {
-    for (const course of COURSES)
-      for (const ch of course.chapters) {
-        const f = summaryFile({ courseId: course.id, chapterId: ch.id });
-        if (existsSync(f) && !existsSync(`${f}.from`)) writeFileSync(`${f}.from`, stampOf(ch));
-      }
-  }
-
   const writing = new Map<string, Promise<string>>();
+  /** What was last asked for each file: an older writing that ends later does not replace it. */
+  const latest = new Map<string, string>();
   async function summary(r: Ref, sent?: Sent, given?: Given): Promise<string> {
     const [course, ch] = chapterOf(r, given);
     // Nothing to adapt to before the first work on the chapter
     const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
     const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
-    const memory = fixStamp(store.fixes()[keyOf(r)]);
-    const f = summaryFile(r), stamp = [stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), memory, profile?.band].filter(Boolean).join(':');
-    const written = existsSync(f) && existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8') : '';
-    if (written === stamp || (!profile && ['weak', 'fragile', 'solid'].some((band) => written === `${stamp}:${band}`))) return readFileSync(f, 'utf8');
-    // One asked before a correction is not handed to who asks after it
-    const key = `${keyOf(r)}:${memory}`;
+    const system = note ? `${ask.system}\n\n${note}` : ask.system;
+    const f = join(summaryDir, `${r.courseId}-${r.chapterId}.md`), stamp = summaryStamp(ch, note, store.fixes()[keyOf(r)]);
+    // Only who asks for exactly the same thing shares a writing
+    const key = createHash('sha256').update(f).update(stamp).update(system).update(ask.prompt).digest('hex');
+    latest.set(f, key);
+    const kept = keptSummary(f, stamp, profile?.band);
+    if (kept !== undefined) return kept;
     if (!writing.has(key))
       writing.set(
         key,
-        (run({ model: P.MODELS.summary, ...ask, system: note ? `${ask.system}\n\n${note}` : ask.system, timeoutMs: 400_000 }) as Promise<string>)
-          .then((text) => {
-            writeFileSync(f, text);
-            writeFileSync(`${f}.from`, stamp);
+        (run({ model: P.MODELS.summary, ...ask, system, timeoutMs: 400_000 }) as Promise<string>)
+          .then((raw) => {
+            const text = checkSheet(raw);
+            if (latest.get(f) === key) {
+              writeFileSync(f, text);
+              writeFileSync(`${f}.from`, profile ? `${stamp}:${profile.band}` : stamp);
+            }
             return text;
           })
-          .finally(() => writing.delete(key))
+          .finally(() => {
+            writing.delete(key);
+            if (latest.get(f) === key) latest.delete(f);
+          })
       );
     return writing.get(key)!;
   }
@@ -320,6 +333,6 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }
   const item = (id: string): Exercise | undefined => bank()[id];
 
-  return { adopt, retire, summary, next, prepare, skip, hint, own, grade, chat, mock, markHelped, amend, item };
+  return { retire, summary, next, prepare, skip, hint, own, grade, chat, mock, markHelped, amend, item };
 }
 export type Coach = ReturnType<typeof createCoach>;

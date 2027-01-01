@@ -11,7 +11,7 @@ import { useLearnerRecords } from './records';
 
 /**
  * A synthesis of the chapter written for this student, on request, read in a window over the page. It stays loaded
- * once closed, so it opens again at the same line.
+ * once closed, so it opens again at the same line; each opening asks the engine whether it is still up to date.
  */
 export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-btn' }: { courseId: string; chapterId: string; title: string; kicker: string; className?: string }) {
   const { t, lang } = useI18n();
@@ -27,7 +27,8 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-b
   const open = () => {
     dialog.current?.showModal();
     if (body.current) body.current.scrollTop = line.current;
-    if (!text && !busy) void write();
+    // The text on screen stays until the engine answers, and stays if it cannot
+    if (!busy) void write();
   };
   // Read before the window closes: a closed one has no position
   const close = () => {

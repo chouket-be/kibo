@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -7,7 +7,8 @@ import { setCourses } from '../src/data';
 import type { CourseMeta } from '../src/types/course';
 import { driveFiles } from '../server/api';
 import { createAudio } from '../server/audio';
-import { createCoach } from '../server/coach';
+import { createCoach, stampOf } from '../server/coach';
+import { setImmediate } from 'node:timers/promises';
 import type { Runner } from '../server/agents/types';
 import { createStore } from '../server/store';
 
@@ -37,14 +38,64 @@ test('a summary is written again once its chapter has changed', async () => {
   assert.equal(await c.summary(ref), 'Résumé 2');
 });
 
-test('a summary written by the previous version is kept until its chapter changes', async () => {
+const library = (markdown: string) => ({ courses: () => [{ id: 'c1', code: 'C', title: 'Droit', chapters: [{ id: 'ch01', num: 1, title: 'Un', sections: [{ title: 'A', markdown }] }], exam: { dateLabel: '', timeLabel: '', format: 'Written', conditions: '' } }] }) as never;
+
+test('a summary of the previous version is written again, and kept when that fails', async () => {
   load('avant');
-  const { coach: c, summaries } = coach('legacy');
-  writeFileSync(join(summaries, 'c1-ch01.md'), 'Ancien');
-  c.adopt();
-  assert.equal(await c.summary(ref), 'Ancien');
-  load('après');
-  assert.equal(await c.summary(ref), 'Résumé 1');
+  const { summaries } = coach('legacy');
+  const file = join(summaries, 'c1-ch01.md');
+  writeFileSync(file, 'Ancien');
+  writeFileSync(`${file}.from`, stampOf({ sections: [{ title: 'A', markdown: 'avant' }] } as never));
+  const store = createStore(join(summaries, '..'));
+  assert.doesNotMatch(driveFiles(library('avant'), store, summaries)[0].files['Résumés'], /Ancien/);
+  for (const run of [async () => Promise.reject(new Error('down')), async () => ' ']) {
+    await assert.rejects(createCoach(store, run as Runner, summaries).summary(ref));
+    assert.equal(readFileSync(file, 'utf8'), 'Ancien');
+  }
+  assert.equal(await createCoach(store, async () => 'Neuf', summaries).summary(ref), 'Neuf');
+  assert.match(driveFiles(library('avant'), store, summaries)[0].files['Résumés'], /Neuf/);
+});
+
+test('a summary is outdated by another style or a correction taken back', async () => {
+  load('avant');
+  const { coach: c, summaries } = coach('inputs');
+  const store = createStore(join(summaries, '..'));
+  const exported = () => driveFiles(library('avant'), store, summaries)[0].files['Résumés'];
+  store.saveFixes('c1:ch01', [{ was: 'a', now: 'b' }]);
+  await c.summary(ref);
+  store.saveFixes('c1:ch01', []);
+  assert.doesNotMatch(exported(), /Résumé 1/);
+  await c.summary(ref);
+  assert.match(exported(), /Résumé 2/);
+  store.writeJson('styles.json', { courses: { c1: { density: -1 } }, chapters: {} });
+  assert.doesNotMatch(exported(), /Résumé 2/);
+});
+
+test('the Drive keeps the caption of a figure and no interactive answer', async () => {
+  load('avant');
+  const { summaries } = coach('figures');
+  const store = createStore(join(summaries, '..'));
+  const sheet = 'Texte.\n\n```kibo-flow\n{"caption":"Le trajet","steps":["a","b"]}\n```\n\n```tiwi-reveal\n{"q":"Q ?","a":"Secret"}\n```\n\nFin.';
+  await createCoach(store, async () => sheet, summaries).summary(ref);
+  const out = driveFiles(library('avant'), store, summaries)[0].files['Résumés'];
+  assert.match(out, /Texte\.[\s\S]*_Figure : Le trajet_[\s\S]*Fin\./);
+  assert.doesNotMatch(out, /Secret|tiwi-|steps/);
+});
+
+test('writings from different inputs are not shared, and the older does not replace the newer', async () => {
+  load('avant');
+  const { summaries } = coach('flight');
+  const done: ((text: string) => void)[] = [];
+  let style = 'one';
+  const c = createCoach(createStore(join(summaries, '..')), () => new Promise<string>((r) => done.push(r)), summaries, () => style);
+  const first = c.summary(ref), same = c.summary(ref);
+  style = 'two';
+  const second = c.summary(ref);
+  assert.equal(done.length, 2);
+  done[1]('second');
+  done[0]('first');
+  assert.deepEqual(await Promise.all([first, same, second]), ['first', 'first', 'second']);
+  assert.equal(readFileSync(join(summaries, 'c1-ch01.md'), 'utf8'), 'second');
 });
 
 test('an exercise prepared ahead is not served once its chapter has changed', async () => {
@@ -96,6 +147,17 @@ test('after something is forgotten, neither the Drive nor the cache keeps servin
   assert.equal(createAudio(store, { run: async () => '', narrate: async () => Buffer.alloc(0), credits: async () => null }).list().length, 0);
   assert.equal(await c.summary(ref), 'Résumé 2');
   assert.match(exported()['Résumés'], /Résumé 2/);
+});
+
+test('a new source invalidates a recording even without a retirement event', async () => {
+  load('before');
+  const store = createStore(join(dir, 'audio-source'));
+  const audio = createAudio(store, { run: async () => ({ script: 'One spoken sentence. '.repeat(40) }), narrate: async () => Buffer.alloc(1), credits: async () => null });
+  await audio.start(ref);
+  await setImmediate();
+  assert.equal(audio.list().length, 1);
+  load('after');
+  assert.equal(audio.list().length, 0);
 });
 
 test('a recording made before a revision is no longer offered', () => {

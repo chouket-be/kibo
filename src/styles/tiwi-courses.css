@@ -28,11 +28,10 @@
 .kb-confirm-actions { justify-content: flex-end; }
 
 /* A text read on its own, over the page */
-.kb-reader { width: min(880px, 94vw); height: 92dvh; padding: 0; overflow: hidden; }
+ .kb-reader { width: min(var(--kb-paper-width), 100%); height: 92dvh; padding: 0; overflow: hidden; }
 .kb-reader[open] { display: flex; flex-direction: column; }
 .kb-reader-head { display: flex; gap: var(--cq-space-3); align-items: center; justify-content: space-between; padding: var(--cq-space-3) var(--cq-space-5); border-bottom: var(--cq-border-thin) solid var(--cq-hair); }
-.kb-reader-body { overflow: auto; overscroll-behavior: contain; padding: var(--cq-space-4) var(--cq-space-6) var(--cq-space-6); }
-.kb-reader-body > * { width: 100%; max-width: 72ch; margin-inline: auto; }
+ .kb-reader-body { grid-template-columns: minmax(0, 1fr); align-content: start; overflow: auto; overscroll-behavior: contain; padding: var(--cq-space-4) var(--cq-space-6) var(--cq-space-6); }
 @media (max-width: 700px) {
   .kb-reader { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
   .kb-reader-body { padding-inline: var(--cq-space-4); }

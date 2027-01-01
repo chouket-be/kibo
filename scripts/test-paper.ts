@@ -15,6 +15,8 @@ const chapter = (over: Partial<PaperChapter> = {}): PaperChapter => ({
       fence('reveal', { q: 'Pourquoi R2 ?', a: 'PREFIXE_LE_PLUS_LONG' }),
       fence('order', { q: 'Le TTL', steps: ['lire', 'retirer', 'transmettre'] }),
       fence('curve', { x: 't', y: 'v', points: [[0, 0], [1, 1]], slider: true }),
+      fence('dots', { caption: 'Latences', unit: 'ms', series: [{ label: 'A', values: [5, 5, 10] }] }),
+      fence('markov', { caption: 'Transitions', states: ['Q', 'B'], matrix: [[0.8, 0.2], [0.4, 0.6]] }),
       '*Source : Cours 4.pdf, p. 6*',
     ].join('\n\n'),
     keyPoints: ['Le préfixe le plus long.'],
@@ -44,6 +46,9 @@ assert.match(body, /Pourquoi R2 \?/);
 assert.match(body, /☐ /, 'an ordering has boxes to fill');
 assert.ok(body.indexOf('☐ lire') > body.indexOf('☐ retirer') || body.indexOf('☐ lire') > body.indexOf('☐ transmettre'), 'steps are shuffled');
 assert.match(body, /<svg viewBox/);
+assert.match(body, /Latences/);
+assert.match(body, /Transitions/);
+assert.doesNotMatch(body, /language-tiwi-|\"matrix\"|\"values\"/);
 assert.doesNotMatch(html, /<button|<input|<details|loading="lazy"/, 'nothing to touch on paper');
 
 for (const hidden of ['PREFIXE_LE_PLUS_LONG', 'VERS_R4', 'AUCUN_BIT', 'IL_DESCEND', 'LE_ROUTEUR']) {
