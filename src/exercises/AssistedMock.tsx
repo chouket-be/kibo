@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
@@ -138,15 +138,15 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       <PageHeader
         title={t.app.mockExam}
         lead={course.shortTitle || course.title}
-        actions={questions && !marks ? <span className="kibo-timer-row kibo-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
+        actions={questions && !marks ? <span className="tiwi-timer-row tiwi-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
       />
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {busy && <p className="kb-caption" role="status">{busy}</p>}
       {!questions && !busy && (
-        <section className="kibo-card">
+        <section className="tiwi-card">
           <p>{fmt(t.exercise.mockIntro, { n: count, min: minutes })}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void start()}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void start()}>
               <ActivityGlyph name="play" />
               <span>{t.session.start}</span>
             </button>
@@ -154,8 +154,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         </section>
       )}
       {questions && !marks && q && (
-        <section className="kibo-card">
-          <div className="kibo-filters">
+        <section className="tiwi-card">
+          <div className="tiwi-filters">
             {questions.map((x, i) => (
               <button key={x.id} type="button" aria-pressed={i === at} onClick={() => go(i)}>
                 {i + 1}
@@ -167,9 +167,9 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
           <RichContent markdown={q.question} />
           {answers[q.id] && (
             <>
-              <p className="kibo-callout kibo-note">{answers[q.id]}</p>
+              <p className="tiwi-callout tiwi-note">{answers[q.id]}</p>
               <div>
-                <button type="button" className="kibo-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>
+                <button type="button" className="tiwi-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>
                   <Glyph name="refresh" />
                   <span>{t.exercise.redo}</span>
                 </button>
@@ -201,18 +201,18 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
             );
           })}
           <div className="kb-row">
-            <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
+            <button type="button" className="tiwi-btn" disabled={!!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
             <button type="button" className="kb-link kb-tap" disabled={!!busy} onClick={abandon}>{t.mockExam.abandon}</button>
           </div>
         </section>
       )}
       {marks && (
-        <section className="kibo-card">
+        <section className="tiwi-card">
           <h2 className="kb-heading">{fmt(t.exercise.points, { got, points: max })}</h2>
           {marks.length < questions!.length && (
             <div className="kb-row">
               <span>{fmt(t.exercise.mockUnmarked, { n: questions!.length - marks.length })}</span>
-              <button type="button" className="kibo-btn" disabled={!!busy} onClick={() => void finish()}>
+              <button type="button" className="tiwi-btn" disabled={!!busy} onClick={() => void finish()}>
                 <Glyph name="refresh" />
                 <span>{t.app.workspaceRetry}</span>
               </button>
@@ -221,7 +221,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
           {marks.map((m) => {
             const i = questions!.findIndex((x) => x.id === m.id);
             return (
-              <details key={m.id} className="kibo-disclosure">
+              <details key={m.id} className="tiwi-disclosure">
                 <summary>{i + 1}. {fmt(t.exercise.points, { got: m.got, points: m.points })}</summary>
                 <RichContent markdown={questions![i].question} />
                 <MarkView mark={m} answer={answerOf(m.id)} />

@@ -5,7 +5,7 @@ import { isTbaExamDate } from '../utils/scheduleEngine';
 const COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--course-${n})`);
 
 /**
- * The courses the engine prepared, after the student's own, each with a color of Kibo. Shown only, never saved.
+ * The courses the engine prepared, after the student's own, each with a color of Tiwi. Shown only, never saved.
  * The sample gives way to them.
  */
 export function addEngineCourses(mine: CourseMeta[], engine: CourseMeta[], isCustom: boolean): CourseMeta[] {
@@ -25,6 +25,8 @@ export function addEngineCourses(mine: CourseMeta[], engine: CourseMeta[], isCus
 
 /** The study period must reach the exams of the engine. The progress key stays. */
 export function engineTerm(term: TermConfig, engine: CourseMeta[], periodStart: string, isCustom: boolean): TermConfig {
+  // Change the displayed default, not the contents of an imported workspace.
+  if (term.appName === 'Kibo') term = { ...term, appName: 'Tiwi' };
   const exams = engine.filter((c) => !isTbaExamDate(c.exam.dateIso)).map((c) => c.exam.dateIso.slice(0, 10)).sort();
   const last = exams[exams.length - 1];
   if (!last) return term;

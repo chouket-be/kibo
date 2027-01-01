@@ -16,7 +16,7 @@ const test = (name: string, fn: () => void) => {
   }
 };
 
-const root = mkdtempSync(join(tmpdir(), 'kibo-site-'));
+const root = mkdtempSync(join(tmpdir(), 'tiwi-site-'));
 const folder = (name: string, files: Record<string, string>) => {
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, name, file)), { recursive: true });
@@ -107,9 +107,9 @@ try {
   test('a student is never sent to GitHub, apart from the discreet link to the repository', () => {
     for (const file of ['index.html', 'licence.html', 'nouveautes.html', 'confidentialite.html']) {
       const links = [...landingFile(file).matchAll(/href="(https:\/\/github\.com[^"]*)"/g)].map((m) => m[1]);
-      assert.deepEqual(links, ['https://github.com/chouket-be/kibo'], file);
+      assert.deepEqual(links, ['https://github.com/chouket-be/tiwi'], file);
     }
-    assert.deepEqual(landingFile('page.js').match(/github\.com[^'`"$]*/g), ['github.com/chouket-be/kibo/releases/latest/download/']);
+    assert.deepEqual(landingFile('page.js').match(/github\.com[^'`"$]*/g), ['github.com/chouket-be/tiwi/releases/latest/download/']);
   });
 
   test('the page says « ton assistant », and every picture it names exists', () => {
@@ -123,7 +123,7 @@ try {
     const english = englishPage(home);
     assert.match(english, /<html lang="en">/);
     assert.match(english, /<base href="\/" \/>/);
-    assert.match(english, /rel="canonical" href="https:\/\/kibo\.chouket\.be\/en\/"/);
+    assert.match(english, /rel="canonical" href="https:\/\/tiwi\.chouket\.be\/en\/"/);
     assert.match(english, /A study plan you can keep\./);
     // Only the link to the other language stays French.
     assert.doesNotMatch(english.replace('Version française', ''), /[éèàêç]/);
@@ -136,11 +136,11 @@ try {
       assert.equal(data.offers.price, '0');
       // No rating or review is ever made up.
       assert.ok(!('aggregateRating' in data) && !('review' in data));
-      const picture = page.match(/property="og:image" content="https:\/\/kibo\.chouket\.be\/([^"]+)"/)![1];
+      const picture = page.match(/property="og:image" content="https:\/\/tiwi\.chouket\.be\/([^"]+)"/)![1];
       assert.ok(existsSync(new URL(`../landing/${picture}`, import.meta.url)), picture);
     }
-    for (const address of PAGES) assert.ok(sitemap().includes(`<loc>https://kibo.chouket.be${address}</loc>`), address);
-    assert.match(landingFile('robots.txt'), /^Sitemap: https:\/\/kibo\.chouket\.be\/sitemap\.xml$/m);
+    for (const address of PAGES) assert.ok(sitemap().includes(`<loc>https://tiwi.chouket.be${address}</loc>`), address);
+    assert.match(landingFile('robots.txt'), /^Sitemap: https:\/\/tiwi\.chouket\.be\/sitemap\.xml$/m);
     assert.doesNotMatch(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /lang="en"/);
   });
 } finally {

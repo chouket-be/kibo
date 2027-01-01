@@ -1,11 +1,11 @@
 {
-  "name": "kibo",
+  "name": "tiwi",
   "private": true,
   "version": "1.0.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chouket-be/kibo.git"
+    "url": "https://github.com/chouket-be/tiwi.git"
   },
   "type": "module",
   "scripts": {

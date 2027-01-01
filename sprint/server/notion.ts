@@ -35,7 +35,7 @@ export function createNotion(file: string, o: { server?: string } = {}) {
       return read().redirect;
     },
     get clientMetadata() {
-      return { client_name: 'Kibo', redirect_uris: [read().redirect!], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' };
+      return { client_name: 'Tiwi', redirect_uris: [read().redirect!], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' };
     },
     state: () => state,
     clientInformation: () => read().client,
@@ -51,7 +51,7 @@ export function createNotion(file: string, o: { server?: string } = {}) {
   });
 
   const open = (auth: OAuthClientProvider) => new StreamableHTTPClientTransport(address, { authProvider: auth });
-  const client = () => new Client({ name: 'kibo', version: '1.0.0' });
+  const client = () => new Client({ name: 'tiwi', version: '1.0.0' });
   const again = () => new Error('Connecte Notion à nouveau.');
 
   async function one<T>(job: (c: Client) => Promise<T>): Promise<T> {
@@ -93,15 +93,15 @@ export function createNotion(file: string, o: { server?: string } = {}) {
       const server = createServer((req, res) => {
         const back = new URL(req.url ?? '/', 'http://127.0.0.1');
         const reply = (status: number, text: string) =>
-          res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }).end(`<!doctype html><meta charset="utf-8"><title>Kibo</title><p>${text}</p>`);
+          res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', connection: 'close' }).end(`<!doctype html><meta charset="utf-8"><title>Tiwi</title><p>${text}</p>`);
         const code = back.searchParams.get('code');
         if (back.pathname !== '/callback' || back.searchParams.get('state') !== state || !code) return void reply(400, 'Demande refusée.');
         void transport.finishAuth(code).then(
           () => {
-            reply(200, 'Notion est connecté. Tu peux revenir dans Kibo.');
+            reply(200, 'Notion est connecté. Tu peux revenir dans Tiwi.');
             close();
           },
-          () => reply(400, 'La connexion n’a pas abouti. Recommence depuis Kibo.'),
+          () => reply(400, 'La connexion n’a pas abouti. Recommence depuis Tiwi.'),
         );
       });
       await new Promise<void>((done, fail) => server.once('error', fail).listen(0, '127.0.0.1', done));

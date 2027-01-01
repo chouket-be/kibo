@@ -3,7 +3,7 @@ import type { BusyEvent, TermConfig, TermPeriodConfig } from '../term.config';
 import { parseIcsToBusyEvents } from './icsParser';
 import { personalScheduleFor } from './personalSchedule';
 
-/** `unavailable`: this copy of Kibo has no way to read a link. */
+/** `unavailable`: this copy of Tiwi has no way to read a link. */
 export type CalendarFailure = CalendarRefusal | 'unavailable';
 export type CalendarResult = CalendarAnswer | { ok: false; reason: 'unavailable' };
 

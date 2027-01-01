@@ -5,7 +5,7 @@ import type { CourseMeta, PlannedChapter } from '../types/course';
 import { chapterMessage } from '../utils/assistantMessages';
 import { validateImportJson } from '../utils/importValidation';
 
-/** A chapter still to write, in the browser: the student's assistant writes it, Kibo takes it in. */
+/** A chapter still to write, in the browser: the student's assistant writes it, Tiwi takes it in. */
 export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter: PlannedChapter }) {
   const { lang, t } = useI18n();
   const { importJsonText } = useCourseCatalog();

@@ -13,14 +13,14 @@ export interface Engine {
   assistant?: string;
   courses: CourseMeta[];
   periodStart: string;
-  /** What was done in the engine, to add to Kibo's. */
+  /** What was done in the engine, to add to Tiwi's. */
   progress: StudyPersistedState | null;
 }
 
 export const NO_ENGINE: Engine = { present: false, known: true, voice: false, courses: [], periodStart: '', progress: null };
 
 const REFRESH_MS = 30_000;
-const CHANGED = 'kibo:engine-changed';
+const CHANGED = 'tiwi:engine-changed';
 
 /** Read the engine again at once, after the student changed something in it. */
 export const engineChanged = () => window.dispatchEvent(new Event(CHANGED));

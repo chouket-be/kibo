@@ -2,12 +2,12 @@
 
 ## Contexte
 
-Dans Kibo, tout mène à un examen : un cours a des chapitres, une date d'examen et un niveau à atteindre. Un projet ne marche pas ainsi. On ne le « maîtrise » pas, on le termine, avec des étapes, des échéances et du travail rangé ailleurs (git, dossier partagé, fichier).
+Dans Tiwi, tout mène à un examen : un cours a des chapitres, une date d'examen et un niveau à atteindre. Un projet ne marche pas ainsi. On ne le « maîtrise » pas, on le termine, avec des étapes, des échéances et du travail rangé ailleurs (git, dossier partagé, fichier).
 
-But : suivre un projet quelles que soient les études, dans le même planning que les révisions. La fonction est une bêta visible, donc Kibo doit aussi permettre de signaler un problème ou de donner un avis.
+But : suivre un projet quelles que soient les études, dans le même planning que les révisions. La fonction est une bêta visible, donc Tiwi doit aussi permettre de signaler un problème ou de donner un avis.
 
 **Décidé**
-- Kibo observe les emplacements liés ; seul l'étudiant coche une étape.
+- Tiwi observe les emplacements liés ; seul l'étudiant coche une étape.
 - Les créneaux sont partagés automatiquement entre projets et examens.
 - L'assistant lit et conseille. Il ne modifie rien et ne rédige pas le travail à rendre.
 - Bêta visible par tous, avec un badge.
@@ -15,7 +15,7 @@ But : suivre un projet quelles que soient les études, dans le même planning qu
 
 ## Le workflow
 
-| Moment | Ce que fait l'étudiant | Ce que fait Kibo |
+| Moment | Ce que fait l'étudiant | Ce que fait Tiwi |
 |---|---|---|
 | Cadrer | Donne un titre, une échéance et, s'il veut, la consigne et un cours | Propose des étapes avec un temps estimé, toutes modifiables |
 | Planifier | Rien, ou déplace une séance | Place les étapes dans les créneaux libres avant l'échéance |
@@ -34,7 +34,7 @@ Pas un faux cours : niveau, oubli et flashcards n'ont aucun sens ici. Nouveau `s
 - `Step` : `id`, `title`, `minutes` (temps restant), `due?`, `next?` (prochaine action), `doneAt?`.
 - `Place` : `link` (adresse https) ou `folder` (dossier de cet ordinateur).
 
-Rangement : `src/store/projects.ts`, clé `kibo:projects:v1`, hors de la session, pour qu'un mémoire survive au changement de trimestre. Même modèle que `src/store/profile.ts` (lecture validée, événement de changement). Ajout à la sauvegarde dans `backupText` / `restoreProfile`. Les fichiers eux-mêmes ne sont jamais copiés dans Kibo.
+Rangement : `src/store/projects.ts`, clé `tiwi:projects:v1`, hors de la session, pour qu'un mémoire survive au changement de trimestre. Même modèle que `src/store/profile.ts` (lecture validée, événement de changement). Ajout à la sauvegarde dans `backupText` / `restoreProfile`. Les fichiers eux-mêmes ne sont jamais copiés dans Tiwi.
 
 ### Écrans : pas de sixième entrée de menu
 - **Cours** (`CoursesView.tsx`) : section « Projets » avec le badge bêta et « + Projet ».
@@ -42,7 +42,7 @@ Rangement : `src/store/projects.ts`, clé `kibo:projects:v1`, hors de la session
 - **Page d'un projet** : prochaine action, étapes, emplacements, ce qui a bougé, liste de contrôle. Nouvelles routes `project`, `project-new`, `project-edit` dans `src/utils/router.ts`.
 - **Aujourd'hui** et **Planning** : séances de projet et jour de remise.
 - Deux formats. Téléphone : une colonne et la barre du bas. Ordinateur : le menu latéral ; la page d’un projet passe sur deux colonnes dès 1000 px (action et étapes à gauche ; emplacements, liste de contrôle et assistant à droite). Les autres écrans gardent une colonne.
-- Textes dans `src/i18n/fr.ts` et `en.ts` ; composants existants du paquet Kibo.
+- Textes dans `src/i18n/fr.ts` et `en.ts` ; composants existants du paquet Tiwi.
 
 ### Planning (`src/utils/planner.ts`)
 - `buildPlan` reçoit les projets actifs en paramètre facultatif. **Sans projet, le résultat reste identique à aujourd'hui.**
@@ -59,7 +59,7 @@ Rangement : `src/store/projects.ts`, clé `kibo:projects:v1`, hors de la session
 - **Application de bureau** : un dossier, y compris un dépôt cloné ou un dossier Drive synchronisé, est observé. Nouveau `sprint/server/projects.ts`, route ajoutée dans `extra-routes.ts`.
   - Garde-fou existant `localFolder()` (`drive.ts`) ; sélecteur de dossier extrait de `CourseSetupView.tsx`.
   - Fichiers modifiés : noms et dates seulement, sans `node_modules`, dossiers cachés ni liens symboliques, avec une limite de nombre.
-  - Commits : lecture du journal `.git/logs/HEAD`. Kibo ne lance jamais `git`, car un dépôt peut déclencher des programmes par sa configuration.
+  - Commits : lecture du journal `.git/logs/HEAD`. Tiwi ne lance jamais `git`, car un dépôt peut déclencher des programmes par sa configuration.
   - « Montrer le dossier » par `shell.showItemInFolder`, qui n'exécute rien.
 - **Limites de la bêta** : un dépôt seulement en ligne s'ouvre, mais n'est pas observé. Les commits des coéquipiers apparaissent après un `pull`.
 
@@ -76,7 +76,7 @@ Le chat reçoit un mode `project` (`src/assistant/context.ts`, `sprint/server/pr
 - Données permises, en liste fermée : version, web ou bureau, système, langue, nom de l'écran, assistant utilisé, nombre de cours et de projets par tranche, codes des dernières erreurs. Jamais de titre, chemin, note, réponse ni message d'erreur brut. Le diagnostic actuel du moteur n'est pas réutilisé : il contient de tels messages.
 - L'étudiant voit le contenu exact avant l'envoi. Rien ne part tout seul. Un échec garde le texte.
 - Une phrase demande de ne pas écrire son nom. Pas d'adresse e-mail demandée, donc pas de réponse possible en bêta.
-- Réception : `services/feedback/`, un petit Worker Cloudflare sur `retours.chouket.be`. Il valide la forme et la taille, limite les envois par adresse IP sans la noter, neutralise les mentions `@` et le Markdown, puis crée un ticket étiqueté dans `chouket-be/kibo-retours` (privé).
+- Réception : `services/feedback/`, un petit Worker Cloudflare sur `retours.chouket.be`. Il valide la forme et la taille, limite les envois par adresse IP sans la noter, neutralise les mentions `@` et le Markdown, puis crée un ticket étiqueté dans `chouket-be/tiwi-retours` (privé).
 - `public/_headers` autorise cette seule adresse en plus. Le Worker a son propre déploiement ; le site reste sans `functions/`.
 
 ## Lots : une pull request et une démo chacun
@@ -92,7 +92,7 @@ Les lots 2 et 3 partent après la fusion des PR #65 (`planner.ts`) et #66 (sauve
 
 ## Actions manuelles
 - Valider les maquettes.
-- Au lot 1 : créer le jeton GitHub limité aux tickets de `kibo-retours`, puis lancer une commande de déploiement fournie, qui le demande sans l'afficher.
+- Au lot 1 : créer le jeton GitHub limité aux tickets de `tiwi-retours`, puis lancer une commande de déploiement fournie, qui le demande sans l'afficher.
 - Fusionner chaque pull request.
 
 ## Vérification
@@ -109,14 +109,14 @@ Tâches partagées entre coéquipiers, connexion aux comptes GitHub ou GitLab, i
 ## Approches
 
 1. **Un projet est un objet à part. Choisie.** Le planning et les écrans apprennent un second type, mais rien de faux ne se calcule.
-2. Un projet déguisé en cours (étapes en chapitres, échéance en examen) : presque rien à écrire, mais Kibo annoncerait un niveau et des révisions sur un travail à rendre.
+2. Un projet déguisé en cours (étapes en chapitres, échéance en examen) : presque rien à écrire, mais Tiwi annoncerait un niveau et des révisions sur un travail à rendre.
 3. Une liste de tâches hors planning : la plus simple, mais le temps du projet resterait invisible à côté des examens.
 
 ## À intégrer avec le suivi de l'étudiant (PR #63 à #67)
 
 - La PR #66 change `backupText(state, profile, learner)` et ajoute `restoreCard` à l'import : les projets s'ajoutent après sa fusion.
 - La PR #67 multiplie les minutes d'un chapitre dans `chapterMinutes`, via `usePlan` : `planner.ts` n'est pas touché par elle.
-- Les données jointes à un retour ne contiennent jamais rien de `kibo:learner:v1` ni du journal `kibo-journal`.
+- Les données jointes à un retour ne contiennent jamais rien de `tiwi:learner:v1` ni du journal `tiwi-journal`.
 - La page « Tes données et ta sécurité » (`landing/confidentialite.html`) doit annoncer l'envoi d'un retour (lot 1).
 
 ## État au 31/12/2026

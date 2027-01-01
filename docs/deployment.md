@@ -2,11 +2,11 @@
 
 The workflow `Check` (`.github/workflows/ci.yml`) builds one folder, `site/`: the public page (`landing/`) at the root and
 the web app under `app/`. The same
-build writes the English page (`en/`, texts in `landing/en.js`) and `sitemap.xml`. When every check passes, it uploads that folder to the Cloudflare Pages project `kibo`.
+build writes the English page (`en/`, texts in `landing/en.js`) and `sitemap.xml`. When every check passes, it uploads that folder to the Cloudflare Pages project `tiwi`.
 
 | Event | Where |
 |---|---|
-| Merge into `main` | https://kibo.chouket.be and https://kibo.chouket.be/app/ |
+| Merge into `main` | https://tiwi.chouket.be and https://tiwi.chouket.be/app/ |
 | Pull request of this repository | an address of its own, shown on the pull request (« View deployment ») |
 | Pull request of a fork | nothing: the checks run, without the secrets |
 
@@ -31,7 +31,7 @@ It takes what is on `main`, proposes the next number, waits for the build, then 
 
 ## Go back to the previous version
 
-Cloudflare dashboard, Workers & Pages, `kibo`, Deployments: on the last good one, « Rollback to this deployment ». Then
+Cloudflare dashboard, Workers & Pages, `tiwi`, Deployments: on the last good one, « Rollback to this deployment ». Then
 revert the faulty merge, or the next merge puts it online again.
 
 ## Replace the token

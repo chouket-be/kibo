@@ -50,7 +50,7 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
       const from = existsSync(`${f}.from`) ? readFileSync(`${f}.from`, 'utf8').split(':') : null;
       const memory = fixStamp(fixes[`${c.id}:${id}`]);
       const stale = (ch && from && from[0] !== stampOf(ch)) || (memory && !from?.includes(memory));
-      return [`# ${title}\n\n${stale ? '_Ce résumé n’est plus à jour : ouvre son résumé dans Kibo pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```kibo-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
+      return [`# ${title}\n\n${stale ? '_Ce résumé n’est plus à jour : ouvre son résumé dans Tiwi pour le mettre à jour._' : readFileSync(f, 'utf8').replace(/^```(?:tiwi|kibo)-[\s\S]*?^```$/gm, '').replace(/^:::.*$/gm, '')}`];
     });
     if (text.length) files.Résumés = text.join('\n\n');
     const answered = Object.values(bank).filter((e) => e.courseId === c.id && e.answer);

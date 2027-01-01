@@ -1,4 +1,4 @@
-/* Page defaults, on the Chouket tokens. The components come from the Kibo package. */
+/* Page defaults, on the Chouket tokens. The components come from the Tiwi package. */
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body { margin: 0; background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); font-variant-numeric: tabular-nums; overflow-x: hidden; }

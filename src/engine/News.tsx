@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
@@ -63,13 +63,13 @@ export function News() {
   if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length) return null;
 
   return (
-    <section className="kibo-card">
+    <section className="tiwi-card">
       {changes.map((c) => (
         <div key={c.id} className="kb-row kb-split">
           <span>{c.to ? fmt(t.news.moved, { title: c.title, from: moment(c.from), to: moment(c.to) }) : fmt(t.news.gone, { title: c.title })}</span>
           <span className="kb-row">
             {c.to && (
-              <button type="button" className="kibo-btn" disabled={busy} onClick={() => void answer(c.id, true)}>
+              <button type="button" className="tiwi-btn" disabled={busy} onClick={() => void answer(c.id, true)}>
                 {t.news.apply}
               </button>
             )}
@@ -82,7 +82,7 @@ export function News() {
       {paused && (
         <div className="kb-row kb-split">
           <span>{t.start.limit}</span>
-          <button type="button" className="kibo-btn" disabled={busy} onClick={() => void run(async () => { await post('/api/prepare/retry', {}); reprepare(); })}>
+          <button type="button" className="tiwi-btn" disabled={busy} onClick={() => void run(async () => { await post('/api/prepare/retry', {}); reprepare(); })}>
             <Glyph name="refresh" />
             <span>{t.start.retry}</span>
           </button>
@@ -112,7 +112,7 @@ export function News() {
           </span>
           <button
             type="button"
-            className="kibo-btn"
+            className="tiwi-btn"
             disabled={busy}
             onClick={() =>
               void run(async () => {
@@ -131,7 +131,7 @@ export function News() {
         </div>
       ))}
       {missed > 0 && <p className="kb-caption">{fmt(t.news.googleMissed, { n: missed })}</p>}
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {watch && watch.news.length > 0 && (
         <div>
           <button type="button" className="kb-link kb-tap" onClick={() => void run(async () => { await post('/api/watch/seen', {}); rewatch(); })}>

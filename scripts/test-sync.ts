@@ -91,19 +91,19 @@ const makeKv = () => {
 const authHeaders = (extra: Record<string, string> = {}) => ({
   'Cf-Access-Authenticated-User-Email': 'Student@Example.com',
   'sec-fetch-site': 'same-origin',
-  origin: 'https://kibo.example',
+  origin: 'https://tiwi.example',
   'content-type': 'application/json',
   ...extra,
 });
 
 run('sync key parsing accepts valid keys, defaults empty, and rejects invalid keys', () => {
-  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync')), 'default');
-  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync?key=')), 'default');
-  assert.equal(parseSyncKey(new Request('https://kibo.example/api/sync?key=kibo:term_2026-S1.v2')), 'kibo:term_2026-S1.v2');
-  const bad = parseSyncKey(new Request('https://kibo.example/api/sync?key=../etc/passwd'));
+  assert.equal(parseSyncKey(new Request('https://tiwi.example/api/sync')), 'default');
+  assert.equal(parseSyncKey(new Request('https://tiwi.example/api/sync?key=')), 'default');
+  assert.equal(parseSyncKey(new Request('https://tiwi.example/api/sync?key=tiwi:term_2026-S1.v2')), 'tiwi:term_2026-S1.v2');
+  const bad = parseSyncKey(new Request('https://tiwi.example/api/sync?key=../etc/passwd'));
   assert.ok(bad instanceof Response);
   assert.equal(bad.status, 400);
-  const tooLong = parseSyncKey(new Request(`https://kibo.example/api/sync?key=${'a'.repeat(121)}`));
+  const tooLong = parseSyncKey(new Request(`https://tiwi.example/api/sync?key=${'a'.repeat(121)}`));
   assert.ok(tooLong instanceof Response);
   assert.equal(tooLong.status, 400);
 });
@@ -123,14 +123,14 @@ run('a save of a newer format is returned and never replaced by an older one', a
   const kv = makeKv();
   const env = { STUDY_SYNC: kv };
   const put = (state: object, baseUpdatedAt?: number) => onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=t', { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ state, baseUpdatedAt }) }),
+    request: new Request('https://tiwi.example/api/sync?key=t', { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ state, baseUpdatedAt }) }),
     env,
   });
   assert.equal((await put({ ...empty, updatedAt: 1000 })).status, 200);
   assert.equal((await put({ ...empty, version: 2, updatedAt: 2000 }, 1000)).status, 200);
   const kept = kv.store.get('study-state:student@example.com:t');
 
-  const got = await (await onRequestGet({ request: new Request('https://kibo.example/api/sync?key=t', { headers: authHeaders() }), env })).json() as { data: { version: number }; warning?: string };
+  const got = await (await onRequestGet({ request: new Request('https://tiwi.example/api/sync?key=t', { headers: authHeaders() }), env })).json() as { data: { version: number }; warning?: string };
   assert.equal(got.warning, undefined);
   assert.equal(got.data.version, 2);
 
@@ -147,7 +147,7 @@ run('a save of a newer format is returned and never replaced by an older one', a
 run('sync GET/PUT namespaces keys in KV and handles corrupted remote JSON', async () => {
   const kv = makeKv();
   const putRes = await onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=term-a', {
+    request: new Request('https://tiwi.example/api/sync?key=term-a', {
       method: 'PUT',
       headers: authHeaders(),
       body: JSON.stringify({ state: { ...empty, updatedAt: 1000, readSections: { s1: true } }, baseUpdatedAt: 0 }),
@@ -159,14 +159,14 @@ run('sync GET/PUT namespaces keys in KV and handles corrupted remote JSON', asyn
   assert.ok(!kv.store.has('study-state:student@example.com:term-b'));
 
   const getOther = await onRequestGet({
-    request: new Request('https://kibo.example/api/sync?key=term-b', { headers: authHeaders() }),
+    request: new Request('https://tiwi.example/api/sync?key=term-b', { headers: authHeaders() }),
     env: { STUDY_SYNC: kv },
   });
   assert.deepEqual((await getOther.json()).data, null);
 
   kv.store.set('study-state:student@example.com:broken', '{not valid json');
   const getBroken = await onRequestGet({
-    request: new Request('https://kibo.example/api/sync?key=broken', { headers: authHeaders() }),
+    request: new Request('https://tiwi.example/api/sync?key=broken', { headers: authHeaders() }),
     env: { STUDY_SYNC: kv },
   });
   assert.equal(getBroken.status, 200);
@@ -182,7 +182,7 @@ run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces strea
   const kv = makeKv();
   const before = Date.now();
   const futurePut = await onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=clock', {
+    request: new Request('https://tiwi.example/api/sync?key=clock', {
       method: 'PUT',
       headers: authHeaders(),
       body: JSON.stringify({ state: { ...empty, updatedAt: before + 10 * 86_400_000 } }),
@@ -194,7 +194,7 @@ run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces strea
   assert.ok(futureJson.updatedAt <= Date.now() + 60_000);
 
   const conflictRes = await onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=clock', {
+    request: new Request('https://tiwi.example/api/sync?key=clock', {
       method: 'PUT',
       headers: authHeaders(),
       body: JSON.stringify({ state: { ...empty, updatedAt: futureJson.updatedAt }, baseUpdatedAt: 1 }),
@@ -208,7 +208,7 @@ run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces strea
   assert.equal(conflictJson.data.updatedAt, futureJson.updatedAt);
 
   const okRes = await onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=clock', {
+    request: new Request('https://tiwi.example/api/sync?key=clock', {
       method: 'PUT',
       headers: authHeaders(),
       body: JSON.stringify({ state: { ...empty, updatedAt: futureJson.updatedAt }, baseUpdatedAt: futureJson.updatedAt }),
@@ -227,7 +227,7 @@ run('sync PUT clamps future updatedAt, detects 409 conflicts, and enforces strea
     },
   });
   const bigRes = await onRequestPut({
-    request: new Request('https://kibo.example/api/sync?key=clock', {
+    request: new Request('https://tiwi.example/api/sync?key=clock', {
       method: 'PUT',
       headers: authHeaders(),
       body: hugeStream,

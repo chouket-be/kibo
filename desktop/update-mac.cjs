@@ -1,5 +1,5 @@
 /**
- * Updates on macOS. The system's own updater needs a paid Apple signature, so Kibo does it:
+ * Updates on macOS. The system's own updater needs a paid Apple signature, so Tiwi does it:
  * the release carries a list of its archives signed with a key only the publisher holds.
  */
 const { createHash, verify } = require('node:crypto');
@@ -62,18 +62,28 @@ function replaceable(appPath) {
   }
 }
 
-/** Puts `next` where `current` is. Both must be on the same disk. */
-function swap(current, next) {
-  const old = `${current}.old`;
-  fs.rmSync(old, { recursive: true, force: true });
-  fs.renameSync(current, old);
-  try {
-    fs.renameSync(next, current);
-  } catch (error) {
-    fs.renameSync(old, current);
-    throw error;
+/** The published update ZIPs keep the 2.6.0 bundle name, unlike fresh installs. */
+function unpackedApp(folder) {
+  for (const name of ['Tiwi.app', 'Kibo.app']) {
+    const candidate = path.join(folder, name);
+    if (fs.statSync(candidate, { throwIfNoEntry: false })?.isDirectory()) return candidate;
   }
-  fs.rmSync(old, { recursive: true, force: true });
+  throw new Error('Update refused: no application in archive.');
 }
 
-module.exports = { newer, readUpdate, download, replaceable, swap };
+/** Puts `next` where `current` is. Both must be on the same disk. */
+function swap(current, next) {
+  const backup = fs.mkdtempSync(path.join(path.dirname(current), '.tiwi-previous-'));
+  const old = path.join(backup, path.basename(current));
+  try {
+    fs.renameSync(current, old);
+    fs.renameSync(next, current);
+  } catch (error) {
+    if (fs.existsSync(old)) fs.renameSync(old, current);
+    fs.rmdirSync(backup);
+    throw error;
+  }
+  fs.rmSync(backup, { recursive: true, force: true });
+}
+
+module.exports = { newer, readUpdate, download, replaceable, swap, unpackedApp };

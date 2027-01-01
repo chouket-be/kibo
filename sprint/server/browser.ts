@@ -96,7 +96,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
   let state: ScanState = { stage: 'idle', courses: [], doing: '' };
   /** The window the student sees, open only while something is asked of them. */
   let browser: Browser | null = null;
-  /** The one Kibo works in once they are signed in: a new tab there puts nothing in front of them. */
+  /** The one Tiwi works in once they are signed in: a new tab there puts nothing in front of them. */
   let behind: Browser | null = null;
   /** Where the student's tabs were, and the sites they are signed in to. */
   let left: string[] = [];

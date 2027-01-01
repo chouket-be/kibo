@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kibo.chouket.be/sitemap.xml
+Sitemap: https://tiwi.chouket.be/sitemap.xml

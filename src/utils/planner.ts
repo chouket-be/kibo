@@ -93,7 +93,7 @@ const SUBTITLES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
   },
 };
 
-/** For chapters without content in Kibo. */
+/** For chapters without content in Tiwi. */
 const OWN_NOTES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
   en: {
     learn: 'Read your notes, then sum them up on one page',

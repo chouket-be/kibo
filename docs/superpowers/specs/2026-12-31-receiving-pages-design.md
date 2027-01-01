@@ -15,7 +15,7 @@ those present are offered, for the backup folder in Profile and for the followed
 followed folders.
 
 **Approaches** for the phone: a local server (chosen: nothing to sign up for, the page stays at home); a relay on
-`kibo.chouket.be` (works across networks, but the pages would leave the computer); the cloud folder of the phone (already
+`tiwi.chouket.be` (works across networks, but the pages would leave the computer); the cloud folder of the phone (already
 possible, slow and needs an account).
 
 **Where**: `sprint/server/phone.ts` (new), `extra-routes.ts`, `src/exercises/Answer.tsx`, `drive.ts`, `Connections.tsx`,

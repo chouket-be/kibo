@@ -21,7 +21,7 @@ export function Downloads({ courseId }: { courseId?: string }) {
         <>
           <p>{t.setup.signIn}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy} onClick={() => step(() => post('/api/scan/start', {}))}>{t.setup.signedIn}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy} onClick={() => step(() => post('/api/scan/start', {}))}>{t.setup.signedIn}</button>
           </div>
         </>
       )}
@@ -31,7 +31,7 @@ export function Downloads({ courseId }: { courseId?: string }) {
           <span>{g.site} · {g.need === 'access' ? t.setup.askAccess : t.setup.signIn}</span>
           <div className="kb-row">
             {(['open', 'done', 'skip'] as const).map((a) => (
-              <button key={a} type="button" className="kibo-btn" disabled={action.busy} onClick={() => step(() => post('/api/scan/gesture', { site: g.site, action: a }))}>
+              <button key={a} type="button" className="tiwi-btn" disabled={action.busy} onClick={() => step(() => post('/api/scan/gesture', { site: g.site, action: a }))}>
                 {t.setup.gesture[a]}
               </button>
             ))}
@@ -39,7 +39,7 @@ export function Downloads({ courseId }: { courseId?: string }) {
         </div>
       ))}
       {scan?.stage === 'done' && <p>{fmt(t.setup.fetched, { n: fetched })}</p>}
-      {(action.error || failed) && <div className="kibo-error" role="alert">{action.error || failed}</div>}
+      {(action.error || failed) && <div className="tiwi-error" role="alert">{action.error || failed}</div>}
     </div>
   );
 }

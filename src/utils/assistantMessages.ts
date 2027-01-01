@@ -43,7 +43,7 @@ export function readMark(raw: string): { score: number; mistake: string; feedbac
   }
 }
 
-/** A talk about a chapter: nothing comes back to Kibo. */
+/** A talk about a chapter: nothing comes back to Tiwi. */
 export function talkMessage(chapter: Chapter, kind: 'ask' | 'oral', lang: Lang): string {
   const start =
     lang === 'fr'

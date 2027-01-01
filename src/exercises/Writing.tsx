@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { get, post, sendFile } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 
@@ -27,7 +27,7 @@ export function Writing() {
   };
 
   return (
-    <details className="kibo-disclosure" onToggle={(e) => e.currentTarget.open && !status && void get<Status>('/api/writing').then(setStatus).catch((x: Error) => setError(x.message))}>
+    <details className="tiwi-disclosure" onToggle={(e) => e.currentTarget.open && !status && void get<Status>('/api/writing').then(setStatus).catch((x: Error) => setError(x.message))}>
       <summary>{t.pages.writing}</summary>
       <div className="kb-stack kb-tight">
         {status?.scores.map((score, i) => (
@@ -36,9 +36,9 @@ export function Writing() {
         {status?.sheet && (
           <>
             <p>{t.pages.copy}</p>
-            <p className="kibo-callout kibo-note kb-sheet">{status.sheet.text}</p>
+            <p className="tiwi-callout tiwi-note kb-sheet">{status.sheet.text}</p>
             <div className="kb-row">
-              <button type="button" className="kibo-btn" disabled={busy} onClick={() => file.current?.click()}>
+              <button type="button" className="tiwi-btn" disabled={busy} onClick={() => file.current?.click()}>
                 <Glyph name="upload" />
                 <span>{t.pages.photo}</span>
               </button>
@@ -48,7 +48,7 @@ export function Writing() {
           </>
         )}
         {status && !status.sheet && <p>{t.pages.learned}</p>}
-        {error && <div className="kibo-error" role="alert">{error}</div>}
+        {error && <div className="tiwi-error" role="alert">{error}</div>}
       </div>
     </details>
   );

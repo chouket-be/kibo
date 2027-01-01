@@ -6,7 +6,7 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
   return (
     <div className="kb-stack kb-tight" role="group" aria-label={label}>
       <span className="kb-caption">{label}</span>
-      <div className="kibo-keys">
+      <div className="tiwi-keys">
         {options.map(([v, text]) => (
           <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)}>
             {text}
@@ -26,9 +26,9 @@ export function TextSize() {
     <div className="kb-row kb-split">
       <span>{t.readingMenu.textSize}</span>
       <div className="kb-row">
-        <button type="button" className="kibo-btn" aria-label={t.readingMenu.smallerText} disabled={size <= 85} onClick={() => setReading({ size: Math.max(85, size - 5) })}>A−</button>
+        <button type="button" className="tiwi-btn" aria-label={t.readingMenu.smallerText} disabled={size <= 85} onClick={() => setReading({ size: Math.max(85, size - 5) })}>A−</button>
         <span className="kb-num">{size}%</span>
-        <button type="button" className="kibo-btn" aria-label={t.readingMenu.largerText} disabled={size >= 160} onClick={() => setReading({ size: Math.min(160, size + 5) })}>A+</button>
+        <button type="button" className="tiwi-btn" aria-label={t.readingMenu.largerText} disabled={size >= 160} onClick={() => setReading({ size: Math.min(160, size + 5) })}>A+</button>
       </div>
     </div>
   );
@@ -55,11 +55,11 @@ export function ReadingMenu() {
 
   return (
     <div ref={ref} className="kb-reading">
-      <button type="button" className="kibo-btn kibo-btn-quiet" aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tiwi-btn tiwi-btn-quiet" aria-expanded={open} aria-label={t.readingMenu.buttonAria} title={t.readingMenu.buttonAria} onClick={() => setOpen((o) => !o)}>
         Aa
       </button>
       {open && (
-        <div className="kibo-menu kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
+        <div className="tiwi-menu kb-menu" role="dialog" aria-label={t.readingMenu.dialogAria}>
           <Choice<Lang> label={t.common.language} value={lang} options={[['en', 'EN'], ['fr', 'FR']]} onPick={setLang} />
           <TextSize />
           <Choice<ReadingSettings['width']> label={t.readingMenu.lineWidth} value={r.width} options={[['narrow', t.readingMenu.narrow], ['normal', t.readingMenu.normal], ['wide', t.readingMenu.wide]]} onPick={(width) => setReading({ width })} />

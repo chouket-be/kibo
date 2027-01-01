@@ -4,7 +4,7 @@ Status: approved by Matteo on 29 December 2026.
 
 ## Why
 
-Students start Kibo at any moment of the year and should have nothing left to configure once inside. Today the web version
+Students start Tiwi at any moment of the year and should have nothing left to configure once inside. Today the web version
 has no setup: it opens on a sample course. The desktop wizard asks for neither the timetable, the rest days, the meals nor
 the commute of each campus, although the planner already uses them. The answers are also the start of a student profile
 that will grow from term to term.
@@ -47,15 +47,15 @@ Mock-up: `.superpowers/brainstorm/wizard-a/site` of the main checkout (local fil
 
 - **Screen 2 by hand**: name, day, start, end, campus; the same small form as « + Ajouter » on screen 3.
 - **Screen 5 with the assistant**: one message to copy, holding the answers and the format expected. « Voir le message »
-  shows what leaves Kibo before it is copied. The answer is pasted or dropped as a file; an invalid one gives a message to
+  shows what leaves Tiwi before it is copied. The answer is pasted or dropped as a file; an invalid one gives a message to
   copy back to the assistant. The setup answers win over any schedule in that answer. The student may go on without waiting
   and paste it later from the home.
 - **Screen 5 alone**: the courses found in the timetable, each to complete with the existing course form.
 - **Screen 6**: the week comes from the real planner. Without courses yet, it shows the free study sessions. « Alléger »
   lowers the daily maximum by one step and frees the evenings; it can be repeated and undone.
-- **After, on a phone**: how to add Kibo to the home screen.
+- **After, on a phone**: how to add Tiwi to the home screen.
 - **Desktop only**: screen 1 shows the folder chosen by default, with « Changer ». Screen 5 keeps what the present wizard
-  does: installing the Kibo instructions for Claude Code, Codex and the others, and collecting files from Moodle.
+  does: installing the Tiwi instructions for Claude Code, Codex and the others, and collecting files from Moodle.
 
 ## When it opens
 

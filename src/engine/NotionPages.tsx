@@ -8,7 +8,7 @@ import { usePoll } from './usePoll';
 export const notionEntry = (id: string, title: string) => `notion:${id}/${title}`;
 export const notionTitle = (folder: string) => (folder.startsWith('notion:') ? folder.slice(folder.indexOf('/') + 1) : null);
 
-/** Picks a page of the student's Notion, after they have allowed Kibo in their browser. */
+/** Picks a page of the student's Notion, after they have allowed Tiwi in their browser. */
 export function NotionPages({ search, taken, onFollow, onClose }: { search: string; taken: string[]; onFollow: (folder: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const [status] = usePoll<{ connected: boolean }>('/api/notion', 2000);
@@ -53,12 +53,12 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
         <>
           <div className="kb-row">
             <ServiceLogo name="notion" />
-            <input className="kibo-input kb-grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.setup.notionSearch} aria-label={t.setup.notionSearch} />
+            <input className="tiwi-input kb-grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.setup.notionSearch} aria-label={t.setup.notionSearch} />
           </div>
           {found?.filter((p) => !taken.some((f) => f.startsWith(`notion:${p.id}/`))).map((p) => (
             <div key={p.id} className="kb-row kb-split">
               <span>{p.title}</span>
-              <button type="button" className="kibo-btn" onClick={() => onFollow(notionEntry(p.id, p.title))}>{t.setup.follow}</button>
+              <button type="button" className="tiwi-btn" onClick={() => onFollow(notionEntry(p.id, p.title))}>{t.setup.follow}</button>
             </div>
           ))}
           {found && !found.length && query.trim() && <p className="kb-caption">{t.setup.notionNone}</p>}
@@ -69,7 +69,7 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
           <span>{t.setup.notionAllow}</span>
         </p>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div>
         <button type="button" className="kb-link kb-tap" onClick={onClose}>{connected ? t.common.close : t.common.cancel}</button>
       </div>

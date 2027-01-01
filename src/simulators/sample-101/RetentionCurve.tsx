@@ -25,14 +25,14 @@ export function RetentionCurve() {
           <text x="52" y="16">Recall</text>
           {[0, 50, 100].map(p => <g key={p} transform={`translate(52 ${184 - 1.6 * p})`}>
             <text x="-6" y="5" textAnchor="end">{p}%</text>
-            <path d="M0 0H480" stroke="var(--cq-kibo-grid)" />
+            <path d="M0 0H480" stroke="var(--cq-tiwi-grid)" />
           </g>)}
           {[0, 3, 6, 9, 12].map(t => <text key={t} x={52 + 40 * t} y="204" textAnchor="middle">{t}</text>)}
           <text x="292" y="228" textAnchor="middle">Delay (days)</text>
         </g>
-        <polyline points={curve} stroke="var(--cq-kibo-series-1)" strokeWidth="2.5" fill="none" />
+        <polyline points={curve} stroke="var(--cq-tiwi-series-1)" strokeWidth="2.5" fill="none" />
         <path d={`M52 ${184 - recall * 160} H${52 + days * 40} V184`} stroke="currentColor" strokeDasharray="4 4" fill="none" />
-        <circle cx={52 + days * 40} cy={184 - recall * 160} r="6" fill="var(--cq-kibo-point-active)" stroke="currentColor" />
+        <circle cx={52 + days * 40} cy={184 - recall * 160} r="6" fill="var(--cq-tiwi-point-active)" stroke="currentColor" />
       </svg>
       <Note>{result} {days === 0 ? 'With no delay, recall starts at 100% for every stability.' : `The delay is ${(days / stability).toFixed(2)} times the stability.`}</Note>
     </Sim>

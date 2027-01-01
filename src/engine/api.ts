@@ -1,6 +1,6 @@
 import { noteError } from '../utils/recentErrors';
 
-/** The engine, through Kibo's own server (desktop/engine-proxy.cjs). */
+/** The engine, through Tiwi's own server (desktop/engine-proxy.cjs). */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };

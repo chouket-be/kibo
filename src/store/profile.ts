@@ -110,7 +110,7 @@ export function loadProfile(): StudentProfile | null {
   }
 }
 
-export const PROFILE_CHANGED = 'kibo:profile-changed';
+export const PROFILE_CHANGED = 'tiwi:profile-changed';
 
 /** Null removes the profile. False when the browser refused. */
 export function saveProfile(profile: StudentProfile | null): boolean {

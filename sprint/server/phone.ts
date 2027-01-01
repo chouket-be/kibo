@@ -1,7 +1,7 @@
 /**
  * A page sent from the student's phone. The engine only listens on this computer; while the student asks for it, a
  * second server is opened on the local network. It serves one page under an address nobody can guess, takes images
- * and PDF files, and closes by itself. Nothing else of Kibo is reachable through it.
+ * and PDF files, and closes by itself. Nothing else of Tiwi is reachable through it.
  */
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server, type ServerResponse } from 'node:http';
@@ -47,7 +47,7 @@ const escape = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 
 function page(title: string, lang: keyof typeof WORDS): string {
   const w = WORDS[lang];
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kibo</title><style>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tiwi</title><style>
 :root{color-scheme:light dark;--bg:#fcf4e8;--card:#fffcf6;--ink:#06343b;--muted:#46656a;--accent:#9d4a2a;--on:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#06252b;--card:#0c333a;--ink:#f6efe2;--muted:#a9c2c5;--accent:#e08a63;--on:#06252b}}
 body{margin:0;padding:24px;font:17px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
@@ -56,7 +56,7 @@ label,button{display:flex;align-items:center;justify-content:center;width:100%;b
 .main{background:var(--accent);border-color:var(--accent);color:var(--on)}
 input{position:absolute;opacity:0;width:1px;height:1px}[hidden]{display:none}
 </style></head><body>
-<p>Kibo${title ? ` · ${escape(title)}` : ''}</p>
+<p>Tiwi${title ? ` · ${escape(title)}` : ''}</p>
 <main id="ask"><h1>${w.title}</h1>
 <label class="main">${w.photo}<input type="file" accept="image/jpeg,image/png" capture="environment"></label>
 <label>${w.choose}<input type="file" accept="image/jpeg,image/png,application/pdf"></label>

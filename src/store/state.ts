@@ -323,7 +323,7 @@ export function loadState(storageKey: string = STORAGE_KEY): StudyPersistedState
   }
 }
 
-/** True when the save kept under this key was written by a later Kibo. */
+/** True when the save kept under this key was written by a later Tiwi. */
 export function storedIsNewer(storageKey: string): boolean {
   try {
     const raw = localStorage.getItem(storageKey);
@@ -353,7 +353,7 @@ export const restoreRefused = (saveIsNewer: boolean, otherKey: string | undefine
 export const exportText = (storageKey: string, fallback: () => string): string =>
   (storedIsNewer(storageKey) && localStorage.getItem(storageKey)) || fallback();
 
-/** False when the stored save must stay as it is: from a newer Kibo, or older and impossible to convert. */
+/** False when the stored save must stay as it is: from a newer Tiwi, or older and impossible to convert. */
 function mayReplace(storageKey: string): boolean {
   const raw = localStorage.getItem(storageKey);
   if (!raw) return true;

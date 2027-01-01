@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { PdfButton } from '../components/PdfButton';
 import { RichContent } from '../components/RichContent';
 import { printDocument } from '../utils/printDocument';
@@ -13,7 +13,7 @@ import { useLearnerRecords } from './records';
  * A synthesis of the chapter written for this student, on request, read in a window over the page. It stays loaded
  * once closed, so it opens again at the same line.
  */
-export function ForYou({ courseId, chapterId, title, kicker, className = 'kibo-btn' }: { courseId: string; chapterId: string; title: string; kicker: string; className?: string }) {
+export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-btn' }: { courseId: string; chapterId: string; title: string; kicker: string; className?: string }) {
   const { t, lang } = useI18n();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'kibo-b
       {createPortal(
         <dialog
           ref={dialog}
-          className="kibo-dialog kb-reader"
+          className="tiwi-dialog kb-reader"
           aria-label={`${t.paper.summary} : ${title}`}
           onCancel={(e) => {
             e.preventDefault();
@@ -74,8 +74,8 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'kibo-b
             {busy && <p className="kb-caption" role="status">{t.assistant.thinking}</p>}
             {error && (
               <>
-                <div className="kibo-error" role="alert">{error}</div>
-                <div><button type="button" className="kibo-btn" onClick={() => void write()}>{t.chapter.tryAgain}</button></div>
+                <div className="tiwi-error" role="alert">{error}</div>
+                <div><button type="button" className="tiwi-btn" onClick={() => void write()}>{t.chapter.tryAgain}</button></div>
               </>
             )}
             {text && (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Handoff } from '../assistant/Handoff';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { MarkView } from '../exercises/MarkView';
 import type { Mark } from '../exercises/types';
 import { useI18n } from '../i18n';
@@ -22,7 +22,7 @@ export function MarkByAssistant({ courseId, chapterId, exercise, help }: { cours
     return null;
   };
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>
         <span className="kb-row">
           <Glyph name="assistant" />
@@ -30,9 +30,9 @@ export function MarkByAssistant({ courseId, chapterId, exercise, help }: { cours
         </span>
       </summary>
       <div className="kb-stack">
-        <label className="kibo-field">
-          <span className="kibo-label">{t.exercise.yourAnswer}</span>
-          <textarea className="kibo-input kb-paste" rows={4} value={answer} onChange={(e) => { setAnswer(e.target.value); setMark(null); }} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{t.exercise.yourAnswer}</span>
+          <textarea className="tiwi-input kb-paste" rows={4} value={answer} onChange={(e) => { setAnswer(e.target.value); setMark(null); }} />
         </label>
         {answer.trim() && !mark && <Handoff message={markMessage(exercise, answer.trim(), lang)} onAnswer={take} />}
         {mark && <MarkView mark={mark} answer={answer} />}

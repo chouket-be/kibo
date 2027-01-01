@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { get, post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -53,11 +53,11 @@ export function Phone({ onArrive, onClose }: { onArrive: (items: Received[]) => 
   }, []);
 
   return (
-    <div className="kibo-sheet kb-stack kb-tight">
+    <div className="tiwi-sheet kb-stack kb-tight">
       <h3 className="kb-heading">{t.pages.phoneScan}</h3>
       {qr && <img className="kb-qr" src={qr} alt={t.pages.phoneQr} />}
       {error ? (
-        <div className="kibo-error" role="alert">{error}</div>
+        <div className="tiwi-error" role="alert">{error}</div>
       ) : (
         <p className="kb-caption" role="status">{!count ? t.pages.phoneWaiting : count === 1 ? t.pages.phoneOne : fmt(t.pages.phoneMany, { n: count })}</p>
       )}

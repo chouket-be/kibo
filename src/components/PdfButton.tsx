@@ -32,7 +32,7 @@ export function PdfButton({ name, label, className, icon, build }: {
         {icon}
         {busy ? t.paper.preparing : label}
       </button>
-      {note && <span className={note.error ? 'kibo-error' : 'kb-caption'} role="status">{note.text}</span>}
+      {note && <span className={note.error ? 'tiwi-error' : 'kb-caption'} role="status">{note.text}</span>}
     </>
   );
 }

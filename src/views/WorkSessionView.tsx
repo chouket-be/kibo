@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { setOnScreen } from '../assistant/screen';
 import { FlashcardDeck } from '../components/FlashcardDeck';
-import { ActivityGlyph, Glyph, type GlyphName, StatusIcon } from '../components/Kibo';
-import { KiboMark } from '../components/KiboMark';
+import { ActivityGlyph, Glyph, type GlyphName, StatusIcon } from '../components/Tiwi';
+import { TiwiMark } from '../components/TiwiMark';
 import { RichInline } from '../components/RichContent';
 import { SectionBody } from '../components/SectionBody';
 import { ForYou } from '../engine/ForYou';
@@ -70,11 +70,11 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
   };
 
   return (
-    <div className="kibo-work">
+    <div className="tiwi-work">
       <div className="kb-row kb-split">
         <div className="kb-row">
-          <a href="#/" className="kibo-brand-mini" aria-label="Kibo">
-            <KiboMark height={20} label="" />
+          <a href="#/" className="tiwi-brand-mini" aria-label="Tiwi">
+            <TiwiMark height={20} label="" />
           </a>
           <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })}>
             <Glyph name="back" />
@@ -95,11 +95,11 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
       </div>
 
       <header className="kb-stack kb-tight">
-        <h1 className={step ? 'kb-heading' : 'kibo-page-title'}>
+        <h1 className={step ? 'kb-heading' : 'tiwi-page-title'}>
           {chapter.title} <span className="kb-caption">{course.code}</span>
         </h1>
         {!step && !finished && (
-          <p className="kibo-page-lead">
+          <p className="tiwi-page-lead">
             {purposes[route.purpose]}
             {block ? ` · ${block.start}–${block.end}` : ''} · ≈ {fmt(t.profile.minutes, { n: sessionMinutes(planned, steps) })}
           </p>
@@ -108,11 +108,11 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
       </header>
 
       {step && session && (
-        <nav className="kibo-tabs" aria-label={t.session.steps}>
+        <nav className="tiwi-tabs" aria-label={t.session.steps}>
           {steps.map((s) => {
             const done = session.passed.includes(s.id) || stepDone(s, chapter, state, session.startedAt, session.read);
             return (
-              <a key={s.id} className="kibo-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
+              <a key={s.id} className="tiwi-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
                 {done ? <StatusIcon name="corrected" /> : <Glyph name={stepGlyph[s.id]} />}
                 <span>{t.session[s.id]}</span>
               </a>
@@ -123,16 +123,16 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
 
       {!step && !finished && (
         <>
-          <ol className="kibo-course-list kibo-work-plan">
+          <ol className="tiwi-course-list tiwi-work-plan">
             {steps.map((s, i) => (
               <li key={s.id}>
-                <span className="kibo-entry-num">{i + 1}</span>
+                <span className="tiwi-entry-num">{i + 1}</span>
                 <StepSummary step={s} chapter={chapter} />
               </li>
             ))}
           </ol>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={start}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={start}>
               {session ? <Glyph name="resume" /> : <ActivityGlyph name="play" />}
               <span>{session ? t.work.resume : t.work.start}</span>
             </button>
@@ -147,7 +147,7 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
           <div>
             <button
               type="button"
-              className="kibo-btn kibo-btn-primary"
+              className="tiwi-btn tiwi-btn-primary"
               onClick={() => {
                 setSession({ ...saved!, passed: [...new Set([...session.passed, step.id])] });
                 go(stepAfter(steps, step.id)?.id ?? 'done');
@@ -234,7 +234,7 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
           <div>
             <button
               type="button"
-              className="kibo-btn"
+              className="tiwi-btn"
               disabled={read}
               onClick={() => {
                 if (!state.readSections[`${course.id}:${chapter.id}:${section.id}`]) toggleSectionRead(course.id, chapter.id, section.id);
@@ -295,7 +295,7 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
   const talk = step.id;
   return (
     <div>
-      <button type="button" className="kibo-btn" onClick={() => setOnScreen({ talk })}>
+      <button type="button" className="tiwi-btn" onClick={() => setOnScreen({ talk })}>
         <Glyph name="assistant" />
         <span>{talk === 'oral' ? t.work.oral : t.work.recall}</span>
       </button>
@@ -334,10 +334,10 @@ function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; s
   return (
     <>
       <h2 className="kb-heading">{t.work.done}</h2>
-      <ul className="kibo-course-list kibo-work-plan">
+      <ul className="tiwi-course-list tiwi-work-plan">
         {lines.map((l) => (
           <li key={l.id}>
-            <span className="kibo-entry-num">
+            <span className="tiwi-entry-num">
               <StatusIcon name={l.worked ? 'corrected' : 'todo'} />
             </span>
             <span>{l.text}</span>
@@ -346,7 +346,7 @@ function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; s
       </ul>
       <p className="kb-caption">{worked ? t.work.marked : t.work.nothing}</p>
       <div className="kb-row">
-        <a className="kibo-btn kibo-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+        <a className="tiwi-btn tiwi-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
           <Glyph name="back" />
           <span>{t.work.back}</span>
         </a>

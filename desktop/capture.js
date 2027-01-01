@@ -1,8 +1,8 @@
-const LANG_KEY = 'kibo-lang';
+const LANG_KEY = 'tiwi-lang';
 
 function detectLang() {
   try {
-    const saved = localStorage.getItem(LANG_KEY);
+    const saved = localStorage.getItem(LANG_KEY) ?? localStorage.getItem('kibo-lang');
     if (saved === 'fr' || saved === 'en') return saved;
   } catch {
     // ignore storage errors
@@ -12,12 +12,12 @@ function detectLang() {
 
 const I18N = {
   en: {
-    pageTitle: 'Kibo — Moodle / LMS Capture',
+    pageTitle: 'Tiwi — Moodle / LMS Capture',
     langGroupAria: 'Language',
     title: 'Capture Course Materials',
     subtitle: 'Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your assistant.',
     step1Title: '1. Sign in to your course platform',
-    step1Hint: 'Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.',
+    step1Hint: 'Tiwi <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.',
     urlLabel: 'Moodle / LMS course URL',
     openLoginBtn: 'Open Login Window',
     step2Title: '2. Detect & pick files to download',
@@ -37,8 +37,8 @@ const I18N = {
     nextStepsTitle: 'What to do next',
     nextStepsList:
       '<li>Open the preprocessed folder below and attach <code>PREPARED-FOR-AI.md</code> (and any PDFs without extracted text) to ChatGPT, Claude, or Gemini.</li>' +
-      '<li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Assistant</strong> tab inside Kibo.</li>' +
-      '<li>Drop the reply (<code>.json</code>) into Kibo to add the chapter!</li>',
+      '<li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Assistant</strong> tab inside Tiwi.</li>' +
+      '<li>Drop the reply (<code>.json</code>) into Tiwi to add the chapter!</li>',
     openPreBtn: 'Open Preprocessed Folder',
     closeBtn: 'Done',
     errUrl: 'Enter a valid http:// or https:// URL for your Moodle / LMS page.',
@@ -48,12 +48,12 @@ const I18N = {
     errDownload: 'Download failed.',
   },
   fr: {
-    pageTitle: 'Kibo — Capture Moodle / LMS',
+    pageTitle: 'Tiwi — Capture Moodle / LMS',
     langGroupAria: 'Langue',
     title: 'Capturer les supports de cours',
     subtitle: 'Connecte-toi dans une fenêtre temporaire, sélectionne les PDF/slides à télécharger et prépare-les localement pour ton assistant.',
     step1Title: '1. Se connecter à ta plateforme de cours',
-    step1Hint: 'Kibo <strong>ne voit ni ne stocke jamais ton mot de passe</strong>. La session vit uniquement en mémoire et est effacée dès que tu fermes la fenêtre.',
+    step1Hint: 'Tiwi <strong>ne voit ni ne stocke jamais ton mot de passe</strong>. La session vit uniquement en mémoire et est effacée dès que tu fermes la fenêtre.',
     urlLabel: 'URL du cours Moodle / LMS',
     openLoginBtn: 'Ouvrir la fenêtre de connexion',
     step2Title: '2. Détecter et choisir les fichiers à télécharger',
@@ -73,8 +73,8 @@ const I18N = {
     nextStepsTitle: 'Étapes suivantes',
     nextStepsList:
       '<li>Ouvre le dossier préparé ci-dessous et joins <code>PREPARED-FOR-AI.md</code> (et les PDF sans texte extrait) à ton assistant (Claude, ChatGPT ou Gemini).</li>' +
-      '<li>Copie le prompt <strong>Étape 2\u00a0: chapitre suivant</strong> depuis l’onglet <strong>Importer / Assistant</strong> dans Kibo.</li>' +
-      '<li>Dépose la réponse (<code>.json</code>) dans Kibo pour ajouter le chapitre\u00a0!</li>',
+      '<li>Copie le prompt <strong>Étape 2\u00a0: chapitre suivant</strong> depuis l’onglet <strong>Importer / Assistant</strong> dans Tiwi.</li>' +
+      '<li>Dépose la réponse (<code>.json</code>) dans Tiwi pour ajouter le chapitre\u00a0!</li>',
     openPreBtn: 'Ouvrir le dossier préparé',
     closeBtn: 'Terminé',
     errUrl: 'Saisis une URL http:// ou https:// valide pour ta page Moodle / LMS.',
@@ -224,7 +224,7 @@ scanBtn.addEventListener('click', async () => {
     renderScanMeta();
     for (const item of res.links) {
       const label = document.createElement('label');
-      label.className = 'kibo-checkbox';
+      label.className = 'tiwi-checkbox';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = true;

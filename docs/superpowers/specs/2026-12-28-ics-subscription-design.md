@@ -5,7 +5,7 @@ Status: approved by Matteo on 28 December 2026. Builds on PR #14 (`.ics` parser 
 ## Intent
 
 A student's timetable changes during the term. Importing a file again each time is work they will
-forget, and Kibo then plans study during a class. With a link, the timetable stays current by itself.
+forget, and Tiwi then plans study during a class. With a link, the timetable stays current by itself.
 
 ## Goals
 
@@ -33,7 +33,7 @@ forget, and Kibo then plans study during a class. With a link, the timetable sta
 1. **The page reads the link itself.** No server part, but most calendars refuse it (no CORS) and
    the site's CSP blocks it.
 2. **A public relay.** Works everywhere, but a third party would see the student's calendar.
-3. **Kibo reads the link (chosen by Matteo).** The desktop app reads it; on a hosted site, a small
+3. **Tiwi reads the link (chosen by Matteo).** The desktop app reads it; on a hosted site, a small
    function does, for signed-in users only. The reading rules live in one
    file, copied into the desktop app when it is built.
 
@@ -80,7 +80,7 @@ identity is sent along. The page gets either the text or a short error code, nev
 - New: `src/utils/calendarLinks.ts` (storage, merge), `functions/api/calendar.ts`, `functions/lib/calendar-reader.mjs`
   (reading rules), `src/store/useCalendarLinks.ts`, `src/components/CalendarLinks.tsx`, `scripts/test-calendar.ts`.
 - Changed: `desktop/main.cjs`, `desktop/preload-app.cjs`, `vite.config.ts`, `src/store/courseStore.tsx`,
-  `src/views/ImportView.tsx`, `src/i18n/{fr,en}.ts`, `README.md`, `LOCAL-GUIDE.md`, `skills/kibo/SKILL.md`.
+  `src/views/ImportView.tsx`, `src/i18n/{fr,en}.ts`, `README.md`, `LOCAL-GUIDE.md`, `skills/tiwi/SKILL.md`.
 
 ## Tests
 

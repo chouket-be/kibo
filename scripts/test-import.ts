@@ -346,7 +346,7 @@ test('ics: a list of dates keeps every date, with its own time, except the moved
   ]);
 });
 
-const workspace = (courses: unknown[], storageKey = 'kibo:mine:v1') =>
+const workspace = (courses: unknown[], storageKey = 'tiwi:mine:v1') =>
   JSON.stringify({ kind: 'term-bundle', term: { sessionTitle: 'My session', storageKey, period: { start: '2027-02-01', end: '2027-02-20', label: 'Plan' } }, courses });
 
 test('a workspace without courses opens as the student\'s own empty desk, not the sample', () => {

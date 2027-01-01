@@ -35,7 +35,7 @@ test('a call of the app reaches the engine, with its body and the engine as host
   assert.deepEqual(await res.json(), { method: 'POST', url: '/api/settings?x=1', host: new URL(origin(engine)).host, origin: origin(engine), body: '{"a":1}' });
 });
 
-test('the progress of the engine can be read, never written through Kibo', async () => {
+test('the progress of the engine can be read, never written through Tiwi', async () => {
   const { app } = await pair();
   assert.equal((await (await fetch(`${origin(app)}/api/engine/progress`)).json()).url, '/api/sync');
   assert.equal((await fetch(`${origin(app)}/api/engine/progress`, { method: 'PUT', body: '{}' })).status, 404);

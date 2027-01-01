@@ -8,4 +8,4 @@ export function device(agent, touchPoints) {
 }
 
 /** The files of the latest release; `desktop/package.json` gives them these names. */
-export const DOWNLOADS = { win: 'Kibo-Setup.exe', mac: 'Kibo.dmg', linux: 'Kibo.AppImage' };
+export const DOWNLOADS = { win: 'Tiwi-Setup.exe', mac: 'Tiwi.dmg', linux: 'Tiwi.AppImage' };

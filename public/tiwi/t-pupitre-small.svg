@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Tiwi">
+  <rect width="32" height="32" rx="6" fill="#FCF5E7"/>
+  <g transform="translate(5.5 4.8) scale(0.2)">
+    <path fill="#175A63" d="M0 12Q0 0 12 0H108V24H0Z"/>
+    <path fill="#B25841" d="M41 32H67V112L54 102L41 112Z"/>
+  </g>
+</svg>

@@ -1,5 +1,5 @@
 /**
- * What Kibo learns about the student, kept apart from the term so that it follows them from one to the next.
+ * What Tiwi learns about the student, kept apart from the term so that it follows them from one to the next.
  * Totals per device, course and month: a device only writes its own lines, so merging never counts twice.
  */
 import { useMemo, useSyncExternalStore } from 'react';

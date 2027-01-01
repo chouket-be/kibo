@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FlashcardDeck } from '../components/FlashcardDeck';
-import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Kibo';
+import { ActivityGlyph, Chip, Glyph, GlyphName, PageHeader, StatusIcon } from '../components/Tiwi';
 import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { simulatorsFor } from '../simulators/registry';
@@ -138,13 +138,13 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
           </>
         }
         tabs={
-          <nav className="kibo-tabs" aria-label={t.chapter.chapterSectionsAria}>
+          <nav className="tiwi-tabs" aria-label={t.chapter.chapterSectionsAria}>
             {groups
               .filter((g) => g.views.length)
               .map((g) => {
                 const glyph: GlyphName = g.id === 'read' ? 'read' : g.id === 'practise' ? 'exercises' : 'notes';
                 return (
-                  <a key={g.id} href={hrefOf(g.views[0].id)} className="kibo-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
+                  <a key={g.id} href={hrefOf(g.views[0].id)} className="tiwi-tab" ref={group.id === g.id ? showTab : undefined} aria-current={group.id === g.id ? 'page' : undefined}>
                     <Glyph name={glyph} />
                     <span>{g.label}</span>
                   </a>
@@ -155,7 +155,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
       />
 
       {group.views.length + (assisted && group.id === 'practise' ? 1 : 0) > 1 && (
-        <div className="kibo-filters" role="group" aria-label={group.label}>
+        <div className="tiwi-filters" role="group" aria-label={group.label}>
           {group.views.map((v) => (
             <button key={v.id} type="button" aria-pressed={tab === v.id} onClick={() => (window.location.hash = hrefOf(v.id))}>
               <Glyph name={v.glyph} /> {v.label}
@@ -224,7 +224,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         <div className="kb-stack kb-narrow">
           <Assisted key={`${course.id}:${chapter.id}`} course={course} chapter={chapter} />
           {chapter.exercises.length > 0 && (
-            <details className="kibo-disclosure">
+            <details className="tiwi-disclosure">
               <summary>{t.chapter.courseExercises}</summary>
               <ExercisesTab course={course} chapter={chapter} state={state} onGrade={(exId, grade) => gradeExercise(course.id, chapter.id, exId, grade)} />
             </details>
@@ -286,18 +286,18 @@ function ChapterDocuments({ chapter, pdf, onPdf }: {
   }, [pdf]);
 
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{t.chapter.originalDocuments}</summary>
       <div className="kb-stack">
         {chapter.sources.map((source, i) => {
           const link = sourceLink(source);
-          return link ? <a key={i} className="kb-link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i} className="kibo-page-lead">{source}</p>;
+          return link ? <a key={i} className="kb-link" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a> : <p key={i} className="tiwi-page-lead">{source}</p>;
         })}
-        <p className="kibo-page-lead kb-caption">{t.chapter.localPdf}</p>
+        <p className="tiwi-page-lead kb-caption">{t.chapter.localPdf}</p>
         {pdf ? (
           <div className="kb-row">
             <a className="kb-link" href={url} target="_blank" rel="noopener noreferrer">{pdf.name}</a>
-            <button type="button" className="kibo-btn kibo-btn-danger" onClick={() => onPdf(null)}><Glyph name="delete" /><span>{t.chapter.removePdf}</span></button>
+            <button type="button" className="tiwi-btn tiwi-btn-danger" onClick={() => onPdf(null)}><Glyph name="delete" /><span>{t.chapter.removePdf}</span></button>
           </div>
         ) : (
           <div>
@@ -305,7 +305,7 @@ function ChapterDocuments({ chapter, pdf, onPdf }: {
               const file = e.target.files?.[0];
               if (file?.type === 'application/pdf') onPdf(file);
             }} />
-            <button type="button" className="kibo-btn" onClick={() => picker.current?.click()}><Glyph name="upload" /><span>{t.chapter.attachPdf}</span></button>
+            <button type="button" className="tiwi-btn" onClick={() => picker.current?.click()}><Glyph name="upload" /><span>{t.chapter.attachPdf}</span></button>
           </div>
         )}
       </div>
@@ -439,10 +439,10 @@ function StudyTab({
   const job = style.view?.job;
 
   return (
-    <div className="kibo-study">
+    <div className="tiwi-study">
       <div ref={top} className="kb-study-main">
         {chapter.sections.length > 0 && (
-          <nav className="kibo-sync-strip" aria-label={t.chapter.sectionsAria}>
+          <nav className="tiwi-sync-strip" aria-label={t.chapter.sectionsAria}>
             <strong>{fmt(t.chapter.sectionsRead, { read: sectionsRead, total: last + 1 })}</strong>
             <span className="kb-row">
               <PdfButton
@@ -462,7 +462,7 @@ function StudyTab({
           </nav>
         )}
         {styling && style.view && <TextStyle style={style} onClose={() => setStyling(false)} />}
-        {job && <p className={job.error ? 'kibo-error' : 'kb-caption'} role="status">{job.error ? fmt(t.style.failed, { error: job.error }) : fmt(t.style.writing, { done: job.done, total: job.total })}</p>}
+        {job && <p className={job.error ? 'tiwi-error' : 'kb-caption'} role="status">{job.error ? fmt(t.style.failed, { error: job.error }) : fmt(t.style.writing, { done: job.done, total: job.total })}</p>}
         {style.view?.sections && !styling && (
           <p className="kb-caption">
             {t.style.applied} <button type="button" className="kb-link kb-tap" onClick={() => void style.restore()}>{t.style.original}</button>
@@ -473,7 +473,7 @@ function StudyTab({
           const read = isRead(sec.id);
           return (
             <section key={sec.id} id={`sec-${sec.id}`} className="kb-section">
-              <p className="kibo-page-lead kb-caption">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
+              <p className="tiwi-page-lead kb-caption">{fmt(t.chapter.sectionOf, { cur: (stepped ? safeCurrent : i) + 1, total: last + 1 })}</p>
               <div className="kb-row kb-split">
                 <h2 className="kb-heading">{sec.title}</h2>
                 {read && <Chip tone="ok" icon="read">{t.chapter.read}</Chip>}
@@ -485,7 +485,7 @@ function StudyTab({
                 if (!ex) return null;
                 const key = exerciseKey(course.id, chapter.id, id);
                 return (
-                  <details key={id} className="kibo-disclosure kb-practice">
+                  <details key={id} className="tiwi-disclosure kb-practice">
                     <summary>{t.chapter.tabExercises} · {ex.title}</summary>
                     <ExerciseCard at={{ courseId: course.id, chapterId: chapter.id }} ex={ex} solved={!!state.exercisesDone[key]} grade={state.exerciseGrades[key]?.grade}
                       onGrade={(grade) => gradeExercise(course.id, chapter.id, id, grade)} />
@@ -497,7 +497,7 @@ function StudyTab({
               <div className="kb-row kb-split kb-section-foot">
                 {stepped ? (
                   <>
-                    <button type="button" className="kibo-btn" disabled={current === 0} onClick={() => goTo(current - 1)}>
+                    <button type="button" className="tiwi-btn" disabled={current === 0} onClick={() => goTo(current - 1)}>
                       <Glyph name="prev" />
                       <span>{t.common.previous}</span>
                     </button>
@@ -508,7 +508,7 @@ function StudyTab({
                     )}
                     <button
                       type="button"
-                      className="kibo-btn kibo-btn-primary"
+                      className="tiwi-btn tiwi-btn-primary"
                       disabled={read && current === last}
                       onClick={() => {
                         if (!read) toggleSectionRead(course.id, chapter.id, sec.id);
@@ -522,7 +522,7 @@ function StudyTab({
                 ) : (
                   <button
                     type="button"
-                    className={read ? 'kibo-btn' : 'kibo-btn kibo-btn-primary'}
+                    className={read ? 'tiwi-btn' : 'tiwi-btn tiwi-btn-primary'}
                     onClick={() => toggleSectionRead(course.id, chapter.id, sec.id)}
                   >
                     <Glyph name="read" />
@@ -535,7 +535,7 @@ function StudyTab({
         })}
 
         {(!stepped || chapter.sections.length === 0 || current === last) && (
-          <div className="kibo-pager">
+          <div className="tiwi-pager">
             {prevChapter ? (
               <a href={chapterHref(prevChapter.id)}>
                 <Glyph name="prev" />
@@ -559,13 +559,13 @@ function StudyTab({
         )}
       </div>
 
-      <aside className="kibo-toc kb-toc" aria-label={t.chapter.onThisPage}>
-        <h2 className="kibo-nav-label">{t.chapter.inChapter}</h2>
+      <aside className="tiwi-toc kb-toc" aria-label={t.chapter.onThisPage}>
+        <h2 className="tiwi-nav-label">{t.chapter.inChapter}</h2>
         {chapter.sections.map((sec, i) => (
           <a
             key={sec.id}
             href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study', section: sec.id })}
-            className="kibo-toc-item"
+            className="tiwi-toc-item"
             aria-current={i === current ? 'location' : undefined}
             data-read={isRead(sec.id) ? 'true' : undefined}
             onClick={(e) => {
@@ -575,16 +575,16 @@ function StudyTab({
           >
             <span className="kb-nav-text">{i + 1}. {sec.title}</span>
             {isRead(sec.id) && (
-              <span className="kibo-nav-note" title={t.chapter.read}>
+              <span className="tiwi-nav-note" title={t.chapter.read}>
                 <Glyph name="read" />
                 <span className="kb-sr">{t.chapter.read}</span>
               </span>
             )}
           </a>
         ))}
-        <details className="kibo-disclosure">
+        <details className="tiwi-disclosure">
           <summary>{t.chapter.revisionSheet}</summary>
-          <div className="kibo-sheet">
+          <div className="tiwi-sheet">
             <p className="kb-plain"><RichInline text={chapter.summary} /></p>
             {chapter.sections.map((sec) => sec.keyPoints?.length ? (
               <div key={sec.id}>
@@ -595,14 +595,14 @@ function StudyTab({
           </div>
         </details>
         {documents}
-        <h2 className="kibo-nav-label">{t.course.syllabus}</h2>
+        <h2 className="tiwi-nav-label">{t.course.syllabus}</h2>
         {course.chapters.map((ch) => (
-          <a key={ch.id} className="kibo-toc-item" href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
+          <a key={ch.id} className="tiwi-toc-item" href={chapterHref(ch.id)} aria-current={ch.id === chapter.id ? 'page' : undefined}>
             <span className="kb-num">{String(ch.num).padStart(2, '0')}</span>
             <span className="kb-nav-text">{ch.title}</span>
           </a>
         ))}
-        <details className="kibo-disclosure">
+        <details className="tiwi-disclosure">
           <summary>{t.chapter.nextPractice}</summary>
           <div className="kb-stack">
             {chapter.flashcards.length > 0 && (
@@ -644,7 +644,7 @@ function QuickQuestion({ course, chapter, sectionId }: { course: CourseMeta; cha
   const shown = questions.filter((q) => chapter.quiz.some((x) => x.id === q.id));
   if (!shown.length) return null;
   return (
-    <details className="kibo-check kb-practice kb-quick">
+    <details className="tiwi-check kb-practice kb-quick">
       <summary>{t.chapter.checkUnderstanding}</summary>
       {shown.map((question) => (
         <QuizCard
@@ -693,7 +693,7 @@ function QuizTab({
   return (
     <div className="kb-stack kb-narrow">
       <div className="kb-row kb-split">
-        <div className="kibo-keys">
+        <div className="tiwi-keys">
           {filters.map(([id, label]) => (
             <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
               {label}
@@ -704,7 +704,7 @@ function QuizTab({
       </div>
 
       {items.length === 0 ? (
-        <div className="kibo-empty">{t.chapter.noQuizMatch}</div>
+        <div className="tiwi-empty">{t.chapter.noQuizMatch}</div>
       ) : (
         items.map((q) => (
           <QuizCard
@@ -777,7 +777,7 @@ export function QuizCard({
     ) : null;
 
   return (
-    <article className="kibo-check">
+    <article className="tiwi-check">
       <div className="kb-row kb-split">
         <span className="kb-caption">
           {fmt(t.chapter.questionNum, { n: index })} ·{' '}
@@ -790,7 +790,7 @@ export function QuizCard({
         )}
       </div>
 
-      <RichContent className="kibo-syllabus-compact" markdown={question.q} />
+      <RichContent className="tiwi-syllabus-compact" markdown={question.q} />
 
       {question.type === 'mcq' && (
         <>
@@ -804,7 +804,7 @@ export function QuizCard({
                 <button
                   key={idx}
                   type="button"
-                  className="kibo-option"
+                  className="tiwi-option"
                   data-state={result}
                   aria-pressed={isSelected}
                   disabled={submitted}
@@ -825,13 +825,13 @@ export function QuizCard({
           </div>
           <div>
             {!submitted ? (
-              <button type="button" className="kibo-btn kibo-btn-primary" disabled={!selected.length} onClick={checkMcq}>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!selected.length} onClick={checkMcq}>
                 {t.chapter.checkAnswer}
               </button>
             ) : (
               <button
                 type="button"
-                className="kibo-btn"
+                className="tiwi-btn"
                 onClick={() => {
                   setSubmitted(false);
                   setSelected([]);
@@ -852,7 +852,7 @@ export function QuizCard({
             const label = val ? t.common.trueLabel : t.common.falseLabel;
             const result = verdict(val === question.answer, tfChoice === val);
             return (
-              <button key={String(val)} type="button" className="kibo-option" data-state={result} disabled={submitted} onClick={() => checkTf(val)}>
+              <button key={String(val)} type="button" className="tiwi-option" data-state={result} disabled={submitted} onClick={() => checkTf(val)}>
                 {label}
                 {verdictChip(result)}
               </button>
@@ -878,30 +878,30 @@ export function QuizCard({
       {question.type === 'short' && (
         <div className="kb-stack">
           <textarea
-            className="kibo-input kb-textarea"
+            className="tiwi-input kb-textarea"
             placeholder={t.chapter.shortPlaceholder}
             value={shortDraft}
             onChange={(e) => setShortDraft(e.target.value)}
           />
           {!submitted ? (
             <div>
-              <button type="button" className="kibo-btn" onClick={() => setSubmitted(true)}>
+              <button type="button" className="tiwi-btn" onClick={() => setSubmitted(true)}>
                 {t.chapter.revealModel}
               </button>
             </div>
           ) : (
             <>
-              <div className="kibo-callout kibo-ex kibo-correction">
-                <div className="kibo-callout-label">{t.chapter.modelAnswer}</div>
-                <RichContent className="kibo-syllabus-compact" markdown={question.answer} />
+              <div className="tiwi-callout tiwi-ex tiwi-correction">
+                <div className="tiwi-callout-label">{t.chapter.modelAnswer}</div>
+                <RichContent className="tiwi-syllabus-compact" markdown={question.answer} />
               </div>
               {localOk === null && (
                 <div className="kb-row">
-                  <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => selfGrade(true)}>
+                  <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => selfGrade(true)}>
                     <StatusIcon name="corrected" />
                     <span>{t.chapter.iGotIt}</span>
                   </button>
-                  <button type="button" className="kibo-btn" onClick={() => selfGrade(false)}>
+                  <button type="button" className="tiwi-btn" onClick={() => selfGrade(false)}>
                     <StatusIcon name="revisit" />
                     <span>{t.chapter.reviewAgain}</span>
                   </button>
@@ -913,9 +913,9 @@ export function QuizCard({
       )}
 
       {submitted && (
-        <div role="status" className={`kibo-correction kibo-callout ${localOk === true ? 'kibo-tip' : localOk === false ? 'kibo-warn' : 'kibo-note'}`}>
+        <div role="status" className={`tiwi-correction tiwi-callout ${localOk === true ? 'tiwi-tip' : localOk === false ? 'tiwi-warn' : 'tiwi-note'}`}>
           {localOk !== null && (
-            <strong className="kibo-callout-label">
+            <strong className="tiwi-callout-label">
               <StatusIcon name={localOk ? 'corrected' : 'revisit'} />
               {localOk ? t.chapter.passed : t.chapter.needsReview}
             </strong>
@@ -993,7 +993,7 @@ export function ExerciseCard({
   const keys = (
     <div className="kb-stack kb-tight" role="group" aria-label={t.chapter.howDidItGo}>
         <span className="kb-caption">{t.chapter.howDidItGo}</span>
-        <div className="kibo-keys kb-keys-fit">
+        <div className="tiwi-keys kb-keys-fit">
           {GRADES.map((g) => (
             <button key={g} type="button" aria-pressed={grade === g} onClick={() => onGrade(grade === g ? null : g)}>
               {gradeLabels[g]}
@@ -1004,7 +1004,7 @@ export function ExerciseCard({
   );
 
   return (
-    <article className="kibo-card">
+    <article className="tiwi-card">
       <div className="kb-row kb-split">
         <div className="kb-stack kb-tight">
           <h3 className="kb-heading">{ex.title}</h3>
@@ -1017,18 +1017,18 @@ export function ExerciseCard({
 
       <div className="kb-row">
         {hintsShown < ex.hints.length && (
-          <button type="button" className="kibo-btn" onClick={() => setHintsShown((h) => h + 1)}>
+          <button type="button" className="tiwi-btn" onClick={() => setHintsShown((h) => h + 1)}>
             <ActivityGlyph name="hint" />
             {fmt(t.chapter.revealHint, { cur: hintsShown + 1, total: ex.hints.length })}
           </button>
         )}
-        <button type="button" className="kibo-btn" aria-expanded={showSolution} onClick={() => setShowSolution((s) => !s)}>
+        <button type="button" className="tiwi-btn" aria-expanded={showSolution} onClick={() => setShowSolution((s) => !s)}>
           {showSolution ? t.chapter.hideSolution : t.chapter.showSolution}
         </button>
       </div>
 
       {hintsShown > 0 && (
-        <div className="kibo-callout kibo-note">
+        <div className="tiwi-callout tiwi-note">
           {ex.hints.slice(0, hintsShown).map((hint, i) => (
             <div key={i}>
               <strong>{fmt(t.chapter.hintNum, { n: i + 1 })}</strong> <RichInline text={hint} />
@@ -1038,8 +1038,8 @@ export function ExerciseCard({
       )}
 
       {showSolution && (
-        <div className="kibo-callout kibo-ex kibo-correction">
-          <div className="kibo-callout-label">{t.chapter.workedSolution}</div>
+        <div className="tiwi-callout tiwi-ex tiwi-correction">
+          <div className="tiwi-callout-label">{t.chapter.workedSolution}</div>
           <RichContent markdown={ex.solution} />
         </div>
       )}
@@ -1050,10 +1050,10 @@ export function ExerciseCard({
             <OwnAnswer {...at} exercise={ex} helped={hintsShown > 0 || showSolution} onGrade={onGrade} />
           ) : (
             <div>
-              <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => setAsked(true)}>{t.work.answer}</button>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => setAsked(true)}>{t.work.answer}</button>
             </div>
           )}
-          <details className="kibo-disclosure">
+          <details className="tiwi-disclosure">
             <summary>{t.work.selfGrade}</summary>
             {keys}
           </details>
@@ -1084,15 +1084,15 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
     <div className="kb-stack">
       <input
         type="search"
-        className="kibo-input kb-narrow"
+        className="tiwi-input kb-narrow"
         placeholder={t.chapter.glossaryPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
       {filtered.length === 0 ? (
-        <div className="kibo-empty">{fmt(t.chapter.noGlossaryMatch, { query })}</div>
+        <div className="tiwi-empty">{fmt(t.chapter.noGlossaryMatch, { query })}</div>
       ) : (
-        <div className="kibo-syllabus kb-glossary">
+        <div className="tiwi-syllabus kb-glossary">
           <table>
             <thead>
               <tr>
@@ -1105,10 +1105,10 @@ export function GlossaryTab({ items }: { items: { id: string; term: string; def:
                 <tr key={item.id}>
                   <td>
                     <strong><RichInline text={item.term} /></strong>
-                    {item.badge && <> <span className="kibo-chip kibo-chip-muted">{item.badge}</span></>}
+                    {item.badge && <> <span className="tiwi-chip tiwi-chip-muted">{item.badge}</span></>}
                   </td>
                   <td>
-                    <RichContent className="kibo-syllabus-compact" markdown={item.def} />
+                    <RichContent className="tiwi-syllabus-compact" markdown={item.def} />
                   </td>
                 </tr>
               ))}

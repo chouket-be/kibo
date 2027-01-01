@@ -21,7 +21,7 @@ export function SectionBody({ chapter, section, markdown, figures, simHref }: {
         <RichContent className="kb-lesson-text" markdown={markdown ?? section.markdown} figures={figures} simHref={simHref} />
 
         {section.keyPoints && section.keyPoints.length > 0 && (
-          <details className="kibo-takeaway kb-takeaway" open>
+          <details className="tiwi-takeaway kb-takeaway" open>
             <summary>{t.chapter.keyTakeaways}</summary>
             <ul>
               {section.keyPoints.map((kp, i) => (

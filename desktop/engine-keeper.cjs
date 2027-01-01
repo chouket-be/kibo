@@ -7,7 +7,7 @@ const STABLE_MS = 60_000;
 
 /**
  * `start(onExit)` resolves to `{ origin, stop }` and calls `onExit` if the engine stops by itself.
- * `onGiveUp(error)` is told once, when Kibo stops trying.
+ * `onGiveUp(error)` is told once, when Tiwi stops trying.
  */
 function keepEngine({ start, onGiveUp, now = Date.now }) {
   let server = null;
@@ -52,7 +52,7 @@ function keepEngine({ start, onGiveUp, now = Date.now }) {
     return starting;
   }
 
-  /** Kibo itself asks: at launch, at the first setup, after a reset. */
+  /** Tiwi itself asks: at launch, at the first setup, after a reset. */
   const ensure = () => {
     stopped = false;
     return launch();
@@ -69,7 +69,7 @@ function keepEngine({ start, onGiveUp, now = Date.now }) {
   /** Before its files are moved, or before leaving: nothing starts it again. */
   async function stop() {
     stopped = true;
-    // Nothing is waited for when nothing starts: a closing Kibo leaves no time for it
+    // Nothing is waited for when nothing starts: a closing Tiwi leaves no time for it
     if (starting) await starting.catch(() => {});
     const gone = server;
     server = null;

@@ -6,7 +6,7 @@ export function MarkView({ mark, answer }: { mark: Mark; answer?: string }) {
   const { t } = useI18n();
   const mistake = mark.mistake === 'none' ? '' : (t.exercise.mistake as Record<string, string>)[mark.mistake] ?? mark.mistake;
   return (
-    <div className="kibo-callout kibo-ex kibo-correction">
+    <div className="tiwi-callout tiwi-ex tiwi-correction">
       <strong>
         {fmt(t.exercise.points, { got: mark.got, points: mark.points })}
         {mark.help ? ` · ${t.exercise.withHelp}` : ''}

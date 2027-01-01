@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
-import { ActivityGlyph } from './Kibo';
+import { ActivityGlyph } from './Tiwi';
 
 interface UndoToastProps {
   text: string;
@@ -21,7 +21,7 @@ export function UndoToast({ text, onUndo, onClose }: UndoToastProps) {
   }, [held, failed, onClose]);
   return (
     <div
-      className="kibo-toast kb-toast"
+      className="tiwi-toast kb-toast"
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}

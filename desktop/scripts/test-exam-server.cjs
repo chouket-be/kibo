@@ -5,7 +5,7 @@ const path = require('node:path');
 const { after, test } = require('node:test');
 const { startExamServer } = require('../exam-server.cjs');
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kibo-exam-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-exam-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 /** Stands for the engine: answers its status, and says what it was started with. */
@@ -18,7 +18,7 @@ const ANSWERS = `require('node:http').createServer((q, r) => r.end(JSON.stringif
 
 const start = (serverFile, extra) => startExamServer({ execPath: process.execPath, serverFile, dataDir: path.join(dir, 'data'), logFile: path.join(dir, 'exam.log'), ...extra });
 
-test('the engine is started on this computer only, with the data folder of Kibo', async () => {
+test('the engine is started on this computer only, with the data folder of Tiwi', async () => {
   const server = await start(engine('ok.cjs', ANSWERS));
   assert.match(server.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   assert.deepEqual(await (await fetch(`${server.origin}/api/status`)).json(), { data: path.join(dir, 'data'), node: '1' });

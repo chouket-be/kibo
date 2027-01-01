@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { ShareKibo } from '../components/ShareKibo';
+import { ShareTiwi } from '../components/ShareTiwi';
 import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { ActivityGlyph, Glyph, PageHeader } from '../components/Kibo';
+import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -72,7 +72,7 @@ export function ProfileView() {
       <LearningCards />
       <Rhythm />
       {engine.present && <Connections />}
-      <details className="kibo-disclosure">
+      <details className="tiwi-disclosure">
         <summary>
           <span className="kb-row">
             <Glyph name="settings" />
@@ -117,11 +117,11 @@ export function ProfileView() {
             </button>
           </div>
         )}
-        <a className="kb-link kb-tap" href="https://kibo.chouket.be/nouveautes.html" target="_blank" rel="noreferrer">{t.about.news}</a>
-        <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
+        <a className="kb-link kb-tap" href="https://tiwi.chouket.be/nouveautes.html" target="_blank" rel="noreferrer">{t.about.news}</a>
+        <a className="kb-link kb-tap" href="https://tiwi.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         {/* Desktop app only: the main process takes this link (desktop/main.cjs). */}
         {window.atelierInstaller && (
-          <a className="kb-link kb-tap" href="kibo://reset">
+          <a className="kb-link kb-tap" href="tiwi://reset">
             <Glyph name="refresh" /> {t.sidebar.restartSetup}
           </a>
         )}
@@ -129,7 +129,7 @@ export function ProfileView() {
       </details>
       {!engine.present && <a className="kb-link kb-tap" href="#/start">{t.web.setup}</a>}
       <div><a className="kb-link kb-tap" href="#/feedback/profile">{t.feedback.title}</a></div>
-      <ShareKibo />
+      <ShareTiwi />
       {atRisk && (
         <ConfirmDialog
           title={t.importView.lossTitle}

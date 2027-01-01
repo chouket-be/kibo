@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Kibo can keep what a student says about their studies and rhythm apart from the term, and plan with it.
+**Goal:** Tiwi can keep what a student says about their studies and rhythm apart from the term, and plan with it.
 
 **Architecture:** `src/store/profile.ts` holds the profile, its storage and its conversion to and from the term's `personalSchedule`. The engine gains one optional setting, `bestMoment`, and accepts short sessions. No screen changes: the setup (step 4 of the design) is the first to write a profile.
 
@@ -14,7 +14,7 @@
 
 - Nothing visible changes, and without the new answers every existing plan stays exactly the same.
 - The events of a followed calendar never enter the profile, a backup or the term: convert from `termConfig`, never from `planTerm`.
-- The profile has a version number and lives in `localStorage` under `kibo:profile:v1`, apart from the term's `storageKey`.
+- The profile has a version number and lives in `localStorage` under `tiwi:profile:v1`, apart from the term's `storageKey`.
 - A damaged profile never stops the app: a wrong field takes its default, the others are kept.
 - Lengths offered: 30, 60, 90, 120 min. Daily maximum: 60, 120, 180, 240 min, and 360 for « 4 h ou plus ».
 - The file in the desktop workspace comes with the desktop setup (step 5), not here.
@@ -144,5 +144,5 @@ export function lighten(profile: StudentProfile): StudentProfile | null;
 
 ### Task 5: Prove that nothing visible changed
 
-- [ ] **Step 1: On the preview of the pull request**, in Chrome at 390 and 1280 px: the home and the schedule of the sample course are the same as on kibo.chouket.be, no error, and a backup can be exported and restored.
+- [ ] **Step 1: On the preview of the pull request**, in Chrome at 390 and 1280 px: the home and the schedule of the sample course are the same as on tiwi.chouket.be, no error, and a backup can be exported and restored.
 - [ ] **Step 2: One fresh review** of the whole branch, then the pull request is ready for Matteo.

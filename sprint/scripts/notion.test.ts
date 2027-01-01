@@ -23,7 +23,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/register') {
     const asked = JSON.parse(raw);
     redirect = asked.redirect_uris[0];
-    return json(201, { ...asked, client_id: 'kibo-1' });
+    return json(201, { ...asked, client_id: 'tiwi-1' });
   }
   if (url.pathname === '/token') {
     const sent = new URLSearchParams(raw);

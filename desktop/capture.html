@@ -3,29 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kibo — Moodle / LMS Capture</title>
-    <link rel="stylesheet" href="./resources/kibo/tokens/fonts.css" />
-    <link rel="stylesheet" href="./resources/kibo/tokens/tokens.css" />
-    <link rel="stylesheet" href="./resources/kibo/tokens/motion.css" />
-    <link rel="stylesheet" href="./resources/kibo/styles/motion.css" />
-    <link rel="stylesheet" href="./resources/kibo/styles/carnet.css" />
-    <link rel="stylesheet" href="./resources/kibo/styles/pedagogy.css" />
-    <link rel="stylesheet" href="./resources/kibo/styles/lesson.css" />
-    <link rel="stylesheet" href="./resources/kibo/styles/kibo-app.css" />
+    <title>Tiwi — Moodle / LMS Capture</title>
+    <link rel="stylesheet" href="./resources/tiwi/tokens/fonts.css" />
+    <link rel="stylesheet" href="./resources/tiwi/tokens/tokens.css" />
+    <link rel="stylesheet" href="./resources/tiwi/tokens/motion.css" />
+    <link rel="stylesheet" href="./resources/tiwi/styles/motion.css" />
+    <link rel="stylesheet" href="./resources/tiwi/styles/carnet.css" />
+    <link rel="stylesheet" href="./resources/tiwi/styles/pedagogy.css" />
+    <link rel="stylesheet" href="./resources/tiwi/styles/lesson.css" />
+    <link rel="stylesheet" href="./resources/tiwi/styles/tiwi-app.css" />
     <link rel="stylesheet" href="./wizard.css" />
   </head>
   <body>
-    <main class="wizard kibo-page">
+    <main class="wizard tiwi-page">
       <header class="kb-row kb-split">
         <div class="wz-brand">
-          <img class="wz-mark wz-mark-light" src="./resources/kibo/kibo/k-pupitre.svg" alt="" width="108" height="112" />
-          <img class="wz-mark wz-mark-dark" src="./resources/kibo/kibo/k-pupitre-dark.svg" alt="" width="108" height="112" />
-          <span class="kibo-wordmark">Kibo</span>
-          <img class="kibo-bookmark" src="./resources/kibo/kibo/kibo-bookmark.svg" alt="" />
+          <img class="wz-mark wz-mark-light" src="./resources/tiwi/tiwi/t-pupitre.svg" alt="" width="108" height="112" />
+          <img class="wz-mark wz-mark-dark" src="./resources/tiwi/tiwi/t-pupitre-dark.svg" alt="" width="108" height="112" />
+          <span class="tiwi-wordmark">Tiwi</span>
+          <img class="tiwi-bookmark" src="./resources/tiwi/tiwi/tiwi-bookmark.svg" alt="" />
           <span class="kb-caption">Moodle / LMS</span>
         </div>
         <div class="kb-row">
-          <div class="kibo-keys" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
+          <div class="tiwi-keys" role="group" aria-label="Language" data-i18n-aria-label="langGroupAria">
             <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
             <button type="button" data-set-lang="fr" aria-pressed="false">FR</button>
           </div>
@@ -33,64 +33,64 @@
       </header>
 
       <div class="kb-stack">
-        <h1 class="kibo-page-title" data-i18n="title">Capture Course Materials</h1>
-        <p class="kibo-page-lead" data-i18n="subtitle">Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your assistant.</p>
+        <h1 class="tiwi-page-title" data-i18n="title">Capture Course Materials</h1>
+        <p class="tiwi-page-lead" data-i18n="subtitle">Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your assistant.</p>
       </div>
 
-      <section class="kibo-card">
+      <section class="tiwi-card">
         <h2 class="kb-heading" data-i18n="step1Title">1. Sign in to your course platform</h2>
-        <p class="kb-caption" data-i18n-html="step1Hint">Kibo <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.</p>
+        <p class="kb-caption" data-i18n-html="step1Hint">Tiwi <strong>never sees or stores your password</strong>. The login session lives only in memory and is cleared as soon as you close the window.</p>
         <div class="wz-field-row">
-          <label class="kibo-field wz-grow">
-            <span class="kibo-label" data-i18n="urlLabel">Moodle / LMS course URL</span>
-            <input class="kibo-input" id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
+          <label class="tiwi-field wz-grow">
+            <span class="tiwi-label" data-i18n="urlLabel">Moodle / LMS course URL</span>
+            <input class="tiwi-input" id="lms-url" type="url" placeholder="https://moodle.example.edu/course/view.php?id=123" />
           </label>
-          <button id="open-login-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="openLoginBtn">Open Login Window</button>
+          <button id="open-login-btn" type="button" class="tiwi-btn tiwi-btn-primary" data-i18n="openLoginBtn">Open Login Window</button>
         </div>
       </section>
 
-      <section class="kibo-card">
+      <section class="tiwi-card">
         <div class="kb-row kb-split">
           <h2 class="kb-heading" data-i18n="step2Title">2. Detect &amp; pick files to download</h2>
-          <button id="scan-btn" type="button" class="kibo-btn" data-i18n="scanBtn" disabled>Scan Current Page</button>
+          <button id="scan-btn" type="button" class="tiwi-btn" data-i18n="scanBtn" disabled>Scan Current Page</button>
         </div>
         <div id="scan-meta" class="kb-caption" role="status" data-i18n-html="scanIdle">Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.</div>
         <div id="links-wrap" class="kb-stack" hidden>
           <div class="wz-field-row">
-            <label class="kibo-field wz-grow">
-              <span class="kibo-label" data-i18n="saveCourseLabel">Save into course folder</span>
-              <select class="kibo-input" id="course-select"></select>
+            <label class="tiwi-field wz-grow">
+              <span class="tiwi-label" data-i18n="saveCourseLabel">Save into course folder</span>
+              <select class="tiwi-input" id="course-select"></select>
             </label>
-            <button id="toggle-all-btn" type="button" class="kibo-btn" data-i18n="toggleAllBtn">Toggle all</button>
+            <button id="toggle-all-btn" type="button" class="tiwi-btn" data-i18n="toggleAllBtn">Toggle all</button>
           </div>
           <div id="links-list" class="wz-files"></div>
           <div class="kb-row">
-            <button id="download-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
+            <button id="download-btn" type="button" class="tiwi-btn tiwi-btn-primary" data-i18n="downloadBtn">Download &amp; Preprocess Selected</button>
           </div>
         </div>
       </section>
 
-      <div id="error-box" class="kibo-error wz-alert" role="alert" hidden><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-error" /></svg><span></span></div>
+      <div id="error-box" class="tiwi-error wz-alert" role="alert" hidden><svg class="tiwi-chip-icon" aria-hidden="true"><use href="#tiwi-st-error" /></svg><span></span></div>
 
-      <section id="done-card" class="kibo-card" hidden>
+      <section id="done-card" class="tiwi-card" hidden>
         <h2 class="kb-heading" data-i18n="doneTitle">Preprocessing complete</h2>
-        <div class="kibo-confirm wz-alert"><svg class="kibo-chip-icon" aria-hidden="true"><use href="#kibo-st-mastered" /></svg><span id="done-summary"></span></div>
+        <div class="tiwi-confirm wz-alert"><svg class="tiwi-chip-icon" aria-hidden="true"><use href="#tiwi-st-mastered" /></svg><span id="done-summary"></span></div>
         <div class="kb-stack">
           <strong data-i18n="nextStepsTitle">What to do next</strong>
           <ol data-i18n-html="nextStepsList">
             <li>Open the preprocessed folder below and attach <code>PREPARED-FOR-AI.md</code> (and any PDFs without extracted text) to ChatGPT, Claude, or Gemini.</li>
-            <li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Assistant</strong> tab inside Kibo.</li>
-            <li>Drop the reply (<code>.json</code>) into Kibo to add the chapter!</li>
+            <li>Copy the <strong>Step 2: next chapter prompt</strong> from the <strong>Import / Assistant</strong> tab inside Tiwi.</li>
+            <li>Drop the reply (<code>.json</code>) into Tiwi to add the chapter!</li>
           </ol>
         </div>
         <div class="kb-row">
-          <button id="open-pre-btn" type="button" class="kibo-btn" data-i18n="openPreBtn">Open Preprocessed Folder</button>
-          <button id="close-btn" type="button" class="kibo-btn kibo-btn-primary" data-i18n="closeBtn">Done</button>
+          <button id="open-pre-btn" type="button" class="tiwi-btn" data-i18n="openPreBtn">Open Preprocessed Folder</button>
+          <button id="close-btn" type="button" class="tiwi-btn tiwi-btn-primary" data-i18n="closeBtn">Done</button>
         </div>
       </section>
     </main>
 
-    <script src="./resources/kibo/kibo/sprites-inline.js"></script>
+    <script src="./resources/tiwi/tiwi/sprites-inline.js"></script>
     <script src="./capture.js"></script>
   </body>
 </html>

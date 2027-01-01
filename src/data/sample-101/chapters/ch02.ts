@@ -4,7 +4,7 @@ export const ch02: Chapter = {
   id: 'ch02', courseId: 'sample-101', num: 2,
   title: 'Binary search', estimatedMinutes: 25,
   summary: 'Use order to rule out candidates, prove that the search stops, and distinguish an absent value from a missed one.',
-  sources: ['Kibo · original worked examples'], simulatorIds: ['binary-search'],
+  sources: ['Tiwi · original worked examples'], simulatorIds: ['binary-search'],
   sections: [
     {
       id: 'invariant', title: 'Why can we discard half?',

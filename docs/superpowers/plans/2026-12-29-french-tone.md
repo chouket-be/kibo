@@ -57,7 +57,7 @@ for (const good of ['chez toi', 'Assez dormi', 'Fais un quiz', 'Note ta journée
 | Key | Text |
 |---|---|
 | `importPrompts`, `importAgents` | Importer / Assistant |
-| `workspaceConflictBody` | Ton assistant a modifié le fichier de l’espace, et Kibo contient des changements qui n’y sont pas. Quelle version gardes-tu ? |
+| `workspaceConflictBody` | Ton assistant a modifié le fichier de l’espace, et Tiwi contient des changements qui n’y sont pas. Quelle version gardes-tu ? |
 | `workspaceUseFile` | Prendre celle de mon assistant |
 | `emptyAskAgent` | Préparer mes cours avec mon assistant |
 | `synthesisPack` | Pack de synthèse pour ton assistant (.md) |
@@ -89,7 +89,7 @@ for (const good of ['chez toi', 'Assez dormi', 'Fais un quiz', 'Note ta journée
 | `reinforce`, own notes (planner) | Reprends ce qui t’a semblé difficile |
 | `multiExamNote` | {n} examens aujourd’hui : gère ton rythme et repose-toi entre les épreuves. |
 | `errRunWizardFirst` | Lance d’abord la configuration pour créer ton dossier d’étude. |
-| Capture, last steps | … joins … à ton assistant (Claude, ChatGPT ou Gemini). / … depuis l’onglet Importer / Assistant dans Kibo. |
+| Capture, last steps | … joins … à ton assistant (Claude, ChatGPT ou Gemini). / … depuis l’onglet Importer / Assistant dans Tiwi. |
 
 - [ ] **Step 2: Run** `npm test`, `npm run typecheck` and `npm run build`. Expected: all pass, the tone test included. A change in a test's expected text is allowed only for a text of this plan.
 - [ ] **Step 3: Commit**: `Say tu and ton assistant in the French app`.

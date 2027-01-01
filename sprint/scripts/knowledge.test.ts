@@ -67,7 +67,7 @@ test('the student reads what the assistant knows and corrects it, and the next r
   const { createApi } = await import('../server/api');
   const { createLibrary } = await import('../server/library');
   const { createStore } = await import('../server/store');
-  const data = mkdtempSync(join(tmpdir(), 'kibo-knows-'));
+  const data = mkdtempSync(join(tmpdir(), 'tiwi-knows-'));
   t.after(() => rmSync(data, { recursive: true, force: true }));
   const library = createLibrary(data);
   library.saveSettings({ step: 'done', exams: [{ id: 'c1', code: '', title: 'Algorithms', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'en', links: [], folders: [] }] });

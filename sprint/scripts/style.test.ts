@@ -44,7 +44,7 @@ test('the whole course is written chapter by chapter; « as usual » asks nothin
   styles.apply('c', undefined, { interactivity: 1 });
   await settled();
   assert.equal(asked.length, 2);
-  assert.match(asked[0].system!, /kibo-reveal/);
+  assert.match(asked[0].system!, /tiwi-reveal/);
   assert.ok(styles.view('c', 'ch2').sections);
   assert.equal(styles.view('c', 'ch2').job, null);
   styles.apply('c', undefined, {});

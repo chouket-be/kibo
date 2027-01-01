@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { RichContent } from '../components/RichContent';
 import { post, speak } from '../engine/api';
 import { Mic } from '../engine/Mic';
@@ -54,7 +54,7 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
   const note = context.mode === 'hints-only' ? t.assistant.hintsOnly : context.mode === 'recall' ? t.assistant.recall : context.mode === 'oral' ? t.assistant.oral : '';
 
   return (
-    <aside className="kibo-assistant" aria-label={t.assistant.title} hidden={!open}>
+    <aside className="tiwi-assistant" aria-label={t.assistant.title} hidden={!open}>
       <div className="kb-row kb-split">
         <h2 className="kb-heading kb-row">
           <Glyph name="assistant" />
@@ -75,7 +75,7 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
         {busy && <p className="kb-caption">{t.assistant.thinking}</p>}
         <div ref={end} />
       </div>
-      {error && <div className="kibo-error" role="alert">{error}</div>}
+      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {engine.voice && (
         <label className="kb-row kb-caption">
           <input type="checkbox" checked={aloud} onChange={(e) => setAloud(e.target.checked)} /> {t.assistant.aloud}
@@ -88,8 +88,8 @@ export function Assistant({ context, open, onClose }: { context: AssistantContex
           void send(draft);
         }}
       >
-        <input className="kibo-input kb-grow" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t.assistant.placeholder} aria-label={t.assistant.placeholder} />
-        <button type="submit" className="kibo-btn kibo-btn-primary" disabled={busy}>
+        <input className="tiwi-input kb-grow" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t.assistant.placeholder} aria-label={t.assistant.placeholder} />
+        <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={busy}>
           {t.assistant.send}
         </button>
         {engine.voice && open && <Mic onText={(text) => void send(text)} onError={setError} />}

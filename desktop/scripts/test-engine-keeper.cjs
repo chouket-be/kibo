@@ -26,7 +26,7 @@ test('asked twice in a row, the engine is started once', async () => {
   assert.deepEqual([seen.starts, keeper.state(), keeper.origin()], [1, 'ready', 'engine-1']);
 });
 
-test('an engine that died is started again when Kibo asks for it', async () => {
+test('an engine that died is started again when Tiwi asks for it', async () => {
   const { keeper, seen } = fake();
   await keeper.ensure();
   seen.die();
@@ -63,7 +63,7 @@ test('an engine that dies again and again is given up too, and one that lasted i
   assert.deepEqual([keeper.state(), seen.gaveUp.length], ['absent', 1]);
 });
 
-test('a stopped engine stays stopped until it is asked for by Kibo itself', async () => {
+test('a stopped engine stays stopped until it is asked for by Tiwi itself', async () => {
   const { keeper, seen } = fake();
   const starting = keeper.ensure();
   await keeper.stop();
@@ -73,7 +73,7 @@ test('a stopped engine stays stopped until it is asked for by Kibo itself', asyn
   assert.deepEqual([keeper.state(), seen.starts], ['ready', 2]);
 });
 
-test('a running engine is told to stop at once: Kibo may be closing', async () => {
+test('a running engine is told to stop at once: Tiwi may be closing', async () => {
   const { keeper, seen } = fake();
   await keeper.ensure();
   const gone = keeper.stop();

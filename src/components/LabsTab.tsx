@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Lab } from '../data/labs';
 import { useI18n } from '../i18n';
-import { Chip, Glyph } from './Kibo';
+import { Chip, Glyph } from './Tiwi';
 import { RichContent, RichInline } from './RichContent';
 import { ServiceLogo } from './ServiceLogo';
 
@@ -26,18 +26,18 @@ export function useText(url: string | null): string | null | undefined {
 function NotebookCell({ cell }: { cell: Cell }) {
   const { t } = useI18n();
   if (cell.t === 'md') return <RichContent markdown={cell.s} />;
-  const code = <pre className="kibo-code"><code>{cell.s}</code></pre>;
+  const code = <pre className="tiwi-code"><code>{cell.s}</code></pre>;
   const outputs = cell.o?.map((o, i) => {
     if (o.img) {
       const isSafeImg = !/^[a-z]+:/i.test(o.img) && !o.img.includes('..') && !o.img.startsWith('/');
-      return isSafeImg ? <div key={i} className="kibo-notebook-media"><img src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /></div> : null;
+      return isSafeImg ? <div key={i} className="tiwi-notebook-media"><img src={`labs/${o.img}`} alt={t.labs.plotAlt} loading="lazy" /></div> : null;
     }
-    return <pre key={i} className="kibo-notebook-out">{o.text}</pre>;
+    return <pre key={i} className="tiwi-notebook-out">{o.text}</pre>;
   });
-  if (cell.k === 'plot') return <div className="kibo-notebook-cell">{outputs}<details className="kibo-disclosure"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
-  if (cell.fold) return <details className="kibo-disclosure"><summary>{cell.fold}</summary>{code}{outputs}</details>;
+  if (cell.k === 'plot') return <div className="tiwi-notebook-cell">{outputs}<details className="tiwi-disclosure"><summary>{t.labs.plotCode}</summary>{code}</details></div>;
+  if (cell.fold) return <details className="tiwi-disclosure"><summary>{cell.fold}</summary>{code}{outputs}</details>;
   return (
-    <div className="kibo-notebook-cell">
+    <div className="tiwi-notebook-cell">
       {cell.k === 'todo' && <div><Chip tone="warn" icon="todo">{t.labs.toComplete}</Chip></div>}
       {code}
       {outputs}
@@ -91,12 +91,12 @@ function LabView({ lab }: { lab: Lab }) {
       </div>
       <div className="kb-row">
         {hasSafeId && (
-          <button type="button" className="kibo-btn kibo-btn-primary" disabled={download === 'pending'} onClick={downloadNotebook}>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={download === 'pending'} onClick={downloadNotebook}>
             <Glyph name="download" />
             <span>{t.labs.downloadNotebook}</span>
           </button>
         )}
-        {download === 'failed' && <span className="kibo-error" role="alert">{t.labs.downloadError}</span>}
+        {download === 'failed' && <span className="tiwi-error" role="alert">{t.labs.downloadError}</span>}
         {hasColab && (
           <a
             className="kb-link kb-touch"
@@ -109,12 +109,12 @@ function LabView({ lab }: { lab: Lab }) {
           </a>
         )}
       </div>
-      <div className="kibo-takeaway">
+      <div className="tiwi-takeaway">
         <strong>{t.labs.whatToRemember}</strong>
         <ul>{lab.takeaways.map((k) => <li key={k}><RichInline text={k} /></li>)}</ul>
       </div>
-      {raw === undefined && <p className="kibo-page-lead">{t.labs.loading}</p>}
-      {(raw === null || (raw !== undefined && !cells)) && <div className="kibo-error">{t.labs.loadError}</div>}
+      {raw === undefined && <p className="tiwi-page-lead">{t.labs.loading}</p>}
+      {(raw === null || (raw !== undefined && !cells)) && <div className="tiwi-error">{t.labs.loadError}</div>}
       {cells?.map((c, i) => <NotebookCell key={i} cell={c} />)}
     </div>
   );

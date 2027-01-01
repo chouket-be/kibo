@@ -1,4 +1,4 @@
-/* Names of Kibo that point to the Chouket tokens. Saved catalogs hold `var(--course-N)`: never rename these. */
+/* Names of Tiwi that point to the Chouket tokens. Saved catalogs hold `var(--course-N)`: never rename these. */
 :root,
 [data-cq-theme] {
   --course-1: var(--cq-chart-1);

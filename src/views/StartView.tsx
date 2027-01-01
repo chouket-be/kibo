@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Glyph } from '../components/Kibo';
-import { KiboMark } from '../components/KiboMark';
+import { Glyph } from '../components/Tiwi';
+import { TiwiMark } from '../components/TiwiMark';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { type Google, GoogleDrive } from '../engine/GoogleDrive';
@@ -25,7 +25,7 @@ export function StartView() {
   const action = useAction();
   // Which courses have documents: without any, nothing can be prepared
   const [filled, setFilled] = useState<Record<string, boolean>>({});
-  if (!app) return <p className="kibo-empty" role="status">{t.app.opening}</p>;
+  if (!app) return <p className="tiwi-empty" role="status">{t.app.opening}</p>;
   const screen = chosen ?? startScreenOf(app.settings.step);
   const named = app.settings.exams.filter((e) => e.title.trim());
   const ready = named.length > 0 && named.every((e) => e.date && (filled[e.id] || e.folders.length > 0));
@@ -39,9 +39,9 @@ export function StartView() {
 
   return (
     <div className="kb-stack">
-      <div className="kibo-brand-bar">
-        <KiboMark height={26} label="" />
-        <span className="kibo-wordmark">Kibo</span>
+      <div className="tiwi-brand-bar">
+        <TiwiMark height={26} label="" />
+        <span className="tiwi-wordmark">Tiwi</span>
       </div>
       <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
       {screen === 'agent' && (
@@ -51,7 +51,7 @@ export function StartView() {
           <OtherComputer />
           {/* Leaving this page is enough: the app then opens here without an exam */}
           <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
-          <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
+          <a className="kb-link kb-tap" href="https://tiwi.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
       )}
       {screen === 'courses' && (
@@ -65,7 +65,7 @@ export function StartView() {
             </button>
             <button
               type="button"
-              className="kibo-btn kibo-btn-primary"
+              className="tiwi-btn tiwi-btn-primary"
               disabled={action.busy || !ready}
               onClick={() => go('done')}
             >
@@ -75,7 +75,7 @@ export function StartView() {
         </>
       )}
       {screen === 'done' && <Prepare app={app} />}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
 }
@@ -86,7 +86,7 @@ function Computer() {
   const [c] = usePoll<Checks>('/api/checks', 5000);
   if (!c || (c.internet && c.disk && c.chrome)) return null;
   return (
-    <ul className="kibo-error" role="alert">
+    <ul className="tiwi-error" role="alert">
       {!c.internet && <li>{t.start.internet}</li>}
       {!c.disk && <li>{t.start.disk}</li>}
       {!c.chrome && <li><a href="https://www.google.com/chrome/" target="_blank" rel="noreferrer">{t.start.chrome}</a></li>}
@@ -102,13 +102,13 @@ function OtherComputer() {
   const action = useAction();
   if (!drive?.detected && !drive?.connected && !drive?.google) return null;
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{t.start.otherComputer}</summary>
       <div className="kb-stack kb-tight">
         {!drive.connected && drive.google && <GoogleDrive google={drive.google} onAsked={reread} />}
         {!drive.connected && drive.detected && (
           <div>
-            <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>
+            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/settings', { drive: true }); reread(); })}>
               <ServiceLogo name="drive" />
               <span>{t.start.useDrive}</span>
             </button>
@@ -120,7 +120,7 @@ function OtherComputer() {
             <div>
               <button
                 type="button"
-                className="kibo-btn kibo-btn-primary"
+                className="tiwi-btn tiwi-btn-primary"
                 disabled={action.busy}
                 onClick={() => void action.run(async () => { await post('/api/drive/restore', {}); window.location.hash = '#/'; window.location.reload(); })}
               >
@@ -130,7 +130,7 @@ function OtherComputer() {
           </>
         )}
         {drive.connected && found && !found.session && <p className="kb-caption">{t.start.noSession}</p>}
-        {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+        {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       </div>
     </details>
   );
@@ -163,13 +163,13 @@ function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () =>
           setTitle('');
         }}
       >
-        <input className="kibo-input kb-grow" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.start.courseName} aria-label={t.start.courseName} />
-        <button type="submit" className="kibo-btn" disabled={action.busy}>
+        <input className="tiwi-input kb-grow" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.start.courseName} aria-label={t.start.courseName} />
+        <button type="submit" className="tiwi-btn" disabled={action.busy}>
           <Glyph name="plus" />
           <span>{t.hub.addCourse}</span>
         </button>
       </form>
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>
   );
 }
@@ -183,12 +183,12 @@ function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; o
   }, [count]);
 
   return (
-    <div className="kibo-card kb-stack kb-tight">
+    <div className="tiwi-card kb-stack kb-tight">
       <div className="kb-row kb-split">
         <strong>{exam.title}</strong>
-        <input className="kibo-input" type="date" value={exam.date} aria-label={`${exam.title} · ${t.start.examDate}`} onChange={(e) => onDate(e.target.value)} />
+        <input className="tiwi-input" type="date" value={exam.date} aria-label={`${exam.title} · ${t.start.examDate}`} onChange={(e) => onDate(e.target.value)} />
       </div>
-      <details className="kibo-disclosure" open={!count && !exam.folders.length}>
+      <details className="tiwi-disclosure" open={!count && !exam.folders.length}>
         <summary>{t.setup.documents}{count > 0 && ` · ${count}`}</summary>
         <Documents exam={exam} />
       </details>
@@ -216,23 +216,23 @@ function Prepare({ app }: { app: AppState }) {
       {s.running && s.pausedUntil && (
         <div className="kb-row">
           <span>{t.start.limit}</span>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare/retry', {}))}>
+          <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare/retry', {}))}>
             <Glyph name="refresh" />
             <span>{t.start.retry}</span>
           </button>
         </div>
       )}
       {s.running && !s.pausedUntil && <p className="kb-caption">{s.doing}</p>}
-      {s.errors.map((e) => <div key={e.title} className="kibo-error">{e.title} : {e.message}</div>)}
+      {s.errors.map((e) => <div key={e.title} className="tiwi-error">{e.title} : {e.message}</div>)}
       {!s.running && !ready && (
         <div>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>
+          <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(() => post('/api/prepare', {}))}>
             <Glyph name="refresh" />
             <span>{t.start.retry}</span>
           </button>
         </div>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { useCourseCatalog } from '../store/courseStore';
@@ -43,20 +43,20 @@ export function ReviewFirst({ complete = false }: { complete?: boolean }) {
     <>
       <section className="kb-stack kb-measure">
         <h2 className="kb-heading">{t.review.first}</h2>
-        <ul className="kibo-course-list">
+        <ul className="tiwi-course-list">
           {items.slice(0, shown).map((x) => {
             const course = byId.get(x.courseId)!;
             return (
               <li key={x.key} data-course={x.courseId}>
                 <div className="kb-stack kb-tight">
                   <span className="kb-caption kb-row">
-                    <span className="kibo-dot" style={{ background: course.colorVar }} />
+                    <span className="tiwi-dot" style={{ background: course.colorVar }} />
                     <span style={{ flex: 1, minWidth: 0 }}>{course.code}{x.daysLeft !== undefined && ` · ${when(x.daysLeft)}`}</span>
                   </span>
                   <strong>{x.chapter.title}</strong>
                   <span className="kb-caption">{why(x.reason)}</span>
                 </div>
-                <a className="kibo-btn" href={href(x)}>
+                <a className="tiwi-btn" href={href(x)}>
                   <Glyph name="revisit" />
                   <span>{t.review.again}</span>
                 </a>

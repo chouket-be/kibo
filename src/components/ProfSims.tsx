@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import standaloneActivitiesCss from '../styles/kibo/activities-standalone.css?inline';
+import standaloneActivitiesCss from '../styles/tiwi/activities-standalone.css?inline';
 import type { ProfSim } from '../data/labs';
 import { frameSandbox } from '../utils/frameSandbox';
 import { useI18n } from '../i18n';

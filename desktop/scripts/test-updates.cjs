@@ -10,13 +10,13 @@ const run = async (clicks) => {
     (url) => opened.push(url),
     (key) => key,
   );
-  return { restart: await ask('Kibo 9'), opened, shown };
+  return { restart: await ask('Tiwi 9'), opened, shown };
 };
 
 test('the student can read what changes before updating, and is then asked again', async () => {
   const { restart, opened, shown } = await run([1, 0]);
   assert.equal(restart, true);
-  assert.deepEqual(opened, ['https://kibo.chouket.be/nouveautes.html']);
+  assert.deepEqual(opened, ['https://tiwi.chouket.be/nouveautes.html']);
   assert.equal(shown.length, 2);
   assert.deepEqual(shown[0].buttons, ['updateNow', 'updateNews', 'updateLater']);
 });

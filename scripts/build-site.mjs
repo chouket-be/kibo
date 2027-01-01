@@ -10,7 +10,7 @@ export function siteHeaders(text) {
   return text.replace(/^\/(?!\*$)/gm, '/app/');
 }
 
-const SITE = 'https://kibo.chouket.be';
+const SITE = 'https://tiwi.chouket.be';
 /** The addresses a search engine should know; the web app is left out on purpose. */
 export const PAGES = ['/', '/en/', '/licence', '/nouveautes', '/confidentialite'];
 
@@ -37,7 +37,7 @@ export function englishPage(french) {
     .replace(`<meta property="og:url" content="${SITE}/" />`, `<meta property="og:url" content="${SITE}/en/" />`)
     .replace('content="fr_BE"', 'content="en_GB"')
     .replace('/shots/share-fr.jpg', '/shots/share-en.jpg')
-    .replace(/(property="og:image:alt" content=")[^"]*/, `$1Kibo: ${text('title')}`)
+    .replace(/(property="og:image:alt" content=")[^"]*/, `$1Tiwi: ${text('title')}`)
     .replace('href="/en/" hreflang="en"', 'href="/" hreflang="fr"')
     .replace(/(<(\w+)\b[^>]*\sdata-i18n="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, open, _tag, key, close) => `${open}${text(key)}${close}`)
     .replace(/<[^>]*\sdata-i18n-alt="(\w+)"[^>]*>/g, (tag, key) => tag.replace(/(\salt=")[^"]*/, `$1${text(key)}`))

@@ -25,7 +25,7 @@ const draft = (over: Partial<CourseDraft> = {}): CourseDraft => ({
   chapters: ['Complexité', 'Tris', 'Graphes'].map((title) => ({ title })), ...over,
 });
 const desk: Catalog = {
-  term: { ...SAMPLE.term, storageKey: 'kibo:mine:v1', sessionTitle: 'Examens · Janvier 2027', period: { start: TODAY, end: '2027-01-25', label: 'x' } },
+  term: { ...SAMPLE.term, storageKey: 'tiwi:mine:v1', sessionTitle: 'Examens · Janvier 2027', period: { start: TODAY, end: '2027-01-25', label: 'x' } },
   courses: [], isCustom: true,
 };
 const evidence = (): PlannerState => ({
@@ -185,7 +185,7 @@ test('a course added on an empty desk, or after removing a wrong one, gets sessi
 test('session: new name and dates, same progress key', () => {
   const c = updateSession(desk, { name: 'Examens · Juin 2027', start: '2027-05-20', end: '2027-06-30' });
   readable(c);
-  assert.deepEqual([c.term.termBadge, c.term.storageKey, c.term.period.end], ['Juin 2027', 'kibo:mine:v1', '2027-06-30']);
+  assert.deepEqual([c.term.termBadge, c.term.storageKey, c.term.period.end], ['Juin 2027', 'tiwi:mine:v1', '2027-06-30']);
 });
 
 test('removing the last course leaves an empty desk of one’s own', () => {

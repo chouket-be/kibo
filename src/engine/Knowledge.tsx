@@ -15,10 +15,10 @@ export function Knowledge() {
   return (
     <section className="kb-stack kb-tight">
       <h2 className="kb-heading">{t.profile.knows}</h2>
-      {learner && !learner.courses.length && <p className="kibo-empty">{t.profile.nothing}</p>}
+      {learner && !learner.courses.length && <p className="tiwi-empty">{t.profile.nothing}</p>}
       {learner?.courses.flatMap((course) =>
         course.chapters.map((ch) => (
-          <div key={ch.key} className="kibo-card kb-stack kb-tight">
+          <div key={ch.key} className="tiwi-card kb-stack kb-tight">
             <strong>{course.title} · {ch.title}</strong>
             {ch.answers > 0 && <span className="kb-caption">{fmt(t.profile.after, { n: ch.answers })}</span>}
             {[...new Set(ch.lines.map((l) => l.under))].map((under) => (
@@ -57,13 +57,13 @@ function Sentence({ chapter, line, onSaved }: { chapter: string; line: Line; onS
         </div>
       ) : (
         <form className="kb-row" onSubmit={(e) => { e.preventDefault(); answer(text); }}>
-          <input className="kibo-input kb-grow" required autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label={t.profile.correct} />
-          <button type="submit" className="kibo-btn kibo-btn-primary" disabled={action.busy}>{t.common.save}</button>
-          <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => answer(null)}>{t.profile.forget}</button>
+          <input className="tiwi-input kb-grow" required autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label={t.profile.correct} />
+          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={action.busy}>{t.common.save}</button>
+          <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => answer(null)}>{t.profile.forget}</button>
           <button type="button" className="kb-link kb-tap" onClick={() => setText(null)}>{t.common.cancel}</button>
         </form>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
 }

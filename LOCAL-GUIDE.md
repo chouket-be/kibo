@@ -1,6 +1,6 @@
 # Local Usage Guide (No Deployment Required)
 
-You do **not** need to deploy a website, rent a server, or create a Cloudflare account to use **Kibo**. Every core feature works right on your computer:
+You do **not** need to deploy a website, rent a server, or create a Cloudflare account to use **Tiwi**. Every core feature works right on your computer:
 
 - Adaptive multi-campus study schedule (`blocus`, `early`, or `semester` rhythm)
 - Direct `.ics` calendar import & commute/transfer buffers
@@ -15,16 +15,16 @@ You do **not** need to deploy a website, rent a server, or create a Cloudflare a
 
 If you prefer a double-click app with a guided setup wizard (no terminal needed at first launch):
 
-1. Open the **[Kibo Releases](https://github.com/chouket-be/kibo/releases)** page and download the installer for your OS:
-   - **macOS (Apple Silicon `arm64` or Intel `x64`)**: download the matching `.dmg`, drag **Kibo.app** to **Applications**. On first launch if macOS Gatekeeper blocks an unnotarized open-source build, open Terminal and run:
+1. Open the **[Tiwi Releases](https://github.com/chouket-be/tiwi/releases)** page and download the installer for your OS:
+   - **macOS (Apple Silicon `arm64` or Intel `x64`)**: download the matching `.dmg`, drag **Tiwi.app** to **Applications**. On first launch if macOS Gatekeeper blocks an unnotarized open-source build, open Terminal and run:
      ```bash
-     xattr -cr "/Applications/Kibo.app"
+     xattr -cr "/Applications/Tiwi.app"
      ```
      *(or open **System Settings → Privacy & Security → Open Anyway**.)*
    - **Windows**: `.exe` *(if SmartScreen warns about an unsigned app, click **More info → Run anyway**)*
-   - **Linux**: `.AppImage` *(make executable with `chmod +x Kibo*.AppImage`, then run it)*
+   - **Linux**: `.AppImage` *(make executable with `chmod +x Tiwi*.AppImage`, then run it)*
 2. Follow the built-in **Setup Wizard** to choose your workspace folder, set your study period, rhythm preset, exams (even TBA), and optionally install the agent skill for Antigravity / Claude Code / Codex.
-3. Click **Prepare My Kibo Workspace**, then **Launch Kibo**. Courses load immediately via `workspace-bundle.json` (no build step required).
+3. Click **Prepare My Tiwi Workspace**, then **Launch Tiwi**. Courses load immediately via `workspace-bundle.json` (no build step required).
 
 To build the installer locally from source:
 
@@ -45,12 +45,12 @@ Download and install the **LTS** version from [https://nodejs.org](https://nodej
 
 After installing, **close and reopen your terminal** (Terminal on macOS/Linux, PowerShell or Windows Terminal on Windows).
 
-### Step B — Get your copy of Kibo
+### Step B — Get your copy of Tiwi
 Either:
-- Click **Code → Download ZIP** on GitHub and unzip it somewhere simple (like `Documents/kibo`), **or**
+- Click **Code → Download ZIP** on GitHub and unzip it somewhere simple (like `Documents/tiwi`), **or**
 - Clone it with Git:
   ```bash
-  git clone https://github.com/chouket-be/kibo.git my-kibo
+  git clone https://github.com/chouket-be/tiwi.git my-tiwi
   ```
 
 ### Step C — Install dependencies
@@ -62,7 +62,7 @@ npm install
 
 ---
 
-## 2. Launching Kibo each day (10 seconds)
+## 2. Launching Tiwi each day (10 seconds)
 
 Inside your project folder, run:
 
@@ -90,7 +90,7 @@ In local mode:
 At the bottom of the left sidebar:
 1. Click the **Export** icon (download arrow) to save your progress JSON backup.
 2. Save that file somewhere safe (Google Drive, iCloud, USB stick, etc.).
-3. On another computer (or after clearing browser data), open Kibo and click **Import** to restore it.
+3. On another computer (or after clearing browser data), open Tiwi and click **Import** to restore it.
 
 ---
 
@@ -110,10 +110,10 @@ At the bottom of the left sidebar:
 
 1. Add new lecture PDFs/TDs to your local folder (or use **Capture from Moodle / LMS** inside the Desktop app).
 2. Send your agent the **Step 2: next chapter prompt** from the **Import / AI** tab (2-step workflow: skeleton once, then one chapter at a time).
-3. Drop or paste the returned `.json` into Kibo — existing progress stays untouched!
+3. Drop or paste the returned `.json` into Tiwi — existing progress stays untouched!
 4. Before exams, click **AI Synthesis Pack (.md)** on any course page (or in **Import / AI**) to export **one single file** named `<course>-synthesis-pack-YYYY-MM-DD.md` containing the course digest, your mastery scores, open errors, notes, and highlights.
 5. **Timetable updates (no agent needed):** Export your `.ics` calendar from ADE, Moodle, Google Calendar, or Outlook and drop it straight into **Import / AI** — your classes and multi-campus commute/transfer buffers (`commuteByCampus`, `campusTransfers`, `transitionMin`) update cleanly without wiping your per-campus overrides.
-6. **Timetable by link:** in **Import / AI**, paste the subscription link (`https://` or `webcal://`) of your calendar. Kibo reads it again each time it opens. The link stays on the device and is never exported. A hosted copy needs the same Cloudflare Access and `STUDY_SYNC` setup as progress sync.
+6. **Timetable by link:** in **Import / AI**, paste the subscription link (`https://` or `webcal://`) of your calendar. Tiwi reads it again each time it opens. The link stays on the device and is never exported. A hosted copy needs the same Cloudflare Access and `STUDY_SYNC` setup as progress sync.
 
 > **10-file limit tip:** Most web chats cap attachments at **10 files per prompt**. Prefer a **dedicated desktop or mobile agent app** (Claude Desktop, ChatGPT app, Gemini app, or a coding agent) for large courses and attach the consolidated `PREPARED-FOR-AI.md` or `<course>-synthesis-pack-YYYY-MM-DD.md` file.
 
@@ -123,7 +123,7 @@ At the bottom of the left sidebar:
 
 | Problem | Fix |
 | --- | --- |
-| macOS says *"Kibo is damaged"* or unverified | Drag `Kibo.app` to `/Applications` and run `xattr -cr "/Applications/Kibo.app"`, or allow it in System Settings → Privacy & Security. |
+| macOS says *"Tiwi is damaged"* or unverified | Drag `Tiwi.app` to `/Applications` and run `xattr -cr "/Applications/Tiwi.app"`, or allow it in System Settings → Privacy & Security. |
 | `npm: command not found` | Install Node.js LTS from nodejs.org, then **close and reopen** your terminal. |
 | Port `5173` is already in use | Vite switches to `5174` (separate browser storage from `5173`). |
 | Double-clicking `dist/index.html` shows a blank page | Modern browsers block ES modules and `fetch` over `file://`. Run `npm run preview` (or `npm run dev`) instead. |

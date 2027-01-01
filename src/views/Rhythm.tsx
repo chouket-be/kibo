@@ -24,22 +24,22 @@ export function Rhythm() {
   const day = (n: number) => new Intl.DateTimeFormat(t.locale, { weekday: 'short' }).format(new Date(`2027-02-0${n}T12:00:00`));
 
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>{t.profile.rhythm}</summary>
       <div className="kb-stack">
         <div className="kb-row">
           <label className="kb-row">
             {t.profile.dayStart}
-            <input type="time" className="kibo-input" value={rhythm.dayStart} onChange={(e) => change({ dayStart: e.target.value })} />
+            <input type="time" className="tiwi-input" value={rhythm.dayStart} onChange={(e) => change({ dayStart: e.target.value })} />
           </label>
           <label className="kb-row">
             {t.profile.dayEnd}
-            <input type="time" className="kibo-input" value={rhythm.dayEnd} onChange={(e) => change({ dayEnd: e.target.value })} />
+            <input type="time" className="tiwi-input" value={rhythm.dayEnd} onChange={(e) => change({ dayEnd: e.target.value })} />
           </label>
         </div>
         <label className="kb-row">
           {t.profile.block}
-          <select className="kibo-input" aria-label={t.profile.block} value={rhythm.blockMin} onChange={(e) => change({ blockMin: Number(e.target.value) })}>
+          <select className="tiwi-input" aria-label={t.profile.block} value={rhythm.blockMin} onChange={(e) => change({ blockMin: Number(e.target.value) })}>
             {[...new Set([...LENGTHS, rhythm.blockMin])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{fmt(t.profile.minutes, { n })}</option>)}
           </select>
         </label>
@@ -70,7 +70,7 @@ function Difficulty() {
     <label className="kb-row">
       {t.profile.difficulty}
       <select
-        className="kibo-input"
+        className="tiwi-input"
         aria-label={t.profile.difficulty}
         disabled={!app || action.busy}
         value={app?.settings.difficulty ?? 'auto'}
@@ -78,7 +78,7 @@ function Difficulty() {
       >
         {(['auto', 'easier', 'harder'] as const).map((level) => <option key={level} value={level}>{t.profile.levels[level]}</option>)}
       </select>
-      {action.error && <span className="kibo-error" role="alert">{action.error}</span>}
+      {action.error && <span className="tiwi-error" role="alert">{action.error}</span>}
     </label>
   );
 }

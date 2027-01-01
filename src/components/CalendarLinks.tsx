@@ -3,7 +3,7 @@ import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useLinkReader } from '../store/useCalendarLinks';
 import { ConfirmDialog } from './ConfirmDialog';
-import { Glyph, StatusIcon } from './Kibo';
+import { Glyph, StatusIcon } from './Tiwi';
 import { ServiceLogo } from './ServiceLogo';
 
 /** Calendars followed by link: add, refresh, remove. A link is never shown again once added. */
@@ -46,40 +46,40 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   };
 
   return (
-    <section className="kibo-card">
+    <section className="tiwi-card">
       <h2 className="kb-heading kb-row">
         <Glyph name="planning" />
         <span>{c.title}</span>
       </h2>
       {!readable ? (
-        <p className="kibo-page-lead">{c.failures.unavailable}</p>
+        <p className="tiwi-page-lead">{c.failures.unavailable}</p>
       ) : (
       <>
-      <p className="kibo-page-lead">{c.lead}</p>
-      <div className="kibo-service-strip kb-caption">
-        <span className="kibo-service-tag">
+      <p className="tiwi-page-lead">{c.lead}</p>
+      <div className="tiwi-service-strip kb-caption">
+        <span className="tiwi-service-tag">
           <ServiceLogo name="googlecalendar" />
           <span>Google Calendar</span>
         </span>
       </div>
       <form className="kb-stack" onSubmit={(e) => void add(e)}>
-        <label className="kibo-field">
-          <span className="kibo-label">{c.link}</span>
-          <input type="text" className="kibo-input" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{c.link}</span>
+          <input type="text" className="tiwi-input" inputMode="url" autoComplete="off" spellCheck={false} required placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
-        <label className="kibo-field">
-          <span className="kibo-label">{c.name}</span>
-          <input type="text" className="kibo-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{c.name}</span>
+          <input type="text" className="tiwi-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div>
-          <button type="submit" className="kibo-btn kibo-btn-primary" disabled={adding || !url.trim()}>
+          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={adding || !url.trim()}>
             <Glyph name="plus" />
             <span>{adding ? c.reading : c.add}</span>
           </button>
         </div>
       </form>
       {error && (
-        <div className="kibo-error" role="alert">
+        <div className="tiwi-error" role="alert">
           <span className="kb-row">
             <StatusIcon name="error" />
             {error}
@@ -89,7 +89,7 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
       </>
       )}
       {calendars.links.length > 0 && (
-        <ul className="kibo-course-list kb-calendars" aria-live="polite">
+        <ul className="tiwi-course-list kb-calendars" aria-live="polite">
           {calendars.links.map((link) => {
             const busy = calendars.busy.has(link.id);
             const date = link.updatedAt ? new Date(link.updatedAt).toLocaleString(t.locale, { dateStyle: 'medium', timeStyle: 'short' }) : '–';
@@ -99,18 +99,18 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
                   <strong>{link.name}</strong>
                   <span className="kb-caption">{busy ? c.reading : fmt(c.state, { count: link.events.length, date })}</span>
                   {link.failure && !busy && (
-                    <span className="kibo-chip kibo-chip-err kibo-chip-wrap">
+                    <span className="tiwi-chip tiwi-chip-err tiwi-chip-wrap">
                       <StatusIcon name="revisit" />
                       {fmt(c.stale, { reason: c.failures[link.failure] })}
                     </span>
                   )}
                 </div>
                 <div className="kb-row">
-                  <button type="button" className="kibo-btn" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
+                  <button type="button" className="tiwi-btn" disabled={busy} aria-label={fmt(c.refreshNamed, { name: link.name })} onClick={() => void calendars.refresh(link.id)}>
                     <Glyph name="refresh" />
                     <span>{c.refresh}</span>
                   </button>
-                  <button type="button" className="kibo-btn kibo-btn-danger" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
+                  <button type="button" className="tiwi-btn tiwi-btn-danger" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
                     <Glyph name="delete" />
                     <span>{c.remove}</span>
                   </button>

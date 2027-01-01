@@ -6,7 +6,7 @@ const test = require('node:test');
 const { saveBundle, BUNDLE_NAME, PREVIOUS_NAME } = require('../bundle-store.cjs');
 
 const inFolder = (fn) => {
-  const dir = mkdtempSync(join(tmpdir(), 'kibo-workspace-'));
+  const dir = mkdtempSync(join(tmpdir(), 'tiwi-workspace-'));
   try {
     fn(dir);
   } finally {

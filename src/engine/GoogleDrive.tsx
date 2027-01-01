@@ -13,14 +13,14 @@ export function GoogleDrive({ google, onAsked }: { google: Google; onAsked: () =
   return (
     <div className="kb-stack kb-tight">
       <div className="kb-row">
-        <button type="button" className="kibo-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/drive/google', {}); onAsked(); })}>
+        <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { await post('/api/drive/google', {}); onAsked(); })}>
           <ServiceLogo name="drive" />
           <span>Google Drive</span>
         </button>
         {/* The browser usually opens by itself */}
         {google.running && google.url && <a className="kb-link kb-tap" href={google.url} target="_blank" rel="noreferrer">{t.links.allow}</a>}
       </div>
-      {(action.error || google.error) && <div className="kibo-error" role="alert">{action.error || google.error}</div>}
+      {(action.error || google.error) && <div className="tiwi-error" role="alert">{action.error || google.error}</div>}
     </div>
   );
 }

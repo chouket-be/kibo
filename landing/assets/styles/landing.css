@@ -1,8 +1,8 @@
-/* Kibo public product landing page layout and compact app preview frame.
+/* Tiwi public product landing page layout and compact app preview frame.
    Load @chouket-be/tokens (tokens.css, fonts.css, motion.css) and carnet.css before this file.
    Uses only --cq-* tokens so light, dark and system themes work with zero hardcoded colors. */
 
-.kibo-landing {
+.tiwi-landing {
   background: var(--cq-canvas);
   color: var(--cq-text);
   font-family: var(--cq-font-body);
@@ -10,12 +10,12 @@
   overflow-x: clip;
 }
 
-.kibo-landing :is(a, button, input, select, textarea, summary):focus-visible {
+.tiwi-landing :is(a, button, input, select, textarea, summary):focus-visible {
   outline: var(--cq-border-focus) solid var(--cq-focus);
   outline-offset: var(--cq-border-focus);
 }
 
-.kibo-landing-wrap {
+.tiwi-landing-wrap {
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;
@@ -23,7 +23,7 @@
 }
 
 /* Header and auto-switching light/dark brand mark. */
-.kibo-landing-header {
+.tiwi-landing-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -32,7 +32,7 @@
   padding-block: var(--cq-space-4);
 }
 
-.kibo-landing-brand {
+.tiwi-landing-brand {
   display: inline-flex;
   align-items: center;
   gap: var(--cq-space-3);
@@ -41,33 +41,33 @@
   text-decoration: none;
 }
 
-.kibo-mark-light {
+.tiwi-mark-light {
   display: block;
 }
 
-.kibo-mark-dark {
+.tiwi-mark-dark {
   display: none;
 }
 
-[data-cq-theme="dark"] .kibo-mark-light {
+[data-cq-theme="dark"] .tiwi-mark-light {
   display: none;
 }
 
-[data-cq-theme="dark"] .kibo-mark-dark {
+[data-cq-theme="dark"] .tiwi-mark-dark {
   display: block;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-cq-theme]) .kibo-mark-light {
+  :root:not([data-cq-theme]) .tiwi-mark-light {
     display: none;
   }
-  :root:not([data-cq-theme]) .kibo-mark-dark {
+  :root:not([data-cq-theme]) .tiwi-mark-dark {
     display: block;
   }
 }
 
 /* Hero block. */
-.kibo-landing-hero {
+.tiwi-landing-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--cq-space-12);
@@ -75,13 +75,13 @@
   align-items: center;
 }
 
-.kibo-landing-pitch {
+.tiwi-landing-pitch {
   display: grid;
   gap: var(--cq-space-6);
   justify-items: start;
 }
 
-.kibo-landing-title {
+.tiwi-landing-title {
   margin: 0;
   font-family: var(--cq-font-display);
   font-size: var(--cq-size-display);
@@ -91,7 +91,7 @@
   color: var(--cq-text);
 }
 
-.kibo-landing-lead {
+.tiwi-landing-lead {
   margin: 0;
   max-width: 46ch;
   font-size: var(--cq-size-reading);
@@ -99,21 +99,21 @@
   color: var(--cq-muted);
 }
 
-.kibo-landing-actions {
+.tiwi-landing-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--cq-space-3) var(--cq-space-5);
 }
 
-.kibo-landing-cta {
+.tiwi-landing-cta {
   min-height: var(--cq-space-12);
   padding-inline: var(--cq-space-6);
   font-size: var(--cq-size-body);
 }
 
 /* Two-column product sections and grids. */
-.kibo-landing-section {
+.tiwi-landing-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--cq-space-8);
@@ -122,14 +122,14 @@
   align-items: center;
 }
 
-.kibo-landing-grid {
+.tiwi-landing-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--cq-space-8);
 }
 
 /* Footer. */
-.kibo-landing-footer {
+.tiwi-landing-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -140,14 +140,14 @@
 }
 
 /* Official app preview frame and compact preview modifiers. */
-.kibo-preview {
+.tiwi-preview {
   position: relative;
   display: grid;
   gap: var(--cq-space-3);
   min-width: 0;
 }
 
-.kibo-preview-bookmark {
+.tiwi-preview-bookmark {
   position: absolute;
   z-index: 1;
   top: calc(-1 * var(--cq-space-2));
@@ -156,7 +156,7 @@
   height: auto;
 }
 
-.kibo-preview-window {
+.tiwi-preview-window {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
@@ -166,24 +166,24 @@
   box-shadow: var(--cq-shadow-overlay);
 }
 
-.kibo-preview-rail {
+.tiwi-preview-rail {
   display: none;
   background: var(--cq-canvas);
   color: var(--cq-text);
   padding: var(--cq-space-5) var(--cq-space-2);
 }
 
-.kibo-preview-rail .kibo-nav-item {
+.tiwi-preview-rail .tiwi-nav-item {
   font-size: var(--cq-size-caption);
   gap: var(--cq-space-2);
   padding-inline: var(--cq-space-2);
 }
 
-.kibo-preview-rail .kibo-nav-item:not([aria-current]):hover {
+.tiwi-preview-rail .tiwi-nav-item:not([aria-current]):hover {
   background: transparent;
 }
 
-.kibo-preview-screen {
+.tiwi-preview-screen {
   display: grid;
   align-content: start;
   gap: var(--cq-space-4);
@@ -191,58 +191,58 @@
   min-width: 0;
 }
 
-:is(.kibo-preview-screen, [data-preview="true"]) .kibo-home-primary {
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-home-primary {
   padding: var(--cq-space-4) var(--cq-space-5);
   gap: var(--cq-space-3);
 }
 
-:is(.kibo-preview-screen, [data-preview="true"]) .kibo-plan-slot {
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-plan-slot {
   grid-template-columns: 64px minmax(0, 1fr);
   gap: var(--cq-space-2);
   padding: var(--cq-space-2) var(--cq-space-3);
 }
 
-:is(.kibo-preview-screen, [data-preview="true"]) .kibo-page-title {
+:is(.tiwi-preview-screen, [data-preview="true"]) .tiwi-page-title {
   font-size: var(--cq-size-heading);
 }
 
-.kibo-preview-screen :is(.kibo-btn, .kibo-nav-item) {
+.tiwi-preview-screen :is(.tiwi-btn, .tiwi-nav-item) {
   pointer-events: none;
   cursor: default;
 }
 
 @media (min-width: 640px) {
-  .kibo-landing-wrap {
+  .tiwi-landing-wrap {
     padding-inline: var(--cq-space-8);
   }
-  .kibo-preview-window {
+  .tiwi-preview-window {
     grid-template-columns: 180px minmax(0, 1fr);
   }
-  .kibo-preview-rail {
+  .tiwi-preview-rail {
     display: block;
   }
-  .kibo-landing-grid {
+  .tiwi-landing-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cq-space-12);
   }
 }
 
 @media (min-width: 1000px) {
-  .kibo-landing-hero {
+  .tiwi-landing-hero {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   }
-  .kibo-landing-section {
+  .tiwi-landing-section {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--cq-space-16);
   }
-  .kibo-landing-section[data-flip="true"] > :first-child,
-  .kibo-landing-flip > :first-child {
+  .tiwi-landing-section[data-flip="true"] > :first-child,
+  .tiwi-landing-flip > :first-child {
     order: 2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kibo-landing * {
+  .tiwi-landing * {
     transition: none !important;
     animation: none !important;
   }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
-import { Glyph } from '../components/Kibo';
+import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
@@ -27,7 +27,7 @@ type CalendarState = NonNullable<Reading['calendar']> & { following: boolean; fa
 export function Find() {
   const { t } = useI18n();
   return (
-    <details className="kibo-disclosure">
+    <details className="tiwi-disclosure">
       <summary>
         <span className="kb-row">
           <Glyph name="search" />
@@ -133,14 +133,14 @@ function Site() {
           });
         }}
       >
-        <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://moodle.…" aria-label={t.find.siteAddress} />
-        <button type="submit" className="kibo-btn" disabled={action.busy || state?.stage === 'working'}>{t.find.open}</button>
+        <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://moodle.…" aria-label={t.find.siteAddress} />
+        <button type="submit" className="tiwi-btn" disabled={action.busy || state?.stage === 'working'}>{t.find.open}</button>
       </form>
       {opened && state?.stage !== 'working' && (
         <>
           <p>{t.find.goToCourses}</p>
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); search.asked = true; setOpened(false); refresh(); })}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void action.run(async () => { await post('/api/discover/start', {}); search.asked = true; setOpened(false); refresh(); })}>
               <Glyph name="search" />
               <span>{t.find.search}</span>
             </button>
@@ -154,12 +154,12 @@ function Site() {
           {doubts.map((d) => tick(d.link, `${d.mine} → ${d.title}`))}
           {others.map((c) => tick(c.links[0], c.title))}
           <div>
-            <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy || !Object.values(ticked).some(Boolean)} onClick={take}>{t.find.take}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || !Object.values(ticked).some(Boolean)} onClick={take}>{t.find.take}</button>
           </div>
         </>
       )}
       <Downloads />
-      {(action.error || state?.error) && <div className="kibo-error" role="alert">{action.error || state?.error}</div>}
+      {(action.error || state?.error) && <div className="tiwi-error" role="alert">{action.error || state?.error}</div>}
     </section>
   );
 }
@@ -230,10 +230,10 @@ function Timetable() {
           readLink();
         }}
       >
-        <input className="kibo-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… / webcal://…" aria-label={t.find.calendarLink} />
-        <button type="submit" className="kibo-btn" disabled={action.busy}>{t.find.read}</button>
+        <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… / webcal://…" aria-label={t.find.calendarLink} />
+        <button type="submit" className="tiwi-btn" disabled={action.busy}>{t.find.read}</button>
       </form>
-      <label className="kibo-drop">
+      <label className="tiwi-drop">
         <Glyph name="upload" />
         <span>{t.find.file}</span>
         <input type="file" multiple hidden accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" onChange={(e) => { readFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
@@ -242,7 +242,7 @@ function Timetable() {
         <>
           <p>{t.find.showTimetable}</p>
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" disabled={action.busy} onClick={() => void action.run(async () => apply([await post<Reading>('/api/discover/timetable-page', { titles })]))}>{t.find.readPage}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy} onClick={() => void action.run(async () => apply([await post<Reading>('/api/discover/timetable-page', { titles })]))}>{t.find.readPage}</button>
             <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/scan/cancel', {}); setPage(false); })}>{t.setup.gesture.done}</button>
           </div>
         </>
@@ -254,7 +254,7 @@ function Timetable() {
         <div key={exam.id} className="kb-row">
           <span>{fmt(t.find.whichDate, { title: exam.title })}</span>
           {choices[exam.id].map((c) => (
-            <button key={`${c.date}${c.time}`} type="button" className="kibo-btn" onClick={() => save((all) => all.map((e) => (e.id === exam.id ? fillExams([{ ...e, date: c.date }], groups).exams[0] : e)))}>
+            <button key={`${c.date}${c.time}`} type="button" className="tiwi-btn" onClick={() => save((all) => all.map((e) => (e.id === exam.id ? fillExams([{ ...e, date: c.date }], groups).exams[0] : e)))}>
               {day(c.date)}
             </button>
           ))}
@@ -274,7 +274,7 @@ function Timetable() {
           <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/calendar/forget', {}); refresh(); })}>{t.find.unfollow}</button>
         </div>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>
   );
 }

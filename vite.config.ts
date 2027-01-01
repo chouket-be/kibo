@@ -34,16 +34,16 @@ const version =
 
 export default defineConfig({
   base: './',
-  define: { __KIBO_VERSION__: JSON.stringify(version) },
+  define: { __TIWI_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     {
-      name: 'kibo-calendar',
+      name: 'tiwi-calendar',
       configureServer: (server) => void server.middlewares.use('/api/calendar', (req, res) => void answerCalendar(req, res)),
       configurePreviewServer: (server) => void server.middlewares.use('/api/calendar', (req, res) => void answerCalendar(req, res)),
     },
     {
-      name: 'kibo-offline',
+      name: 'tiwi-offline',
       apply: 'build',
       generateBundle(_, bundle) {
         const files = Object.keys(bundle).filter(file => file.startsWith('assets/'));
@@ -60,7 +60,7 @@ export default defineConfig({
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
-          source: `self.KIBO_FILES = ${JSON.stringify(files)};\n${worker}`,
+          source: `self.TIWI_FILES = ${JSON.stringify(files)};\n${worker}`,
         });
       },
     },

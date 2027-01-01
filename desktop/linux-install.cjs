@@ -4,9 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 /**
- * Self-installs the running Linux AppImage into $XDG_DATA_HOME/kibo/Kibo.AppImage,
- * copies the PNG icon into both $XDG_DATA_HOME/kibo/icon.png and the hicolor theme,
- * and writes $XDG_DATA_HOME/applications/be.chouket.kibo.desktop.
+ * Self-installs the running Linux AppImage and its launcher into $XDG_DATA_HOME.
  */
 function installLinuxAppImage({
   appImagePath,
@@ -21,12 +19,16 @@ function installLinuxAppImage({
   }
 
   const dataHome = xdgDataHome && path.isAbsolute(xdgDataHome) ? xdgDataHome : path.join(homeDir, '.local', 'share');
-  const appDir = path.join(dataHome, 'kibo');
-  const targetAppImage = path.join(appDir, 'Kibo.AppImage');
-  const appIcon = path.join(appDir, 'icon.png');
-  const hicolorIcon = path.join(dataHome, 'icons', 'hicolor', '512x512', 'apps', 'be.chouket.kibo.png');
   const desktopDir = path.join(dataHome, 'applications');
-  const desktopFile = path.join(desktopDir, 'be.chouket.kibo.desktop');
+  // Keep the installed executable location and desktop ID so upgrades retain existing pins.
+  const legacy = fs.existsSync(path.join(dataHome, 'kibo', 'Kibo.AppImage'))
+    || fs.existsSync(path.join(desktopDir, 'be.chouket.kibo.desktop'));
+  const desktopId = legacy ? 'be.chouket.kibo' : 'be.chouket.tiwi';
+  const appDir = path.join(dataHome, legacy ? 'kibo' : 'tiwi');
+  const targetAppImage = path.join(appDir, legacy ? 'Kibo.AppImage' : 'Tiwi.AppImage');
+  const appIcon = path.join(appDir, 'icon.png');
+  const hicolorIcon = path.join(dataHome, 'icons', 'hicolor', '512x512', 'apps', `${desktopId}.png`);
+  const desktopFile = path.join(desktopDir, `${desktopId}.desktop`);
 
   fs.mkdirSync(appDir, { recursive: true });
   fs.mkdirSync(path.dirname(hicolorIcon), { recursive: true });
@@ -62,14 +64,14 @@ function installLinuxAppImage({
   const desktopEntry = [
     '[Desktop Entry]',
     'Type=Application',
-    'Name=Kibo',
+    'Name=Tiwi',
     'Comment=Open-core interactive exam study desk',
     `Exec="${escapedExec}" %U`,
     `Icon=${appIcon}`,
     'Terminal=false',
     'Categories=Education;',
     'StartupNotify=true',
-    'StartupWMClass=kibo-desktop',
+    'StartupWMClass=tiwi-desktop',
     '',
   ].join('\n');
 

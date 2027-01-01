@@ -1,0 +1,43 @@
+/* Tiwi-specific micro-interactions. Load tokens.css and shared motion.css first.
+   Every duration resolves to zero under prefers-reduced-motion: reduce. */
+
+:root {
+  --cq-tiwi-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --cq-tiwi-press: scale(0.98);
+  --cq-tiwi-section: cq-tiwi-rise var(--cq-motion-standard) var(--cq-easing-standard) both;
+  --cq-tiwi-panel: cq-tiwi-slide var(--cq-motion-slow) var(--cq-easing-standard) both;
+  --cq-tiwi-reveal: cq-tiwi-unfold var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-tiwi-progress: width var(--cq-motion-slow) var(--cq-easing-standard);
+  --cq-tiwi-bilan: cq-tiwi-settle var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-tiwi-dialog: cq-tiwi-settle var(--cq-motion-standard) var(--cq-easing-enter) both;
+  --cq-tiwi-toast: cq-tiwi-rise var(--cq-motion-standard) var(--cq-easing-enter) both;
+}
+
+@keyframes cq-tiwi-rise {
+  from { opacity: 0; translate: 0 var(--cq-space-2); }
+}
+
+@keyframes cq-tiwi-slide {
+  from { opacity: 0; translate: var(--cq-space-4) 0; }
+}
+
+@keyframes cq-tiwi-unfold {
+  from { opacity: 0; translate: 0 var(--cq-space-1); }
+}
+
+@keyframes cq-tiwi-settle {
+  from { opacity: 0; scale: 0.98; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cq-tiwi-press: none;
+    --cq-tiwi-section: none;
+    --cq-tiwi-panel: none;
+    --cq-tiwi-reveal: none;
+    --cq-tiwi-progress: none;
+    --cq-tiwi-bilan: none;
+    --cq-tiwi-dialog: none;
+    --cq-tiwi-toast: none;
+  }
+}

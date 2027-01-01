@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AssistantChoice, type AssistantId, Handoff, keepAssistant, savedAssistant } from '../assistant/Handoff';
-import { Glyph, StatusIcon } from '../components/Kibo';
-import { KiboMark } from '../components/KiboMark';
+import { Glyph, StatusIcon } from '../components/Tiwi';
+import { TiwiMark } from '../components/TiwiMark';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { addCourse, fillEmptyCourses, removeCourse } from '../store/catalogEdit';
@@ -27,25 +27,25 @@ export function WebStart() {
 
   return (
     <div className="kb-stack">
-      <div className="kibo-brand-bar">
-        <KiboMark height={26} label="" />
-        <span className="kibo-wordmark">Kibo</span>
+      <div className="tiwi-brand-bar">
+        <TiwiMark height={26} label="" />
+        <span className="tiwi-wordmark">Tiwi</span>
       </div>
       <h1 className="kb-heading">{heading[screen]}</h1>
       {screen === 'welcome' && (
         <>
           {needsHomeScreen(navigator, isOnHomeScreen()) && (
-            <p className="kibo-callout kibo-tip">
+            <p className="tiwi-callout tiwi-tip">
               <StatusIcon name="tip" />
               <span>{t.web.homeScreen}</span>
             </p>
           )}
           <div className="kb-stack kb-tight">
-            <button type="button" className="kibo-btn kibo-btn-primary" aria-describedby="sample-hint" onClick={leave}>{t.web.example}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" aria-describedby="sample-hint" onClick={leave}>{t.web.example}</button>
             <span id="sample-hint">{t.web.exampleHint}</span>
           </div>
           <div className="kb-stack kb-tight">
-            <button type="button" className="kibo-btn" aria-describedby="create-hint" onClick={() => setScreen('assistant')}>{t.web.create}</button>
+            <button type="button" className="tiwi-btn" aria-describedby="create-hint" onClick={() => setScreen('assistant')}>{t.web.create}</button>
             <span id="create-hint">{t.web.createHint}</span>
           </div>
         </>
@@ -61,8 +61,8 @@ export function WebStart() {
       {(screen === 'welcome' || screen === 'assistant') && (
         <>
           <a className="kb-link kb-tap" href="#/profile">{t.web.hasBackup}</a>
-          <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://kibo.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
-          <a className="kb-link kb-tap" href="https://kibo.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>
+          <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://tiwi.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
+          <a className="kb-link kb-tap" href="https://tiwi.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
       )}
       {screen === 'courses' && <Courses back={() => setScreen('assistant')} next={() => setScreen('prepare')} />}
@@ -96,7 +96,7 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
 
   return (
     <>
-      <ul className="kibo-course-list">
+      <ul className="tiwi-course-list">
         {mine.map((c) => (
           <li key={c.id} className="kb-row kb-split">
             <span><strong>{c.title}</strong> <span className="kb-caption">{c.exam.dateIso === 'TBA' ? '' : c.exam.dateLabel}</span></span>
@@ -108,16 +108,16 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
         ))}
       </ul>
       <form className="kb-stack kb-tight" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-        <label className="kibo-field">
-          <span className="kibo-label">{t.start.courseName}</span>
-          <input className="kibo-input" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{t.start.courseName}</span>
+          <input className="tiwi-input" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <label className="kibo-field">
-          <span className="kibo-label">{t.web.examDate}</span>
-          <input className="kibo-input" type="date" min={getTodayDateStr()} value={date} onChange={(e) => setDate(e.target.value)} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{t.web.examDate}</span>
+          <input className="tiwi-input" type="date" min={getTodayDateStr()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         <div>
-          <button type="submit" className="kibo-btn">
+          <button type="submit" className="tiwi-btn">
             <Glyph name="plus" />
             <span>{t.hub.addCourse}</span>
           </button>
@@ -125,18 +125,18 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
       </form>
       {/* After a first course only: a timetable alone would turn the sample into the student's desk. */}
       {mine.length > 0 && (
-        <label className="kibo-field">
-          <span className="kibo-label">{t.web.timetable}</span>
-          <input className="kibo-input" type="file" accept="text/calendar,.ics" onChange={(e) => { void timetable(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className="tiwi-field">
+          <span className="tiwi-label">{t.web.timetable}</span>
+          <input className="tiwi-input" type="file" accept="text/calendar,.ics" onChange={(e) => { void timetable(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
       )}
-      {notice && <div className={notice.ok ? 'kibo-confirm' : 'kibo-error'} role={notice.ok ? 'status' : 'alert'}>{notice.text}</div>}
+      {notice && <div className={notice.ok ? 'tiwi-confirm' : 'tiwi-error'} role={notice.ok ? 'status' : 'alert'}>{notice.text}</div>}
       <div className="kb-row kb-split">
         <button type="button" className="kb-link kb-tap" onClick={back}>
           <Glyph name="back" />
           <span>{t.start.back}</span>
         </button>
-        <button type="button" className="kibo-btn kibo-btn-primary" disabled={!mine.length} onClick={next}>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!mine.length} onClick={next}>
           <span>{t.web.next}</span>
           <Glyph name="next" />
         </button>
@@ -178,7 +178,7 @@ function Prepare({ assistant, back, done }: { assistant: AssistantId | null; bac
           <Glyph name="back" />
           <span>{t.web.back}</span>
         </button>
-        <button type="button" className={assistant ? 'kb-link kb-tap' : 'kibo-btn kibo-btn-primary'} onClick={() => void finish()}>
+        <button type="button" className={assistant ? 'kb-link kb-tap' : 'tiwi-btn tiwi-btn-primary'} onClick={() => void finish()}>
           {assistant ? t.web.later : t.web.seeWeek}
         </button>
       </div>

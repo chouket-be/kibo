@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StatusIcon } from '../components/Kibo';
+import { StatusIcon } from '../components/Tiwi';
 import { RichContent } from '../components/RichContent';
 import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -67,15 +67,15 @@ export function ReportError({ courseId, chapterId, id, kind, onDone }: {
       </div>
     );
   return (
-    <div className="kibo-sheet kb-stack kb-tight">
+    <div className="tiwi-sheet kb-stack kb-tight">
       {action.busy ? (
         <p className="kb-caption" role="status">{t.report.checking}</p>
       ) : !verdict ? (
         <>
           <h3 className="kb-heading">{t.report.open}</h3>
-          <textarea className="kibo-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.report.what} aria-label={t.report.what} />
+          <textarea className="tiwi-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.report.what} aria-label={t.report.what} />
           <div className="kb-row">
-            <button type="button" className="kibo-btn kibo-btn-primary" onClick={() => void check()}>{t.report.check}</button>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void check()}>{t.report.check}</button>
             <button type="button" className="kb-link kb-tap" onClick={() => setOpen(false)}>{t.common.cancel}</button>
           </div>
         </>
@@ -93,12 +93,12 @@ export function ReportError({ courseId, chapterId, id, kind, onDone }: {
           {verdict.why && <p>{verdict.why}</p>}
           {verdict.source && <p className="kb-caption">{verdict.source}</p>}
           <div className="kb-row">
-            <button type="button" className="kibo-btn" onClick={done}>{t.report.goOn}</button>
+            <button type="button" className="tiwi-btn" onClick={done}>{t.report.goOn}</button>
             {verdict.outcome === 'confirmed' && <button type="button" className="kb-link kb-tap" onClick={() => void remove()}>{t.report.removeAnyway}</button>}
           </div>
         </>
       )}
-      {action.error && <div className="kibo-error" role="alert">{action.error}</div>}
+      {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
 }

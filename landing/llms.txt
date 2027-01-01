@@ -1,20 +1,20 @@
-# Kibo
+# Tiwi
 
-> Kibo is a free, open-source study planner for students, made by Chouket (Belgium). It places courses and revision
+> Tiwi is a free, open-source study planner for students, made by Chouket (Belgium). It places courses and revision
 > around the student's timetable, commute and days off, and holds chapters, flashcards, quizzes and mock exams.
 > No account. Courses and progress stay on the student's device. Interface in French and English.
 
 ## Use it
 
-- [Public page, French](https://kibo.chouket.be/)
-- [Public page, English](https://kibo.chouket.be/en/)
-- [Web version](https://kibo.chouket.be/app/): in the browser, also on phones and tablets
+- [Public page, French](https://tiwi.chouket.be/)
+- [Public page, English](https://tiwi.chouket.be/en/)
+- [Web version](https://tiwi.chouket.be/app/): in the browser, also on phones and tablets
 - Desktop applications for Windows, macOS and Linux are downloaded from the public page
 
 ## Good to know
 
 - The student's own assistant (ChatGPT, Claude or Gemini) is optional. The desktop application drives it; in the
   web version the student copies a message and pastes the answer back.
-- [Data and security, French](https://kibo.chouket.be/confidentialite)
-- [Licence, Apache 2.0](https://kibo.chouket.be/licence)
-- [What is new, French](https://kibo.chouket.be/nouveautes)
+- [Data and security, French](https://tiwi.chouket.be/confidentialite)
+- [Licence, Apache 2.0](https://tiwi.chouket.be/licence)
+- [What is new, French](https://tiwi.chouket.be/nouveautes)

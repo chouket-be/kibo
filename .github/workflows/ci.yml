@@ -95,6 +95,6 @@ jobs:
           set -o pipefail
           npx --yes wrangler@4.177.0 pages deploy . --project-name=kibo --branch="$BRANCH" --commit-hash="$COMMIT" | tee "$RUNNER_TEMP/out.txt"
           url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' "$RUNNER_TEMP/out.txt" | tail -1)
-          if [ "$GITHUB_EVENT_NAME" = push ]; then url=https://kibo.chouket.be; fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then url=https://tiwi.chouket.be; fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Online: $url" >> "$GITHUB_STEP_SUMMARY"

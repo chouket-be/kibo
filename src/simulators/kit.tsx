@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useId, useState } from 'react';
-import { ActivityGlyph, StatusIcon, type StatusName } from '../components/Kibo';
+import { ActivityGlyph, StatusIcon, type StatusName } from '../components/Tiwi';
 import { RichInline } from '../components/RichContent';
 
 export type MetricTone = 'ok' | 'bad' | 'warn';

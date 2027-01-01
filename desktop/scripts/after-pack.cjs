@@ -14,8 +14,7 @@ const path = require('node:path');
  */
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return;
-  if (process.env.CSC_LINK) return;
-  // The two halves of a universal build must stay identical until they are merged: the merged app is signed.
+  // The two halves of a universal build are left unchanged until the merged app is signed.
   if (context.appOutDir.endsWith('-temp')) return;
 
   const productFilename = context.packager.appInfo.productFilename;
@@ -23,6 +22,12 @@ exports.default = async function afterPack(context) {
   if (!fs.existsSync(appPath)) {
     throw new Error(`afterPack: expected macOS bundle not found at ${appPath}`);
   }
+
+  // 2.6.0 relaunches its old executable path after the swap. Seal the alias in update ZIPs only.
+  if (context.targets.some((target) => target.name === 'zip')) {
+    fs.symlinkSync(productFilename, path.join(appPath, 'Contents', 'MacOS', 'Kibo'));
+  }
+  if (process.env.CSC_LINK) return;
 
   console.log(`[afterPack] Ad-hoc signing macOS bundle: ${appPath}`);
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', appPath], {

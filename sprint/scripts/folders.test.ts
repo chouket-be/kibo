@@ -9,7 +9,7 @@ const home = mkdtempSync(join(tmpdir(), 'sprint-folders-'));
 after(() => rmSync(home, { recursive: true, force: true }));
 
 test('only an ordinary folder of the home directory can be given to a course', () => {
-  const data = join(home, 'Library/Application Support/Kibo');
+  const data = join(home, 'Library/Application Support/Tiwi');
   for (const d of ['Cours/Droit', '.ssh', 'Library/Application Support/Sprint/courses']) mkdirSync(join(home, d), { recursive: true });
   symlinkSync(tmpdir(), join(home, 'way-out'));
   symlinkSync(join(home, '.ssh'), join(home, 'keys'));

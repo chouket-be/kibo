@@ -12,11 +12,11 @@ interface SessionOverCardProps {
 export function SessionOverCard({ ahead, resume }: SessionOverCardProps) {
   const { t } = useI18n();
   return (
-    <section className="kibo-home-primary" aria-label={t.hub.sessionOver}>
+    <section className="tiwi-home-primary" aria-label={t.hub.sessionOver}>
       <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
-        <h2 className="kibo-page-title">{t.hub.sessionOver}</h2>
+        <h2 className="tiwi-page-title">{t.hub.sessionOver}</h2>
         {ahead && (
-          <p className="kibo-page-lead">
+          <p className="tiwi-page-lead">
             {fmt(t.hub.examAhead, {
               course: ahead.shortTitle || ahead.title,
               when: formatCountdown(ahead.exam.dateIso, new Date(), t.common),
@@ -25,9 +25,9 @@ export function SessionOverCard({ ahead, resume }: SessionOverCardProps) {
         )}
       </div>
       <div className="kb-row">
-        <a href="#/session" className="kibo-btn kibo-btn-primary">{ahead ? t.hub.extendSession : t.hub.nextSession}</a>
+        <a href="#/session" className="tiwi-btn tiwi-btn-primary">{ahead ? t.hub.extendSession : t.hub.nextSession}</a>
         {resume && (
-          <a href={resume.href} className="kibo-btn">
+          <a href={resume.href} className="tiwi-btn">
             {t.hub.continueStudying} : {resume.label}
           </a>
         )}

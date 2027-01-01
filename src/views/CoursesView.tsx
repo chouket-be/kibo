@@ -1,4 +1,4 @@
-import { Glyph, PageHeader } from '../components/Kibo';
+import { Glyph, PageHeader } from '../components/Tiwi';
 import { Find } from '../engine/Find';
 import type { AppState } from '../engine/setup';
 import { usePoll } from '../engine/usePoll';
@@ -35,7 +35,7 @@ function Unprepared() {
   const waiting = (app?.settings.exams ?? []).filter((e) => e.title && !courses.some((c) => c.id === e.id));
   if (!waiting.length) return null;
   return (
-    <ul className="kibo-course-list">
+    <ul className="tiwi-course-list">
       {waiting.map((e) => (
         <li key={e.id}>
           <a className="kb-course-name" href={routeToHash({ name: 'course-setup', setupId: e.id })}>{e.title}</a>

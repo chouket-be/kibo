@@ -3,7 +3,7 @@
  * of their devices wrote there. No server of ours holds anything. Keys, the browser profile and
  * the original videos stay on the device.
  */
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { mergeStates } from '../src/store/merge';
 import type { StudyPersistedState } from '../src/store/state';
@@ -13,7 +13,28 @@ import { readJson } from './json';
 import { type Fix, mergeFixes } from './knowledge';
 import { MEDIA } from './media';
 
-export const backupDir = (drive: string) => join(drive, 'Kibo', 'Sauvegarde');
+export const backupDir = (drive: string) => join(drive, 'Tiwi', 'Sauvegarde');
+/** Where the session was saved before the application was renamed. */
+const formerDir = (drive: string) => join(drive, 'Kibo', 'Sauvegarde');
+
+/**
+ * Takes the former session over, once: merging it at every look would bring back what was removed since.
+ * It is left as it is, for the devices not updated yet.
+ */
+function adopt(drive: string): string {
+  const remote = backupDir(drive), former = formerDir(drive);
+  if (!existsSync(remote) && existsSync(former)) {
+    mkdirSync(dirname(remote), { recursive: true });
+    const staging = mkdtempSync(`${remote}.tmp-`);
+    try {
+      cpSync(former, staging, { recursive: true, preserveTimestamps: true });
+      renameSync(staging, remote);
+    } finally {
+      rmSync(staging, { recursive: true, force: true });
+    }
+  }
+  return remote;
+}
 
 /** What a second device needs to carry on; nothing else ever leaves this one. */
 const FOLDERS = ['courses', 'summaries', 'notes'];
@@ -47,7 +68,7 @@ const write = (path: string, value: unknown) => {
 const newer = (a: string, b: string) => statSync(a).mtimeMs - statSync(b).mtimeMs > 2000;
 
 export function syncSession(data: string, drive: string): { received: number; sent: number } {
-  const remote = backupDir(drive);
+  const remote = adopt(drive);
   mkdirSync(remote, { recursive: true });
   let received = 0, sent = 0;
   const receive = (path: string) => (put(join(remote, path), join(data, path)), received++);
@@ -103,6 +124,7 @@ export function syncSession(data: string, drive: string): { received: number; se
 
 /** A session that another device left in this Drive. */
 export function savedSession(drive: string): { courses: string[] } | null {
-  const found = json<Settings>(join(backupDir(drive), 'settings.json'));
+  const remote = backupDir(drive);
+  const found = json<Settings>(join(existsSync(remote) ? remote : formerDir(drive), 'settings.json'));
   return found?.exams.length && found.step === 'done' ? { courses: found.exams.map((e) => e.title) } : null;
 }

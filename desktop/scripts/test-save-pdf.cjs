@@ -5,7 +5,7 @@ const { savePdf, pdfName } = require('../save-pdf.cjs');
 test('a title becomes a file name that stays in its folder', () => {
   assert.equal(pdfName('RES101 : TCP/IP ?'), 'RES101 TCP IP.pdf');
   assert.equal(pdfName('../../etc'), 'etc.pdf');
-  assert.equal(pdfName(undefined), 'Kibo.pdf');
+  assert.equal(pdfName(undefined), 'Tiwi.pdf');
 });
 
 const fake = (filePath) => {

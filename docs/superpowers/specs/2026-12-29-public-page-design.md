@@ -4,19 +4,19 @@ Status: approved by Matteo on 29 December 2026.
 
 ## Why
 
-Students should want to use Kibo for themselves. The current page sends them to GitHub and to technical guides, which
-scares most of them. Kibo is not an exam tool: it aims to be a platform they trust during all their studies, with a study
+Students should want to use Tiwi for themselves. The current page sends them to GitHub and to technical guides, which
+scares most of them. Tiwi is not an exam tool: it aims to be a platform they trust during all their studies, with a study
 plan that is rigorous and feasible whatever their profile, in a calm place to work.
 
 ## Goals
 
 - Understood in twenty seconds, with little text, phone first.
-- Clear that Kibo is free and open source, and that the student's own assistant is optional but strongly recommended.
+- Clear that Tiwi is free and open source, and that the student's own assistant is optional but strongly recommended.
 - One button that gives the right file for the computer, or opens the web version on a phone.
 
 ## Must never happen
 
-- A promise Kibo does not keep today. The block about following the student from year to year stays out until the student
+- A promise Tiwi does not keep today. The block about following the student from year to year stays out until the student
   profile exists.
 - A link to a GitHub document or release page. Only one discreet link to the repository, in the footer.
 - An installer offered on a phone or a tablet.
@@ -34,20 +34,20 @@ plan that is rigorous and feasible whatever their profile, in a calm place to wo
 - A small licence page in plain words, on the site.
 - Tablets and Chromebooks go to the web version, like phones.
 - Visuals come from Studio and Neon. No demo version of the app.
-- The page and the web version at `kibo.chouket.be/app/` go online together, once the new setup is ready.
+- The page and the web version at `tiwi.chouket.be/app/` go online together, once the new setup is ready.
 
 ## Content
 
 | Block | Text | Visual |
 |---|---|---|
-| Cover | Un plan d’étude que tu peux tenir. / Kibo organise tes cours et tes révisions toute l’année, et s’adapte à toi. / Gratuit, open source et sans compte. | A normal week of classes in Kibo, 16:10, picture or silent loop of 6 to 10 s |
-| Plan | Rigoureux, mais faisable / Kibo part de ton horaire, de tes trajets et de tes jours de repos. Une séance ratée ? Il la replace. | A missed session finds a new place, 4:3 |
+| Cover | Un plan d’étude que tu peux tenir. / Tiwi organise tes cours et tes révisions toute l’année, et s’adapte à toi. / Gratuit, open source et sans compte. | A normal week of classes in Tiwi, 16:10, picture or silent loop of 6 to 10 s |
+| Plan | Rigoureux, mais faisable / Tiwi part de ton horaire, de tes trajets et de tes jours de repos. Une séance ratée ? Il la replace. | A missed session finds a new place, 4:3 |
 | Place | Un endroit calme, fait pour étudier / Cours, notes, cartes, quiz et examens blancs. Rien d’autre autour. | A chapter, then a card, 4:3 |
-| Assistant | Avec ton assistant, Kibo te suit de plus près / With (Vivement conseillé): Il trie tes cours, crée un contenu fait pour toi et adapte Kibo bien plus vite. / Without: Tu tries et tu ajoutes tous tes cours toi-même. Kibo planifie quand même. | Loose files become tidy courses, 4:3 |
+| Assistant | Avec ton assistant, Tiwi te suit de plus près / With (Vivement conseillé): Il trie tes cours, crée un contenu fait pour toi et adapte Tiwi bien plus vite. / Without: Tu tries et tu ajoutes tous tes cours toi-même. Tiwi planifie quand même. | Loose files become tidy courses, 4:3 |
 | End | Gratuit, et à toi / Le code est ouvert, sous licence Apache 2.0. Tes cours et ta progression restent sur ton appareil. | none |
 
 Footer: Chouket, Licence, GitHub. The English version is written once the French text is approved. Look: the mock-up in
-`.superpowers/brainstorm/landing-a/site` of the main checkout (local file), built with the Kibo package only. The theme
+`.superpowers/brainstorm/landing-a/site` of the main checkout (local file), built with the Tiwi package only. The theme
 follows the device; the theme switch goes away.
 
 ## The button
@@ -57,8 +57,8 @@ follows the device; the theme switch goes away.
 | Windows | Télécharger pour Windows | open in the browser |
 | Mac | Télécharger pour Mac | open in the browser |
 | Linux | Télécharger pour Linux | open in the browser |
-| Phone, tablet, Chromebook | Ouvrir Kibo | none |
-| Unknown, or no script | Ouvrir Kibo | none |
+| Phone, tablet, Chromebook | Ouvrir Tiwi | none |
+| Unknown, or no script | Ouvrir Tiwi | none |
 
 - An iPad presents itself as a Mac: a Mac with a touch screen counts as a tablet.
 - The file starts at once from `releases/latest/download/<name>`, without showing GitHub. This needs file names without a
@@ -78,7 +78,7 @@ follows the device; the theme switch goes away.
 - Each pull request of the repository gets its own address to open on a phone; it has its own data, apart from the real site.
   Pull requests from forks get none, since they cannot read the secrets.
 - Going back means restoring the previous deployment in Cloudflare.
-- The `kibo` Pages project was created by direct upload, which Cloudflare cannot turn into its Git link. A GitHub workflow
+- The `tiwi` Pages project was created by direct upload, which Cloudflare cannot turn into its Git link. A GitHub workflow
   therefore uploads the folder with Wrangler. It needs one Cloudflare token, created by Matteo, limited to Pages.
 - A test opens data saved by the previous version with the new one, so an update never loses a student's work.
 - The downloaded app does not update itself. It says when a newer version exists, with a button to the public page, and
