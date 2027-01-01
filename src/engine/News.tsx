@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import { Glyph } from '../components/Tiwi';
-import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
-import type { Preparing } from './setup';
+import { GoogleDocuments } from './GoogleDocuments';
+import { CoverageDetails, WritingFailures } from './PreparationDetails';
+import type { Preparing, Watching } from './setup';
 import { usePoll } from './usePoll';
 
-interface Watch {
-  news: { at: number; name: string; course: string; kind: string; where: string }[];
-  left: string[];
-  waiting: '' | 'quota' | 'error';
-  google: { courseId: string; title: string; count: number }[];
-}
 interface Moment {
   date: string;
   time: string;
@@ -21,14 +16,12 @@ interface Calendar {
   failing: boolean;
 }
 
-/** What arrived in the followed folders and the calendar. Nothing is shown when nothing is new. */
+/** Updates from followed folders, Google, the calendar, and chapter preparation. */
 export function News() {
   const { t } = useI18n();
-  const [watch, rewatch] = usePoll<Watch>('/api/watch', 10_000);
+  const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
   const [calendar, recalendar] = usePoll<Calendar>('/api/calendar', 60_000);
   const [prepare, reprepare] = usePoll<Preparing>('/api/prepare', 10_000);
-  const [opened, setOpened] = useState('');
-  const [missed, setMissed] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,7 +53,9 @@ export function News() {
   // The chapters written behind, once the setup page is left
   const paused = prepare?.running && prepare.pausedUntil;
   const warnings = prepare?.warnings ?? [];
-  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length) return null;
+  const failures = prepare?.errors ?? [];
+  const incomplete = prepare?.coverage?.filter((row) => row.coverage && (row.coverage.warnings.length || row.coverage.files.some((f) => f.status !== 'sent'))) ?? [];
+  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length && !failures.length && !incomplete.length) return null;
 
   return (
     <section className="tiwi-card">
@@ -88,6 +83,8 @@ export function News() {
           </button>
         </div>
       )}
+      {prepare && <WritingFailures errors={failures} running={prepare.running} reread={reprepare} />}
+      <CoverageDetails rows={incomplete} />
       {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       {calendar?.failing && <p className="kb-caption">{t.news.calendarFailing}</p>}
       {watch?.news.map((n) => (
@@ -100,37 +97,7 @@ export function News() {
       ))}
       {watch?.waiting && <p className="kb-caption">{watch.waiting === 'quota' ? t.news.quota : t.news.failed}</p>}
       {watch?.left.map((line) => <p key={line} className="kb-caption">{line}</p>)}
-      {/* Google Docs are only shortcuts in the Drive: the student's own session has to fetch them. */}
-      {google.map((g) => (
-        <div key={g.courseId} className="kb-row kb-split">
-          <span className="kb-row">
-            <ServiceLogo name="drive" />
-            <span>
-              {fmt(t.news.google, { title: g.title, n: g.count })}
-              {opened === g.courseId && <span className="kb-caption"> {t.news.googleSignIn}</span>}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="tiwi-btn"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                if (opened !== g.courseId) {
-                  await post('/api/google/open', { courseId: g.courseId });
-                  return setOpened(g.courseId);
-                }
-                setMissed((await post<{ missed: number }>('/api/google/fetch', { courseId: g.courseId })).missed);
-                setOpened('');
-                rewatch();
-              })
-            }
-          >
-            {opened === g.courseId ? t.news.googleFetch : t.news.googleOpen}
-          </button>
-        </div>
-      ))}
-      {missed > 0 && <p className="kb-caption">{fmt(t.news.googleMissed, { n: missed })}</p>}
+      <GoogleDocuments courses={google} reread={rewatch} />
       {error && <div className="tiwi-error" role="alert">{error}</div>}
       {watch && watch.news.length > 0 && (
         <div>

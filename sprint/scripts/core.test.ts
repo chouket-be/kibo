@@ -213,7 +213,10 @@ test('a course whose exam has no date is written after those that have one', () 
   const lib = createLibrary(data);
   const exam = (id: string, date: string) => ({ id, code: '', title: id, date, time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] });
   lib.saveSettings({ exams: [exam('undated', ''), exam('later', '2027-01-20'), exam('soon', '2027-01-08')] });
-  for (const id of ['undated', 'later', 'soon']) lib.saveOutline(id, { chapters: [outline], examFiles: [] });
+  for (const id of ['undated', 'later', 'soon']) {
+    const source = lib.addSource(id, 'notes.txt', Buffer.from('notes'), 'upload')!;
+    lib.saveOutline(id, { chapters: [{ ...outline, files: [source.id] }], examFiles: [] });
+  }
   const preparer = createPreparer(lib, async () => null, data, () => {});
   assert.deepEqual(preparer.missing().map((x) => x.exam.id), ['soon', 'later', 'undated']);
 });

@@ -3,12 +3,13 @@ import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
+import { amendMockDraft, keepMock, markMock, mockPageWork, mockSecondsLeft, prepareMock, type MockSubmission } from '../session/timedMock';
 import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
 import { examInProgress } from '../utils/examInProgress';
 import { formatTimerMMSS } from '../utils/examTime';
-import { Answer, type Draft } from './Answer';
-import { drawn } from './drawn';
+import { Answer } from './Answer';
+import { answerPages, answerText, restoreDraft, unreadPages, type StoredDraft } from './answerDraft';
 import { MarkView } from './MarkView';
 import type { Mark, PublicExercise } from './types';
 
@@ -17,132 +18,185 @@ const durationOf = (label: string) => {
   return h ? Number(h[1]) * 60 + Number(h[2] ?? 0) : Number.parseInt(label, 10) || 120;
 };
 
-/** What is kept of an exam being taken, so that leaving the screen does not throw the questions away. */
 interface Kept {
+  attempt?: string;
+  revision?: string;
   questions: PublicExercise[];
   since: number;
+  endsAt?: number;
+  marks?: Mark[];
+  submission?: MockSubmission;
   answers: Record<string, string>;
   sheets: Record<string, string[]>;
-  drafts: Record<string, Draft>;
+  drafts: Record<string, StoredDraft>;
   visited: number[];
   at: number;
 }
+
+const id = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
 /** A mock exam with new questions, written and marked by the assistant. */
 export function AssistedMock({ course }: { course: CourseMeta }) {
   const { t } = useI18n();
   const { recordAttempt } = useStudyStore();
-  // As long as the real exam, one question every twelve minutes
   const minutes = Math.max(30, durationOf(course.exam.durationLabel));
   const count = Math.min(14, Math.max(5, Math.round(minutes / 12)));
-  const store = examInProgress<Kept>('assisted', course.id);
-  const [kept] = useState(() => store.load());
-  const [questions, setQuestions] = useState<PublicExercise[] | null>(kept?.questions ?? null);
-  const [since, setSince] = useState(kept?.since ?? 0);
-  const [answers, setAnswers] = useState<Record<string, string>>(kept?.answers ?? {});
-  const [sheets, setSheets] = useState<Record<string, string[]>>(kept?.sheets ?? {});
-  const [marks, setMarks] = useState<Mark[] | null>(null);
-  // Kept while the student moves between questions, and marked even when never saved
-  const drafts = useRef<Record<string, Draft>>(kept?.drafts ?? {});
-  const [visited, setVisited] = useState<number[]>(kept?.visited ?? [0]);
-  const [at, setAt] = useState(kept?.at ?? 0);
-  const [left, setLeft] = useState(kept ? Math.max(0, Math.round((kept.since + minutes * 60_000 - Date.now()) / 1000)) : minutes * 60);
-  const [busy, setBusy] = useState('');
+  const [store] = useState(() => examInProgress<Kept>('assisted', course.id));
+  const [exam, setExam] = useState(() => store.load());
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'conflict' | 'unavailable'>('saved');
+  const [state] = useState(() => keepMock(store, id, setExam, setSaveStatus, exam));
+  const { keep, sync } = state;
+  const [conflictAt, setConflictAt] = useState<number>();
+  const [, tick] = useState(0);
+  const [pageWork] = useState(() => mockPageWork(() => tick((n) => n + 1)));
+  const [working, setWorking] = useState<{ token: string; text: string; base?: Kept | null }>();
+  const generating = useRef<{ base: Kept | null } | null>(null);
   const [error, setError] = useState('');
+  const [unreadQuestion, setUnreadQuestion] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!questions || marks) return;
-    const end = since + minutes * 60_000;
-    const id = window.setInterval(() => setLeft(Math.max(0, Math.round((end - Date.now()) / 1000))), 1000);
-    return () => window.clearInterval(id);
-  }, [since, !!marks]);
+    const unsubscribe = store.subscribe(sync);
+    sync();
+    return unsubscribe;
+  }, [store, sync]);
 
-  const keep = () => {
-    if (questions && !marks) store.save({ questions, since, answers, sheets, drafts: drafts.current, visited, at });
+  const questions = exam?.questions ?? [];
+  const conflicted = state.conflicted();
+  const at = (conflicted ? conflictAt : undefined) ?? exam?.at ?? 0;
+  const q = questions[at];
+  const attempt = exam?.attempt ?? exam?.since;
+  const lineage = state.lineage();
+  const pageScope = `${lineage}:${attempt}`;
+  const pagesPending = pageWork.pending(pageScope);
+  let submission = exam?.submission;
+  if (!submission && exam?.marks) {
+    const prepared = prepareMock(questions, exam.answers, exam.sheets, exam.drafts);
+    if ('copy' in prepared) submission = { copy: prepared.copy, marks: exam.marks, run: '' };
+  }
+  const workToken = exam?.submission?.run ?? exam?.attempt;
+  const busy = working && (working.token === workToken || ('base' in working && working.base === exam)) ? working.text : '';
+  const left = exam ? mockSecondsLeft(exam, minutes) : minutes * 60;
+  const expired = left === 0;
+  const running = !!q && !submission && !expired;
+  useEffect(() => {
+    if (!running) return;
+    const update = () => tick((n) => n + 1);
+    const timer = window.setInterval(update, 1000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [running]);
+
+  const canEdit = () => {
+    const active = state.current();
+    return !!active && lineage === state.lineage() && attempt === (active.attempt ?? active.since)
+      && !state.blocked() && !active.submission && !active.marks && mockSecondsLeft(active, minutes) > 0;
   };
-  useEffect(() => {
-    if (marks) store.clear();
-    else keep();
-  });
 
-  const abandon = () => {
+  const abandon = async () => {
     if (!window.confirm(t.mockExam.abandonConfirm)) return;
-    store.clear();
-    drafts.current = {};
-    setQuestions(null);
-    setAnswers({});
-    setSheets({});
-    setVisited([0]);
-    setAt(0);
+    setError('');
+    setUnreadQuestion(null);
+    await keep(exam, null, 'durable');
   };
 
   const start = async () => {
-    setBusy(fmt(t.exercise.mockWriting, { n: count }));
+    const before = state.current();
+    if (before !== exam || busy || state.blocked() || generating.current?.base === before) return;
+    const generation = { base: before };
+    generating.current = generation;
+    const attempt = id();
+    setWorking({ token: attempt, text: fmt(t.exercise.mockWriting, { n: count }), base: before });
     setError('');
+    setUnreadQuestion(null);
     try {
-      const chapterIds = course.chapters.map((c) => c.id).sort(() => Math.random() - 0.5);
-      const r = await post<{ questions: PublicExercise[] }>('/api/mock', { courseId: course.id, chapterIds, count });
-      const now = Date.now();
-      // Kept at once: the student may have left while the questions were being written
-      store.save({ questions: r.questions, since: now, answers: {}, sheets: {}, drafts: {}, visited: [0], at: 0 });
-      setLeft(minutes * 60);
-      setQuestions(r.questions);
-      setSince(now);
+      await state.generate(before, async () => {
+        const chapterIds = course.chapters.map((c) => c.id).sort(() => Math.random() - 0.5);
+        const { questions } = await post<{ questions: PublicExercise[] }>('/api/mock', { courseId: course.id, chapterIds, count });
+        const since = Date.now();
+        return { attempt, questions, since, endsAt: since + minutes * 60_000, answers: {}, sheets: {}, drafts: {}, visited: [0], at: 0 };
+      });
     } catch (e) {
-      setError((e as Error).message);
+      sync();
+      if (state.current() === before) setError((e as Error).message);
+    } finally {
+      if (generating.current === generation) generating.current = null;
+      setWorking((work) => work?.token === attempt ? undefined : work);
     }
-    setBusy('');
   };
 
   const go = (i: number) => {
-    setAt(i);
-    setVisited((v) => (v.includes(i) ? v : [...v, i]));
+    const active = state.current();
+    if (!active || lineage !== state.lineage() || attempt !== (active.attempt ?? active.since) || active.submission) return;
+    if (state.conflicted()) setConflictAt(i);
+    else if (i !== active.at) void keep(active, { ...active, at: i, visited: active.visited.includes(i) ? active.visited : [...active.visited, i] });
   };
 
-  const answerOf = (id: string) => answers[id] ?? drafts.current[id]?.text ?? '';
-
-  /** Marks every question not marked yet: the first time all of them, then those that failed. */
   const finish = async () => {
-    const unread = questions!.findIndex((q) => !answers[q.id] && drafts.current[q.id]?.unread);
-    if (!marks && unread >= 0) {
-      go(unread);
-      return setError(fmt(t.exercise.mockUnread, { n: unread + 1 }));
+    const before = state.current();
+    if (!before || before !== exam || busy || state.blocked()) return;
+    const prepared = submission ?? prepareMock(questions, before.answers, before.sheets, before.drafts, pageWork.pending(pageScope));
+    if ('pending' in prepared) return;
+    if ('unread' in prepared) {
+      setUnreadQuestion(prepared.unread + 1);
+      go(prepared.unread);
+      return;
     }
-    const done: Mark[] = [...(marks ?? [])];
+    if ('missingPages' in prepared && !window.confirm(t.exercise.mockMissingPages)) return;
+    const run = id();
+    const frozen = { copy: prepared.copy, marks: submission?.marks ?? [], run };
     setError('');
-    for (const [i, q] of questions!.entries()) {
-      if (done.some((m) => m.id === q.id)) continue;
-      setBusy(fmt(t.exercise.mockMarking, { i: i + 1, n: questions!.length }));
-      const text = answerOf(q.id);
-      try {
-        const m = await post<Mark>('/api/exercise/submit', { id: q.id, answer: text || '-', pages: drawn(text, answers[q.id] ? sheets[q.id] ?? [] : drafts.current[q.id]?.pages ?? []) });
-        done.push(m);
-        recordAttempt(q.courseId, q.chapterId, m.id, { score: m.score, help: false, mistake: m.mistake, at: Date.now() });
-      } catch (e) {
-        setError((e as Error).message);
-      }
+    setUnreadQuestion(null);
+    setWorking({ token: run, text: fmt(t.exercise.mockMarking, { i: 1, n: questions.length }), base: before });
+    try {
+      // Freeze before calling the marker, even if it never returns a mark.
+      if (!await keep(before, { ...before, marks: undefined, submission: frozen, answers: {}, sheets: {}, drafts: {} }, 'deferred')) return;
+      await markMock(questions, frozen, {
+        active: () => {
+          if (!state.synced()) {
+            sync();
+            return false;
+          }
+          return lineage === state.lineage() && state.current()?.submission?.run === run;
+        },
+        request: (q, copy, index) => {
+          setWorking({ token: run, text: fmt(t.exercise.mockMarking, { i: index + 1, n: questions.length }) });
+          return post<Mark>('/api/exercise/submit', { id: q.id, ...copy });
+        },
+        save: async (mark, q) => {
+          const active = state.current();
+          if (active?.submission?.run !== run) return false;
+          if (!await keep(active, { ...active, submission: { ...active.submission, marks: [...active.submission.marks, mark] } }, 'deferred')) return false;
+          recordAttempt(q.courseId, q.chapterId, mark.id, { score: mark.score, help: false, mistake: mark.mistake, at: Date.now() });
+          return true;
+        },
+        error: (e) => setError((e as Error).message),
+      });
+    } finally {
+      setWorking((work) => work?.token === run ? undefined : work);
     }
-    // Cleared here too: the student may have left while it was being marked
-    if (done.length === questions!.length) store.clear();
-    // Nothing marked: the answers stay, to try again
-    if (done.length) setMarks(done);
-    setBusy('');
   };
 
-  const got = marks?.reduce((a, m) => a + m.got, 0) ?? 0;
-  const max = marks?.reduce((a, m) => a + m.points, 0) ?? 0;
-  const q = questions?.[at];
+  const marks = submission?.marks ?? [];
+  const got = marks.reduce((a, m) => a + m.got, 0);
+  const max = marks.reduce((a, m) => a + m.points, 0);
 
   return (
     <>
       <PageHeader
         title={t.app.mockExam}
         lead={course.shortTitle || course.title}
-        actions={questions && !marks ? <span className="tiwi-timer-row tiwi-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
+        actions={q && !submission ? <span className="tiwi-timer-row tiwi-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
       />
       {error && <div className="tiwi-error" role="alert">{error}</div>}
+      {saveStatus !== 'saved' && <div className="tiwi-error" role="alert">
+        {saveStatus === 'conflict' ? (conflicted ? t.exercise.mockUnsavedConflict : t.exercise.mockChanged) : t.exercise.mockSaveFailed}
+      </div>}
+      {!submission && unreadQuestion !== null && <div className="tiwi-error" role="alert">{fmt(expired ? t.exercise.mockReadAfterTime : t.exercise.mockUnread, { n: unreadQuestion })}</div>}
       {busy && <p className="kb-caption" role="status">{busy}</p>}
-      {!questions && !busy && (
+      {!q && !busy && (
         <section className="tiwi-card">
           <p>{fmt(t.exercise.mockIntro, { n: count, min: minutes })}</p>
           <div>
@@ -153,78 +207,112 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
           </div>
         </section>
       )}
-      {questions && !marks && q && (
+      {exam && !submission && q && (
         <section className="tiwi-card">
+          {expired && <p className="tiwi-callout tiwi-note" role="status">{t.exercise.mockTimeLocked}</p>}
           <div className="tiwi-filters">
             {questions.map((x, i) => (
               <button key={x.id} type="button" aria-pressed={i === at} onClick={() => go(i)}>
                 {i + 1}
-                {answers[x.id] && <StatusIcon name="corrected" />}
+                {exam.answers[x.id] && <StatusIcon name="corrected" />}
               </button>
             ))}
           </div>
           <span className="kb-caption">{fmt(t.exercise.worth, { n: q.points })}</span>
           <RichContent markdown={q.question} />
-          {answers[q.id] && (
-            <>
-              <p className="tiwi-callout tiwi-note">{answers[q.id]}</p>
-              <div>
-                <button type="button" className="tiwi-btn" onClick={() => setAnswers(({ [q.id]: _, ...rest }) => rest)}>
-                  <Glyph name="refresh" />
-                  <span>{t.exercise.redo}</span>
-                </button>
-              </div>
-            </>
+          {exam.answers[q.id] && <p className="tiwi-callout tiwi-note kb-note">{exam.answers[q.id]}</p>}
+          {!expired && !conflicted && exam.answers[q.id] && (
+            <div>
+              <button type="button" className="tiwi-btn" onClick={() => {
+                const active = state.current();
+                if (!active || !canEdit()) return;
+                const { [q.id]: _, ...answers } = active.answers;
+                void keep(active, { ...active, answers });
+              }}>
+                <Glyph name="refresh" />
+                <span>{t.exercise.redo}</span>
+              </button>
+            </div>
           )}
-          {/* Every question opened stays in place, hidden: what is typed or added there is not lost */}
-          {visited.map((i) => {
+          {(exam.visited.includes(at) ? exam.visited : [...exam.visited, at]).map((i) => {
             const x = questions[i];
-            const shown = i === at && !answers[x.id];
+            if (!x) return null;
+            const shown = i === at && !exam.answers[x.id];
             return (
-              <div key={x.id} hidden={!shown}>
+              <div key={`${pageScope}:${x.id}`} hidden={!shown}>
                 <Answer
-                  busy={!!busy}
+                  busy={conflicted || !!busy}
                   active={shown}
-                  action={t.common.save}
-                  initial={drafts.current[x.id]}
-                  onDraft={(draft) => {
-                    drafts.current[x.id] = draft;
-                    keep();
+                  editable={!expired && !conflicted && !busy}
+                  canEdit={canEdit}
+                  allowExclusion={expired && !conflicted}
+                  onPageWork={(kind, startedAt) => {
+                    const active = state.current();
+                    if (!active || !shown || active.questions[active.at]?.id !== x.id || active.answers[x.id] !== undefined
+                      || attempt !== (active.attempt ?? active.since) || lineage !== state.lineage()
+                      || state.blocked() || active.submission || active.marks
+                      || (kind === 'upload' && mockSecondsLeft(active, minutes, startedAt) === 0)) return;
+                    return pageWork.begin(pageScope, x.id);
                   }}
-                  onSubmit={(text, pages) => {
-                    setAnswers((a) => ({ ...a, [x.id]: text }));
-                    setSheets((s) => ({ ...s, [x.id]: pages }));
-                    go(Math.min(i + 1, questions.length - 1));
+                  action={t.common.save}
+                  draft={restoreDraft(exam.drafts[x.id])}
+                  onDraft={(update, source) => {
+                    if (source !== 'edit') sync();
+                    const active = state.current();
+                    if (!active || lineage !== state.lineage() || attempt !== (active.attempt ?? active.since) || state.blocked()) return;
+                    const draft = amendMockDraft(active, x.id, update, source, minutes);
+                    if (!draft) return;
+                    if (!unreadPages(draft).length) setUnreadQuestion((n) => n === i + 1 ? null : n);
+                    void keep(active, { ...active, drafts: { ...active.drafts, [x.id]: draft } });
+                  }}
+                  onSubmit={() => {
+                    const active = state.current();
+                    if (!active || !canEdit() || pageWork.pending(pageScope, x.id)) return;
+                    const draft = restoreDraft(active.drafts[x.id]);
+                    if (unreadPages(draft).length) return;
+                    if (draft.missingPages && (!window.confirm(t.exercise.mockMissingPages) || !canEdit())) return;
+                    const text = answerText(draft);
+                    if (!text.trim()) return;
+                    const next = Math.min(i + 1, questions.length - 1);
+                    void keep(active, {
+                      ...active, answers: { ...active.answers, [x.id]: text }, sheets: { ...active.sheets, [x.id]: answerPages(draft) },
+                      at: next, visited: active.visited.includes(next) ? active.visited : [...active.visited, next],
+                    });
                   }}
                 />
               </div>
             );
           })}
+          {pagesPending && <p className="kb-caption" role="status">{t.exercise.mockPagesPending}</p>}
           <div className="kb-row">
-            <button type="button" className="tiwi-btn" disabled={!!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
-            <button type="button" className="kb-link kb-tap" disabled={!!busy} onClick={abandon}>{t.mockExam.abandon}</button>
+            <button type="button" className="tiwi-btn" disabled={pagesPending || conflicted || !!busy} onClick={() => void finish()}>{t.exercise.mockFinish}</button>
+            <button type="button" className="kb-link kb-tap" disabled={conflicted || !!busy} onClick={() => void abandon()}>{t.mockExam.abandon}</button>
           </div>
         </section>
       )}
-      {marks && (
+      {submission && (
         <section className="tiwi-card">
-          <h2 className="kb-heading">{fmt(t.exercise.points, { got, points: max })}</h2>
-          {marks.length < questions!.length && (
-            <div className="kb-row">
-              <span>{fmt(t.exercise.mockUnmarked, { n: questions!.length - marks.length })}</span>
-              <button type="button" className="tiwi-btn" disabled={!!busy} onClick={() => void finish()}>
+          <h2 className="kb-heading">{marks.length ? fmt(t.exercise.points, { got, points: max }) : t.exercise.mockSubmitted}</h2>
+          <div className="kb-row">
+            {marks.length < questions.length ? <>
+              <span>{fmt(t.exercise.mockUnmarked, { n: questions.length - marks.length })}</span>
+              <button type="button" className="tiwi-btn" disabled={conflicted || !!busy} onClick={() => void finish()}>
                 <Glyph name="refresh" />
                 <span>{t.app.workspaceRetry}</span>
               </button>
-            </div>
-          )}
-          {marks.map((m) => {
-            const i = questions!.findIndex((x) => x.id === m.id);
+              <button type="button" className="kb-link kb-tap" disabled={conflicted || !!busy} onClick={() => void abandon()}>{t.mockExam.abandon}</button>
+            </> : (
+              <button type="button" className="tiwi-btn" disabled={conflicted || !!busy} onClick={() => void start()}>{t.exercise.mockStartAnother}</button>
+            )}
+          </div>
+          {questions.map((question, i) => {
+            const mark = marks.find((m) => m.id === question.id);
+            const answer = submission.copy[question.id]?.answer;
             return (
-              <details key={m.id} className="tiwi-disclosure">
-                <summary>{i + 1}. {fmt(t.exercise.points, { got: m.got, points: m.points })}</summary>
-                <RichContent markdown={questions![i].question} />
-                <MarkView mark={m} answer={answerOf(m.id)} />
+              <details key={question.id} className="tiwi-disclosure">
+                <summary>{i + 1}. {mark ? fmt(t.exercise.points, { got: mark.got, points: mark.points }) : t.exercise.yourAnswer}</summary>
+                <RichContent markdown={question.question} />
+                {mark ? <MarkView mark={mark} answer={answer} /> : <p className="tiwi-callout tiwi-note kb-note">{answer}</p>}
               </details>
             );
           })}

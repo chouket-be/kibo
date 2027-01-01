@@ -28,7 +28,7 @@ export function ImportView() {
   const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
-  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; message: string; errors?: string[] } | null>(null);
+  const [status, setStatus] = useState<{ kind: 'ok' | 'undone' | 'error'; message: string; errors?: string[] } | null>(null);
   const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
   const [askSample, setAskSample] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -101,12 +101,128 @@ export function ImportView() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  if (window.location.hash === '#/import?calendars') return (
+    <>
+      <PageHeader title={t.calendars.title} />
+      <CalendarLinks commuteMin={commuteMin} />
+      <div><a className="kb-link kb-tap" href="#/import">{t.importView.title}</a></div>
+    </>
+  );
+
+  // In the browser it stays out of "Advanced": it is the way in without an assistant.
+  const importForm = (
+    <section className="tiwi-card">
+      <h2 className="kb-heading">{engine.present ? t.importView.step2Title : t.web.manualImport}</h2>
+      <label className="tiwi-field">
+        <span className="tiwi-label">{t.importView.commuteLabel}</span>
+        <input
+          type="number"
+          className="tiwi-input kb-count"
+          min={0}
+          max={240}
+          step={5}
+          value={commuteMin}
+          onChange={(e) => setCommuteMin(Number(e.target.value || 0))}
+        />
+      </label>
+      <button
+        type="button"
+        className="tiwi-drop"
+        data-state={dragging ? 'over' : undefined}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          handleFile(e.dataTransfer.files?.[0]);
+        }}
+        onClick={() => fileRef.current?.click()}
+      >
+        <Glyph name="upload" />
+        <strong>{t.importView.dropTitle}</strong>
+        <span className="kb-caption">{t.importView.dropSub}</span>
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json,text/calendar,.ics,.txt"
+        hidden
+        onChange={(e) => {
+          handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+
+      <textarea
+        className="tiwi-input kb-paste"
+        value={rawText}
+        onChange={(e) => setRawText(e.target.value)}
+        aria-label={t.importView.step2Title}
+        placeholder={t.importView.pastePlaceholder}
+        rows={6}
+      />
+
+      <div>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
+          <Glyph name="import" />
+          <span>{t.importView.validateBtn}</span>
+        </button>
+      </div>
+
+      {status?.kind === 'undone' && <div role="status" className="tiwi-confirm">{status.message}</div>}
+      {status?.kind === 'ok' && (
+        <div className="tiwi-confirm">
+          <strong className="kb-row">
+            <StatusIcon name="mastered" />
+            {t.importView.importedLabel}
+          </strong>
+          <span>{status.message}</span>
+          {undoImport && (
+            <div>
+              <button
+                type="button"
+                className="tiwi-btn"
+                onClick={() => void undoImport().then((done) =>
+                  setStatus(done ? { kind: 'undone', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
+                )}
+              >
+                <ActivityGlyph name="reset" />
+                <span>{t.importView.undo}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status?.kind === 'error' && (
+        <div className="tiwi-error">
+          <strong className="kb-row">
+            <StatusIcon name="error" />
+            {status.message}
+          </strong>
+          <ul className="kb-errors">
+            {status.errors?.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+          <div>
+            <CopyErrorsButton errors={status.errors ?? []} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <>
       <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
       {!engine.present && (
         <div><a className="tiwi-btn tiwi-btn-primary" href="#/start">{t.web.setup}</a></div>
       )}
+      {!engine.present && importForm}
       <Manual closed={!engine.present} label={t.web.advanced}>
       <div className="kb-row">
         {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini']] as const).map(([id, name]) => (
@@ -175,106 +291,7 @@ export function ImportView() {
 
       <CalendarLinks commuteMin={commuteMin} />
 
-      <section className="tiwi-card">
-        <h2 className="kb-heading">{t.importView.step2Title}</h2>
-        <label className="tiwi-field">
-          <span className="tiwi-label">{t.importView.commuteLabel}</span>
-          <input
-            type="number"
-            className="tiwi-input kb-count"
-            min={0}
-            max={240}
-            step={5}
-            value={commuteMin}
-            onChange={(e) => setCommuteMin(Number(e.target.value || 0))}
-          />
-        </label>
-        <div
-          className="tiwi-drop"
-          data-state={dragging ? 'over' : undefined}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            handleFile(e.dataTransfer.files?.[0]);
-          }}
-          onClick={() => fileRef.current?.click()}
-        >
-          <Glyph name="upload" />
-          <strong>{t.importView.dropTitle}</strong>
-          <span className="kb-caption">{t.importView.dropSub}</span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json,.json,text/calendar,.ics,.txt"
-            hidden
-            onChange={(e) => {
-              handleFile(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-        </div>
-
-        <textarea
-          className="tiwi-input kb-paste"
-          value={rawText}
-          onChange={(e) => setRawText(e.target.value)}
-          placeholder={t.importView.pastePlaceholder}
-          rows={6}
-        />
-
-        <div>
-          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!rawText.trim()} onClick={() => void applyImport(rawText)}>
-            <Glyph name="import" />
-            <span>{t.importView.validateBtn}</span>
-          </button>
-        </div>
-
-        {status?.kind === 'ok' && (
-          <div className="tiwi-confirm">
-            <strong className="kb-row">
-              <StatusIcon name="mastered" />
-              {t.importView.importedLabel}
-            </strong>
-            <span>{status.message}</span>
-            {undoImport && (
-              <div>
-                <button
-                  type="button"
-                  className="tiwi-btn"
-                  onClick={() => void undoImport().then((done) =>
-                    setStatus(done ? { kind: 'ok', message: t.importView.undone } : { kind: 'error', message: t.importView.notUndone })
-                  )}
-                >
-                  <ActivityGlyph name="reset" />
-                  <span>{t.importView.undo}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {status?.kind === 'error' && (
-          <div className="tiwi-error">
-            <strong className="kb-row">
-              <StatusIcon name="error" />
-              {status.message}
-            </strong>
-            <ul className="kb-errors">
-              {status.errors?.map((e, i) => (
-                <li key={i}>{e}</li>
-              ))}
-            </ul>
-            <div>
-              <CopyErrorsButton errors={status.errors ?? []} />
-            </div>
-          </div>
-        )}
-      </section>
+      {engine.present && importForm}
 
       {selectedCourse && (
         <section className="tiwi-card">
@@ -353,7 +370,9 @@ export function ImportView() {
           onCancel={() => setAskSample(false)}
           onConfirm={() => {
             setAskSample(false);
-            void showSample().then(() => setStatus({ kind: 'ok', message: t.importView.sampleShown }));
+            void showSample().then(ok => setStatus(ok
+              ? { kind: 'ok', message: t.importView.sampleShown }
+              : { kind: 'error', message: lang === 'fr' ? 'Le catalogue n’a pas été modifié.' : 'The catalog was not changed.' }));
           }}
         >
           <p>{t.importView.sampleBody}</p>

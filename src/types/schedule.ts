@@ -73,5 +73,7 @@ export interface DailySchedule {
   blocks: ScheduleBlock[];
   /** Session slots the student emptied, to put back. */
   freed?: { slot: number; start: string; end: string }[];
+  /** A recall offered on an exam day. Never part of the plan: not projected, never missed. */
+  optional?: ScheduleBlock;
   feedback?: DayFeedback;
 }

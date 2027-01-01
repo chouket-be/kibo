@@ -7,6 +7,29 @@ import { mergeStates } from '../src/store/merge';
 import { isValidStatePayload } from '../functions/api/sync';
 import { DEFAULT_STATE, copyMissing, exportText, loadState, restoreRefused, saveState, storedIsNewer } from '../src/store/state';
 
+{
+  const key = 'quota-progress';
+  const previous = JSON.stringify(DEFAULT_STATE);
+  const updated = { ...DEFAULT_STATE, readSections: { 'synthetic:chapter:section': true } };
+  const data = new Map([[key, previous]]);
+  let refuse = true;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (name: string) => data.get(name) ?? null,
+      setItem: (name: string, text: string) => { if (!refuse) data.set(name, text); },
+    },
+  });
+  assert.equal(saveState(updated, key), false, 'a successful call without durable data is a failure');
+  assert.equal(data.get(key), previous);
+  refuse = false;
+  assert.ok(saveState(updated, key));
+  assert.deepEqual(loadState(key).readSections, { 'synthetic:chapter:section': true });
+  assert.equal(saveState(DEFAULT_STATE, key, previous), false, 'a stale tab must leave newer saved progress alone');
+  assert.deepEqual(loadState(key).readSections, { 'synthetic:chapter:section': true });
+  Reflect.deleteProperty(globalThis, 'localStorage');
+}
+
 const store = new Map<string, string>();
 /** No room left for a second copy of the progress. */
 let full = false;

@@ -43,7 +43,13 @@ test('course text too long for one chapter is reported', async () => {
   lib.saveOutline('c1', { chapters: [{ id: 'ch01', title: 'Un', description: '', files: [big.id, small.id], include: true }], examFiles: [] });
   const run: Runner = async () => ({ title: 'x', summary: 's', estimatedMinutes: 30, sections: [{ title: 'a', markdown: 'm', keyPoints: [] }], glossary: [], flashcards: [{ q: 'q', a: 'a' }], quiz: [{ q: 'q', options: ['a', 'b'], answer: 0, explain: '' }], exercises: [] });
   const p = createPreparer(lib, run, dir, () => {});
-  p.start();
-  while (p.state().running) await new Promise((r) => setTimeout(r, 5));
-  assert.match(p.state().warnings.join(), /Un.*gros\.txt.*petit\.txt/);
+  await p.start();
+  assert.deepEqual(lib.courses()[0].chapters[0].sourceCoverage?.files.map(({ name, status }) => [name, status]), [
+    ['gros.txt', 'partial'],
+    ['petit.txt', 'planned'],
+  ]);
+  // Older devices compare this signature with the whole plan, even when the text was truncated.
+  const legacy = join(dir, 'long', 'courses', 'c1', 'chapters', 'ch01.json.files');
+  assert.equal(readFileSync(legacy, 'utf8'), [big.id, small.id].sort().join());
+  assert.deepEqual(lib.written('c1', 'ch01')!.files, [big.id]);
 });

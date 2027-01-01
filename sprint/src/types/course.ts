@@ -84,6 +84,20 @@ export interface Exercise {
   solution: string;
 }
 
+export interface SourceCoverage {
+  id: string;
+  name: string;
+  status: 'planned' | 'partial' | 'sent';
+  reason?: 'budget' | 'deferred' | 'missing';
+}
+
+export interface ChapterCoverage {
+  /** The source versions considered by this attempt, including those omitted by the text limit. */
+  attempted: string[];
+  files: SourceCoverage[];
+  warnings: string[];
+}
+
 export interface Chapter {
   /** Ids of items removed or corrected on the student's request: never given again. */
   retired?: string[];
@@ -92,6 +106,7 @@ export interface Chapter {
   num: number;
   title: string;
   sources: string[];
+  sourceCoverage?: ChapterCoverage;
   summary: string;
   estimatedMinutes?: number;
   /** 1 (straightforward) to 5 (very demanding), from the agent that wrote the chapter. */

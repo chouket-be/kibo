@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { isValidStatePayload, onRequestGet, onRequestPut, parseSyncKey } from '../functions/api/sync';
-import { mergeStates, stampChanges } from '../src/store/merge';
+import { mergeStates, reconcileTabs, stampChanges } from '../src/store/merge';
 import { withDefaults } from '../src/store/state';
 import { isSyncUnavailable } from '../src/store/useCloudSync';
 import type { StudyPersistedState } from '../src/store/useStudyStore';
@@ -39,6 +39,59 @@ run('resuming a section preserves legacy progress and never marks it read', () =
   assert.equal(merged.lastVisited?.section, 'second');
   assert.deepEqual(merged.readSections, { 'math:limits:first': true });
   assert.equal(isValidStatePayload(merged), true);
+});
+run('a stale tab can combine different answers without reviving a deleted note', () => {
+  const base = act(withDefaults({}), 1000, { chapterNotes: { n: { text: 'old', at: 1000 } } });
+  const a = quiz(base, 2000, 'a', true);
+  const b = act(quiz(base, 3000, 'b', false), 4000, { chapterNotes: {}, theme: 'dark' });
+  const result = reconcileTabs(base, a, b);
+  assert.equal(result.conflicts, 0);
+  assert.deepEqual(result.state.quizResults, { ...a.quizResults, ...b.quizResults });
+  assert.deepEqual(result.state.chapterNotes, {});
+  assert.equal(result.state.theme, 'dark');
+});
+run('two automatic freezes from different bases never ask for a choice; manual plan edits are kept', () => {
+  const day = '2027-01-01', id = `dayPlans|${day}`;
+  const plan = (key: string, done = false, frozen = true) => ({ frozen, slots: [{ slot: 0, key, purpose: 'learn' as const, done }] });
+  /** As `freezeDay` does it: `updatedAt` stays, so the entry gets no time of its own. */
+  const freeze = (s: StudyPersistedState, key: string) => stampChanges(s, { ...s, dayPlans: { [day]: plan(key) } }, 5000);
+  const edit = (s: StudyPersistedState, t: number, p: ReturnType<typeof plan>) => act(s, t, { dayPlans: { [day]: p } });
+  const base = withDefaults({});
+  // The other tab has newer unrelated work: the global time must not matter
+  const a = freeze(base, 'math:a'), b = freeze(quiz(base, 3000, 'q', true), 'math:b');
+  for (const [local, saved] of [[a, b], [b, a]]) {
+    const result = reconcileTabs(base, local, saved);
+    assert.equal(result.conflicts, 0);
+    assert.deepEqual(result.state.dayPlans, saved.dayPlans, 'the plan already saved stays');
+  }
+  for (const manual of [edit(a, 2000, plan('math:a', true)), edit(a, 2000, plan('math:a', false, false))]) {
+    for (const [local, saved] of [[manual, b], [b, manual]]) {
+      const result = reconcileTabs(base, local, saved);
+      assert.equal(result.conflicts, 0);
+      assert.deepEqual(result.state.dayPlans, manual.dayPlans);
+      assert.equal(result.state.stamps[id], 2000);
+    }
+  }
+  // A time already in the baseline does not make a later freeze a manual edit
+  const reopenedDay = edit(a, 2000, plan('math:a', false, false));
+  assert.equal(reconcileTabs(reopenedDay, freeze(reopenedDay, 'math:b'), freeze(reopenedDay, 'math:c')).conflicts, 0);
+  const mine = edit(a, 2000, plan('math:a', true)), theirs = edit(b, 4000, plan('math:b', true));
+  for (const preferLocal of [false, true]) {
+    const result = reconcileTabs(base, mine, theirs, preferLocal);
+    assert.equal(result.conflicts, 1);
+    assert.deepEqual(result.state.dayPlans, (preferLocal ? mine : theirs).dayPlans);
+  }
+});
+run('competing answers require a choice and either choice keeps unrelated answers', () => {
+  const base = withDefaults({});
+  const a = quiz(quiz(base, 1000, 'a', true), 2000, 'same', true);
+  const b = quiz(quiz(base, 3000, 'b', true), 4000, 'same', false);
+  for (const local of [false, true]) {
+    const result = reconcileTabs(base, a, b, local);
+    assert.equal(result.conflicts, 1);
+    assert.equal(result.state.quizResults.same.correct, local);
+    assert.deepEqual(Object.keys(result.state.quizResults).sort(), ['a', 'b', 'same']);
+  }
 });
 run('work done on two devices is kept', () => {
   const start = quiz(empty, 1000, 'q0', true);

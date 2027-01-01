@@ -49,9 +49,11 @@ export function createHandwriting(store: Store, run: Runner) {
   const save = (s: State) => store.writeJson('writing.json', s);
 
   const pathsOf = (ids: string[]) => {
-    const paths = ids.filter((id) => store.image(id)).map((id) => store.file(join('images', id)));
-    if (!paths.length) throw new CoachError('invalid', 'Aucune page à lire.');
-    return paths;
+    if (!ids.length) throw new CoachError('invalid', 'Aucune page à lire.');
+    return ids.map((id, index) => {
+      if (!store.image(id)) throw new CoachError('invalid', `Page ${index + 1} introuvable.`);
+      return store.file(join('images', id));
+    });
   };
 
   async function read(path: string, s: State): Promise<string> {

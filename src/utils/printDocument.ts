@@ -38,14 +38,17 @@ type Keep = (kind: 'answer' | 'exercise' | 'quiz', markdown: string) => number;
 
 /** The interactive blocks of a restyled text, as they can be done with a pen. */
 function paperBlocks(markdown: string, keep: Keep, t: PaperLabels): string {
-  return markdown.replace(/^```(?:tiwi|kibo)-(reveal|order|curve)\n([\s\S]*?)\n```$/gm, (fence, kind: string, body: string) => {
+  // As loose as the screen: any line ends, indented, ~~~, spaces around the fence
+  const blocks = /^([ \t]*)(```|~~~)[ \t]*(?:tiwi|kibo)-(reveal|order|curve)[ \t]*\n([\s\S]*?)\n[ \t]*\2[ \t]*$/gm;
+  return markdown.replace(/\r\n?/g, '\n').replace(blocks, (fence, indent: string, _mark, kind: string, body: string) => {
     // What does not hold up on screen stays text here too
     if (!renderBlock(kind, body, (s) => s, (s) => s)) return fence;
     const d = JSON.parse(body) as { q?: string; a?: string; steps?: string[] };
-    if (kind === 'curve') return '```tiwi-curve\n' + JSON.stringify({ ...d, slider: false }) + '\n```';
+    const placed = (s: string) => s.replace(/^/gm, indent);
+    if (kind === 'curve') return placed('```tiwi-curve\n' + JSON.stringify({ ...d, slider: false }) + '\n```');
     const n = keep('answer', kind === 'reveal' ? d.a! : d.steps!.join(' → '));
     const asked = kind === 'reveal' ? `**${d.q}**` : [d.q ? `**${d.q}**` : '', mixed(d.steps!).map((i) => `☐ ${d.steps![i]}`).join('  \n')].filter(Boolean).join('\n\n');
-    return `${asked}\n\n*${fmt(t.later, { n })}*`;
+    return placed(`${asked}\n\n*${fmt(t.later, { n })}*`);
   });
 }
 
@@ -85,7 +88,7 @@ export function printDocument(chapters: PaperChapter[], lang: Lang, t: PaperLabe
 
   const formulas = extra.formulas?.trim() ? `<section class="kb-paper-part"><h2>${t.formulas}</h2>${renderRichHtml(extra.formulas, lang)}</section>` : '';
   const end = answers.length
-    ? `<section class="kb-paper-answers"><h2>${t.answers}</h2>${answers.map((a) => `<div class="kb-paper-item"><h3>${a.label}</h3>${renderRichHtml(a.markdown, lang)}</div>`).join('')}</section>`
+    ? `<section class="kb-paper-answers"><h2>${t.answers}</h2>${Array.from(answers, (a) => `<div class="kb-paper-item"><h3>${a.label}</h3>${rich(a.markdown)}</div>`).join('')}</section>`
     : '';
   return `<div class="rich-content tiwi-syllabus tiwi-lesson">${parts.join('')}${formulas}${end}</div>`;
 }

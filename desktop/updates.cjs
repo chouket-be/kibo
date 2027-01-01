@@ -8,6 +8,57 @@ const RELEASES = 'https://github.com/chouket-be/tiwi/releases';
 const EVERY = 6 * 3600_000;
 const NEWS = 'https://tiwi.chouket.be/nouveautes.html';
 
+// A page rather than a file: it stays right whatever the next release names its installers
+const DOWNLOADS_PAGE = `${RELEASES}/latest`;
+
+// About shows these: failures stay silent otherwise
+let automatic = false;
+let failed = false;
+
+const checkFile = (app) => path.join(app.getPath('userData'), 'update-check.json');
+
+function lastCheck(app) {
+  try {
+    const at = new Date(JSON.parse(fs.readFileSync(checkFile(app), 'utf8')).at);
+    return Number.isNaN(at.getTime()) ? null : at;
+  } catch {
+    return null;
+  }
+}
+
+/** Runs the question to the release channel, and remembers when it last got an answer. */
+async function look(app, question) {
+  let found;
+  try {
+    found = await question();
+  } catch (error) {
+    failed = true;
+    throw error;
+  }
+  failed = false;
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(checkFile(app), JSON.stringify({ at: new Date().toISOString() }));
+  } catch (error) {
+    console.error('Could not save the update check:', error.message);
+  }
+  return found;
+}
+
+async function showAbout({ app, dialog, dt, lang, window, openExternal }) {
+  const at = lastCheck(app);
+  const detail = [
+    `${dt('aboutVersion')} ${app.getVersion()}`,
+    `${dt('aboutLastCheck')} ${at ? at.toLocaleString(lang, { dateStyle: 'long', timeStyle: 'short' }) : dt('aboutNever')}`,
+    !automatic && dt('aboutManual'),
+    failed && dt('aboutFailed'),
+    `\n${dt('aboutLink')}\n${DOWNLOADS_PAGE}`,
+  ].filter(Boolean).join('\n');
+  const options = { type: 'info', title: dt('menuAbout'), message: 'Tiwi', detail, buttons: [dt('aboutClose'), dt('aboutDownloads')], defaultId: 0, cancelId: 0 };
+  const { response } = await (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options));
+  if (response === 1) await openExternal(DOWNLOADS_PAGE);
+}
+
 /** Offers the update. Reading what changes first brings the question back. */
 function asker({ showMessageBox }, openNews, dt) {
   return async (message) => {
@@ -23,15 +74,16 @@ function startUpdates({ app, dialog, dt, openExternal }) {
   // Run from the sources, there is nothing to replace
   if (!app.isPackaged) return;
   const ask = asker(dialog, openExternal, dt);
-  const check = process.platform === 'darwin' ? mac({ app, dialog, dt, ask }) : others({ dt, ask });
+  const check = process.platform === 'darwin' ? mac({ app, dialog, dt, ask }) : others({ app, dt, ask });
   if (!check) return;
+  automatic = true;
   const run = () => check().catch((error) => console.error('Update check failed:', error.message));
   run();
   setInterval(run, EVERY).unref();
 }
 
 /** Windows and Linux: electron-updater. */
-function others({ dt, ask }) {
+function others({ app, dt, ask }) {
   // On Linux only the AppImage can replace itself
   if (process.platform === 'linux' && !process.env.APPIMAGE) return null;
   const { autoUpdater } = require('electron-updater');
@@ -39,7 +91,11 @@ function others({ dt, ask }) {
   autoUpdater.on('update-downloaded', async ({ version }) => {
     if (await ask(`Tiwi ${version} : ${dt('updateReady')}`)) autoUpdater.quitAndInstall();
   });
-  return () => autoUpdater.checkForUpdates();
+  return async () => {
+    const result = await look(app, () => autoUpdater.checkForUpdates());
+    // A download cut short is already logged by the 'error' listener
+    result?.downloadPromise?.catch(() => {});
+  };
 }
 
 function mac({ app, dialog, dt, ask }) {
@@ -54,12 +110,12 @@ function mac({ app, dialog, dt, ask }) {
     return res;
   };
   return async () => {
-    const update = await readUpdate({
+    const update = await look(app, () => readUpdate({
       get: async (name) => Buffer.from(await (await fetchOk(`${RELEASES}/latest/download/${name}`)).arrayBuffer()),
       publicKey,
       current: app.getVersion(),
       arch: process.arch,
-    });
+    }));
     if (!update || update.version === offered) return;
     offered = update.version;
     if (!replaceable(appPath)) {
@@ -87,4 +143,4 @@ function mac({ app, dialog, dt, ask }) {
   };
 }
 
-module.exports = { startUpdates, asker };
+module.exports = { startUpdates, showAbout, asker, DOWNLOADS_PAGE };

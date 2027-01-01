@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { GoogleDocuments } from '../src/engine/GoogleDocuments';
+import { CoverageDetails, WritingFailures } from '../src/engine/PreparationDetails';
+
+const reread = () => {};
+
+test('two failed chapters show their errors and a manual retry', () => {
+  const errors = [
+    { courseId: 'c1', chapterId: 'ch01', title: 'Geometry', message: 'Writer offline' },
+    { courseId: 'c1', chapterId: 'ch02', title: 'Arithmetic', message: 'Incomplete response' },
+  ];
+  const html = renderToStaticMarkup(createElement(WritingFailures, { errors, running: false, reread }));
+  assert.match(html, /<li><strong>Geometry<\/strong> — Writer offline<\/li>/);
+  assert.match(html, /<li><strong>Arithmetic<\/strong> — Incomplete response<\/li>/);
+  assert.match(html, /<button[^>]*><svg[\s\S]*Retry writing/);
+  assert.doesNotMatch(html, / disabled/);
+});
+
+test('the last successful Google fetch and refresh remain visible without pending shortcuts', () => {
+  const lastFetchedAt = '2027-01-01T10:00:00.000Z';
+  const html = renderToStaticMarkup(createElement(GoogleDocuments, { courses: [{ courseId: 'c1', title: 'Maths', count: 0, lastFetchedAt }], reread }));
+  assert.match(html, /<time dateTime="2027-01-01T10:00:00\.000Z">Last successful fetch: /i);
+  assert.match(html, /<button[^>]*>Refresh Google Docs<\/button>/);
+  assert.doesNotMatch(html, /Open Google| disabled/);
+});
+
+test('an omitted source is not presented as transmitted', () => {
+  const rows = [{ courseId: 'c1', course: 'Maths', chapterId: 'ch01', title: 'Graphs', coverage: {
+    attempted: ['a', 'b'],
+    files: [{ id: 'a', name: 'first.pdf', status: 'partial' as const, reason: 'budget' as const }, { id: 'b', name: 'last.pdf', status: 'planned' as const, reason: 'budget' as const }],
+    warnings: [],
+  } }];
+  const html = renderToStaticMarkup(createElement(CoverageDetails, { rows }));
+  assert.match(html, /first\.pdf[^<]*Partially sent/);
+  assert.match(html, /last\.pdf[^<]*Planned, not sent/);
+  assert.match(html, /not what the chapter used correctly/);
+});

@@ -14,7 +14,15 @@ const RESERVE = 20;
 const NEWS = 30;
 
 interface Seen { size: number; mtime: number; sourceId?: string; done: boolean }
-interface Doc { courseId: string; url: string; mtime: number; fetched?: number; sourceId?: string }
+interface Doc {
+  courseId: string;
+  url: string;
+  folders?: string[];
+  mtime: number;
+  fetched?: number;
+  fetchedAt?: number;
+  sourceId?: string;
+}
 interface Manifest {
   files: Record<string, Seen>;
   google: Record<string, Doc>;
@@ -33,11 +41,12 @@ export interface Watched {
   /** Copies the followed Notion pages before they are looked at. Returns what it could not read. */
   mirror?: (folders: string[]) => Promise<string[]>;
   onChange?: () => void;
+  onPlanned?: (courseId: string) => void;
   /** Where the folders of the computer live. */
   home?: string;
 }
 
-export function createWatcher({ library, preparer, quota, before, mirror, onChange, home = HOME }: Watched) {
+export function createWatcher({ library, preparer, quota, before, mirror, onChange, onPlanned, home = HOME }: Watched) {
   const path = join(library.data, 'drive-manifest.json');
   const load = (): Manifest => ({ files: {}, google: {}, todo: [], news: [], ...readJson<Partial<Manifest>>(path, {}) });
   const status: Pick<WatchState, 'waiting' | 'error' | 'left' | 'checking'> = { checking: false, waiting: null, error: undefined, left: [] };
@@ -95,9 +104,19 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
         const path = relative(base, file).split(sep).join('/');
         take(m, exam.id, `${exam.id}/${local || page ? `${folder}/` : ''}${path}`, file, settle);
       }
+      const foundLinks = new Set(found.google.map((doc) => doc.url));
+      for (const doc of Object.values(m.google))
+        if (doc.courseId === exam.id && doc.folders?.includes(folder) && !foundLinks.has(doc.url)) doc.folders = doc.folders.filter((f) => f !== folder);
       for (const doc of found.google) {
         const key = `${exam.id} ${doc.url}`;
-        m.google[key] = { ...m.google[key], courseId: exam.id, url: doc.url, mtime: statSync(doc.path).mtimeMs };
+        const known = m.google[key];
+        m.google[key] = {
+          ...known,
+          courseId: exam.id,
+          url: doc.url,
+          folders: [...new Set([...(known?.folders ?? []), folder])],
+          mtime: statSync(doc.path).mtimeMs,
+        };
       }
       if (found.google.length) library.saveLinks(exam.id, found.google.map((g) => ({ title: g.name, url: g.url })));
     }
@@ -145,7 +164,10 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
     for (const id of [...m.todo]) {
       const exam = library.settings().exams.find((e) => e.id === id);
       try {
-        if (exam && library.sources(id).length) await preparer.outline(exam);
+        if (exam && library.sources(id).length) {
+          await preparer.outline(exam);
+          onPlanned?.(id);
+        }
         m.todo = m.todo.filter((x) => x !== id);
       } catch (e) {
         status.waiting = 'error';
@@ -176,6 +198,8 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
       }
     });
 
+  const follows = (doc: Doc, exam: ExamSetup) => doc.courseId === exam.id && doc.folders?.some((folder) => exam.folders.includes(folder));
+
   return {
     scan,
     exclusive,
@@ -186,16 +210,23 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
       status.left = left;
       writeJson(path, m);
     },
-    googlePending: (courseId: string) => Object.values(load().google).filter((d) => d.courseId === courseId && d.fetched !== d.mtime),
-    googleFetched(courseId: string, url: string, sourceId: string) {
+    googlePending(courseId: string, refresh = false) {
+      const exam = library.settings().exams.find((e) => e.id === courseId);
+      if (!exam) return [];
+      const known = new Set(library.sources(courseId).map((s) => s.id));
+      return Object.values(load().google).filter((d) => follows(d, exam) && (!d.sourceId || known.has(d.sourceId)) && (refresh || d.fetched !== d.mtime));
+    },
+    googleFetched(courseId: string, url: string, sourceId: string, mtime: number) {
       const m = load();
       const doc = m.google[`${courseId} ${url}`];
+      const exam = library.settings().exams.find((e) => e.id === courseId);
       const source = library.sources(courseId).find((s) => s.id === sourceId);
-      if (!doc || !source) return;
+      if (!doc || !exam || !follows(doc, exam) || !source) return false;
       const old = doc.sourceId;
-      Object.assign(doc, { sourceId, fetched: doc.mtime });
+      Object.assign(doc, { sourceId, fetched: mtime, fetchedAt: Date.now() });
       changed(m, courseId, old, source, old === sourceId, true);
       writeJson(path, m);
+      return true;
     },
     seen() {
       writeJson(path, { ...load(), news: [] });
@@ -212,8 +243,17 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
           return { at: n.at, course: exams.find((e) => e.id === n.courseId)?.title ?? '', name: n.name, kind: n.kind, where };
         }),
         google: exams.flatMap((e) => {
-          const count = Object.values(m.google).filter((d) => d.courseId === e.id && d.fetched !== d.mtime).length;
-          return count ? [{ courseId: e.id, title: e.title, count }] : [];
+          const docs = Object.values(m.google).filter((d) => follows(d, e));
+          if (!docs.length) return [];
+          const known = new Set(library.sources(e.id).map((s) => s.id));
+          let count = 0, last = 0, eligible = false;
+          for (const d of docs) {
+            if (d.sourceId && !known.has(d.sourceId)) continue;
+            eligible = true;
+            if (d.fetched !== d.mtime) count++;
+            last = Math.max(last, d.fetchedAt ?? 0);
+          }
+          return eligible ? [{ courseId: e.id, title: e.title, count, lastFetchedAt: last ? new Date(last).toISOString() : null }] : [];
         }),
       };
     },

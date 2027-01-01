@@ -14,7 +14,7 @@ const { startExamServer } = require('./exam-server.cjs');
 const { relayToEngine } = require('./engine-proxy.cjs');
 const { keepEngine } = require('./engine-keeper.cjs');
 const { studyCopy } = require('./app-dist.cjs');
-const { startUpdates } = require('./updates.cjs');
+const { startUpdates, showAbout } = require('./updates.cjs');
 const { savePdf } = require('./save-pdf.cjs');
 const { installLinuxAppImage } = require('./linux-install.cjs');
 
@@ -76,6 +76,15 @@ const DESKTOP_I18N = {
     updateNews: 'See what is new',
     updateLater: 'Later',
     updateMove: 'is available. Move Tiwi to your Applications folder to receive updates.',
+    menuAbout: 'About Tiwi',
+    aboutVersion: 'Installed version:',
+    aboutLastCheck: 'Last successful update check:',
+    aboutNever: 'none yet',
+    aboutManual: 'This installation does not check for updates by itself.',
+    aboutFailed: 'The latest check did not succeed. Check your internet connection; Tiwi will try again later.',
+    aboutLink: 'Manual download:',
+    aboutDownloads: 'Open the download page',
+    aboutClose: 'Close',
     menuEdit: 'Edit',
     pickFolderTitle: 'Choose folder for your Tiwi workspace',
     overwriteTitle: 'Workspace Already Exists',
@@ -115,6 +124,15 @@ const DESKTOP_I18N = {
     updateNews: 'Voir les nouveautés',
     updateLater: 'Plus tard',
     updateMove: 'est disponible. Glisse Tiwi dans le dossier Applications pour recevoir les mises à jour.',
+    menuAbout: 'À propos de Tiwi',
+    aboutVersion: 'Version installée\u00a0:',
+    aboutLastCheck: 'Dernière vérification réussie des mises à jour\u00a0:',
+    aboutNever: 'aucune pour l’instant',
+    aboutManual: 'Cette installation ne vérifie pas les mises à jour toute seule.',
+    aboutFailed: 'La dernière vérification n’a pas abouti. Vérifie ta connexion internet\u00a0; Tiwi réessaiera plus tard.',
+    aboutLink: 'Téléchargement manuel\u00a0:',
+    aboutDownloads: 'Ouvrir la page de téléchargement',
+    aboutClose: 'Fermer',
     menuEdit: 'Édition',
     pickFolderTitle: 'Choisir le dossier de ton espace Tiwi',
     overwriteTitle: 'Espace déjà existant',
@@ -754,6 +772,13 @@ function buildMenu() {
     {
       label: 'Tiwi',
       submenu: [
+        {
+          label: dt('menuAbout'),
+          click: () =>
+            showAbout({ app, dialog, dt, lang: getDesktopLang(), window: mainWindow, openExternal: openExternalIfSafe })
+              .catch((error) => dialog.showErrorBox(dt('menuAbout'), error.message)),
+        },
+        { type: 'separator' },
         {
           label: dt('menuReset'),
           click: () => resetTiwi().catch((error) => dialog.showErrorBox(dt('menuReset'), error.message)),

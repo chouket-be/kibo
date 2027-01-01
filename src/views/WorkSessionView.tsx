@@ -11,10 +11,11 @@ import { Assisted } from '../exercises/Assisted';
 import { figuresFor } from '../figures';
 import { fmt, useI18n } from '../i18n';
 import { setSession, useSession, type Session } from '../session/current';
-import { markedSince, planSession, stepAfter, stepDone, stepShown, stillThere, workedItems, type SessionStep, type StepId } from '../session/steps';
+import { sessionProgress, type SessionProgress } from '../session/progress';
+import { planSession, stepAfter, stepShown, stillThere, workedItems, type SessionStep, type StepId } from '../session/steps';
 import { useCourseCatalog } from '../store/courseStore';
 import { usePlan } from '../store/usePlan';
-import { cardKey, exerciseKey, quizKey, useStudyStore } from '../store/useStudyStore';
+import { cardKey, exerciseKey, quizKey, useStudyStore, WarmupActivity } from '../store/useStudyStore';
 import type { Chapter, CourseMeta } from '../types/course';
 import type { StudyPurpose } from '../types/schedule';
 import { sessionMinutes } from '../utils/effort';
@@ -28,22 +29,35 @@ type Work = Extract<Route, { name: 'work' }>;
 export function WorkSessionView({ course, chapter, route }: { course: CourseMeta; chapter: Chapter; route: Work }) {
   const { t } = useI18n();
   const { engine, isEngineCourse } = useCourseCatalog();
-  const { state } = useStudyStore();
+  const { state, setSessionsDone } = useStudyStore();
   const plan = usePlan();
   const stored = useSession();
   const assistant = engine.present && isEngineCourse(course.id);
-  const saved = stored && stored.courseId === course.id && stored.chapterId === chapter.id && stored.purpose === route.purpose ? stored : null;
+  const date = route.date ?? getTodayDateStr();
+  const saved = stored && stored.courseId === course.id && stored.chapterId === chapter.id && stored.purpose === route.purpose
+    && (stored.date ?? getTodayDateStr(new Date(stored.startedAt))) === date ? stored : null;
   const session = saved && { ...saved, steps: stillThere(saved.steps, chapter, assistant) };
+  const progress = session && sessionProgress(session, chapter, state);
 
   // Before the start, what the session would hold today
   const steps = session?.steps ?? planSession(chapter, route.purpose, state, Date.now(), assistant);
-  const hrefOf = (step?: StepId | 'done') => routeToHash({ ...route, step });
+  const hrefOf = (step?: StepId | 'done') => routeToHash({ ...route, date, step });
   const go = (step?: StepId | 'done') => (window.location.hash = hrefOf(step));
-  const step = saved && session && route.step && route.step !== 'done' ? stepShown(saved.steps, steps, route.step) : undefined;
+  const step = saved && route.step && route.step !== 'done' ? stepShown(saved.steps, steps, route.step) : undefined;
   const finished = session && (route.step === 'done' || (route.step && !step));
+  const complete = !!finished && progress?.status === 'complete';
+  const next = step && stepAfter(steps, step.id);
+  const slotKey = lessonKey(chapter.courseId, chapter.id);
+  const warmup = route.purpose === 'exam-warmup';
+  const slot = finished && !warmup ? state.dayPlans[date]?.slots.find((planned) => planned.key === slotKey) : undefined;
+  const shouldMark = complete && !!slot && slot.done === undefined && date <= getTodayDateStr();
+  useEffect(() => {
+    // Done ahead of its day, a session stays planned.
+    if (shouldMark) setSessionsDone(date, { [slotKey]: true }, true);
+  }, [shouldMark, date, slotKey, setSessionsDone]);
 
   const planned = plan.chapters.find((c) => c.courseId === course.id && c.chapter.id === chapter.id)?.chapter ?? chapter;
-  const block = plan.days.find((d) => d.date === (route.date ?? getTodayDateStr()))?.blocks.find((b) => b.courseId === course.id && b.chapterId === chapter.id);
+  const block = plan.days.find((d) => d.date === date)?.blocks.find((b) => b.courseId === course.id && b.chapterId === chapter.id);
   const purposes: Record<StudyPurpose, string> = {
     learn: t.schedule.purposeLearn,
     practice: t.schedule.purposePractice,
@@ -55,10 +69,11 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
   const chapterHref = routeToHash({ name: 'chapter', courseId: course.id, chapterId: chapter.id, tab: 'study' });
 
   const start = () => {
-    const next = saved ?? { courseId: course.id, chapterId: chapter.id, purpose: route.purpose, startedAt: Date.now(), steps, read: [], passed: [] };
-    setSession(next);
-    go(next.steps.find((s) => !next.passed.includes(s.id) && !stepDone(s, chapter, state, next.startedAt, next.read))?.id ?? next.steps[0]?.id ?? 'done');
+    if (!saved) setSession({ courseId: course.id, chapterId: chapter.id, purpose: route.purpose, date, startedAt: Date.now(), steps, read: [] });
+    go((progress ? progress.next : steps[0])?.id ?? 'done');
   };
+
+  const body = step && saved && <StepBody key={step.id} course={course} chapter={chapter} step={step} session={saved} assisted={assistant} />;
 
   const stepGlyph: Record<StepId, GlyphName> = {
     summary: 'sheet',
@@ -107,17 +122,14 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
         {!step && !finished && block?.adaptiveReason && <p className="kb-caption">{block.adaptiveReason}</p>}
       </header>
 
-      {step && session && (
+      {step && progress && (
         <nav className="tiwi-tabs" aria-label={t.session.steps}>
-          {steps.map((s) => {
-            const done = session.passed.includes(s.id) || stepDone(s, chapter, state, session.startedAt, session.read);
-            return (
-              <a key={s.id} className="tiwi-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
-                {done ? <StatusIcon name="corrected" /> : <Glyph name={stepGlyph[s.id]} />}
-                <span>{t.session[s.id]}</span>
-              </a>
-            );
-          })}
+          {progress.lines.map(({ step: s, done }) => (
+            <a key={s.id} className="tiwi-tab" href={hrefOf(s.id)} aria-current={s.id === step.id ? 'page' : undefined}>
+              {done ? <StatusIcon name="corrected" /> : <Glyph name={stepGlyph[s.id]} />}
+              <span>{t.session[s.id]}</span>
+            </a>
+          ))}
         </nav>
       )}
 
@@ -141,27 +153,29 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
         </>
       )}
 
-      {step && session && (
+      {step && saved && (
         <>
-          <StepBody key={step.id} course={course} chapter={chapter} step={step} session={saved!} assisted={assistant} />
+          {warmup ? <WarmupActivity>{body}</WarmupActivity> : body}
           <div>
             <button
               type="button"
               className="tiwi-btn tiwi-btn-primary"
               onClick={() => {
-                setSession({ ...saved!, passed: [...new Set([...session.passed, step.id])] });
-                go(stepAfter(steps, step.id)?.id ?? 'done');
+                if ((step.id === 'recall' || step.id === 'oral') && saved.talks?.[step.id] === 'opened') {
+                  setSession({ ...saved, talks: { ...saved.talks, [step.id]: 'done' } });
+                }
+                go(next?.id ?? 'done');
                 window.scrollTo({ top: 0 });
               }}
             >
-              <span>{stepAfter(steps, step.id) ? fmt(t.session.next, { step: t.session[stepAfter(steps, step.id)!.id].toLowerCase() }) : t.session.finish}</span>
+              <span>{next ? fmt(t.session.next, { step: t.session[next.id].toLowerCase() }) : t.session.finish}</span>
               <Glyph name="next" />
             </button>
           </div>
         </>
       )}
 
-      {finished && <Summary chapter={chapter} session={session} route={route} chapterHref={chapterHref} />}
+      {finished && progress && <Summary chapter={chapter} progress={progress} marked={slot?.done === true} route={route} chapterHref={chapterHref} />}
     </div>
   );
 }
@@ -295,7 +309,10 @@ function StepBody({ course, chapter, step, session, assisted }: { course: Course
   const talk = step.id;
   return (
     <div>
-      <button type="button" className="tiwi-btn" onClick={() => setOnScreen({ talk })}>
+      <button type="button" className="tiwi-btn" onClick={() => {
+        if (!session.talks?.[talk]) setSession({ ...session, talks: { ...session.talks, [talk]: 'opened' } });
+        setOnScreen({ talk });
+      }}>
         <Glyph name="assistant" />
         <span>{talk === 'oral' ? t.work.oral : t.work.recall}</span>
       </button>
@@ -311,42 +328,40 @@ function Cards({ course, chapter, ids }: { course: CourseMeta; chapter: Chapter;
   return <FlashcardDeck cards={cards} defaultFilter="all" />;
 }
 
-function Summary({ chapter, session, route, chapterHref }: { chapter: Chapter; session: Session; route: Work; chapterHref: string }) {
+function Summary({ chapter, progress, marked, route, chapterHref }: { chapter: Chapter; progress: SessionProgress; marked: boolean; route: Work; chapterHref: string }) {
   const { t } = useI18n();
-  const { state, setSessionsDone } = useStudyStore();
-  const key = [chapter.courseId, chapter.id] as const;
-  const lines = session.steps
-    .filter((s) => s.items.length)
-    .map((s) => {
-      const worked = workedItems(s, chapter, state, session.startedAt, session.read);
-      const n = s.id === 'quiz' ? worked.filter((id) => state.quizResults[quizKey(...key, id)]?.correct).length : worked.length;
-      const text = { summary: t.work.doneSummary, exercises: t.work.doneExercises, quiz: t.work.doneQuiz, cards: t.work.doneCards }[s.id as 'summary' | 'exercises' | 'quiz' | 'cards'];
-      return { id: s.id, worked: worked.length, text: fmt(text, { n, total: s.items.length }) };
-    });
-  const worked = lines.some((l) => l.worked > 0) || markedSince(chapter, state, session.startedAt) > 0;
-  const date = route.date ?? getTodayDateStr();
-
-  useEffect(() => {
-    // Done ahead of its day, a session stays planned
-    if (worked && date <= getTodayDateStr()) setSessionsDone(date, { [lessonKey(chapter.courseId, chapter.id)]: true });
-  }, [worked, date, chapter.courseId, chapter.id, setSessionsDone]);
+  const { state } = useStudyStore();
+  const title = { started: t.work.started, partial: t.work.partial, complete: t.work.done }[progress.status];
+  const text = { summary: t.work.doneSummary, exercises: t.work.doneExercises, quiz: t.work.doneQuiz, cards: t.work.doneCards, recall: '', oral: '' };
+  const complete = progress.status === 'complete';
 
   return (
     <>
-      <h2 className="kb-heading">{t.work.done}</h2>
+      <h2 className="kb-heading">{title}</h2>
       <ul className="tiwi-course-list tiwi-work-plan">
-        {lines.map((l) => (
-          <li key={l.id}>
+        {progress.lines.map(({ step, worked, done }) => (
+          <li key={step.id}>
             <span className="tiwi-entry-num">
-              <StatusIcon name={l.worked ? 'corrected' : 'todo'} />
+              <StatusIcon name={done ? 'corrected' : 'todo'} />
             </span>
-            <span>{l.text}</span>
+            <span>{step.items.length && text[step.id] ? fmt(text[step.id], {
+              n: step.id === 'quiz' ? worked.filter((id) => state.quizResults[quizKey(chapter.courseId, chapter.id, id)]?.correct).length : worked.length,
+              total: step.items.length,
+            }) : t.session[step.id]}</span>
           </li>
         ))}
       </ul>
-      <p className="kb-caption">{worked ? t.work.marked : t.work.nothing}</p>
+      {progress.status === 'started' && <p className="kb-caption">{t.work.nothing}</p>}
+      {progress.status === 'partial' && <p className="kb-caption">{t.work.remaining}</p>}
+      {complete && marked && <p className="kb-caption">{t.work.marked}</p>}
       <div className="kb-row">
-        <a className="tiwi-btn tiwi-btn-primary" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
+        {progress.next && (
+          <a className="tiwi-btn tiwi-btn-primary" href={routeToHash({ ...route, step: progress.next.id })}>
+            <Glyph name="resume" />
+            <span>{t.work.resume}</span>
+          </a>
+        )}
+        <a className={progress.next ? 'tiwi-btn' : 'tiwi-btn tiwi-btn-primary'} href={routeToHash({ name: 'schedule', date: route.date })} onClick={complete ? () => setSession(null) : undefined}>
           <Glyph name="back" />
           <span>{t.work.back}</span>
         </a>

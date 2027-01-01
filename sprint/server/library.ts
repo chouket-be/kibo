@@ -36,10 +36,11 @@ const ID = /^[a-z0-9-]{1,40}$/;
 export function createLibrary(data: string) {
   mkdirSync(data, { recursive: true });
   const json = readJson;
-  const save = (path: string, value: unknown) => {
-    writeFileSync(`${path}.tmp`, JSON.stringify(value));
+  const writeAtomic = (path: string, text: string) => {
+    writeFileSync(`${path}.tmp`, text);
     renameSync(`${path}.tmp`, path);
   };
+  const save = (path: string, value: unknown) => writeAtomic(path, JSON.stringify(value));
   const course = (id: string, ...rest: string[]) => {
     if (!ID.test(id)) throw new Error('Cours inconnu.');
     return join(data, 'courses', id, ...rest);
@@ -124,9 +125,15 @@ export function createLibrary(data: string) {
   };
   /** Written whole or not at all: a part of a text would pass for the text. */
   const saveText = (id: string, fileId: string, value: string) => {
-    const path = join(folder(id, 'text'), `${fileId}.md`);
-    writeFileSync(`${path}.tmp`, value);
-    renameSync(`${path}.tmp`, path);
+    writeAtomic(join(folder(id, 'text'), `${fileId}.md`), value);
+  };
+
+  const textWarnings = (id: string, fileId: string): string[] =>
+    json<string[]>(join(folder(id, 'text'), `${fileId}.warnings.json`), []);
+  const saveTextWarnings = (id: string, fileId: string, warnings: string[]) => {
+    const path = join(folder(id, 'text'), `${fileId}.warnings.json`);
+    if (warnings.length) save(path, warnings);
+    else rmSync(path, { force: true });
   };
 
   const outline = (id: string): Outline => json<Outline>(course(id, 'outline.json'), { chapters: [], examFiles: [] });
@@ -142,29 +149,59 @@ export function createLibrary(data: string) {
   const hasChapter = (id: string, chapterId: string) => existsSync(chapterFile(id, chapterId));
   const saveChapter = (id: string, ch: Chapter, files: string[]) => {
     save(chapterFile(id, ch.id), ch);
-    writeFileSync(madeFrom(id, ch.id), signature(files));
+    // Older devices compare the attempted inputs with their plan before regenerating a chapter.
+    writeAtomic(madeFrom(id, ch.id), signature(ch.sourceCoverage?.attempted ?? files));
   };
-  /** The chapter as it is now, with the ids of the files it was written from. */
+  /** The chapter as it is now, with the ids of the files it received. */
   const written = (id: string, chapterId: string): { chapter: Chapter; files: string[] } | null => {
     const chapter = json<Chapter | null>(chapterFile(id, chapterId), null);
     if (!chapter) return null;
     const from = madeFrom(id, chapterId);
-    return { chapter, files: existsSync(from) ? readFileSync(from, 'utf8').split(',').filter(Boolean) : [] };
+    const files = chapter.sourceCoverage
+      ? chapter.sourceCoverage.files.filter((f) => f.status !== 'planned').map((f) => f.id)
+      : existsSync(from) ? readFileSync(from, 'utf8').split(',').filter(Boolean) : [];
+    return { chapter, files };
   };
-  /** Written, and from the same files as planned today. */
-  const isCurrent = (id: string, plan: OutlineChapter) =>
-    existsSync(chapterFile(id, plan.id)) && existsSync(madeFrom(id, plan.id)) && readFileSync(madeFrom(id, plan.id), 'utf8') === signature(plan.files);
-  const chapters = (id: string): Chapter[] =>
-    readdirSync(folder(id, 'chapters'))
-      .filter((f) => f.endsWith('.json'))
-      .flatMap((f) => json<Chapter[]>(join(folder(id, 'chapters'), f), null as never) ?? [])
-      .sort((a, b) => a.num - b.num);
+  /** Unverified legacy coverage is not shown as complete. */
+  const isCurrent = (id: string, plan: OutlineChapter) => {
+    const coverage = written(id, plan.id)?.chapter.sourceCoverage;
+    return !!coverage && !coverage.warnings.length && coverage.files.every((f) => f.status === 'sent') &&
+      signature(coverage.files.map((f) => f.id)) === signature(plan.files);
+  };
+  /** A known coverage limit must not trigger an endless rewrite or rewrite old chapters on upgrade. */
+  const wasAttempted = (id: string, plan: OutlineChapter, documents?: string[]) => {
+    const found = written(id, plan.id);
+    if (!found) return false;
+    const coverage = found.chapter.sourceCoverage;
+    const planned = signature(plan.files);
+    const previous = signature(coverage?.attempted ?? found.files);
+    if (previous !== planned && (!documents || previous !== signature(documents))) return false;
+    return coverage ? signature(coverage.files.map((f) => f.id)) === planned : existsSync(madeFrom(id, plan.id));
+  };
+
+  function chapterIndex(id: string) {
+    const dir = folder(id, 'chapters');
+    const byId = new Map<string, Chapter[]>();
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith('.json')) continue;
+      const read = json<Chapter | Chapter[] | null>(join(dir, name), null);
+      if (!read) continue;
+      for (const ch of Array.isArray(read) ? read : [read]) {
+        const bucket = byId.get(ch.id);
+        if (bucket) bucket.push(ch);
+        else byId.set(ch.id, [ch]);
+      }
+    }
+    for (const bucket of byId.values()) if (bucket.length > 1) bucket.sort((a, b) => a.num - b.num);
+    return byId;
+  }
 
   function courseMeta(e: ExamSetup): CourseMeta {
     const [h, m] = e.time.split(':').map(Number);
     const end = h * 60 + m + e.minutes;
     const clock = `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
     const planned = outline(e.id).chapters.filter((c) => c.include);
+    const byId = chapterIndex(e.id);
     return {
       id: e.id,
       code: e.code || e.title,
@@ -188,7 +225,7 @@ export function createLibrary(data: string) {
       professorAdviceMarkdown: '',
       plannedChapters: planned.map((c, i) => ({ id: c.id, num: i + 1, title: c.title, sourceLabel: '', description: c.description })),
       // The outline decides which chapters are shown, and in which order
-      chapters: planned.flatMap((c, i) => chapters(e.id).filter((ch) => ch.id === c.id).map((ch) => ({ ...ch, num: i + 1 }))),
+      chapters: planned.flatMap((c, i) => byId.get(c.id)?.map((ch) => ({ ...ch, num: i + 1 })) ?? []),
     };
   }
   /** Only courses with something to study appear in the planner. */
@@ -196,7 +233,7 @@ export function createLibrary(data: string) {
 
   return {
     data, settings, saveSettings, sources, sourcePath, addSource, addSourceFile, removeSource, replaceSource, links, saveLinks, map, saveMap,
-    text, saveText, outline, saveOutline, saveChapter, hasChapter, isCurrent, written, courseMeta, courses,
+    text, saveText, textWarnings, saveTextWarnings, outline, saveOutline, saveChapter, hasChapter, isCurrent, wasAttempted, written, courseMeta, courses,
   };
 }
 export type Library = ReturnType<typeof createLibrary>;

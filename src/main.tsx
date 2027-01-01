@@ -16,8 +16,8 @@ import './styles/tiwi-courses.css';
 import './styles/tiwi-planning.css';
 import './styles/tiwi-chapter.css';
 import { App } from './App';
-import { TIWI, TRANSFER_LOCK } from './store/webTransfer';
-import { TransferReceiver } from './web/Transfer';
+import { hasPendingTransfer, recoverTransfer, TIWI, TRANSFER_LOCK, type TransferRecoveryStatus } from './store/webTransfer';
+import { TransferReceiver, TransferRecovery } from './web/Transfer';
 import { I18nProvider } from './i18n';
 import { CourseProvider } from './store/courseStore';
 import { StudyProvider } from './store/useStudyStore';
@@ -47,15 +47,39 @@ const app = (
   </StrictMode>
 );
 
+async function openTiwiDesk() {
+  const showApp = () => root.render(app);
+  let recovery: TransferRecoveryStatus = 'none';
+  try {
+    if (!navigator.locks) {
+      if (hasPendingTransfer(localStorage)) throw new Error('Transfer lock unavailable');
+      showApp();
+      return;
+    }
+    const locks = navigator.locks;
+    while (true) {
+      // A shared desk must not start with partially applied storage from an interrupted transfer.
+      const needsRecovery = await locks.request(TRANSFER_LOCK, { mode: 'shared' }, () => {
+        if (hasPendingTransfer(localStorage)) return true;
+        if (recovery === 'none') showApp();
+        else root.render(<I18nProvider><TransferRecovery status={recovery} onContinue={showApp} /></I18nProvider>);
+        return new Promise<false>(resolve => window.addEventListener('pagehide', () => resolve(false), { once: true }));
+      });
+      if (!needsRecovery) return;
+      const result = await locks.request(TRANSFER_LOCK, { ifAvailable: true }, lock => lock && recoverTransfer(localStorage));
+      if (result === null) throw new Error('Close other Tiwi tabs before recovering');
+      if (result !== 'none') recovery = result;
+    }
+  } catch {
+    root.render(<I18nProvider><TransferRecovery status="blocked" onContinue={() => location.reload()} /></I18nProvider>);
+  }
+}
+
 if (location.origin === TIWI && location.hash === '#from-kibo') {
-  // Do not boot the normal providers: they immediately persist the sample state.
+  // Do not boot the normal providers before the copy is decided.
   root.render(<I18nProvider><TransferReceiver /></I18nProvider>);
-} else if (location.origin === TIWI && navigator.locks) {
-  // An open desk could save stale state over a new import. Other desks may coexist.
-  void navigator.locks.request(TRANSFER_LOCK, { mode: 'shared' }, () => {
-    root.render(app);
-    return new Promise<void>(resolve => window.addEventListener('pagehide', () => resolve(), { once: true }));
-  }).catch(() => root.render(app));
+} else if (location.origin === TIWI) {
+  void openTiwiDesk();
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 } else {
   root.render(app);

@@ -1,3 +1,5 @@
+import type { PrepareState, WatchState } from '../../sprint/src/types/setup';
+
 /** A course as the engine is told about it (sprint/src/types/setup.ts). */
 export interface ExamSetup {
   id: string;
@@ -14,16 +16,8 @@ export interface ExamSetup {
   folders: string[];
 }
 
-export interface Preparing {
-  running: boolean;
-  doing: string;
-  pausedUntil: string | null;
-  pauseKnown: boolean;
-  done: number;
-  total: number;
-  errors: { courseId: string; title: string; message: string }[];
-  warnings: string[];
-}
+export type Preparing = PrepareState;
+export type Watching = WatchState;
 
 export interface AppState {
   settings: { exams: ExamSetup[]; step: string };

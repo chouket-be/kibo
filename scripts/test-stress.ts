@@ -445,7 +445,9 @@ test('personal: exam warmup fits before campus travel and leaves the transition 
     makeChapter('travel', 'ch1', 1),
     makeChapter('travel', 'ch2', 2),
   ], { timeLabel: '16:30 – 18:30' })];
-  const { days } = buildPlan(courses, emptyState(), +new Date('2027-01-23T12:00:00'), {
+  const worked = emptyState();
+  for (const id of ['ch1', 'ch2']) worked.readSections[`travel:${id}:s1`] = true;
+  const { days } = buildPlan(courses, worked, +new Date('2027-01-23T12:00:00'), {
     period: { start: date, end: date, label: 'Campus exam day' },
     personalSchedule: {
       dayStart: '09:00',
@@ -464,6 +466,7 @@ test('personal: exam warmup fits before campus travel and leaves the transition 
   assert.deepEqual(blocks.filter((b) => b.kind === 'commute').map((b) => [b.start, b.end]), [
     ['10:30', '11:10'],
     ['12:00', '12:40'],
+    ['15:50', '16:30'],
   ]);
 });
 
@@ -492,6 +495,7 @@ test('personal: multiple exams and fixed events stay put while flexible blocks a
     assert.ok(blocks.every((other, j) => i === j || !blocksOverlap(block, other)), `${block.id} overlaps another block`);
   }
   assert.deepEqual(blocks.filter((b) => b.kind === 'commute').map((b) => [b.start, b.end]), [
+    ['08:30', '09:00'],
     ['13:00', '13:20'],
     ['14:00', '14:30'],
   ]);

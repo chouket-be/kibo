@@ -16,6 +16,49 @@ function ownTime(v: unknown): number {
 }
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** Tabs share a baseline: unlike cloud sync, we can tell a deletion from a missing answer. */
+export function reconcileTabs(base: StudyPersistedState, local: StudyPersistedState, saved: StudyPersistedState, preferLocal = false) {
+  const state = { ...saved, updatedAt: Math.max(local.updatedAt, saved.updatedAt), stamps: { ...saved.stamps } };
+  if ((local.lastVisited?.timestamp ?? 0) > (saved.lastVisited?.timestamp ?? 0)) state.lastVisited = local.lastVisited;
+  for (const [key, time] of Object.entries(local.stamps)) state.stamps[key] = Math.max(time, state.stamps[key] ?? 0);
+  state.activity = { ...saved.activity };
+  for (const [chapter, days] of Object.entries(local.activity)) {
+    const totals = { ...saved.activity[chapter] };
+    for (const [date, count] of Object.entries(days)) totals[date] = Math.max(count, totals[date] ?? 0);
+    state.activity[chapter] = totals;
+  }
+  let conflicts = 0;
+  const choose = <T>(before: T, a: T, b: T): T => {
+    if (same(a, b) || same(before, b)) return a;
+    if (same(before, a)) return b;
+    conflicts++;
+    return preferLocal ? a : b;
+  };
+  for (const field of MAPS) {
+    const before: AnyMap = base[field], a: AnyMap = local[field], b: AnyMap = saved[field];
+    if (before === a) continue;
+    const entries: AnyMap = { ...b };
+    for (const key of new Set([...Object.keys(before), ...Object.keys(a)])) {
+      let value;
+      if (field === 'dayPlans' && !same(before[key], a[key]) && !same(before[key], b[key])) {
+        // freezeDay leaves the day's stamp unchanged. Prefer an edit, then the saved freeze.
+        const id = `dayPlans|${key}`;
+        if (local.dayPlans[key]?.frozen && local.stamps[id] === base.stamps[id]) continue;
+        if (saved.dayPlans[key]?.frozen && saved.stamps[id] === base.stamps[id]) value = a[key];
+        else value = choose(before[key], a[key], b[key]);
+      } else value = choose(before[key], a[key], b[key]);
+      if (value === undefined) delete entries[key];
+      else entries[key] = value;
+    }
+    (state as unknown as Record<string, AnyMap>)[field] = entries;
+  }
+  state.theme = choose(base.theme, local.theme, saved.theme);
+  state.focusMode = choose(base.focusMode, local.focusMode, saved.focusMode);
+  state.reading = choose(base.reading, local.reading, saved.reading);
+  state.readingFont = choose(base.readingFont, local.readingFont, saved.readingFont);
+  return { state, conflicts };
+}
+
 /** Notes the time of each change that has no time of its own; a removed entry keeps its time too. */
 export function stampChanges(prev: StudyPersistedState, next: StudyPersistedState, now: number): StudyPersistedState {
   if (next === prev || next.updatedAt === prev.updatedAt) return next;

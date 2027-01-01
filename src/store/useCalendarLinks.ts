@@ -4,7 +4,7 @@ import { cleanCalendarLink } from '../../functions/lib/calendar-reader.mjs';
 import type { TermPeriodConfig } from '../term.config';
 import { applyAnswer, calendarName, parseCalendarLinks, type CalendarFailure, type CalendarLink, type CalendarResult } from '../utils/calendarLinks';
 
-const LS_KEY = 'kibo:calendar-links:v1';
+import { CALENDAR_LINKS_KEY as LS_KEY } from './storageText';
 
 export interface CalendarLinksValue {
   links: CalendarLink[];

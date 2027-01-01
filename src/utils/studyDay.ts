@@ -1,6 +1,7 @@
 import type { StudyPersistedState } from '../store/state';
 import type { CourseMeta } from '../types/course';
 import type { DailySchedule, ScheduleBlock } from '../types/schedule';
+import { warmupActivityKey } from './activity';
 import { dateOf } from './mastery';
 import type { StudyPlan } from './planner';
 import { routeToHash } from './router';
@@ -45,7 +46,8 @@ export function checkinLessons(
   for (const { key, courseId, chapter } of chapters) {
     if (lessons.has(key)) continue;
     const note = chapterNotes[key];
-    const worked = activity[key]?.[day.date] > 0 || (note?.text.trim() && dateOf(note.at) === day.date);
+    const worked = activity[key]?.[day.date] > 0 || activity[warmupActivityKey(key)]?.[day.date] > 0
+      || (note?.text.trim() && dateOf(note.at) === day.date);
     if (!worked && !day.feedback?.lessons[key]) continue;
     lessons.set(key, {
       key, courseId, chapterId: chapter.id, chapterNum: chapter.num, title: chapter.title,

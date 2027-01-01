@@ -1,6 +1,6 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Chapter } from '../src/types/course';
+import type { Chapter, SourceCoverage } from '../src/types/course';
 import type { ExamSetup, OutlineChapter, PrepareState, SourceFile } from '../src/types/setup';
 import { extensionOf, extract } from './extract';
 import { CoachError, type Reset, type Runner, unknownReset } from './agents/types';
@@ -51,7 +51,7 @@ const additionSchema = {
   properties: Object.fromEntries(Object.entries(chapterSchema.properties).map(([k, v]) => [k, ['glossary', 'flashcards', 'quiz', 'exercises'].includes(k) ? { ...v, minItems: 0 } : v])),
 };
 
-type Raw = Omit<Chapter, 'id' | 'courseId' | 'num' | 'sources' | 'sections'> & { sections: (Chapter['sections'][number] & { sourcePages?: string })[] };
+type Raw = Omit<Chapter, 'id' | 'courseId' | 'num' | 'sources' | 'sourceCoverage' | 'sections'> & { sections: (Chapter['sections'][number] & { sourcePages?: string })[] };
 
 /** Ids are ours: the student's results are stored against them. */
 export function toChapter(raw: Raw, courseId: string, chapter: OutlineChapter, num: number, sources: string[]): Chapter {
@@ -142,10 +142,16 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
 /** By exam date; a course that has none yet waits behind those that do. */
 export const nearestFirst = (a: { date: string }, b: { date: string }) => (a.date || '9999').localeCompare(b.date || '9999');
 
+const signature = (ids: string[]) => [...ids].sort().join();
+
 export function createPreparer(library: Library, run: Runner, work: string, onChapter: (courseId: string, chapterId: string, revised: boolean) => void, resetTime: () => Promise<Reset> = async () => unknownReset(), canHear = async () => true, tick = 15_000) {
   /** False while nobody connected can listen: recordings then wait, and chapters are written without them. */
   let hearing = true;
   const state: PrepareState = { running: false, doing: '', pausedUntil: null, pauseKnown: false, done: 0, total: 0, errors: [], warnings: [] };
+
+  /** The recordings of a course that cannot be used for now: nobody can listen, and no transcript is kept. */
+  const silent = (courseId: string, sources = library.sources(courseId)) =>
+    new Set(hearing ? [] : sources.filter((f) => MEDIA.includes(extensionOf(f.name)) && !library.text(courseId, f.id)?.trim()).map((f) => f.id));
 
   /** What is said in a recording, ten minutes at a time. Each piece is kept: a pause loses nothing. */
   async function listen(courseId: string, file: SourceFile, path: string): Promise<string> {
@@ -155,8 +161,8 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       const pieces = splitAudio(path, extensionOf(file.name), dir, file.id);
       const parts: string[] = [];
       for (const [i, piece] of pieces.entries()) {
-        let text = library.text(courseId, `${file.id}.${i}`);
-        if (text === null) {
+        let text = library.text(courseId, `${file.id}.${i}`) ?? '';
+        if (!text.trim()) {
           state.doing = `Écoute de « ${file.name} », partie ${i + 1} sur ${pieces.length}`;
           state.step = { value: i, max: pieces.length };
           text = '';
@@ -169,7 +175,8 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
               files: [{ path: piece.path }],
               prompt: `Listen to all of the recording: it lasts ${clock(piece.seconds)}. Answer with its transcription up to the very end, in paragraphs, each starting with its timestamp [HH:MM:SS]. Nothing else.`,
             })) as string;
-            if (lastMoment(out) >= lastMoment(text)) text = out;
+            // An empty second answer never replaces what the first one gave
+            if (out.trim() && lastMoment(out) >= lastMoment(text)) text = out;
           }
           if (!text.trim()) throw new CoachError('invalid', `« ${file.name} » : rien n’a été entendu.`);
           library.saveText(courseId, `${file.id}.${i}`, text);
@@ -197,10 +204,11 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
   };
 
   /** Ten pages looked at. Kept as soon as they are complete: a pause or a restart loses nothing. */
-  async function batch(courseId: string, file: SourceFile, copy: string, pages: string[], from: number): Promise<string> {
+  async function batch(courseId: string, file: SourceFile, copy: string, pages: string[], from: number) {
     const name = `${file.id}.p${from}`;
     const known = library.text(courseId, name);
-    if (known !== null) return known;
+    // An empty transcription is no transcription: it is asked again
+    if (known?.trim()) return { text: known, warnings: library.textWarnings(courseId, name) };
     const to = Math.min(pages.length, from + BATCH - 1);
     const pdf = extensionOf(file.name) === 'pdf';
     const ask = async () =>
@@ -212,43 +220,48 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
         prompt: `${pdf ? `These are pages ${from} to ${to} of a document of ${pages.length} pages, in order: number them so, the first one is page ${from}. ` : ''}Answer with a markdown transcription, one "## Page N: title" per page with all its text. For each diagram, chart or figure preserve its caption, labels, axes, scales, units, series, explicit values, arrow directions and conditions on this page. Mark unreadable details as unknown. Do not estimate data from pixels. Nothing else.`,
       })) as string;
     let out = await ask();
+    const warnings: string[] = [];
     if (pdf && unseen(out, from, to).length) {
       const again = await ask();
       if (unseen(again, from, to).length < unseen(out, from, to).length) out = again;
       const lost = unseen(out, from, to);
       if (lost.length) {
-        // Their text, when the PDF has some, is better than nothing; and the student is told
-        out += lost.map((n) => `\n\n## Page ${n}: texte extrait\n${pages[n - 1].trim()}`).join('');
         const blank = lost.filter((n) => !pages[n - 1].trim());
+        // Do not turn entirely empty material into a seemingly usable transcription with placeholder headings.
+        if (out.trim() || blank.length !== to - from + 1)
+          out += lost.map((n) => `\n\n## Page ${n}: texte extrait\n${pages[n - 1].trim()}`).join('');
         const which = (list: number[]) => `page${list.length > 1 ? 's' : ''} ${list.join(', ')}`;
-        state.warnings.push(`« ${file.name} » : ${which(lost)} sans description des figures${blank.length ? `, dont ${which(blank)} sans aucun texte` : ''}.`);
+        warnings.push(`« ${file.name} » : ${which(lost)} sans description des figures${blank.length ? `, dont ${which(blank)} sans aucun texte` : ''}.`);
       }
     }
+    library.saveTextWarnings(courseId, name, warnings);
     library.saveText(courseId, name, out);
-    return out;
+    return { text: out, warnings };
   }
 
   /**
    * The text of one file; pages that have to be looked at are transcribed once, ten at a time.
    * `most` stops the reading once that many characters are there; `together` is how many batches are asked at once.
    */
-  async function read(courseId: string, file: SourceFile, { most = Infinity, together = 1 } = {}): Promise<string> {
+  async function read(courseId: string, file: SourceFile, { most = Infinity, together = 1 } = {}) {
     const known = library.text(courseId, file.id);
-    if (known !== null) return known;
+    if (known?.trim()) return { text: known, warnings: library.textWarnings(courseId, file.id), complete: true };
     const path = library.sourcePath(courseId, file);
-    if (MEDIA.includes(extensionOf(file.name))) return hearing ? listen(courseId, file, path) : unheard(file.name);
-    const { pages, look } = await extract(file.name, readFileSync(path));
-    const plain = pages.map((p, i) => `--- page ${i + 1} ---\n${p.replace(/[ \t]{2,}/g, ' ').trim()}`).join('\n');
     const ext = extensionOf(file.name);
+    if (MEDIA.includes(ext)) return { text: hearing ? await listen(courseId, file, path) : unheard(file.name), warnings: [], complete: true };
+    const { pages, look } = await extract(file.name, readFileSync(path));
     if (!look) {
-      library.saveText(courseId, file.id, plain);
-      return plain;
+      const text = pages.some((p) => p.trim()) ? pages.map((p, i) => `--- page ${i + 1} ---\n${p.replace(/[ \t]{2,}/g, ' ').trim()}`).join('\n') : '';
+      library.saveText(courseId, file.id, text);
+      return { text, warnings: [], complete: true };
     }
     const copy = join(work, `${file.id}.${ext}`);
     copyFileSync(path, copy);
     try {
       const starts = Array.from({ length: Math.ceil(pages.length / BATCH) }, (_, i) => i * BATCH + 1);
       const parts: string[] = [];
+      const warnings: string[] = [];
+      let length = 0;
       for (let i = 0; i < starts.length; i += together) {
         const [from, to] = [starts[i], Math.min(pages.length, starts[i] + together * BATCH - 1)];
         state.doing = `Lecture de « ${file.name} », pages ${from} à ${to} sur ${pages.length}`;
@@ -257,13 +270,16 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
         const done = await Promise.allSettled(starts.slice(i, i + together).map((from) => batch(courseId, file, copy, pages, from)));
         for (const d of done) {
           if (d.status === 'rejected') throw d.reason;
-          parts.push(d.value);
+          length += d.value.text.length + (parts.length ? 2 : 0);
+          parts.push(d.value.text);
+          warnings.push(...d.value.warnings);
         }
-        if (parts.join('\n\n').length >= most && i + together < starts.length) return parts.join('\n\n');
+        if (length >= most && i + together < starts.length) return { text: parts.join('\n\n'), warnings, complete: false };
       }
-      const out = parts.join('\n\n');
-      library.saveText(courseId, file.id, out);
-      return out;
+      const text = parts.join('\n\n');
+      library.saveTextWarnings(courseId, file.id, warnings);
+      library.saveText(courseId, file.id, text);
+      return { text, warnings, complete: true };
     } finally {
       rmSync(copy, { force: true });
     }
@@ -329,36 +345,79 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
   }
 
   async function chapter(exam: ExamSetup, plan: OutlineChapter, num: number) {
-    const files = library.sources(exam.id);
-    // A new chapter is written from the documents first, so that studying can start; the recordings follow
-    const isRecording = (id: string) => MEDIA.includes(extensionOf(files.find((f) => f.id === id)?.name ?? ''));
-    const documents = plan.files.filter((id) => !isRecording(id));
-    if (!hearing) for (const id of plan.files.filter(isRecording)) unheard(files.find((f) => f.id === id)!.name);
-    if (!hearing && !documents.length) throw new CoachError('invalid', 'Ce chapitre n’a que des enregistrements, et personne ne peut les écouter.');
-    const used = !hearing || (!library.hasChapter(exam.id, plan.id) && documents.length) ? documents : plan.files;
+    const sources = library.sources(exam.id);
+    const byId = new Map(sources.map((f) => [f.id, f]));
+    const recordings = new Set(sources.filter((f) => MEDIA.includes(extensionOf(f.name))).map((f) => f.id));
+    const old = library.written(exam.id, plan.id);
+    const documents = plan.files.filter((id) => !recordings.has(id));
+    const deaf = silent(exam.id, sources);
+    // A new chapter starts with documents; recordings follow when there is someone to listen.
+    const attempted = !old && documents.length ? documents : plan.files.filter((id) => !deaf.has(id));
+    if (!attempted.length) throw new CoachError('invalid', 'Ce chapitre n’a que des enregistrements, et personne ne peut les écouter.');
+    const before = old?.chapter.sourceCoverage;
+    // Adding or removing deferred recordings changes coverage, not the material used for the chapter.
+    if (before && signature(attempted) === signature(before.attempted ?? old.files)) {
+      const files = plan.files.map((id): SourceCoverage => {
+        const name = byId.get(id)?.name ?? id;
+        if (deaf.has(id)) unheard(name);
+        return before.files.find((f) => f.id === id) ?? { id, name, status: 'planned', reason: 'deferred' };
+      });
+      library.saveChapter(exam.id, { ...old.chapter, sourceCoverage: { ...before, files } }, old.files);
+      onChapter(exam.id, plan.id, false);
+      return;
+    }
+    const sought = new Set(attempted);
+    const covered = new Map<string, SourceCoverage>();
+    const warnings = new Set<string>();
+    for (const id of plan.files) {
+      const name = byId.get(id)?.name ?? id;
+      const deferred = !sought.has(id);
+      covered.set(id, { id, name, status: 'planned', reason: deferred ? 'deferred' : 'missing' });
+      if (deaf.has(id)) unheard(name);
+    }
+
     // While there is nothing to study yet, the student has nothing else to ask for: two batches at once
     const first = library.settings().exams.every((e) => library.outline(e.id).chapters.every((c) => !library.hasChapter(e.id, c.id)));
-    const texts: string[] = [];
-    // In the order the files arrived: the latest is last
-    for (const id of files.map((f) => f.id).filter((id) => used.includes(id))) {
-      const f = files.find((x) => x.id === id);
-      if (f) texts.push(`# File: ${f.name}\n${await read(exam.id, f, { together: first ? 2 : 1 })}`);
+    const chunks: string[] = [];
+    let left = MAX_MATERIAL;
+    // In the order the files arrived: the latest is last.
+    for (const f of sources) {
+      if (!sought.has(f.id)) continue;
+      const header = `${chunks.length ? '\n\n' : ''}# File: ${f.name}\n`;
+      if (left <= header.length) {
+        covered.set(f.id, { id: f.id, name: f.name, status: 'planned', reason: 'budget' });
+        left = 0;
+        continue;
+      }
+      const result = await read(exam.id, f, { most: left - header.length, together: first ? 2 : 1 });
+      for (const warning of result.warnings) warnings.add(warning);
+      if (!result.text.trim()) continue;
+      let text = result.text.slice(0, left - header.length);
+      // A cutoff between the halves of a surrogate pair should not send an invalid character.
+      if (text.length < result.text.length) text = text.replace(/[\uD800-\uDBFF]$/, '');
+      const complete = result.complete && text.length === result.text.length;
+      const sent = !!text.trim();
+      covered.set(f.id, sent
+        ? { id: f.id, name: f.name, status: complete ? 'sent' : 'partial', ...(!complete && { reason: 'budget' as const }) }
+        : { id: f.id, name: f.name, status: 'planned', reason: 'budget' });
+      if (sent) chunks.push(header, text);
+      left = complete ? left - header.length - text.length : 0;
     }
+    if (!chunks.length) throw new CoachError('invalid', 'Aucun contenu exploitable pour écrire ce chapitre.');
+    const coverage = plan.files.map((id) => covered.get(id)!);
+    const incomplete = coverage.some((f) => f.status !== 'sent') || warnings.size > 0;
+    const material = chunks.join('');
     let style = '';
     for (const id of library.outline(exam.id).examFiles.slice(0, 2)) {
-      const f = files.find((x) => x.id === id);
-      if (f) style += `\n${(await read(exam.id, f, { most: 4000 })).slice(0, 4000)}`;
+      const f = byId.get(id);
+      if (!f) continue;
+      const result = await read(exam.id, f, { most: 4000 });
+      style += `\n${result.text.slice(0, 4000)}`;
+      for (const warning of result.warnings) warnings.add(warning);
     }
-    // Said aloud: a chapter written from part of its files looks complete
-    let length = 0;
-    const cut = texts.flatMap((t, i) => ((length += t.length + 2) > MAX_MATERIAL ? [texts[i].slice('# File: '.length, texts[i].indexOf('\n'))] : []));
     const title = `« ${plan.title} »`;
-    state.warnings = state.warnings.filter((w) => !w.startsWith(title));
-    if (cut.length) state.warnings.push(`${title} : texte trop long, une partie n’est pas dans le chapitre (${cut.join(', ')}).`);
-    state.doing = `Rédaction de « ${plan.title} »`;
+    state.doing = `Rédaction de ${title}`;
     state.step = null;
-    const old = library.written(exam.id, plan.id);
-    const material = texts.join('\n\n').slice(0, MAX_MATERIAL);
     const retired = new Set<string>();
     if (old) {
       state.doing = `Vérification de « ${plan.title} »`;
@@ -367,7 +426,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
         model: 'normal',
         schema: verdictSchema,
         timeoutMs: 420_000,
-        system: `You check what a student has been learning against the course as it is now. For every numbered item say whether it holds. It does not hold if it is wrong, outdated, or contradicted by the material; where files disagree, a correction or the most recent file (they are given oldest first) is right. ${length > MAX_MATERIAL ? 'The material is incomplete: an item it does not mention holds.' : 'An item the material no longer supports does not hold.'} Give one verdict for each item. ${DATA}`,
+        system: `You check what a student has been learning against the course as it is now. For every numbered item say whether it holds. It does not hold if it is wrong, outdated, or contradicted by the material; where files disagree, a correction or the most recent file (they are given oldest first) is right. ${incomplete ? 'The material is incomplete: an item it does not mention holds.' : 'An item the material no longer supports does not hold.'} Give one verdict for each item. ${DATA}`,
         prompt: `Chapter: ${plan.title}\n<asked>\n${items.map((x) => `[${x.id}] ${x.text}`).join('\n')}\n</asked>\n<material>\n${material}\n</material>`,
       })) as { verdicts: { id: string; holds: boolean }[] };
       const judged = new Map(verdicts.map((v) => [v.id, v.holds]));
@@ -389,31 +448,45 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       system: `You write one exam chapter for a university student who has not followed the course. Write everything in ${LANGUAGE[exam.language]}. Use only facts from the material and be exact. Teach a self-contained syllabus, not a digest. Cover the supplied notions, assumptions, diagrams, methods and exceptions without referring the reader back to slides. The summary field is a one-sentence lead. Build progressive sections around short questions in title, not a fixed word count. In markdown, start with a concrete situation and explain how and why in short paragraphs, one idea each. Define terms, show formulas in LaTeX between $ signs, work through examples with intermediate steps and units, then interpret the result. Keep takeaways in keyPoints. Cite exact files and pages in sourcePages. Label derived solutions. Put a short exam pitfall or intuition on separate lines (:::warn Title or :::intuition Title, body, :::) when useful. Draw the important relationships, distributions and processes in the relevant sections, not in an appendix. Never nest figures inside callouts. Escape newlines and quotes inside JSON strings.
 ${visualInstructions}
 ${RELEVANT} In difficulty, say how hard this chapter is to master for a typical student of this course, from 1 (straightforward) to 5 (very demanding); estimatedMinutes is the time to learn it, not raised again for difficulty. ${questions} ${DATA}`,
-      prompt: `Course: ${exam.title}. ${used.some(isRecording) ? 'The transcripts are what the teacher said: keep their explanations and examples, and say when they announce something for the exam. ' : ''}Chapter: ${plan.title}. ${plan.description}\nExam: ${exam.oral ? 'oral' : 'written'}${exam.conditions ? `, ${exam.conditions}` : ''}.${style ? `\nPast exam questions, for the style only:\n<material>${style}\n</material>` : ''}${asked.length ? `\n<asked>\n${asked.join('\n')}\n</asked>` : ''}\n<material>\n${material}\n</material>`,
+      prompt: `Course: ${exam.title}. ${coverage.some((f) => recordings.has(f.id) && f.status !== 'planned') ? 'The transcripts are what the teacher said: keep their explanations and examples, and say when they announce something for the exam. ' : ''}Chapter: ${plan.title}. ${plan.description}\nExam: ${exam.oral ? 'oral' : 'written'}${exam.conditions ? `, ${exam.conditions}` : ''}.${style ? `\nPast exam questions, for the style only:\n<material>${style}\n</material>` : ''}${asked.length ? `\n<asked>\n${asked.join('\n')}\n</asked>` : ''}\n<material>\n${material}\n</material>`,
     })) as Raw;
-    const names = used.flatMap((id) => files.find((f) => f.id === id)?.name ?? []);
-    const next = toChapter(raw, exam.id, plan, num, names);
+    const sent = coverage.filter((f) => f.status !== 'planned');
+    const next = {
+      ...toChapter(raw, exam.id, plan, num, sent.map((f) => f.name)),
+      sourceCoverage: { files: coverage, attempted, warnings: [...warnings] },
+    };
     const latest = library.written(exam.id, plan.id);
     // Reports may have removed or replaced items during either provider call. Commit against the latest chapter.
     for (const id of latest?.chapter.retired ?? []) retired.delete(id);
-    const revised = !!latest?.files.some((f) => !used.includes(f)) || retired.size > 0;
-    library.saveChapter(exam.id, latest ? keepIds(next, latest.chapter, retired, revised, old?.chapter) : next, used);
+    const revised = !!latest?.files.some((id) => !sought.has(id)) || retired.size > 0;
+    library.saveChapter(exam.id, latest ? keepIds(next, latest.chapter, retired, revised, old?.chapter) : next, sent.map((f) => f.id));
     if (retired.size) state.warnings.push(`${title} : ${retired.size} élément${retired.size > 1 ? 's' : ''} dépassé${retired.size > 1 ? 's' : ''}, retiré${retired.size > 1 ? 's' : ''}.`);
     onChapter(exam.id, plan.id, revised);
   }
 
-  /** The chapter as it can be written while recordings wait. */
-  const written = (courseId: string, plan: OutlineChapter): OutlineChapter => {
-    const media = new Set(library.sources(courseId).filter((f) => MEDIA.includes(extensionOf(f.name))).map((f) => f.id));
-    return { ...plan, files: plan.files.filter((id) => !media.has(id)) };
-  };
-
-  /** Every chosen chapter not written yet, nearest exam first. */
+  /** Every chosen chapter whose inputs haven't been attempted yet, nearest exam first. */
   const missing = () =>
     [...library.settings().exams]
       .sort(nearestFirst)
-      .flatMap((exam) => library.outline(exam.id).chapters.filter((c) => c.include).map((plan, i) => ({ exam, plan, num: i + 1 })))
-      .filter((x) => !library.isCurrent(x.exam.id, x.plan) && !(!hearing && library.isCurrent(x.exam.id, written(x.exam.id, x.plan))))
+      .flatMap((exam) => {
+        const sources = library.sources(exam.id);
+        const available = new Set(sources.map((f) => f.id));
+        const deaf = silent(exam.id, sources);
+        return library.outline(exam.id).chapters.filter((c) => c.include).flatMap((chapter, i) => {
+          // A background preparation can run between source removal and the next outline refresh.
+          const plan = chapter.files.every((id) => available.has(id))
+            ? chapter : { ...chapter, files: chapter.files.filter((id) => available.has(id)) };
+          if (!plan.files.length) return [];
+          if (plan !== chapter) {
+            // Wait for the refreshed outline if an attempted input disappeared, but still prune deferred audio.
+            const old = library.written(exam.id, chapter.id);
+            const attempted = old?.chapter.sourceCoverage?.attempted ?? old?.files;
+            if (attempted?.some((id) => !available.has(id))) return [];
+          }
+          const documents = deaf.size ? plan.files.filter((id) => !deaf.has(id)) : undefined;
+          return library.wasAttempted(exam.id, plan, documents) ? [] : [{ exam, plan, num: i + 1 }];
+        });
+      })
       // Chapters not written at all come before those to complete
       .sort((a, b) => Number(library.hasChapter(a.exam.id, a.plan.id)) - Number(library.hasChapter(b.exam.id, b.plan.id)));
 
@@ -446,50 +519,100 @@ ${RELEVANT} In difficulty, say how hard this chapter is to master for a typical 
     }));
   }
 
+  const failed = new Map<string, { error: PrepareState['errors'][number]; inputs: string }>();
+  const blocked = new Set<string>();
+  /** The files a try at this chapter would be made from. */
+  const inputsOf = (courseId: string, plan: OutlineChapter) => {
+    const sources = library.sources(courseId);
+    const there = new Set(sources.map((f) => f.id)), deaf = silent(courseId, sources);
+    return signature(plan.files.filter((id) => there.has(id) && !deaf.has(id)));
+  };
+  /** A failure only stands while its chapter is still wanted, from the same files. */
+  function forget() {
+    if (!failed.size) return;
+    const exams = new Set(library.settings().exams.map((e) => e.id));
+    for (const [key, { error, inputs }] of failed) {
+      const plan = exams.has(error.courseId) ? library.outline(error.courseId).chapters.find((c) => c.id === error.chapterId && c.include) : undefined;
+      if (plan && inputsOf(error.courseId, plan) === inputs) continue;
+      failed.delete(key);
+      blocked.delete(key);
+    }
+  }
+  let failure: PrepareState['errors'][number] | undefined;
   async function loop() {
-    const failed = new Set<string>();
     const tries = new Map<string, number>();
     for (;;) {
       hearing = await canHear();
-      const todo = missing().filter((x) => !failed.has(`${x.exam.id}/${x.plan.id}`));
-      const total = library.settings().exams.reduce((a, e) => a + library.outline(e.id).chapters.filter((c) => c.include).length, 0);
-      state.total = total;
-      state.done = total - missing().filter((x) => !library.hasChapter(x.exam.id, x.plan.id)).length;
-      if (!todo.length) return;
-      const next = todo[0];
+      forget();
+      const pending = missing();
+      state.total = state.done = 0;
+      for (const exam of library.settings().exams) {
+        for (const chapter of library.outline(exam.id).chapters) {
+          if (!chapter.include) continue;
+          state.total++;
+          if (library.hasChapter(exam.id, chapter.id)) state.done++;
+        }
+      }
+      const next = pending.find((x) => !blocked.has(`${x.exam.id}/${x.plan.id}`));
+      if (!next) return;
       const key = `${next.exam.id}/${next.plan.id}`;
+      const inputs = inputsOf(next.exam.id, next.plan);
+      const attempt = `${key}/${inputs}`;
       try {
         await chapter(next.exam, next.plan, next.num);
-        state.errors = state.errors.filter((e) => e.title !== next.plan.title);
+        failed.delete(key);
+        tries.delete(attempt);
       } catch (e) {
         const error = e as CoachError;
         if (error.code === 'limit') {
           await pause();
           continue;
         }
-        const n = (tries.get(key) ?? 0) + 1;
-        tries.set(key, n);
+        const n = (tries.get(attempt) ?? 0) + 1;
+        tries.set(attempt, n);
         if (n >= 2 || error.code === 'signin') {
-          failed.add(key);
-          state.errors.push({ courseId: next.exam.id, title: next.plan.title, message: error.message });
+          blocked.add(key);
+          failed.set(key, { error: { courseId: next.exam.id, chapterId: next.plan.id, course: next.exam.title, title: next.plan.title, message: error.message }, inputs });
           if (error.code === 'signin') return;
         }
       }
     }
   }
 
+  let running: Promise<void> | undefined;
   function start() {
-    if (state.running) return;
+    if (running) return running;
+    if (failure) return;
     state.running = true;
-    state.errors = [];
-    void loop()
-      .catch((e: Error) => state.errors.push({ courseId: '', title: 'Préparation', message: e.message }))
+    running = loop()
+      .catch((e: Error) => { failure = { courseId: '', title: 'Préparation', message: e.message }; })
       .finally(() => {
+        running = undefined;
         state.running = false;
         state.doing = '';
         state.step = null;
       });
+    return running;
   }
 
-  return { outline, start, missing, pause, wake: () => wake(), state: () => ({ ...state, errors: [...state.errors], warnings: [...state.warnings] }) };
+  function retry(courseId?: string) {
+    if (state.running) return;
+    let retrying = !courseId && !!failure;
+    if (!courseId) failure = undefined;
+    for (const [key, { error }] of failed)
+      if (!courseId || error.courseId === courseId) retrying = blocked.delete(key) || retrying;
+    if (retrying) return start();
+  }
+
+  return {
+    outline, start, retry, missing, pause, wake: () => wake(),
+    state: (): PrepareState => {
+      forget();
+      return {
+        ...state,
+        errors: [...[...failed.values()].map((f) => f.error), ...(failure ? [failure] : [])],
+        warnings: [...state.warnings],
+      };
+    },
+  };
 }

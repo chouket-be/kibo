@@ -1,8 +1,6 @@
 import { device, DOWNLOADS } from './device.js';
 import { EN } from './en.js';
 
-const LATEST = 'https://github.com/chouket-be/tiwi/releases/latest/download/';
-
 const BUTTONS = {
   fr: { win: 'Télécharger pour Windows', mac: 'Télécharger pour Mac', linux: 'Télécharger pour Linux' },
   en: { win: 'Download for Windows', mac: 'Download for Mac', linux: 'Download for Linux' },
@@ -12,13 +10,13 @@ const BUTTONS = {
 const HELP = {
   fr: {
     win: ['Ouvre le fichier téléchargé.', 'Si Windows affiche un écran bleu, choisis <strong>Informations complémentaires</strong>.', 'Puis <strong>Exécuter quand même</strong>.'],
-    mac: ['Ouvre le fichier, puis glisse Tiwi dans Applications.', 'Lance Tiwi. Si ton Mac le bloque, ferme le message.', 'Va dans <strong>Réglages Système</strong>, puis <strong>Confidentialité et sécurité</strong>.', 'Tout en bas, clique sur <strong>Ouvrir quand même</strong>.'],
-    linux: ['Autorise le fichier à s’ouvrir.', 'Clic droit sur le fichier, puis <strong>Propriétés</strong>.', 'Active <strong>Exécutable comme programme</strong>.', 'Double-clique pour lancer Tiwi.'],
+    mac: ['Ouvre le fichier, puis glisse Kibo dans Applications.', 'Lance Kibo. Si ton Mac le bloque, ferme le message.', 'Va dans <strong>Réglages Système</strong>, puis <strong>Confidentialité et sécurité</strong>.', 'Tout en bas, clique sur <strong>Ouvrir quand même</strong>.'],
+    linux: ['Autorise le fichier à s’ouvrir.', 'Clic droit sur le fichier, puis <strong>Propriétés</strong>.', 'Active <strong>Exécutable comme programme</strong>.', 'Double-clique pour lancer Kibo.'],
   },
   en: {
     win: ['Open the downloaded file.', 'If Windows shows a blue screen, choose <strong>More info</strong>.', 'Then <strong>Run anyway</strong>.'],
-    mac: ['Open the file, then drag Tiwi into Applications.', 'Start Tiwi. If your Mac blocks it, close the message.', 'Go to <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.', 'At the bottom, click <strong>Open Anyway</strong>.'],
-    linux: ['Allow the file to run.', 'Right-click the file, then <strong>Properties</strong>.', 'Turn on <strong>Executable as program</strong>.', 'Double-click to start Tiwi.'],
+    mac: ['Open the file, then drag Kibo into Applications.', 'Start Kibo. If your Mac blocks it, close the message.', 'Go to <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>.', 'At the bottom, click <strong>Open Anyway</strong>.'],
+    linux: ['Allow the file to run.', 'Right-click the file, then <strong>Properties</strong>.', 'Turn on <strong>Executable as program</strong>.', 'Double-click to start Kibo.'],
   },
 };
 
@@ -34,7 +32,7 @@ if (computer !== 'web') {
   all('[data-web]').forEach((a) => (a.hidden = false));
   all('[data-get]').forEach((a) => {
     a.textContent = BUTTONS[lang][computer];
-    a.href = LATEST + DOWNLOADS[computer];
+    a.href = DOWNLOADS[computer];
     // The download starts by itself; the help opens beside it.
     a.addEventListener('click', () => {
       const [first, ...steps] = HELP[lang][computer];

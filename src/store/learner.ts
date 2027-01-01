@@ -3,6 +3,7 @@
  * Totals per device, course and month: a device only writes its own lines, so merging never counts twice.
  */
 import { useMemo, useSyncExternalStore } from 'react';
+import { writeText } from './storageText';
 
 const LS_KEY = 'kibo:learner:v1';
 export { LS_KEY as LEARNER_KEY };
@@ -261,22 +262,25 @@ export function loadCard(): LearnerCard {
   }
 }
 
-export function saveCard(card: LearnerCard | null): void {
+export function saveCard(card: LearnerCard | null): boolean {
   try {
-    if (card && !isEmptyCard(card)) localStorage.setItem(LS_KEY, JSON.stringify(card));
-    else localStorage.removeItem(LS_KEY);
+    writeText(localStorage, LS_KEY, card && !isEmptyCard(card) ? JSON.stringify(card) : null);
   } catch {
-    // Storage full: the card misses an answer, the progress is what matters
+    return false;
   }
-  listeners.forEach((tell) => tell());
+  notifyLearnerCard();
+  return true;
 }
 
 const listeners = new Set<() => void>();
+export const notifyLearnerCard = () => listeners.forEach((tell) => tell());
 const watch = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
-const text = () => (typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_KEY));
+const text = () => {
+  try { return localStorage.getItem(LS_KEY); } catch { return null; }
+};
 
 /** The card, read again each time it is saved. */
 export function useLearnerCard(): LearnerCard {
@@ -284,19 +288,15 @@ export function useLearnerCard(): LearnerCard {
   return useMemo(() => loadCard(), [saved]);
 }
 
+let sessionDeviceId: string | undefined;
 export function deviceId(): string {
-  let id = localStorage.getItem(DEVICE_KEY);
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 10);
-    localStorage.setItem(DEVICE_KEY, id);
+  sessionDeviceId ??= Math.random().toString(36).slice(2, 10);
+  try {
+    const id = localStorage.getItem(DEVICE_KEY);
+    if (id) return id;
+    writeText(localStorage, DEVICE_KEY, sessionDeviceId);
+  } catch {
+    // A refused journal identity must not stop the study answer itself.
   }
-  return id;
-}
-
-/** Adds the card of a backup, if it has one. The answer undoes it. */
-export function restoreCard(restored: LearnerCard): () => void {
-  if (isEmptyCard(restored)) return () => {};
-  const before = loadCard();
-  saveCard(mergeCards(before, restored));
-  return () => saveCard(before);
+  return sessionDeviceId;
 }

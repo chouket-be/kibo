@@ -7,6 +7,11 @@ const block = (kind: string, value: unknown) => renderRichHtml('```tiwi-' + kind
 assert.match(block('flow', { caption: 'C', steps: ['a $x$', 'b'] }), /<ol class="kb-flow"><li>a <span class="katex">/);
 assert.match(block('timeline', { events: [{ when: '1', what: 'a' }, { when: '2', what: 'b' }] }), /kb-timeline/);
 assert.match(block('curve', { x: 't', y: 'v', points: [[1, 2], [0, 0]], slider: true }), /class="kb-slider" min="0" max="1"/);
+// Opposite trends must not sound alike, and the slider says values, not ranks
+const trend = (points: number[][]) => block('curve', { x: 't', y: 'v', points }).match(/role="img" aria-label="([^"]*)"/)![1];
+assert.equal(trend([[1, 0.001], [0, 2]]), 't → v: (0, 2); (1, 0.001)');
+assert.notEqual(trend([[0, 0], [1, 1]]), trend([[0, 1], [1, 0]]));
+assert.match(block('curve', { x: 't', y: 'v', points: [[1, 2], [0, 0]], slider: true }), /aria-valuetext="t : 0 · v : 0"/);
 assert.match(block('reveal', { q: 'Q', a: 'A' }), /<summary>Q<\/summary>/);
 assert.match(block('order', { steps: ['a', 'b', 'c'] }), /data-rank="/);
 for (let n = 3; n <= 6; n++) assert.notDeepEqual(mixed([...Array(n).keys()]), [...Array(n).keys()], `${n} steps are not shown in order`);

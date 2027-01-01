@@ -201,6 +201,7 @@ const SE_TEXT = {
     otherSub: 'Fixed commitment',
     onCampus: 'On campus',
     commuteTo: (site: string) => `Commute to ${site}`,
+    commuteToExam: 'Travel to the exam',
     travelBuf: (m: number) => `${m}m travel buffer`,
     transferTitle: (a: string, b: string) => `Transfer: ${a} → ${b}`,
     transferSub: (m: number) => `${m}m inter-campus transfer`,
@@ -288,6 +289,7 @@ const SE_TEXT = {
     otherSub: 'Engagement fixe',
     onCampus: 'Sur le campus',
     commuteTo: (site: string) => `Trajet vers ${site}`,
+    commuteToExam: 'Trajet vers l’examen',
     travelBuf: (m: number) => `${m}\u00a0min de trajet`,
     transferTitle: (a: string, b: string) => `Transfert\u00a0: ${a} → ${b}`,
     transferSub: (m: number) => `${m}\u00a0min de transfert inter-campus`,
@@ -395,6 +397,10 @@ function freeWindowsWithin(
   if (cursor < endMin) windows.push({ startMin: cursor, endMin });
   return windows;
 }
+
+/** The campus of an exam is not known: keep the longest trip free. */
+const longestCommute = (ps: PersonalScheduleConfig) =>
+  Math.round(Math.max(0, ...[ps.commuteMin, ...Object.values(ps.commuteByCampus ?? {})].filter(Number.isFinite)));
 
 /**
  * Computes study slots and fixed blocks (classes, clustered campus commutes, non-overlapping meals)
@@ -567,12 +573,36 @@ export function computePersonalDay(
     }
   }
 
+  let examTrip: typeof fixed | undefined;
   if (exams) {
     const commitments = fixed.filter(({ block }) => block.kind === 'class');
     for (const block of exams) {
       commitments.push({ block, startMin: parseClockToMin(block.start), endMin: parseClockToMin(block.end) });
     }
     commitments.sort((a, b) => a.startMin - b.startMin);
+
+    const firstExam = Math.min(...exams.map((e) => parseClockToMin(e.start)));
+    const trip = longestCommute(ps);
+    if (trip > 0) {
+      examTrip = [];
+      for (const window of freeWindowsWithin(Math.max(0, firstExam - trip), firstExam, commitments)) {
+        const durationMin = window.endMin - window.startMin;
+        examTrip.push({
+          ...window,
+          block: {
+            id: `${date}-cmt-exam-${window.startMin}`,
+            start: formatMinToClock(window.startMin),
+            end: formatMinToClock(window.endMin),
+            durationMin,
+            kind: 'commute',
+            title: tx.commuteToExam,
+            subtitle: tx.travelBuf(durationMin),
+          },
+        });
+      }
+      commitments.push(...examTrip);
+      commitments.sort((a, b) => a.startMin - b.startMin);
+    }
 
     // Keep commitments in place; show only the parts of generated travel not already occupied.
     const travel: typeof fixed = [];
@@ -596,27 +626,45 @@ export function computePersonalDay(
   }
 
   // Add protected meal windows only if they don't overlap a fixed block.
-  (ps.meals ?? []).forEach((meal, idx) => {
-    const startMin = parseClockToMin(meal.start);
-    const endMin = parseClockToMin(meal.end);
-    if (endMin <= startMin) return;
-    if (fixed.some((f) => overlaps(startMin, endMin, f.startMin, f.endMin))) return;
+  const displaced: { idx: number; title: string; startMin: number; durationMin: number; before: number }[] = [];
+  const addMeal = (idx: number, title: string, startMin: number, endMin: number) =>
     fixed.push({
       startMin,
       endMin,
       block: {
         id: `${date}-meal-${idx}`,
-        start: meal.start,
-        end: meal.end,
+        start: formatMinToClock(startMin),
+        end: formatMinToClock(endMin),
         durationMin: endMin - startMin,
         kind: 'meal',
-        title: meal.title,
+        title,
         subtitle: tx.protectedBreak,
       },
     });
+  (ps.meals ?? []).forEach((meal, idx) => {
+    const startMin = parseClockToMin(meal.start);
+    const endMin = parseClockToMin(meal.end);
+    if (endMin <= startMin) return;
+    const hitsMeal = (w: MinuteWindow) => overlaps(startMin, endMin, w.startMin, w.endMin);
+    const move = examTrip?.some(hitsMeal);
+    if (fixed.some((f) => hitsMeal(f) && !(move && (f.block.kind === 'exam' || examTrip?.includes(f))))) return;
+    if (move && examTrip) displaced.push({ idx, title: meal.title, startMin, durationMin: endMin - startMin, before: examTrip[0].startMin });
+    else addMeal(idx, meal.title, startMin, endMin);
   });
 
   fixed.sort((a, b) => a.startMin - b.startMin);
+
+  // Once the other meals are placed: the latest free time before the trip, dropped if none is long enough.
+  for (const meal of displaced) {
+    // Keep a displaced meal within two hours of its usual time.
+    const from = Math.max(parseClockToMin(ps.dayStart), meal.startMin - 120);
+    const room = freeWindowsWithin(from, meal.before, fixed)
+      .filter((w) => w.endMin - w.startMin >= meal.durationMin)
+      .pop();
+    if (!room) continue;
+    addMeal(meal.idx, meal.title, room.endMin - meal.durationMin, room.endMin);
+    fixed.sort((a, b) => a.startMin - b.startMin);
+  }
 
   if (mode === 'rest') {
     return { slots: [], fixedBlocks: fixed.map((f) => f.block) };
@@ -897,6 +945,19 @@ export function makeFixedBlocks(
   return blocks.filter((b): b is ScheduleBlock => !!b);
 }
 
+/** Half an hour after the day's exam: once home, two hours of recovery, clear of meals and classes. */
+export function recoverySlot(blocks: ScheduleBlock[], personal?: PersonalScheduleConfig): { start: string; end: string } | undefined {
+  const examEnd = Math.max(...blocks.filter((b) => b.kind === 'exam').map((b) => parseClockToMin(b.end)));
+  const from = examEnd + (personal ? longestCommute(personal) : 0) + 120;
+  const occupied = blocks
+    .filter((b) => b.kind === 'class' || b.kind === 'commute' || b.kind === 'meal')
+    .map((b) => ({ startMin: parseClockToMin(b.start), endMin: parseClockToMin(b.end) }))
+    .sort((a, b) => a.startMin - b.startMin);
+  const until = personal ? parseClockToMin(personal.dayEnd) : 21 * 60;
+  const free = freeWindowsWithin(from, until, occupied, 10).find((w) => w.endMin - w.startMin >= 30);
+  return free && { start: formatMinToClock(free.startMin), end: formatMinToClock(free.startMin + 30) };
+}
+
 export function buildExamDayBlocks(
   date: string,
   examsInput: ExamDayConfig | ExamDayConfig[],
@@ -1048,8 +1109,10 @@ export function buildExamDayBlocks(
     subtitle: tx.calmStartSub,
   });
 
+  // The recap never runs up to the exam: half an hour stays free to get there.
+  const recapEnd = startMin - 30;
   if (warmUp[0]) {
-    pushBefore(`${date}-wu1`, 10 * 60 + 30, 12 * 60 + 30, {
+    pushBefore(`${date}-wu1`, 10 * 60 + 30, Math.min(12 * 60 + 30, recapEnd), {
       kind: 'study',
       courseId: cfg.courseId,
       ...warmUp[0],
@@ -1078,7 +1141,7 @@ export function buildExamDayBlocks(
       subtitle: tx.headToSub(cfg.room),
     });
   } else {
-    pushBefore(`${date}-r1`, 13 * 60 + 30, startMin, {
+    pushBefore(`${date}-r1`, startMin <= 12 * 60 + 30 ? recapEnd : 13 * 60 + 30, startMin, {
       kind: 'relax',
       title: tx.transitReset,
       subtitle: tx.arriveEarlySub,

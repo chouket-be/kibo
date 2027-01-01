@@ -25,7 +25,7 @@ export function HubView() {
   const { state, getDueCardKeys, getNewCardKeys } = useStudyStore();
   const studyPlan = usePlan();
   const plan = studyPlan.days;
-  if (!courses.length) return <EmptyHub />;
+  if (!courses.length) return <>{engine.present && <News />}<EmptyHub /></>;
 
   const now = new Date();
   const todayStr = getTodayDateStr(now);

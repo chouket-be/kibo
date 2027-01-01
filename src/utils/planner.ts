@@ -1,10 +1,14 @@
 import { TERM_CONFIG, TermConfig } from '../term.config';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
 import { DailySchedule, DayMode, DayPlan, Pins, PlannedSession, ScheduleBlock, StudyPurpose } from '../types/schedule';
+import { planSession } from '../session/steps';
+import { sessionMinutes } from './effort';
 import { isSelfStudy, studyChapters } from './selfStudy';
 import { chapterMastery, chapterMinutes, chapterWeight, dateOf, daysBetween, Evidence, Mastery, retention, SESSION_POINTS, TARGET } from './mastery';
 import {
+  addDays,
   assemblePersonalBlocks,
+  recoverySlot,
   buildExamDayBlocks,
   buildExamDayMap,
   computePersonalDay,
@@ -68,12 +72,17 @@ interface Sim {
   last?: string;
   studyDays: number;
   planned: number; // sessions planned from now on
+  holds: number; // minutes of content one session can hold
   missed?: string;
   nextDate?: string;
 }
 
 const FORGETTING = 1.2; // extra time for the reviews
 const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const NOTHING_DONE = { readSections: {}, quizResults: {}, exerciseGrades: {}, sm2Cards: {} };
+/** A longer slot does not teach more than the chapter holds. The student's own notes have no known size. */
+const holdsOf = (chapter: Chapter) =>
+  isSelfStudy(chapter) ? Infinity : sessionMinutes(chapter, planSession(chapter, 'learn', NOTHING_DONE, 0, false));
 const SUBTITLES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
   en: {
     learn: 'Read the sections, then do the flashcards',
@@ -133,6 +142,8 @@ const PLAN_TEXT = {
     multiExamNote: (n: number) => `${n} exams today: pace yourself and rest between them.`,
     singleExamNote: 'Exam day: a short recap, then rest before the exam.',
     singleExamNoWarmup: 'Exam day: rest before the exam if you can.',
+    examNothingKnown: 'Exam day: no chapter of this course has been worked on yet, so there is nothing to recall.',
+    optionalRecall: 'Optional, only once you have recovered: a short recall for tomorrow’s exam',
     userChose: 'You chose this session',
     restNote: 'Rest day: the sessions move to the other days.',
     noSessionNote: 'No session was recorded for this day.',
@@ -158,6 +169,8 @@ const PLAN_TEXT = {
     multiExamNote: (n: number) => `${n} examens aujourd’hui\u00a0: gère ton rythme et repose-toi entre les épreuves.`,
     singleExamNote: 'Jour d’examen\u00a0: un bref rappel, puis du repos avant l’épreuve.',
     singleExamNoWarmup: 'Jour d’examen\u00a0: repose-toi avant l’épreuve si tu peux.',
+    examNothingKnown: 'Jour d’examen\u00a0: aucun chapitre de ce cours n’a encore été travaillé, il n’y a donc rien à rappeler.',
+    optionalRecall: 'Facultatif, seulement après avoir récupéré\u00a0: un bref rappel pour l’examen de demain',
     userChose: 'Tu as choisi cette session',
     restNote: 'Jour de repos\u00a0: les sessions sont reportées sur les autres jours.',
     noSessionNote: 'Aucune session enregistrée pour cette journée.',
@@ -214,6 +227,7 @@ export function buildPlan(
       const key = lessonKey(c.id, chapter.id);
       sims.set(key, {
         key, courseId: c.id, chapter, real, level: real.level, last: real.lastStudied, studyDays: real.studyDays, planned: 0,
+        holds: holdsOf(chapter),
         peak: real.lastStudied ? real.level / retention(daysBetween(real.lastStudied, today), real.studyDays) : 0,
       });
     }
@@ -235,7 +249,7 @@ export function buildPlan(
   /* ---- Simulation of the coming days ---- */
   const study = (sim: Sim, date: string, minutes: number) => {
     const before = levelOn(sim, date);
-    const gain = (minutes / chapterMinutes(sim.chapter)) * TARGET;
+    const gain = (Math.min(minutes, sim.holds) / chapterMinutes(sim.chapter)) * TARGET;
     const after = before + gain <= TARGET ? before + gain : Math.max(before, TARGET) + (before + gain - Math.max(before, TARGET)) / 3;
     sim.peak = Math.min(95, after);
     if (sim.last !== date) sim.studyDays++;
@@ -355,6 +369,26 @@ export function buildPlan(
     return text[0].toUpperCase() + text.slice(1);
   };
 
+  /** A future study slot is not evidence that the student knows the chapter. */
+  const recallPool = (courseId: CourseId, date: string) =>
+    [...sims.values()]
+      .filter((s) => s.courseId === courseId && s.real.started)
+      .sort((a, b) => levelOn(a, date) - levelOn(b, date))
+      .map((s) => ({ chapterId: s.chapter.id, chapterNum: s.chapter.num, title: s.chapter.title }));
+
+  /** On an exam day with another exam the next day: a recall after recovery, if rest was not asked for. */
+  const optionalOn = (date: string, blocks: ScheduleBlock[]): ScheduleBlock | undefined => {
+    const next = examDates[addDays(date, 1)]?.[0];
+    if (!next || date < today || state.dayModes[date] === 'rest' || personal?.restWeekdays?.includes(getIsoWeekday(date))) return;
+    const chapter = recallPool(next.courseId, date)[0];
+    const slot = chapter && recoverySlot(blocks, personal);
+    if (!slot || (date === today && minutesOf(slot.end) <= nowMin)) return;
+    return {
+      id: `${date}-opt`, ...slot, durationMin: minutesOf(slot.end) - minutesOf(slot.start), kind: 'study',
+      courseId: next.courseId, ...chapter, subtitle: tx.optionalRecall, purpose: 'exam-warmup',
+    };
+  };
+
   /* ---- Days ---- */
   const feelings: { date: string; value: number }[] = [];
   const planned = new Map<CourseId, number>();
@@ -378,24 +412,25 @@ export function buildPlan(
     const mode: DayMode = modeOf(date, state.dayModes);
     const [f2, f1] = [feelings[feelings.length - 2], feelings[feelings.length - 1]];
     // Fatigue fades: a check-in older than two days says nothing about this one.
-    const recoveryMode =
-      mode === 'normal' && !hasExam && !!f1 && daysBetween(f1.date, date) <= 2 &&
-      (f1.value < 45 || (f1.value < 60 && !!f2 && f2.value < 60));
+    const tired = !!f1 && daysBetween(f1.date, date) <= 2 && (f1.value < 45 || (f1.value < 60 && !!f2 && f2.value < 60));
+    const recoveryMode = mode === 'normal' && !hasExam && tired;
     if (feedback) feelings.push({ date, value: feedback.dayFeeling });
     const base = { date, dayIndex, totalDays: dates.length, mode, recoveryMode, feedback };
 
     if (hasExam) {
       const firstExam = exams[0];
-      const pool = [...sims.values()].filter((s) => s.courseId === firstExam.courseId).sort((a, b) => levelOn(a, date) - levelOn(b, date));
-      const warmUp = pool.slice(0, 2).map((s) => ({ chapterId: s.chapter.id, chapterNum: s.chapter.num, title: s.chapter.title }));
+      const warmUp = recallPool(firstExam.courseId, date).slice(0, 2);
       const blocks = buildExamDayBlocks(date, exams, warmUp, lang, personal);
+      const optional = exams.length === 1 && !tired ? optionalOn(date, blocks) : undefined;
       return {
         ...base,
+        ...(optional ? { optional } : {}),
         isExamDay: true,
         examCourseId: firstExam.courseId,
         blocks,
         adaptiveNote: exams.length > 1 ? tx.multiExamNote(exams.length)
-          : personal && !blocks.some((b) => b.kind === 'study') ? tx.singleExamNoWarmup
+          : !warmUp.length ? tx.examNothingKnown
+          : !blocks.some((b) => b.kind === 'study') ? tx.singleExamNoWarmup
           : tx.singleExamNote,
       };
     }

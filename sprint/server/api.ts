@@ -175,7 +175,9 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   }, () => provider().resetTime(), options.run ? undefined : hears);
   const scanner = createScanner(library, runner);
   const report = createReport({ library, run: runner, coach, onChange: reload });
-  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, mirror, onChange: reload });
+  let unplanned: PrepareState['errors'] = [];
+  const clearPlanFailure = (courseId: string) => { unplanned = unplanned.filter((error) => error.courseId !== courseId); };
+  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, mirror, onChange: reload, onPlanned: clearPlanFailure });
   const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
   const watch = () => void watcher.scan().catch(failed);
   /** Two looks a moment apart: a file still being copied moves between them. */
@@ -269,11 +271,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   /** From the list of courses to the first chapters, without another question: nearest exam first. */
   let beginning: Promise<void> | null = null;
-  let unplanned: PrepareState['errors'] = [];
-  function begin() {
+  function begin(courseId?: string) {
     beginning ??= (async () => {
-      unplanned = [];
       for (const exam of [...library.settings().exams].sort(nearestFirst)) {
+        if (courseId && exam.id !== courseId) continue;
+        clearPlanFailure(exam.id);
         // Cheap when nothing is new: the assistant is only asked about files not yet in a chapter
         if (!(library.sources(exam.id).length || exam.folders.length)) continue;
         try {
@@ -298,10 +300,28 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       if (preparer.missing().length) preparer.start();
     })().finally(() => (beginning = null));
   }
-  const preparing = (): PrepareState => {
+  const preparing = (courses = library.courses(), exams = library.settings().exams): PrepareState => {
     const p = preparer.state();
-    return { ...p, running: p.running || !!beginning, errors: [...unplanned, ...p.errors] };
+    const coverage = courses.flatMap((course) => [...new Map(course.chapters.map((chapter) => [chapter.id, {
+      courseId: course.id, course: course.title, chapterId: chapter.id, title: chapter.title, coverage: chapter.sourceCoverage,
+    }])).values()]);
+    const known = new Set(exams.map((exam) => exam.id));
+    return {
+      ...p,
+      running: p.running || !!beginning,
+      errors: [...unplanned, ...p.errors].filter((error) => !error.courseId || known.has(error.courseId)),
+      coverage,
+    };
   };
+
+  /** The student asks: what had failed is tried once more, as after signing in again. */
+  function restart() {
+    if (!beginning && !preparer.state().running) {
+      preparer.retry();
+      begin();
+    }
+    return preparing();
+  }
 
   const voiceKey = store.file('elevenlabs.key');
   async function connectVoice(key: string) {
@@ -323,12 +343,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       .replace(/\/(Users|home)\/[^/"\s]+/g, '~');
   }
 
-  const app = () => ({
-    settings: library.settings(),
-    courses: library.courses(),
-    prepare: preparing(),
-    voice: hasVoice(store),
-  });
+  const app = () => {
+    const settings = library.settings();
+    const courses = library.courses();
+    return { settings, courses, prepare: preparing(courses, settings.exams), voice: hasVoice(store) };
+  };
 
   type Body = Record<string, any>;
   const routes: Record<string, (b: Body, url: URL) => unknown> = {
@@ -389,17 +408,26 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/watch/check': () => (check(), watcher.state()),
     'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
     'POST /api/google/open': async (b) => {
-      const [first] = watcher.googlePending(examOf(String(b.courseId)).id);
+      const [first] = watcher.googlePending(examOf(String(b.courseId)).id, b.refresh === true);
       if (!first) throw new CoachError('invalid', 'Aucun document à récupérer.');
       await scanner.open([{ courseId: String(b.courseId), link: first.url }]);
       return { ok: true };
     },
     'POST /api/google/fetch': async (b) => {
       const id = examOf(String(b.courseId)).id;
-      const got = await scanner.fetch(id, watcher.googlePending(id).map((d) => d.url));
-      for (const { url, file } of got) if (file) watcher.googleFetched(id, url, file.id);
-      watch();
-      return { fetched: got.filter((g) => g.file).length, missed: got.filter((g) => !g.file).length };
+      const result = await watcher.exclusive(async () => {
+        const targets = new Map(watcher.googlePending(id, b.refresh === true).map((d) => [d.url, d.mtime]));
+        if (!targets.size) throw new CoachError('invalid', 'Aucun document à récupérer.');
+        const got = await scanner.fetch(id, [...targets.keys()]);
+        let fetched = 0;
+        for (const { url, file } of got) {
+          const mtime = targets.get(url);
+          if (file && mtime !== undefined && watcher.googleFetched(id, url, file.id, mtime)) fetched++;
+        }
+        return { fetched, missed: targets.size - fetched };
+      });
+      if (result.fetched) watch();
+      return result;
     },
     'GET /api/drive/folders': (_b, url) => ({ folders: listFolders(driveRoot(), url.searchParams.get('path') ?? '') }),
     'GET /api/folders': (_b, url) => {
@@ -467,11 +495,18 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/start': () => {
       library.saveSettings({ step: 'done' });
       reload();
-      begin();
+      return restart();
+    },
+    'POST /api/prepare': () => restart(),
+    'POST /api/prepare/retry': (b) => {
+      if (b.failures !== true) preparer.wake();
+      else if (!beginning && !preparer.state().running) {
+        const courseId = b.courseId === undefined ? undefined : examOf(String(b.courseId)).id;
+        preparer.retry(courseId);
+        if (unplanned.some((error) => !courseId || error.courseId === courseId)) begin(courseId);
+      }
       return preparing();
     },
-    'POST /api/prepare': () => (begin(), preparing()),
-    'POST /api/prepare/retry': () => (preparer.wake(), preparing()),
     'GET /api/prepare': () => preparing(),
     'POST /api/connectors/voice': async (b) => (await connectVoice(String(b.key)), { ok: true }),
     'POST /api/connectors/voice/remove': () => (rmSync(voiceKey, { force: true }), { ok: true }),
