@@ -17,7 +17,11 @@ case "$1 $2" in
   "release edit") echo false > "$GH_STATE/$3" ;;
 esac
 GH
-chmod +x "$tmp/bin/gh"
+cat > "$tmp/bin/node" <<'NODE'
+#!/usr/bin/env bash
+[[ $1 == desktop/scripts/check-channel.mjs && $2 == draft && -f "$GH_STATE/$3" && -z ${CHANNEL_FAILS:-} ]]
+NODE
+chmod +x "$tmp/bin/gh" "$tmp/bin/node"
 export PATH="$tmp/bin:$PATH" GH_LOG="$tmp/gh.log" GH_STATE="$tmp/state" REMOTE="$tmp/remote.git" RELEASE_WAIT=0
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t GIT_CONFIG_GLOBAL=/dev/null
 
@@ -61,6 +65,8 @@ if grep -q "release edit" "$GH_LOG"; then fail "nothing is published after a fai
 
 release <<< "n" > /dev/null
 [ "$(cat "$GH_STATE/v2.3.10")" = true ] || fail "the draft is kept when not confirmed"
+if CHANNEL_FAILS=1 release <<< "o" > /dev/null 2>&1; then fail "a failed channel check must block publishing"; fi
+[ "$(cat "$GH_STATE/v2.3.10")" = true ] || fail "the blocked release must stay a draft"
 release <<< "o" > /dev/null
 [ "$(cat "$GH_STATE/v2.3.10")" = false ] || fail "the draft is published once confirmed"
 [ "$(tags)" = "v2.3.9 v2.3.10 " ] || fail "running again makes no new number"

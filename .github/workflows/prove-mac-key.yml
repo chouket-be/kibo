@@ -1,0 +1,63 @@
+name: Verify the Mac update key without releasing
+on:
+  push:
+    branches: [feat/440-tiwi]
+    paths: [.github/workflows/prove-mac-key.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  prove:
+    if: github.repository_id == '1515238434' && github.event.before == '59cb0355d21a275850db507cfa479e8257ed9fd7' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Authenticate the signer, original reader and tested 2.6.1 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          mkdir proof
+          gh api 'repos/chouket-be/kibo/contents/desktop/update-mac.cjs?ref=deb452a5b3c34a1b61c4b4d64471215e62b04929' -H 'Accept: application/vnd.github.raw+json' > proof/reader.cjs
+          gh api repos/chouket-be/kibo/actions/artifacts/18399112451/zip > proof/build.zip
+          sha256sum --check <<'HASHES'
+          875853e35aa6f23358eb1119174fbccfa374d70392f8a7f563a69a231285b521  desktop/scripts/sign-mac-update.mjs
+          1330e293eedadecb5e8fe6de4d6eef8a6824e7da5fe0f1ad8c65756ec2e8d053  desktop/scripts/release-channel.mjs
+          6535f0afcbb4fd8a1820f9493ea078bac315afd47aeb0ac458a971ff75e533df  desktop/update-key.pub
+          d3cab85d3301387c9adc181a9364cf0fb7d74151e5a5001721a74ec7a413d9ad  proof/reader.cjs
+          b0a36af334ff9fe9eec8ae086ca283386881e1e4fc8b0008fd244ac7c635dfaf  proof/build.zip
+          HASHES
+          unzip -q proof/build.zip Tiwi-arm64-mac.zip Tiwi-x64-mac.zip -d proof
+      - name: Sign only inside the disposable runner
+        env:
+          TIWI_UPDATE_KEY: ${{ secrets.KIBO_UPDATE_KEY }}
+        run: |
+          umask 077
+          node desktop/scripts/sign-mac-update.mjs proof 2.6.1
+      - name: Verify both archives with the shipped 2.6.0 reader
+        run: |
+          node --input-type=module <<'JS'
+          import { readUpdate } from './proof/reader.cjs';
+          import { readFileSync, createReadStream } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const get = name => readFileSync(`proof/${name}`);
+          const publicKey = readFileSync('desktop/update-key.pub');
+          for (const arch of ['arm64', 'x64']) {
+            const update = await readUpdate({ get, publicKey, current: '2.6.0', arch });
+            assert.equal(update.version, '2.6.1');
+            assert.equal(update.name, `Tiwi-${arch}-mac.zip`);
+            const hash = createHash('sha256');
+            for await (const chunk of createReadStream(`proof/${update.name}`)) hash.update(chunk);
+            assert.equal(hash.digest('hex'), update.sha256);
+            console.log(`${arch}: signature accepted by 2.6.0, version and archive verified`);
+          }
+          JS
+      - name: Destroy transient files
+        if: always()
+        run: rm -rf proof && test ! -e proof
