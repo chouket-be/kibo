@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createPublicKey, verify } from 'node:crypto';
+import { createPublicKey, randomUUID, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 // Trust anchor shipped with 2.6.0. A repository rename is not a key rotation.
@@ -39,7 +39,7 @@ export async function follow(start, allowed, request, download, headers = {}) {
     assert(!url.username && !url.password && (asset || allowed.includes(url.href)), 'Unexpected update destination');
     assert(!seen.has(url.href), 'Update redirect loop');
     seen.add(url.href);
-    const res = await request(url, { redirect: 'manual', headers, signal: AbortSignal.timeout(15000) });
+    const res = await request(url, { redirect: 'manual', cache: 'no-store', headers, signal: AbortSignal.timeout(15000) });
     if (res.ok && Boolean(download) === Boolean(asset)) return res;
     await res.body?.cancel();
     assert(!asset && [301, 302, 303, 307, 308].includes(res.status) && res.headers.has('location'), `Unexpected update response: ${res.status}`);
@@ -50,7 +50,10 @@ export async function follow(start, allowed, request, download, headers = {}) {
 export async function checkChannel(name) {
   assert(['kibo', 'tiwi'].includes(name));
   const metadata = async path => {
-    const response = await fetch(api + path, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    // GitHub's shared cache can retain the previous repository name for 60 seconds.
+    const response = await fetch(`${api}${path}?check=${randomUUID()}`, {
+      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+    });
     assert(response.ok, `Repository lookup failed: ${response.status}`);
     return response.json();
   };
