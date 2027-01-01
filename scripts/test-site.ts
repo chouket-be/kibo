@@ -94,11 +94,11 @@ try {
     for (const [agent, touch, expected] of cases) assert.equal(device(agent, touch), expected, agent);
   });
 
-  test('desktop downloads point to the published release assets', () => {
+  test('desktop downloads follow the latest stable release', () => {
     assert.deepEqual(DOWNLOADS, {
-      win: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi-Setup.exe',
-      mac: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi.dmg',
-      linux: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi.AppImage',
+      win: 'https://github.com/chouket-be/tiwi/releases/latest/download/Tiwi-Setup.exe',
+      mac: 'https://github.com/chouket-be/tiwi/releases/latest/download/Tiwi.dmg',
+      linux: 'https://github.com/chouket-be/tiwi/releases/latest/download/Tiwi.AppImage',
     });
   });
 

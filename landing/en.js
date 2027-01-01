@@ -29,7 +29,7 @@ export const EN = {
   licence: 'Licence (in French)',
   news: 'What is new (in French)',
   privacy: 'Privacy (in French)',
-  helpDialog: 'Tiwi 2.6.1 is downloading',
+  helpDialog: 'Tiwi is downloading',
   stuck: 'Stuck?',
   stuckLink: 'Open Tiwi in the browser',
   stuckEnd: ', with nothing to install.',
