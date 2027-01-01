@@ -96,9 +96,9 @@ try {
 
   test('desktop downloads point to the published release assets', () => {
     assert.deepEqual(DOWNLOADS, {
-      win: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo-Setup.exe',
-      mac: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo.dmg',
-      linux: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.0/Kibo.AppImage',
+      win: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi-Setup.exe',
+      mac: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi.dmg',
+      linux: 'https://github.com/chouket-be/tiwi/releases/download/v2.6.1/Tiwi.AppImage',
     });
   });
 
