@@ -12,6 +12,7 @@ import { Knowledge } from '../engine/Knowledge';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 import { restoreBackup } from '../store/profile';
+import { downloadBackup } from '../store/webTransfer';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
@@ -21,16 +22,6 @@ export function ProfileView() {
   const [pendingProgress, setPendingProgress] = useState<string | null>(null);
 
   const [atRisk, setAtRisk] = useState<{ text: string; losses: string[] } | null>(null);
-
-  const handleExport = () => {
-    const blob = new Blob([exportProgressJSON()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `atelier-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -45,7 +36,7 @@ export function ProfileView() {
 
   const applyProgress = async (txt: string, acceptedLosses: string[] = []) => {
     setPendingProgress(null);
-    const res = await restoreBackup(txt, termConfig.storageKey, saveIsNewer, (catalog) => importJsonText(catalog, acceptedLosses), importProgress);
+    const res = await restoreBackup(txt, termConfig.storageKey, saveIsNewer, (catalog) => importJsonText(catalog, acceptedLosses, { allowEmptyCourses: true }), importProgress);
     if (res.ok) return;
     if ('losses' in res) setAtRisk({ text: txt, losses: res.losses });
     else if ('errors' in res) window.alert(res.errors.join(' '));
@@ -101,7 +92,7 @@ export function ProfileView() {
         )}
         <div className="kb-row kb-split">
           <span className="kb-row"><Glyph name="export" /><span>{t.sidebar.exportAria}</span></span>
-          <button type="button" className="kb-link kb-tap" onClick={handleExport}>{t.common.save}</button>
+          <button type="button" className="kb-link kb-tap" onClick={() => downloadBackup(exportProgressJSON())}>{t.common.save}</button>
         </div>
         <div className="kb-row kb-split">
           <span className="kb-row"><Glyph name="import" /><span>{t.sidebar.importAria}</span></span>

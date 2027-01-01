@@ -7,7 +7,7 @@ import type { TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
 import { withCalendars } from '../utils/calendarLinks';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
-import { validateImportJson } from '../utils/importValidation';
+import { validateImportJson, type ImportOptions } from '../utils/importValidation';
 import { personalScheduleFor } from '../utils/personalSchedule';
 import {
   applyTermImport,
@@ -40,6 +40,53 @@ function openDb(): Promise<IDBDatabase> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+
+// Do not use the normal upsert or its quota-tolerant fallback for a cross-origin copy.
+export async function insertTransfer(catalog: Catalog | null, stage: () => (() => void) | null): Promise<boolean> {
+  const db = await openDb();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      let rollback: (() => void) | null = null;
+      let conflict = false;
+      const stageLast = () => {
+        try {
+          rollback = stage();
+          if (!rollback) {
+            conflict = true;
+            tx.abort();
+          }
+        } catch {
+          tx.abort();
+        }
+      };
+      tx.onabort = () => {
+        if (conflict) return resolve(false);
+        try { rollback?.(); } finally { reject(tx.error ?? new Error('Transfer aborted')); }
+      };
+      tx.oncomplete = () => resolve(Boolean(rollback));
+      const existing = store.count(RECORD_KEY);
+      existing.onsuccess = () => {
+        if (existing.result) return;
+        try {
+          if (!catalog) return stageLast();
+          const record: StoredCatalog = { term: catalog.term, courses: catalog.courses, updatedAt: Date.now() };
+          store.add(record, RECORD_KEY);
+          const check = store.get(RECORD_KEY);
+          check.onsuccess = () => {
+            if (JSON.stringify(check.result) !== JSON.stringify(record)) tx.abort();
+            else stageLast();
+          };
+        } catch {
+          tx.abort();
+        }
+      };
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function readCatalog(): Promise<StoredCatalog | null> {
@@ -148,7 +195,7 @@ export interface CourseCatalogValue {
   getCourse: (id: CourseId) => CourseMeta;
   getChapter: (courseId: CourseId, chapterId: string) => Chapter | undefined;
   /** `acceptedLosses` is the list the student agreed to; a different one is asked again. */
-  importJsonText: (raw: string, acceptedLosses?: string[]) => Promise<ImportResult>;
+  importJsonText: (raw: string, acceptedLosses?: string[], options?: ImportOptions) => Promise<ImportResult>;
   importIcsText: (raw: string, commuteMin?: number) => Promise<ImportResult>;
   /** The assistant's answer during the web setup: courses join those already typed. */
   importSetupAnswer: (raw: string) => Promise<ImportResult>;
@@ -333,8 +380,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   );
 
   const importJsonText = useCallback(
-    async (raw: string, acceptedLosses: string[] = []): Promise<ImportResult> => {
-      const checked = validateImportJson(raw);
+    async (raw: string, acceptedLosses: string[] = [], options?: ImportOptions): Promise<ImportResult> => {
+      const checked = validateImportJson(raw, options);
       if (!checked.ok) return checked;
       const { bundle } = checked;
       return change((current): Change => {

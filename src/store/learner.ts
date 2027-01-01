@@ -5,6 +5,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 const LS_KEY = 'kibo:learner:v1';
+export { LS_KEY as LEARNER_KEY };
 const DEVICE_KEY = 'kibo:device';
 
 export type EntryKind = 'quiz' | 'card' | 'exercise' | 'attempt';
