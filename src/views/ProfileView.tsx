@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShareTiwi } from '../components/ShareTiwi';
 import { TextSize } from '../components/ReadingMenu';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -19,6 +19,14 @@ export function ProfileView() {
   const { isCustom, engine, termConfig, restoreCatalog } = useCourseCatalog();
   const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, adoptRestoredProgress, undoProgressImport, saveIsNewer, retrySave } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
+  const restoreButton = useRef<HTMLButtonElement>(null);
+  const restoring = window.location.hash === '#/profile?restore';
+  useEffect(() => {
+    if (restoring) {
+      restoreButton.current?.focus();
+      restoreButton.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [restoring]);
   const busyRef = useRef(false);
   const [busy, setBusy] = useState(false);
   /** Counts the restores and undos: the rhythm form must start again from the profile they left. */
@@ -88,8 +96,9 @@ export function ProfileView() {
   const preview = pendingProgress?.backup;
   const answers = preview && Object.keys(preview.progress.quizResults).length + Object.keys(preview.progress.sm2Cards).length +
     Object.keys(preview.progress.exerciseGrades).length + Object.keys(preview.progress.attempts).length;
-  const savedOn = preview?.progress.updatedAt
-    ? new Date(preview.progress.updatedAt).toLocaleString(lang)
+  const timestamp = preview?.exportedAt ?? preview?.progress.updatedAt;
+  const savedOn = timestamp
+    ? new Date(timestamp).toLocaleString(lang)
     : (lang === 'fr' ? 'Date non indiquée' : 'No date in this file');
 
   const themeLabel = t.themes[state.theme];
@@ -110,7 +119,7 @@ export function ProfileView() {
       <LearningCards />
       <Rhythm key={restores} />
       {engine.present && <Connections />}
-      <details className="tiwi-disclosure">
+      <details className="tiwi-disclosure" open={restoring}>
         <summary>
           <span className="kb-row">
             <Glyph name="settings" />
@@ -143,7 +152,7 @@ export function ProfileView() {
         </div>
         <div className="kb-row kb-split">
           <span className="kb-row"><Glyph name="import" /><span>{t.sidebar.importAria}</span></span>
-          <button type="button" className="kb-link kb-tap" disabled={busy} onClick={() => fileRef.current?.click()}>{t.common.import}</button>
+          <button ref={restoreButton} type="button" className="kb-link kb-tap" disabled={busy} onClick={() => fileRef.current?.click()}>{t.common.import}</button>
         </div>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={handleImport} />
         <p className="kb-caption">{backupExclusions[lang]} <a className="kb-link" href="#/import?calendars">{reconnectCalendars[lang]}</a></p>
@@ -206,9 +215,9 @@ export function ProfileView() {
           <ul>
             <li>{savedOn}</li>
             <li>{preview.catalog
-              ? (lang === 'fr' ? `${preview.catalog.courseCount} cours dans le fichier` : `${preview.catalog.courseCount} courses in the file`)
+              ? (lang === 'fr' ? `${preview.catalog.courseCount} cours dans le fichier` : `Courses in the file: ${preview.catalog.courseCount}`)
               : (lang === 'fr' ? 'Aucun catalogue dans le fichier' : 'No catalog in the file')}</li>
-            <li>{lang === 'fr' ? `${answers} entrées de réponses et de révisions` : `${answers} answer and review records`}</li>
+            <li>{lang === 'fr' ? `Réponses et révisions : ${answers}` : `Answers and reviews: ${answers}`}</li>
           </ul>
           <p>{backupExclusions[lang]}</p>
           <button type="button" className="tiwi-btn" onClick={() => downloadBackup(exportProgressJSON())}>

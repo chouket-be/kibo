@@ -60,7 +60,7 @@ export function WebStart() {
       )}
       {(screen === 'welcome' || screen === 'assistant') && (
         <>
-          <a className="kb-link kb-tap" href="#/profile">{t.web.hasBackup}</a>
+          <a className="kb-link kb-tap" href="#/profile?restore">{t.web.hasBackup}</a>
           <p className="kb-caption">{t.web.desktop} <a className="kb-link" href="https://tiwi.chouket.be/" target="_blank" rel="noreferrer"><Glyph name="download" /><span>{t.web.download}</span></a></p>
           <a className="kb-link kb-tap" href="https://tiwi.chouket.be/confidentialite" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>

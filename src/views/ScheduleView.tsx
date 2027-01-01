@@ -267,6 +267,8 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                 const course = block.courseId ? getCourse(block.courseId) : null;
                 const target = course && studyTarget(block, course, day.date);
                 const blockHref = target?.href;
+                const canEdit = block.kind === 'study' && !!blockHref && block.slot !== undefined
+                  && day.date >= todayStr && !block.done && !block.missed;
 
                 const savedLessonScore =
                   block.kind === 'study' && block.courseId && block.chapterId
@@ -358,25 +360,26 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                               {block.done ? t.schedule.markNotDone : t.schedule.markDone}
                             </button>
                           )}
-                          {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
+                          {canEdit && (
                             <button type="button" className="kb-link kb-tap" onClick={() => pinSession(day.date, block.slot!, FREE_SLOT)}>
                               <Glyph name="delete" />
                               <span>{t.common.remove}</span>
                             </button>
                           )}
-                          {block.slot !== undefined && day.date >= todayStr && !block.done && !block.missed && (
+                          {canEdit && (
                             <button type="button" className="kb-link kb-tap" aria-expanded={editing === block.id} onClick={() => setEditing(editing === block.id ? null : block.id)}>
                               {t.schedule.change}
                             </button>
                           )}
                         </div>
                       )}
-                      {editing === block.id && (
+                      {canEdit && editing === block.id && (
                         <SessionEditor
+                          key={`${block.id}:${block.start}:${block.courseId}:${block.chapterId}`}
                           block={block}
                           day={day}
                           plan={plan}
-                          onPin={(date, slot, key) => pinSession(date, slot, key)}
+                          onPin={pinSession}
                           onClose={() => setEditing(null)}
                         />
                       )}
@@ -434,22 +437,40 @@ function SessionEditor({
   const { courses, termConfig, getCourse } = useCourseCatalog();
   const { courseExamDate } = buildExamDayMap(courses, termConfig.period.end);
   const key = lessonKey(block.courseId!, block.chapterId!);
+  const [draft, setDraft] = useState<{ kind: 'chapter' | 'swap'; value: string } | null>(null);
+  const chapterGroups = courses
+    .filter((c) => day.date < courseExamDate[c.id])
+    .map((course) => ({ course, chapters: studyChapters(course) }));
   // The other sessions of the next seven days that can be exchanged with this one
   const others = plan
     .filter((d) => d.dayIndex >= day.dayIndex && d.dayIndex <= day.dayIndex + 7)
-    .flatMap((d) => d.blocks.filter((b) => b.slot !== undefined && !b.done && !b.missed && b.id !== block.id).map((b) => ({ d, b, k: lessonKey(b.courseId!, b.chapterId!) })))
+    .flatMap((d) => d.blocks.filter((b) => b.slot !== undefined && !b.done && !b.missed && b.id !== block.id).map((b) => {
+      const k = lessonKey(b.courseId!, b.chapterId!);
+      return { d, b, k, value: `${b.id}:${b.start}:${k}` };
+    }))
     .filter(({ d, b, k }) => k !== key && d.date < courseExamDate[block.courseId!] && day.date < courseExamDate[b.courseId!]);
+  const chapter = draft?.kind === 'chapter' ? draft.value : null;
+  const replacement = chapter && chapterGroups.some(({ course, chapters }) =>
+    chapters.some((ch) => lessonKey(course.id, ch.id) === chapter)
+  ) ? chapter : null;
+  const swap = draft?.kind === 'swap' ? others.find((o) => o.value === draft.value) : undefined;
+  if (draft && !replacement && !swap) setDraft(null);
+
   const apply = (f: () => void) => { f(); onClose(); };
 
   return (
     <div className="tiwi-plan-edit">
       <label className="tiwi-field">
         <span className="tiwi-label">{t.schedule.anotherChapter}</span>
-        <select className="tiwi-input" value={key} onChange={(e) => apply(() => onPin(day.date, block.slot!, e.target.value))}>
-          {courses.filter((c) => day.date < courseExamDate[c.id]).map((c) => (
-            <optgroup key={c.id} label={c.code}>
-              {studyChapters(c).map((ch) => (
-                <option key={ch.id} value={lessonKey(c.id, ch.id)}>
+        <select
+          className="tiwi-input"
+          value={replacement ?? key}
+          onChange={(e) => setDraft(e.target.value === key ? null : { kind: 'chapter', value: e.target.value })}
+        >
+          {chapterGroups.map(({ course, chapters }) => (
+            <optgroup key={course.id} label={course.code}>
+              {chapters.map((ch) => (
+                <option key={ch.id} value={lessonKey(course.id, ch.id)}>
                   {String(ch.num).padStart(2, '0')}. {ch.title}
                 </option>
               ))}
@@ -461,23 +482,30 @@ function SessionEditor({
         <span className="tiwi-label">{t.schedule.swapWith}</span>
         <select
           className="tiwi-input"
-          value=""
-          onChange={(e) => {
-            const o = others[Number(e.target.value)];
-            if (!o) return;
-            apply(() => { onPin(day.date, block.slot!, o.k); onPin(o.d.date, o.b.slot!, key); });
-          }}
+          value={swap?.value ?? ''}
+          onChange={(e) => setDraft(e.target.value ? { kind: 'swap', value: e.target.value } : null)}
         >
-          <option value="" disabled>{t.schedule.chooseSession}</option>
-          {others.map((o, i) => (
-            <option key={o.b.id} value={i}>
+          <option value="">{t.schedule.chooseSession}</option>
+          {others.map((o) => (
+            <option key={o.value} value={o.value}>
               {formatWeekdayShort(o.d.date, t.locale)} {formatShortDate(o.d.date, t.locale)}, {o.b.start}: {getCourse(o.b.courseId!).code} {String(o.b.chapterNum).padStart(2, '0')}
             </option>
           ))}
         </select>
       </label>
       <div className="kb-row">
-        {block.pinned ? (
+        {replacement || swap ? (
+          <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => apply(() => {
+            if (swap) {
+              onPin(day.date, block.slot!, swap.k);
+              onPin(swap.d.date, swap.b.slot!, key);
+            } else if (replacement) {
+              onPin(day.date, block.slot!, replacement);
+            }
+          })}>
+            {t.common.save}
+          </button>
+        ) : block.pinned ? (
           <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
             {t.schedule.letPlanDecide}
           </button>

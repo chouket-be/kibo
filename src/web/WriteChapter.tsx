@@ -23,6 +23,7 @@ export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter:
     <section className="kb-stack kb-narrow">
       <h1 className="kb-heading">{fmt(t.web.writeTitle, { n: chapter.num, title: chapter.title })}</h1>
       <Handoff key={chapter.id} documents message={chapterMessage(t.importView.promptChapter, t.importView.noneYet, course, chapter, lang)} onAnswer={take} />
+      <a className="kb-link kb-tap" href="#/import">{t.web.manualImport}</a>
     </section>
   );
 }

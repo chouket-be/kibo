@@ -210,10 +210,11 @@ export function lighten(profile: StudentProfile): StudentProfile | null {
 /** The backup file: the progress, with the profile and the learner card beside it when there are any. */
 export function backupText(state: StudyPersistedState, profile: StudentProfile | null, learner?: LearnerCard, courses?: object): string {
   const card = learner && !isEmptyCard(learner) ? learner : undefined;
-  return JSON.stringify({ ...state, ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
+  return JSON.stringify({ ...state, exportedAt: Date.now(), ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
 }
 
 export interface Backup {
+  exportedAt?: number;
   progress: StudyPersistedState;
   profile: StudentProfile | null;
   learner: LearnerCard;
@@ -250,7 +251,9 @@ export function readBackup(text: string): { ok: true; backup: Backup } | BackupE
       catalog = { text: bundleText, storageKey, courseCount: checked.bundle.courses.length };
     }
 
-    return { ok: true, backup: { progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog } };
+    const exportedAt = typeof raw.exportedAt === 'number' && raw.exportedAt > 0 && Number.isFinite(new Date(raw.exportedAt).getTime())
+      ? raw.exportedAt : undefined;
+    return { ok: true, backup: { exportedAt, progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog } };
   } catch {
     return { ok: false, reason: 'invalid' };
   }

@@ -273,9 +273,11 @@ const backupOf = (text: string) => {
   return checked.backup;
 };
 
-test('without a profile the backup is the one of today', () => {
+test('a dated backup without a profile preserves the original progress', () => {
   const text = backupText(STATE, null);
-  assert.equal(text, JSON.stringify(STATE, null, 2));
+  const { exportedAt, ...progress } = JSON.parse(text);
+  assert.ok(Number.isFinite(exportedAt));
+  assert.deepEqual(progress, STATE);
   assert.equal(backupOf(text).profile, null);
 });
 test('a backup carries the progress and the profile', () => {
