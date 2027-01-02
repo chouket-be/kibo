@@ -56,6 +56,61 @@ test('a failure holds for the same files only, and goes away with its chapter', 
   assert.deepEqual(c.preparer.state().errors, []);
 });
 
+test('a chapter written again keeps its ids, asks nothing twice, and keeps its content when it fails', async () => {
+  let down = false;
+  const asked: Ask[] = [];
+  const c = course('rewrite', ['a.txt'], async (ask) => {
+    asked.push(ask);
+    if (down) throw new Error('down');
+    return written;
+  });
+  await c.prepare();
+  const first = c.lib.written('c1', 'ch01')!.chapter;
+  assert.equal(first.generator, 1);
+  c.lib.saveChapter('c1', { ...first, generator: undefined }, c.ids);
+
+  down = true;
+  await c.preparer.rewrite(['c1/ch01']);
+  assert.equal(c.lib.written('c1', 'ch01')!.chapter.generator, undefined);
+  assert.deepEqual(c.lib.rewrites(), ['c1/ch01'], 'still asked for');
+
+  down = false;
+  asked.length = 0;
+  await c.preparer.rewrite(['c1/ch01']);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.equal(asked.length, 1, 'same files: nothing to check, only to write');
+  assert.match(asked[0].prompt, /Sections the chapter has now[^\n]*\n- a/);
+  assert.equal(after.generator, 1);
+  assert.deepEqual([after.sections[0].id, after.flashcards[0].id, after.quiz[0].id], [first.sections[0].id, first.flashcards[0].id, first.quiz[0].id]);
+  assert.deepEqual(c.lib.rewrites(), []);
+});
+
+test('updating every course writes only old chapters again, updating one writes them all', async (t) => {
+  let calls = 0;
+  const run: Runner = async () => (calls++, written);
+  const c = course('update', ['a.txt'], run);
+  await c.prepare();
+  const api = createApi(c.data, { run });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const update = async (body: object) => {
+    calls = 0;
+    const res = await fetch(`${url}/api/update`, { method: 'POST', body: JSON.stringify(body) });
+    for (let i = 0; i < 200; i++) {
+      if (!(await (await fetch(`${url}/api/prepare`)).json()).running) return { ok: res.ok, calls };
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.fail('update did not finish');
+  };
+  assert.deepEqual(await update({}), { ok: true, calls: 0 });
+  assert.deepEqual(await update({ courseId: 'c1' }), { ok: true, calls: 1 });
+  c.lib.saveChapter('c1', { ...c.lib.written('c1', 'ch01')!.chapter, generator: undefined }, c.ids);
+  assert.deepEqual(await update({}), { ok: true, calls: 1 });
+  assert.deepEqual(await update({ courseId: 'nope' }), { ok: false, calls: 0 });
+});
+
 test('start after signing in again writes the chapter that was refused', async (t) => {
   let signedIn = false;
   const c = course('signin', ['a.txt'], async () => written);

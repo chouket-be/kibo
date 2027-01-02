@@ -107,6 +107,10 @@ export interface Chapter {
   title: string;
   sources: string[];
   sourceCoverage?: ChapterCoverage;
+  /** Version of the generator that wrote it; absent: before versions. */
+  generator?: number;
+  /** The highest section number ever given, so that an old read mark never lands on new text. */
+  lastSection?: number;
   summary: string;
   estimatedMinutes?: number;
   /** 1 (straightforward) to 5 (very demanding), from the agent that wrote the chapter. */

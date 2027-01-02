@@ -10,7 +10,7 @@ import { HOME } from './paths';
 import type { createPreparer } from './prepare';
 
 /** Below this part of the five-hour window, new files wait: what is left is for studying. */
-const RESERVE = 20;
+export const RESERVE = 20;
 const NEWS = 30;
 
 interface Seen { size: number; mtime: number; sourceId?: string; done: boolean }
@@ -200,8 +200,20 @@ export function createWatcher({ library, preparer, quota, before, mirror, onChan
 
   const follows = (doc: Doc, exam: ExamSetup) => doc.courseId === exam.id && doc.folders?.some((folder) => exam.folders.includes(folder));
 
+  /** Documents the check of the course pages brought: studied like those of a followed folder. */
+  const arrived = (found: { courseId: string; files: SourceFile[] }[]) =>
+    exclusive(async () => {
+      if (!found.some((f) => f.files.length)) return;
+      const m = load();
+      for (const { courseId, files } of found) for (const file of files) changed(m, courseId, undefined, file, false, true);
+      writeJson(path, m);
+      await study(m);
+      writeJson(path, m);
+    });
+
   return {
     scan,
+    arrived,
     exclusive,
     /** For the setup screens: the student has just chosen these folders and is waiting. */
     take(exam: ExamSetup, drive = root()) {

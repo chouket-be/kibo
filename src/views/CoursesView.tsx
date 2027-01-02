@@ -1,5 +1,6 @@
 import { Glyph, PageHeader } from '../components/Tiwi';
 import { Find } from '../engine/Find';
+import { Update } from '../engine/Update';
 import type { AppState } from '../engine/setup';
 import { usePoll } from '../engine/usePoll';
 import { useI18n } from '../i18n';
@@ -16,6 +17,7 @@ export function CoursesView() {
     <>
       <PageHeader title={t.nav.courses} />
       <HubCourses titled={false}>{engine.present && <Unprepared />}</HubCourses>
+      {engine.present && <Update />}
       {engine.present && <Find />}
       <div>
         <a href="#/import" className="kb-link">

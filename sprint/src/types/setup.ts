@@ -74,7 +74,7 @@ export interface PrepareState {
   errors: { courseId: string; chapterId?: string; course?: string; title: string; message: string }[];
   /** What a chapter had to leave out. */
   warnings: string[];
-  coverage?: { courseId: string; course: string; chapterId: string; title: string; coverage?: ChapterCoverage }[];
+  coverage?: { courseId: string; course: string; chapterId: string; title: string; coverage?: ChapterCoverage; outdated?: boolean }[];
   /** How far the file being read has got. */
   step?: { value: number; max: number } | null;
 }
@@ -89,4 +89,6 @@ export interface WatchState {
   left: string[];
   news: { at: number; course: string; name: string; kind: 'added' | 'replaced'; where: string }[];
   google: { courseId: string; title: string; count: number; lastFetchedAt: string | null }[];
+  /** The course pages looked at again without a window. */
+  web?: { checking: boolean; signedOut: { courseId: string; course: string; link: string }[] };
 }
