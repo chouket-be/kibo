@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Chip, Glyph, PageHeader } from '../components/Tiwi';
-import { ALL_CHAPTERS } from '../data';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
-import { exerciseKey, quizKey, StudyPersistedState, useStudyStore } from '../store/useStudyStore';
-import { Chapter, CourseId, Exercise, QuizQuestion } from '../types/course';
-import { isErrorDue, isExerciseDue, isOpenError } from '../utils/mastery';
+import { useStudyStore } from '../store/useStudyStore';
+import { Chapter, CourseId } from '../types/course';
+import { dueDay } from '../utils/dueLabel';
+import { collectErrors } from '../utils/errors';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
 import { ItemActions } from '../components/ItemActions';
@@ -14,37 +14,6 @@ import { QuizCard } from './ChapterView';
 import { ReviewTabs } from './ReviewTabs';
 
 const PAGE = 10;
-
-interface Errors {
-  questions: { key: string; chapter: Chapter; question: QuizQuestion; at: number }[];
-  exercises: { key: string; chapter: Chapter; exercise: Exercise; failed: boolean }[];
-  /** Answered correctly, to confirm on another day. */
-  waiting: number;
-}
-
-export function collectErrors(
-  state: StudyPersistedState,
-  now: number,
-  course?: CourseId | 'all',
-  chapters: Chapter[] = ALL_CHAPTERS
-): Errors {
-  const out: Errors = { questions: [], exercises: [], waiting: 0 };
-  for (const chapter of chapters) {
-    if (course && course !== 'all' && chapter.courseId !== course) continue;
-    for (const question of chapter.quiz) {
-      const key = quizKey(chapter.courseId, chapter.id, question.id), r = state.quizResults[key];
-      if (isErrorDue(r, now)) out.questions.push({ key, chapter, question, at: r.lastAnswered });
-      else if (isOpenError(r)) out.waiting++;
-    }
-    for (const exercise of chapter.exercises) {
-      const key = exerciseKey(chapter.courseId, chapter.id, exercise.id), g = state.exerciseGrades[key];
-      if (isExerciseDue(g, now)) out.exercises.push({ key, chapter, exercise, failed: g.grade === 'failed' });
-    }
-  }
-  out.questions.sort((a, b) => a.at - b.at);
-  out.exercises.sort((a, b) => Number(b.failed) - Number(a.failed));
-  return out;
-}
 
 export function ErrorsView() {
   const { t } = useI18n();
@@ -63,6 +32,24 @@ export function ErrorsView() {
     return Boolean(r && r.lastAnswered !== x.at);
   }).length;
   const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · ${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`;
+  const { nextAt } = live;
+  const [, setDue] = useState(0);
+  // The header follows the clock. The list is only made again when it is empty, so no question moves under the student.
+  useEffect(() => {
+    if (!nextAt) return;
+    const timer = window.setTimeout(() => {
+      setDue(nextAt);
+      if (!list.length) setRound((r) => r + 1);
+    }, nextAt - Date.now() + 500);
+    return () => window.clearTimeout(timer);
+  }, [nextAt, list.length]);
+  const nextLabel = nextAt && fmt(
+    { today: t.errors.nextToday, tomorrow: t.errors.nextTomorrow, later: t.errors.nextOn }[dueDay(nextAt, Date.now())],
+    {
+      time: new Date(nextAt).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }),
+      date: new Date(nextAt).toLocaleDateString(t.locale, { day: 'numeric', month: 'long' }),
+    }
+  );
 
   return (
     <>
@@ -78,6 +65,7 @@ export function ErrorsView() {
         </div>
         <span className="kb-caption">
           {fmt(t.errors.counts, { redo: live.questions.length, waiting: live.waiting })}
+          {nextLabel && ` · ${nextLabel}`}
         </span>
       </div>
 

@@ -56,8 +56,11 @@ export function nextQuizResult(prev: QuizResult | undefined, correct: boolean, a
   return { correct, attempts, lastAnswered: now, ...(stillOpen ? { missedAt, misses } : {}) };
 }
 export const isOpenError = (r?: QuizResult): boolean => !!r && (!r.correct || r.missedAt !== undefined);
+/** When a corrected miss can be confirmed. Undefined when there is nothing to wait for. */
+export const confirmAt = (r: QuizResult): number | undefined =>
+  r.correct && r.missedAt !== undefined ? r.missedAt + CONFIRM_AFTER : undefined;
 export const isErrorDue = (r: QuizResult | undefined, now: number): boolean =>
-  isOpenError(r) && (!r!.correct || now - r!.missedAt! >= CONFIRM_AFTER);
+  isOpenError(r) && now >= (confirmAt(r!) ?? 0);
 /** A failed exercise comes back the next day, one done with help two days later. */
 export const isExerciseDue = (g: ExerciseGradeResult | undefined, now: number): boolean =>
   !!g && g.grade !== 'alone' && now - g.at >= (g.grade === 'failed' ? CONFIRM_AFTER : 2 * DAY);

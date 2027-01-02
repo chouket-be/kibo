@@ -985,9 +985,11 @@ export const en = {
   },
   errors: {
     title: 'Error Notebook',
-    lead: 'Every question you missed comes back here until you answer it correctly on another day.',
     courseAria: 'Course',
-    counts: '{redo} to redo · {waiting} to confirm tomorrow',
+    counts: '{redo} to redo · {waiting} to confirm',
+    nextToday: 'next confirmation at {time}',
+    nextTomorrow: 'next confirmation tomorrow at {time}',
+    nextOn: 'next confirmation on {date} at {time}',
     empty: 'No question to redo now. The questions you miss in a quiz or a mock exam will appear here.',
     nextQuestions: 'Next questions ({n})',
     exercisesTitle: 'Exercises to do again',

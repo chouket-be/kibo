@@ -987,9 +987,11 @@ export const fr: TranslationDict = {
   },
   errors: {
     title: 'Carnet d’erreurs',
-    lead: 'Chaque question ratée revient ici jusqu’à ce que tu y répondes correctement un autre jour.',
     courseAria: 'Cours',
-    counts: '{redo} à refaire · {waiting} à confirmer demain',
+    counts: '{redo} à refaire · {waiting} à confirmer',
+    nextToday: 'prochaine confirmation à {time}',
+    nextTomorrow: 'prochaine confirmation demain à {time}',
+    nextOn: 'prochaine confirmation le {date} à {time}',
     empty: 'Aucune question à refaire pour le moment. Les questions ratées dans un quiz ou un examen blanc apparaîtront ici.',
     nextQuestions: 'Questions suivantes ({n})',
     exercisesTitle: 'Exercices à refaire',

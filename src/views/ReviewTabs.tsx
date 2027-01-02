@@ -2,7 +2,7 @@ import { Glyph } from '../components/Tiwi';
 import { useI18n } from '../i18n';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { useStudyStore } from '../store/useStudyStore';
-import { collectErrors } from './ErrorsView';
+import { collectErrors } from '../utils/errors';
 
 /** Cards and mistakes are the two halves of one screen. */
 export function ReviewTabs({ current }: { current: 'review' | 'errors' }) {
