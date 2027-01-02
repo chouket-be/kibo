@@ -37,4 +37,9 @@ test('an omitted source is not presented as transmitted', () => {
   assert.match(html, /first\.pdf[^<]*Partially sent/);
   assert.match(html, /last\.pdf[^<]*Planned, not sent/);
   assert.match(html, /not what the chapter used correctly/);
+  assert.match(html, /Maths · Graphs/);
+  // On the course's own page its name is already the title
+  const own = renderToStaticMarkup(createElement(CoverageDetails, { rows, courseId: 'c1' }));
+  assert.match(own, /Graphs/);
+  assert.doesNotMatch(own, /Maths/);
 });

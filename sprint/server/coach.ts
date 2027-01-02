@@ -312,19 +312,31 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return reply;
   }
 
-  /** A mock exam: new questions over several chapters, written two at a time. */
-  async function mock(courseId: CourseId, chapterIds: string[], count: number): Promise<PublicExercise[]> {
-    const id = randomUUID().slice(0, 8);
-    const out: Exercise[] = [];
-    const jobs = Array.from({ length: count }, (_, i) => chapterIds[i % chapterIds.length]);
-    for (let i = 0; i < jobs.length; i += 2) {
-      const done = await Promise.allSettled(jobs.slice(i, i + 2).map((chapterId) => write({ courseId, chapterId }, { level: 70 }, id)));
-      for (const d of done) if (d.status === 'fulfilled') out.push(d.value);
-    }
-    if (!out.length) throw new CoachError('unavailable', 'No question could be written.');
-    store.log('mock', { id, courseId, questions: out.length });
-    return out.map(pub);
+  /** A mock exam: new questions over several chapters, written two at a time. One writing per course: a screen that comes back is handed the same one. */
+  const mocking = new Map<CourseId, { written: number; questions?: Promise<PublicExercise[]> }>();
+
+  function mock(courseId: CourseId, chapterIds: string[], count: number): Promise<PublicExercise[]> {
+    const running = mocking.get(courseId);
+    if (running) return running.questions!;
+    const job: { written: number; questions?: Promise<PublicExercise[]> } = { written: 0 };
+    mocking.set(courseId, job);
+    return (job.questions = (async () => {
+      const id = randomUUID().slice(0, 8);
+      const out: Exercise[] = [];
+      const jobs = Array.from({ length: count }, (_, i) => chapterIds[i % chapterIds.length]);
+      for (let i = 0; i < jobs.length; i += 2) {
+        const done = await Promise.allSettled(jobs.slice(i, i + 2).map((chapterId) =>
+          write({ courseId, chapterId }, { level: 70 }, id).finally(() => job.written++)));
+        for (const d of done) if (d.status === 'fulfilled') out.push(d.value);
+      }
+      if (!out.length) throw new CoachError('unavailable', 'No question could be written.');
+      store.log('mock', { id, courseId, questions: out.length });
+      return out.map(pub);
+    })().finally(() => mocking.delete(courseId)));
   }
+
+  /** How many questions of the mock exam being written are done; null when none is being written. */
+  const mockWritten = (courseId: CourseId) => mocking.get(courseId)?.written ?? null;
 
   /** An exercise the student doubted: taken out of what is asked, and put back corrected when it could be. */
   function amend(id: string, fixed: Pick<Exercise, 'question' | 'modelAnswer' | 'criteria'> | null) {
@@ -334,6 +346,6 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   }
   const item = (id: string): Exercise | undefined => bank()[id];
 
-  return { retire, summary, next, prepare, skip, hint, own, grade, chat, mock, markHelped, amend, item };
+  return { retire, summary, next, prepare, skip, hint, own, grade, chat, mock, mockWritten, markHelped, amend, item };
 }
 export type Coach = ReturnType<typeof createCoach>;

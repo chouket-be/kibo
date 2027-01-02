@@ -182,6 +182,50 @@ test('one chapter is written again on request, its cost is measured, and nothing
   assert.equal(calls, 1);
 });
 
+test('a mock exam says how far it is, is written once for a screen that asks again, and its cost per question is measured', async (t) => {
+  let left = 80, calls = 0;
+  const waiting: (() => void)[] = [];
+  const question = { question: 'Q', criteria: [{ text: 'c', points: 2 }], modelAnswer: 'a', finalValues: [] };
+  const c = course('mock', ['a.txt'], async () => written);
+  await c.prepare();
+  const run: Runner = async () => {
+    calls++;
+    left -= 2;
+    await new Promise<void>((go) => waiting.push(go));
+    return question;
+  };
+  const api = createApi(c.data, { run, quota: async () => ({ window: left, week: 90, missing: false }) });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const until = async (done: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 200 && !await done(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(await done());
+  };
+  const written_ = async () => (await (await fetch(`${url}/api/mock?course=c1`)).json()).written;
+  const post = () => fetch(`${url}/api/mock`, { method: 'POST', body: JSON.stringify({ courseId: 'c1', chapterIds: ['ch01'], count: 3 }) }).then((r) => r.json());
+  const answer = () => waiting.splice(0).forEach((go) => go());
+  assert.equal(await written_(), null);
+  const first = post();
+  await until(() => waiting.length === 2);
+  const again = post();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await written_(), 0);
+  answer();
+  await until(() => waiting.length === 1);
+  assert.equal(await written_(), 2);
+  answer();
+  const [a, b] = await Promise.all([first, again]);
+  assert.equal(calls, 3);
+  assert.equal(a.questions.length, 3);
+  assert.deepEqual(b.questions, a.questions);
+  assert.equal(await written_(), null);
+  // Six percent for three questions, counted once although two screens asked
+  await until(async () => (await (await fetch(`${url}/api/quota`)).json()).cost.question !== null);
+  assert.equal((await (await fetch(`${url}/api/quota`)).json()).cost.question, 2);
+});
+
 test('the windows of ChatGPT are told apart by their length, and said as what is left', async () => {
   const week = { usedPercent: 40, windowDurationMins: 10_080 };
   assert.deepEqual(codexQuota({ rateLimits: { primary: week, secondary: { usedPercent: 120, windowDurationMins: 300 } } }), { window: 0, week: 60, missing: false });

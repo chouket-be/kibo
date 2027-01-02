@@ -21,6 +21,18 @@ test('each line keeps the heading it was noted under, corrected or not', () => {
   assert.deepEqual(knownLines(headed, fixes).map((l) => [l.under, l.text]), [['To work on', 'Reads the question too fast'], ['Mastered', 'Both sort costs']]);
 });
 
+test('a note written in Markdown is read without its signs, and can still be corrected', () => {
+  const noted = '- **Mastered:**\n  - Runs `iperf` on *real* __init__ code, x**2 and y**3\n- **Recurring mistakes:**\n  - Confusing **workloads** with parameters\n';
+  assert.deepEqual(knownLines(noted, []).map((l) => [l.under, l.text]), [
+    ['Mastered', 'Runs iperf on real __init__ code, x**2 and y**3'],
+    ['Recurring mistakes', 'Confusing workloads with parameters'],
+  ]);
+  // Answered when the signs were still shown: it must keep holding
+  const fixes = correct([], 'Confusing **workloads** with parameters', 'I tell them apart now');
+  assert.deepEqual(texts(knownLines(noted, fixes)), ['Runs iperf on real __init__ code, x**2 and y**3', 'I tell them apart now']);
+  assert.doesNotMatch(guidance(noted, fixes), /Confusing/);
+});
+
 test('a corrected line replaces the old one, and the request says to trust the student', () => {
   const fixes = correct([], 'Mixes up BFS and DFS', 'I know the difference now');
   assert.deepEqual(texts(knownLines(note, fixes)), ['Masters graph vocabulary', 'I know the difference now']);

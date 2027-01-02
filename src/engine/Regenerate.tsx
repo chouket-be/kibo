@@ -61,7 +61,7 @@ export function RegenerateSheet({ courseId, chapterId }: { courseId: string; cha
           engineChanged();
         })}
       />
-      {sent && <p className="kb-caption" role="status">{t.usage.rewriting}</p>}
+      {(sent || action.busy) && <p className="kb-caption" role="status">{t.usage.rewriting}</p>}
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </>
   );

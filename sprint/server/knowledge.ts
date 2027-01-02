@@ -14,7 +14,10 @@ export interface Known {
 }
 
 const BULLET = /^\s*(?:[-*•]|\d+\.)\s+/;
-const textOf = (line: string) => line.replace(BULLET, '').trim();
+const MARKS = /`([^`]*)`|(?<![\w*])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\w*])|(?<![\w*])\*(?=[^\s*])([^*]*?[^\s*])\*(?![\w*])/g;
+/** Notes are written in Markdown: a line is read, corrected and forgotten without its signs. */
+const unmarked = (s: string): string => s.replace(MARKS, (_, code?: string, bold?: string, em?: string) => code ?? unmarked(bold ?? em!));
+const textOf = (line: string) => unmarked(line.replace(BULLET, '')).trim();
 const plain = (text: string) => textOf(text).replace(/[*_`]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?;,]+$/, '').toLowerCase();
 
 /** Whether a text says again what the student asked to forget. */
@@ -32,7 +35,7 @@ export function forgotten(fixes: Fix[]): (text: string) => boolean {
 /** The note without the lines the student corrected or asked to forget. */
 export function withoutFixed(note: string, fixes: Fix[]): string {
   const gone = forgotten(fixes);
-  return note.split('\n').filter((l) => !gone(l) && !fixes.some((f) => f.was === textOf(l) || f.now === textOf(l))).join('\n').trim();
+  return note.split('\n').filter((l) => !gone(l) && !fixes.some((f) => textOf(f.was) === textOf(l) || f.now === textOf(l))).join('\n').trim();
 }
 
 /** Changes with what the student answered: what was written before is no longer to be trusted. */
@@ -44,15 +47,15 @@ export function knownLines(note: string, fixes: Fix[]): Known[] {
   const gone = forgotten(fixes);
   const lines = note.split('\n').flatMap((line) => {
     if (!textOf(line)) return [];
-    if (line.startsWith('#') || line.trimEnd().endsWith(':')) {
-      under = textOf(line).replace(/^#+\s*|\s*:$/g, '').replace(/\*\*/g, '');
+    if (line.startsWith('#') || textOf(line).endsWith(':')) {
+      under = textOf(line).replace(/^#+\s*|\s*:$/g, '');
       return [];
     }
     return [{ text: textOf(line), under }];
   });
   return [
-    ...lines.filter((l) => !gone(l.text) && !fixes.some((f) => f.was === l.text || f.now === l.text)).map((l) => ({ ...l, corrected: false })),
-    ...fixes.flatMap((f) => (f.now ? [{ text: f.now, under: lines.find((l) => l.text === f.was)?.under ?? '', corrected: true }] : [])),
+    ...lines.filter((l) => !gone(l.text) && !fixes.some((f) => textOf(f.was) === l.text || f.now === l.text)).map((l) => ({ ...l, corrected: false })),
+    ...fixes.flatMap((f) => (f.now ? [{ text: f.now, under: lines.find((l) => l.text === textOf(f.was))?.under ?? '', corrected: true }] : [])),
   ];
 }
 
