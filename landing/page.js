@@ -51,14 +51,17 @@ function saved() {
     return null;
   }
 }
+function remember(choice) {
+  try {
+    localStorage.setItem('tiwi-lang', choice);
+  } catch {
+    // Storage blocked: the address alone keeps the choice.
+  }
+}
 all('[data-lang]').forEach((button) => {
   button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   button.addEventListener('click', () => {
-    try {
-      localStorage.setItem('tiwi-lang', button.dataset.lang);
-    } catch {
-      // Storage blocked: the address alone keeps the choice.
-    }
+    remember(button.dataset.lang);
     location.assign(HOME[button.dataset.lang]);
   });
 });
@@ -67,6 +70,7 @@ document.getElementById('lang').hidden = false;
 // Old links carry ?lang=; a student who chose English keeps it. Nothing is guessed from the browser:
 // search engines read the French page with an English one.
 const asked = new URLSearchParams(location.search).get('lang');
+if (asked === 'en' || asked === 'fr') remember(asked);
 const wanted = asked === 'en' || asked === 'fr' ? asked : lang === 'fr' && saved() === 'en' ? 'en' : lang;
 if (wanted !== lang) location.replace(HOME[wanted]);
 

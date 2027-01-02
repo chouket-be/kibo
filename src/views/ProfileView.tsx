@@ -18,6 +18,7 @@ import { backupExclusions, downloadBackup, reconnectCalendars } from '../store/w
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
+  const nextLang = lang === 'fr' ? 'en' : 'fr';
   const { isCustom, engine, termConfig, restoreCatalog } = useCourseCatalog();
   const { state, syncStatus, syncUser, syncNow, syncOff, cycleTheme, toggleReadingFont, exportProgressJSON, adoptRestoredProgress, undoProgressImport, saveIsNewer, retrySave } = useStudyStore();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -143,7 +144,10 @@ export function ProfileView() {
           <span className="kb-row"><Glyph name="theme" /><span>{t.sidebar.theme}</span></span>
           <button type="button" className="kb-link kb-tap" onClick={cycleTheme} aria-label={fmt(t.sidebar.switchThemeAria, { theme: themeLabel })}>{themeLabel}</button>
         </div>
-        {row(t.common.language, lang.toUpperCase(), () => setLang(lang === 'en' ? 'fr' : 'en'))}
+        <div className="kb-row kb-split">
+          <span>{t.common.language}</span>
+          <button type="button" className="tiwi-btn tiwi-btn-quiet" lang={nextLang} onClick={() => setLang(nextLang)}>{nextLang === 'en' ? 'English' : 'Français'}</button>
+        </div>
         {row(t.readingMenu.font, state.readingFont === 'serif' ? t.readingMenu.serif : t.readingMenu.sans, toggleReadingFont, t.sidebar.toggleFontAria)}
         {!syncOff && (
           <div className="kb-row kb-split">

@@ -9,10 +9,15 @@ contextBridge.exposeInMainWorld('atelierInstaller', {
   openCapture: () => ipcRenderer.invoke('atelier:open-capture'),
 });
 
-// The app writes its language on the page. `document` is watched: the page may not exist yet.
+// The app writes its preferences on <html>. Watch document: the root may not exist yet.
 new MutationObserver((changes) => {
-  if (changes.some((c) => c.target === document.documentElement)) ipcRenderer.send('tiwi:lang', document.documentElement.lang);
-}).observe(document, { subtree: true, attributeFilter: ['lang'] });
+  const root = document.documentElement;
+  const languageChanged = changes.some((c) => c.target === root && c.attributeName === 'lang');
+  if (languageChanged) ipcRenderer.send('tiwi:lang', root.lang);
+  if (languageChanged || changes.some((c) => c.target === root && c.attributeName === 'data-cq-theme')) {
+    ipcRenderer.send('tiwi:theme', root.getAttribute('data-cq-theme') ?? 'system');
+  }
+}).observe(document, { subtree: true, attributeFilter: ['lang', 'data-cq-theme'] });
 
 // Keep the restart decision in the isolated preload, not on the web app's bridge.
 ipcRenderer.on('tiwi:update', (_, { message, detail, buttons }) => {

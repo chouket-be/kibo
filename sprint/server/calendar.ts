@@ -14,6 +14,12 @@ export { type CalendarEvent, examsOf };
 
 export const isCalendar = (text: string): boolean => text.replace(/^\uFEFF/, '').trimStart().startsWith('BEGIN:VCALENDAR');
 
+export class CalendarReadError extends Error {
+  constructor() {
+    super('Impossible de lire ce calendrier. Exporte un nouveau fichier .ics, puis réessaie.');
+  }
+}
+
 /** How far ahead a repeated event is unrolled. */
 const HORIZON_DAYS = 550;
 const MAX_REPEATS = 1000;
@@ -131,12 +137,18 @@ export function createCalendar(library: Library, options: { fetch?: Fetch; now?:
   };
 
   function parse(text: string): { exams: CalendarExam[]; text: string } {
-    const events = readCalendar(text, today());
-    const exams = examsOf(events, today());
+    const date = today();
+    let events: CalendarEvent[];
+    try {
+      events = readCalendar(text, date);
+    } catch {
+      throw new CalendarReadError();
+    }
+    const exams = examsOf(events, date);
     const coming = exams.length
       ? ''
       : events
-          .filter((e) => day(e.start) >= today())
+          .filter((e) => day(e.start) >= date)
           .slice(0, 400)
           .map((e) => `${day(e.start)} ${e.allDay ? '' : `${clock(e.start)}-${clock(e.end)}`} ${e.title} ${e.description.replace(/\s+/g, ' ').slice(0, 120)}`)
           .join('\n');

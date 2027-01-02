@@ -6,8 +6,9 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-async function launch(t, locale, response) {
+async function launch(t, locale, response, theme) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-workspace-'));
+  if (theme) fs.writeFileSync(path.join(profile, 'config.json'), JSON.stringify({ theme }));
   const documents = path.join(profile, 'Documents');
   const chosen = path.join(profile, 'Study');
   fs.mkdirSync(documents);
@@ -24,6 +25,8 @@ async function launch(t, locale, response) {
   const messages = [];
   const errors = [];
   const loaded = Promise.withResolvers();
+  const openingTheme = Promise.withResolvers();
+  const nativeTheme = { themeSource: 'system' };
   const app = Object.assign(new EventEmitter(), {
     getPath: (key) => key === 'documents' ? documents : profile,
     getLocale: () => locale,
@@ -38,11 +41,12 @@ async function launch(t, locale, response) {
     webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} });
     isDestroyed() { return false; }
     async loadURL(url) {
+      if (url.startsWith('data:')) openingTheme.resolve(nativeTheme.themeSource);
       if (url.startsWith('http:')) loaded.resolve(url);
     }
   }
   const electron = {
-    app, BrowserWindow,
+    app, BrowserWindow, nativeTheme,
     dialog: {
       showErrorBox: (...args) => errors.push(args),
       showMessageBox: async (options) => (messages.push(options), { response }),
@@ -65,7 +69,7 @@ async function launch(t, locale, response) {
   };
   try { require(main); } finally { Module._load = load; }
   await new Promise(setImmediate);
-  return { chosen, errors, loaded: loaded.promise, messages, profile, quit };
+  return { chosen, errors, loaded: loaded.promise, messages, openingTheme: openingTheme.promise, profile, quit };
 }
 
 test('a French student can pick a writable folder and reach setup when Documents denies writes', { timeout: 3000 }, async (t) => {
@@ -78,6 +82,11 @@ test('a French student can pick a writable folder and reach setup when Documents
   assert.ok(fs.statSync(saved.workspacePath).isDirectory());
   assert.deepEqual(errors, []);
   assert.equal(quit.mock.callCount(), 0);
+});
+
+test('the opening screen honors the app’s saved Night preference before any app page loads', async (t) => {
+  const { openingTheme } = await launch(t, 'fr-FR', 0, 'dark');
+  assert.equal(await openingTheme, 'dark');
 });
 
 test('an English student can quit cleanly after Documents denies writes', async (t) => {

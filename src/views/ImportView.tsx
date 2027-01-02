@@ -11,7 +11,7 @@ import { chapterMessage } from '../utils/assistantMessages';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { datedCourses, examsInCalendar, reviewExamDates, withExamDate } from '../utils/examDateReview';
-import { PASTED_REQUEST } from '../utils/importValidation';
+import { importDiagnosticMessage, PASTED_REQUEST } from '../utils/importValidation';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
 
@@ -29,8 +29,13 @@ export function ImportView() {
   const { lang, t } = useI18n();
   const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson, editCatalog } = useCourseCatalog();
   const { state } = useStudyStore();
+  const calendarsOnly = window.location.hash === '#/import?calendars';
+  const manualFirst = window.location.hash === '#/import?manual' || !engine.connected;
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
-  const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
+  const [commute, setCommute] = useState(String(termConfig.personalSchedule?.commuteMin ?? 30));
+  const minutes = Number(commute);
+  const commuteMin = commute && Number.isInteger(minutes) && minutes >= 0 && minutes <= 240 ? minutes : null;
+  const commuteRef = useRef<HTMLInputElement>(null);
   const [rawText, setRawText] = useState('');
   const [dragging, setDragging] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'undone' | 'error'; message: string; errors?: string[] } | null>(null);
@@ -74,17 +79,23 @@ export function ImportView() {
   const applyImport = async (text: string, fileName?: string, acceptedLosses: string[] = []) => {
     const trimmed = text.trim();
     // A backup of the progress is restored from the profile, not imported here
-    if (trimmed.startsWith('{') && /"readSections"\s*:/.test(trimmed)) {
+    if (!calendarsOnly && trimmed.startsWith('{') && /"readSections"\s*:/.test(trimmed)) {
       setStatus({ kind: 'error', message: t.importView.isBackup });
       return;
     }
     const isIcs =
-      /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
+      calendarsOnly || /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
       (Boolean(fileName && /\.ics$/i.test(fileName)) && !trimmed.startsWith('{'));
+    if (isIcs && commuteMin === null) {
+      setCalendarExams([]);
+      setStatus(null);
+      commuteRef.current?.focus();
+      return;
+    }
     // Read even when no class is kept: a file of exams alone still says their dates
     setCalendarExams(isIcs ? examsInCalendar(text, getTodayDateStr()) : []);
     const res = isIcs
-      ? await importIcsText(text, commuteMin)
+      ? await importIcsText(text, commuteMin ?? undefined)
       : await importJsonText(text, acceptedLosses);
     if (res.ok) {
       setStatus({ kind: 'ok', message: res.message });
@@ -95,15 +106,21 @@ export function ImportView() {
     } else if (res.errors.includes(PASTED_REQUEST)) {
       setStatus({ kind: 'error', message: t.web.pastedRequest });
     } else {
-      setStatus({ kind: 'error', message: t.importView.validationFailed, errors: res.errors });
+      const diagnosis = importDiagnosticMessage(res, t);
+      const message = diagnosis ?? res.errors.join(' ');
+      setStatus({
+        kind: 'error',
+        message: res.issue === 'syntax' ? `${message} ${t.importView.retryFile}` : message,
+        errors: diagnosis ? res.errors : undefined,
+      });
     }
   };
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     // Dropping ignores the picker's filter: a PDF, a photo or slides would be read as text
-    if (!/\.(json|ics|txt)$/i.test(file.name)) {
-      setStatus({ kind: 'error', message: t.importView.notReadable });
+    if (!(calendarsOnly ? /\.ics$/i : /\.(json|ics|txt)$/i).test(file.name)) {
+      setStatus({ kind: 'error', message: calendarsOnly ? t.importView.calendarInvalid : t.importView.notReadable });
       return;
     }
     file
@@ -127,18 +144,10 @@ export function ImportView() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  if (window.location.hash === '#/import?calendars') return (
-    <>
-      <PageHeader title={t.calendars.title} />
-      <CalendarLinks commuteMin={commuteMin} />
-      <div><a className="kb-link kb-tap" href="#/import">{t.importView.title}</a></div>
-    </>
-  );
-
-  // In the browser it stays out of "Advanced": it is the way in without an assistant.
+  const formTitle = calendarsOnly ? t.importView.calendarFile : t.importView.step2Title;
   const importForm = (
     <section className="tiwi-card">
-      <h2 className="kb-heading">{engine.present ? t.importView.step2Title : t.web.manualImport}</h2>
+      <h2 className="kb-heading">{formTitle}</h2>
       <label className="tiwi-field">
         <span className="tiwi-label">{t.importView.commuteLabel}</span>
         <input
@@ -146,10 +155,14 @@ export function ImportView() {
           className="tiwi-input kb-count"
           min={0}
           max={240}
-          step={5}
-          value={commuteMin}
-          onChange={(e) => setCommuteMin(Number(e.target.value || 0))}
+          step={1}
+          ref={commuteRef}
+          value={commute}
+          aria-invalid={commuteMin === null || undefined}
+          aria-describedby={commuteMin === null ? 'commute-error' : undefined}
+          onChange={(e) => setCommute(e.target.value)}
         />
+        {commuteMin === null && <span id="commute-error" className="kb-caption" role="alert">{t.importView.commuteInvalid}</span>}
       </label>
       <button
         type="button"
@@ -168,13 +181,13 @@ export function ImportView() {
         onClick={() => fileRef.current?.click()}
       >
         <Glyph name="upload" />
-        <strong>{t.importView.dropTitle}</strong>
-        <span className="kb-caption">{t.importView.dropSub}</span>
+        <strong>{calendarsOnly ? t.importView.calendarDrop : t.importView.dropTitle}</strong>
+        {!calendarsOnly && <span className="kb-caption">{t.importView.dropSub}</span>}
       </button>
       <input
         ref={fileRef}
         type="file"
-        accept="application/json,.json,text/calendar,.ics,.txt"
+        accept={calendarsOnly ? 'text/calendar,.ics' : 'application/json,.json,text/calendar,.ics,.txt'}
         hidden
         onChange={(e) => {
           handleFile(e.target.files?.[0]);
@@ -186,8 +199,8 @@ export function ImportView() {
         className="tiwi-input kb-paste"
         value={rawText}
         onChange={(e) => setRawText(e.target.value)}
-        aria-label={t.importView.step2Title}
-        placeholder={t.importView.pastePlaceholder}
+        aria-label={formTitle}
+        placeholder={calendarsOnly ? t.importView.calendarPaste : t.importView.pastePlaceholder}
         rows={6}
       />
 
@@ -226,37 +239,39 @@ export function ImportView() {
       )}
 
       {status?.kind === 'error' && (
-        <div className="tiwi-error">
+        <div className="tiwi-error" role="alert">
           <strong className="kb-row">
             <StatusIcon name="error" />
             {status.message}
           </strong>
-          {/* A refused file has no detail to hand to an assistant */}
-          {status.errors && (
-            <>
-              <ul className="kb-errors">
-                {status.errors.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-              <div>
-                <CopyErrorsButton errors={status.errors} />
-              </div>
-            </>
-          )}
+          {status.errors && <div><CopyErrorsButton errors={status.errors} /></div>}
         </div>
       )}
     </section>
   );
 
+  if (calendarsOnly) return (
+    <>
+      <PageHeader title={t.importView.calendarsTitle} />
+      {importForm}
+      <CalendarLinks commuteMin={commuteMin} />
+    </>
+  );
+
   return (
     <>
-      <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
-      {!engine.present && (
-        <div><a className="tiwi-btn tiwi-btn-primary" href="#/start">{t.web.setup}</a></div>
+      <PageHeader title={t.importView.title} lead={manualFirst ? t.importView.manualLead : t.importView.lead} />
+      {manualFirst && (
+        <>
+          <div><a className="tiwi-btn" href="#/add-course">{t.hub.addCourse}</a></div>
+          {importForm}
+          <CalendarLinks commuteMin={commuteMin} />
+        </>
       )}
-      {!engine.present && importForm}
-      <Manual closed={!engine.present} label={t.web.advanced}>
+      {!engine.present && (
+        <div><a className="tiwi-btn" href="#/start">{t.web.setup}</a></div>
+      )}
+      <Manual closed={manualFirst} label={t.web.advanced}>
       <div className="kb-row">
         {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini']] as const).map(([id, name]) => (
           <span key={id} className="kb-caption">
@@ -322,9 +337,12 @@ export function ImportView() {
         )}
       </section>
 
-      <CalendarLinks commuteMin={commuteMin} />
-
-      {engine.present && importForm}
+      {!manualFirst && (
+        <>
+          {importForm}
+          <CalendarLinks commuteMin={commuteMin} />
+        </>
+      )}
 
       {selectedCourse && (
         <section className="tiwi-card">

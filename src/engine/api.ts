@@ -1,11 +1,29 @@
 import { noteError } from '../utils/recentErrors';
 
+class EngineRequestError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+export function engineErrorMessage(error: unknown, labels: { engineConnection: string; calendarUnreadable: string }): string {
+  if (error instanceof EngineRequestError) {
+    if (error.code === 'connection') return labels.engineConnection;
+    if (error.code === 'invalid-calendar') return labels.calendarUnreadable;
+  }
+  return (error as Error).message;
+}
+
 /** The engine, through Tiwi's own server (desktop/engine-proxy.cjs). */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+  const res = await fetch(path, init).catch((error: Error) => {
+    throw new EngineRequestError(error.message, 'connection');
+  });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
-  if (!res.ok) noteError(data.code);
-  if (!res.ok) throw new Error(data.error ?? `${res.status}`);
+  if (!res.ok) {
+    noteError(data.code);
+    throw new EngineRequestError(data.error ?? `${res.status}`, data.code);
+  }
   return data;
 }
 

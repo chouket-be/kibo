@@ -1,8 +1,19 @@
+import type { Lang } from '../i18n';
+import type { ExamInfo } from '../types/course';
+
 /** Text of an optional field; empty when it still says "TBA". */
 export const known = (text: string | undefined): string => {
   const s = text?.trim() ?? '';
   return s.toUpperCase() === 'TBA' ? '' : s;
 };
+
+/** The exam's calendar day, formatted in the UI language rather than the course's. */
+export function formatExamDate({ dateIso, dateLabel }: Pick<ExamInfo, 'dateIso' | 'dateLabel'>, lang: Lang): string {
+  const date = new Date(`${dateIso.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(date.getTime()) ? known(dateLabel) : date.toLocaleDateString(lang === 'fr' ? 'fr-BE' : 'en-GB', {
+    weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+}
 
 export function daysUntil(dateIso: string, now = new Date()): number {
   const target = new Date(dateIso);

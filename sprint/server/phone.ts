@@ -54,6 +54,7 @@ body{margin:0;padding:24px;font:17px/1.5 system-ui,sans-serif;background:var(--b
 h1{font:500 28px/1.3 Georgia,serif}p{color:var(--muted)}
 label,button{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:56px;margin:12px 0;padding:0 16px;border:1px solid var(--muted);border-radius:12px;background:var(--card);color:var(--ink);font:600 17px system-ui,sans-serif}
 .main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+label:focus-within,button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 input{position:absolute;opacity:0;width:1px;height:1px}[hidden]{display:none}
 </style></head><body>
 <p>Tiwi${title ? ` · ${escape(title)}` : ''}</p>

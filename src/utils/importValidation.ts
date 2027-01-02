@@ -4,7 +4,7 @@ import { checkStandalone } from './standalone';
 import { checkSectionRefs } from './sectionQuestions';
 import { IMPORTED } from './lessonText';
 import { getSimulator } from '../simulators/registry';
-import { en } from '../i18n/en';
+import { en, type TranslationDict } from '../i18n/en';
 import { fr } from '../i18n/fr';
 
 export type ImportBundle =
@@ -23,9 +23,8 @@ export type ImportBundle =
       personalSchedule: PersonalScheduleConfig;
     };
 
-export type ValidationResult =
-  | { ok: true; bundle: ImportBundle }
-  | { ok: false; errors: string[] };
+export type ImportDiagnostics = { errors: string[]; issue?: 'syntax' | 'emptyCourses' | 'format' };
+export type ValidationResult = { ok: true; bundle: ImportBundle } | ({ ok: false } & ImportDiagnostics);
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const VALID_PRESETS = new Set<SchedulePreset>(['blocus', 'early', 'semester']);
@@ -527,6 +526,12 @@ export function extractJsonPayload(rawText: string): string {
 
 export const PASTED_REQUEST = en.web.pastedRequest;
 
+/** The raw validator detail is kept for copying, not shown to the student. */
+export function importDiagnosticMessage({ errors, issue }: ImportDiagnostics, t: TranslationDict): string | undefined {
+  if (errors.includes(PASTED_REQUEST)) return t.web.pastedRequest;
+  return issue && t.importView.issues[issue];
+}
+
 const requestStarts = [
   ...[en, fr].flatMap(({ importView }) => [importView.promptSchedule, importView.promptSkeleton, importView.promptChapter, importView.errPromptPrefix]
     .map((prompt) => prompt.split('\n', 1)[0])),
@@ -606,21 +611,22 @@ function validateBundle(rawText: string, options: ImportOptions, parse?: (raw: s
     parsed = parse ? parse(rawText) : JSON.parse(extractJsonPayload(rawText));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'parse error';
-    return { ok: false, errors: [message === PASTED_REQUEST ? message : `Invalid JSON syntax: ${message}`] };
+    if (message === PASTED_REQUEST) return { ok: false, errors: [message] };
+    return { ok: false, issue: 'syntax', errors: [`Invalid JSON syntax: ${message}`] };
   }
 
   if (hasUnsafeKeys(parsed)) {
-    return { ok: false, errors: ['Payload contains forbidden keys (__proto__, constructor, or prototype).'] };
+    return { ok: false, issue: 'format', errors: ['Payload contains forbidden keys (__proto__, constructor, or prototype).'] };
   }
   if (!isPlainObject(parsed)) {
-    return { ok: false, errors: ['Root JSON value must be an object.'] };
+    return { ok: false, issue: 'format', errors: ['Root JSON value must be an object.'] };
   }
 
   const errors: string[] = [];
 
   if (parsed.kind === 'schedule-bundle') {
     const ps = validatePersonalSchedule(parsed.personalSchedule, errors);
-    if (errors.length || !ps) return { ok: false, errors };
+    if (errors.length || !ps) return { ok: false, issue: 'format', errors };
     return {
       ok: true,
       bundle: {
@@ -637,7 +643,7 @@ function validateBundle(rawText: string, options: ImportOptions, parse?: (raw: s
     } else {
       validateChapter(parsed.chapter, courseId, errors);
     }
-    if (errors.length) return { ok: false, errors };
+    if (errors.length) return { ok: false, issue: 'format', errors };
     return {
       ok: true,
       bundle: {
@@ -652,11 +658,11 @@ function validateBundle(rawText: string, options: ImportOptions, parse?: (raw: s
     const term = validateTermPartial(parsed.term, errors);
     if (!Array.isArray(parsed.courses) || (parsed.courses.length === 0 && !options.allowEmptyCourses)) {
       errors.push('term-bundle requires a non-empty "courses" array.');
-    } else {
-      assertUnique(parsed.courses, 'courses', errors);
-      for (const c of parsed.courses) validateCourse(c, errors);
+      return { ok: false, issue: 'emptyCourses', errors };
     }
-    if (errors.length) return { ok: false, errors };
+    assertUnique(parsed.courses, 'courses', errors);
+    for (const c of parsed.courses) validateCourse(c, errors);
+    if (errors.length) return { ok: false, issue: 'format', errors };
     return {
       ok: true,
       bundle: {
@@ -669,6 +675,7 @@ function validateBundle(rawText: string, options: ImportOptions, parse?: (raw: s
 
   return {
     ok: false,
+    issue: 'format',
     errors: ['Expected kind "term-bundle", "chapter-bundle", or "schedule-bundle".'],
   };
 }

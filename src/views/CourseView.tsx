@@ -12,7 +12,7 @@ import { useStudyStore } from '../store/useStudyStore';
 import { CourseMeta } from '../types/course';
 import { usePlan } from '../store/usePlan';
 import { isExamPast } from '../utils/examStatus';
-import { formatCountdown, known } from '../utils/examTime';
+import { formatCountdown, formatExamDate, known } from '../utils/examTime';
 import { levelLabel } from '../utils/mastery';
 import { prepareHref } from '../utils/prepareHref';
 import { routeToHash } from '../utils/router';
@@ -41,7 +41,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const plan = usePlan();
   const stats = getCourseStats(course);
   const { exam } = course;
-  const examLine = [exam.dateLabel, exam.timeLabel, exam.room].map(known).filter(Boolean).join(' · ') || t.common.tba;
+  const examLine = [formatExamDate(exam, lang), known(exam.timeLabel), known(exam.room)].filter(Boolean).join(' · ');
   const format = exam.format === 'Oral' ? t.courseForm.oral : t.courseForm.written;
   const examFacts = [
     known(course.professor),
@@ -110,7 +110,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
         {course.chapters.length > 0 && (
           <div className="kb-row kb-split kb-caption">
             <span>{fmt(t.chapter.progressPct, { pct: stats.pct })}</span>
-            <span className="kb-num">{stats.authoredCount}/{stats.plannedCount}</span>
+            <span>{fmt(t.course.authoredProgress, { written: stats.authoredCount, total: stats.plannedCount })}</span>
           </div>
         )}
         <div className="tiwi-segments" role="img" aria-label={t.course.segmentsAria}>

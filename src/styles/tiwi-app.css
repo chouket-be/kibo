@@ -135,6 +135,7 @@ a.tiwi-step { text-decoration: none; }
 
 /* The first setup: one column, no navigation around it */
 .tiwi-start { max-width: 44rem; margin: 0 auto; padding-block: var(--cq-space-6, 2rem); }
+.kb-find .tiwi-input::placeholder { color: var(--cq-muted); opacity: 1; }
 
 /* Figures and interaction of a restyled text */
 .kb-block { display: grid; gap: var(--cq-space-3); margin: 0; padding: var(--cq-space-4); border: var(--cq-border-thin) solid var(--cq-line); border-radius: var(--cq-radius-soft); }

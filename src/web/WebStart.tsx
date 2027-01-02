@@ -7,6 +7,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { addCourse, fillEmptyCourses, removeCourse } from '../store/catalogEdit';
 import { loadProfile } from '../store/profile';
 import { isOnHomeScreen, needsHomeScreen } from '../utils/device';
+import { formatExamDate } from '../utils/examTime';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { setupMessage } from '../utils/setupMessage';
 
@@ -15,7 +16,8 @@ export const WELCOMED = 'kibo:welcomed';
 type Screen = 'welcome' | 'assistant' | 'courses' | 'prepare';
 
 export function WebStart() {
-  const { t } = useI18n();
+  const { lang, setLang, t } = useI18n();
+  const nextLang = lang === 'fr' ? 'en' : 'fr';
   const { isSample } = useCourseCatalog();
   const [screen, setScreen] = useState<Screen>(() => isSample && !localStorage.getItem(WELCOMED) ? 'welcome' : 'assistant');
   const heading = { welcome: t.web.welcome, assistant: t.start.assistant, courses: t.nav.courses, prepare: t.start.preparing };
@@ -31,6 +33,11 @@ export function WebStart() {
         <TiwiMark height={26} label="" />
         <span className="tiwi-wordmark">Tiwi</span>
       </div>
+      {(screen === 'welcome' || screen === 'assistant') && (
+        <div>
+          <button type="button" className="tiwi-btn tiwi-btn-quiet" lang={nextLang} onClick={() => setLang(nextLang)}>{nextLang === 'en' ? 'English' : 'Français'}</button>
+        </div>
+      )}
       <h1 className="kb-heading">{heading[screen]}</h1>
       {screen === 'welcome' && (
         <>
@@ -105,7 +112,7 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
       <ul className="tiwi-course-list">
         {mine.map((c) => (
           <li key={c.id} className="kb-row kb-split">
-            <span><strong>{c.title}</strong> <span className="kb-caption">{c.exam.dateIso === 'TBA' ? '' : c.exam.dateLabel}</span></span>
+            <span><strong>{c.title}</strong> <span className="kb-caption">{formatExamDate(c.exam, lang)}</span></span>
             <button type="button" className="kb-link kb-tap" aria-label={fmt(t.web.removeNamed, { name: c.title })} onClick={() => void remove(c)}>
               <Glyph name="delete" />
               <span>{t.web.remove}</span>
@@ -163,7 +170,7 @@ function Prepare({ assistant, back, done }: { assistant: AssistantId | null; bac
   };
   const take = async (raw: string) => {
     const res = await importSetupAnswer(raw);
-    if (!res.ok) return 'errors' in res ? res.errors : res.losses;
+    if (!res.ok) return 'errors' in res ? res : { errors: res.losses };
     await finish();
     return null;
   };

@@ -15,6 +15,7 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
   const [query, setQuery] = useState(search);
   const [found, setFound] = useState<{ id: string; title: string }[] | null>(null);
   const [asked, setAsked] = useState(false);
+  const [authorizationUrl, setAuthorizationUrl] = useState('');
   const action = useAction();
   const connected = status?.connected;
 
@@ -22,6 +23,7 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
     action.run(async () => {
       setAsked(true);
       const { url } = await post<{ url: string }>('/api/notion/connect', {});
+      setAuthorizationUrl(url);
       window.open(url, '_blank', 'noopener');
     });
 
@@ -63,14 +65,20 @@ export function NotionPages({ search, taken, onFollow, onClose }: { search: stri
           ))}
           {found && !found.length && query.trim() && <p className="kb-caption">{t.setup.notionNone}</p>}
         </>
-      ) : (
-        <p className="kb-caption kb-row" role="status">
-          <ServiceLogo name="notion" />
-          <span>{t.setup.notionAllow}</span>
-        </p>
-      )}
+      ) : authorizationUrl ? (
+        <div>
+          <p className="kb-caption kb-row" role="status">
+            <ServiceLogo name="notion" />
+            <span>{t.setup.notionAllow}</span>
+          </p>
+          <a className="kb-link kb-tap" href={authorizationUrl} target="_blank" rel="noreferrer">{t.start.openPage}</a>
+        </div>
+      ) : action.busy ? (
+        <p className="kb-caption" role="status">{t.setup.notionConnecting}</p>
+      ) : null}
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
-      <div>
+      <div className="kb-row">
+        {connected === false && action.error && <button type="button" className="tiwi-btn" onClick={() => void connect()}>{t.start.retry}</button>}
         <button type="button" className="kb-link kb-tap" onClick={onClose}>{connected ? t.common.close : t.common.cancel}</button>
       </div>
     </div>

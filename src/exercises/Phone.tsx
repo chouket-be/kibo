@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Glyph } from '../components/Tiwi';
-import { get, post } from '../engine/api';
+import { engineErrorMessage, get, post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 
@@ -28,6 +28,7 @@ export function Phone({ onArrive, onClose }: { onArrive: (items: Received[]) => 
       try {
         const now = await get<{ open: boolean; items: Received[] }>(`/api/phone?id=${id}`);
         if (gone) return;
+        setError('');
         if (now.items.length > seen) {
           latest.current.onArrive(now.items.slice(seen));
           seen = now.items.length;
@@ -36,7 +37,7 @@ export function Phone({ onArrive, onClose }: { onArrive: (items: Received[]) => 
         // Closed by time, or by another answer asking for its own
         if (!now.open) return latest.current.onClose();
       } catch (e) {
-        if (!gone) setError((e as Error).message);
+        if (!gone) setError(engineErrorMessage(e, t.common));
       }
       if (!gone) timer = window.setTimeout(() => void look(id), 1500);
     };
@@ -44,7 +45,7 @@ export function Phone({ onArrive, onClose }: { onArrive: (items: Received[]) => 
       if (gone) return;
       setQr(qr);
       void look(id);
-    }).catch((e: Error) => !gone && setError(e.message));
+    }).catch((e: unknown) => !gone && setError(engineErrorMessage(e, t.common)));
     return () => {
       gone = true;
       window.clearTimeout(timer);

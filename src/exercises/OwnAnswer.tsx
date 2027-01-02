@@ -22,7 +22,7 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
   helped: boolean;
   onGrade: (grade: ExerciseGrade) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { getChapter } = useCourseCatalog();
   const [mark, setMark] = useState<Mark | null>(null);
   const [answer, setAnswer] = useState('');
@@ -42,7 +42,7 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
     try {
       const ref = { courseId, chapterId };
       const { id } = await post<{ id: string }>('/api/exercise/own', { ref, chapter: getChapter(courseId, chapterId), exercise: exercise.id, helped });
-      const got = await post<Mark>('/api/exercise/submit', { id, answer: text, pages: drawn(text, pages) });
+      const got = await post<Mark>('/api/exercise/submit', { id, answer: text, pages: drawn(text, pages), lang });
       setMark(got);
       onGrade(got.score < 0.5 ? 'failed' : got.help || got.score < 0.8 ? 'help' : 'alone');
     } catch (e) {
@@ -53,7 +53,6 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
 
   return (
     <div className="kb-stack kb-tight">
-      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {busy && <p className="kb-caption" role="status">{t.exercise.marking}</p>}
       {mark ? (
         <>
@@ -66,7 +65,7 @@ export function OwnAnswer({ courseId, chapterId, exercise, helped, onGrade }: {
           </div>
         </>
       ) : (
-        <Answer busy={busy} action={t.exercise.check} onSubmit={(text, pages) => void submit(text, pages)} />
+        <Answer busy={busy} action={t.exercise.check} submitError={error} onSubmit={(text, pages) => void submit(text, pages)} />
       )}
     </div>
   );

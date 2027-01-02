@@ -12,13 +12,13 @@ export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter:
   const { engine, importJsonText, isEngineCourse } = useCourseCatalog();
   const take = async (raw: string) => {
     const checked = validateAssistantImport(raw);
-    if (!checked.ok) return checked.errors;
+    if (!checked.ok) return checked;
     const { bundle } = checked;
     if (bundle.kind !== 'chapter-bundle' || bundle.courseId !== course.id || bundle.chapter.id !== chapter.id) {
-      return [`Expected kind "chapter-bundle" with courseId "${course.id}" and chapter id "${chapter.id}".`];
+      return { errors: [`Expected kind "chapter-bundle" with courseId "${course.id}" and chapter id "${chapter.id}".`] };
     }
     const res = await importJsonText(raw);
-    return res.ok ? null : 'errors' in res ? res.errors : res.losses;
+    return res.ok ? null : 'errors' in res ? res : { errors: res.losses };
   };
   return (
     <section className="kb-stack kb-narrow">
@@ -32,7 +32,7 @@ export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter:
           </div>
         </details>
       )}
-      {!isEngineCourse(course.id) && <a className="kb-link kb-tap" href="#/import">{t.web.manualImport}</a>}
+      {!isEngineCourse(course.id) && <a className="kb-link kb-tap" href="#/import?manual">{t.web.manualImport}</a>}
     </section>
   );
 }

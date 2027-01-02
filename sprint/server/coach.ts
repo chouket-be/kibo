@@ -245,7 +245,7 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     if (e && e.answer === undefined && !e.helped) put({ ...e, helped: true });
   }
 
-  async function grade(id: string, answer: string, objection?: string, files?: AskFile[]): Promise<Mark> {
+  async function grade(id: string, answer: string, objection?: string, files?: AskFile[], lang: 'fr' | 'en' = 'en'): Promise<Mark> {
     const e = get(id);
     const ch = e.sections ? ({ sections: e.sections } as Chapter) : chapterOf(e)[1];
     const g = (await run({
@@ -254,7 +254,9 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
       ...(files && { files }),
       ...P.gradeAsk({ ch, question: e.question, criteria: e.criteria, modelAnswer: e.modelAnswer, answer, objection }),
     })) as Grade;
-    if (!Array.isArray(g.awarded) || g.awarded.length !== e.criteria.length) throw new CoachError('invalid', 'The marking was incomplete. Submit again.');
+    if (!Array.isArray(g.awarded) || g.awarded.length !== e.criteria.length) {
+      throw new CoachError('invalid', lang === 'fr' ? 'La correction est incomplète. Réessaie.' : 'The marking was incomplete. Submit again.');
+    }
     const criteria = e.criteria.map((c, i) => ({ ...c, got: Math.min(c.points, Math.max(0, g.awarded[i].points)), comment: g.awarded[i].comment }));
     const got = criteria.reduce((a, c) => a + c.got, 0);
     const mark: Mark = {

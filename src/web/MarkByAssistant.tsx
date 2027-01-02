@@ -16,7 +16,7 @@ export function MarkByAssistant({ courseId, chapterId, exercise, help }: { cours
   const [mark, setMark] = useState<Mark | null>(null);
   const take = async (raw: string) => {
     const read = readMark(raw);
-    if ('error' in read) return [read.error];
+    if ('error' in read) return { errors: [read.error] };
     recordAttempt(courseId, chapterId, exercise.id, { score: read.score, help, mistake: read.mistake, at: Date.now() });
     setMark({ ...read, id: exercise.id, got: Math.round(read.score * 10), points: 10, help, sectionId: '', criteria: [], modelAnswer: exercise.solution });
     return null;

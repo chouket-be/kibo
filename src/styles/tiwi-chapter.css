@@ -138,7 +138,7 @@
   body.kb-printing { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body.kb-printing > :not(.kb-print) { display: none !important; }
   body.kb-printing > .kb-print { display: block; }
-  .kb-print { font-size: 11pt; }
+  .kb-print { color: var(--cq-text); font-size: 11pt; }
   .kb-print h1, .kb-print h2, .kb-print h3 { break-after: avoid; }
   .kb-print h3 { margin-bottom: var(--cq-space-2); }
   /* Paper does not scroll: a long line of code goes to the next one. */

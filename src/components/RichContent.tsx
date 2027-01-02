@@ -164,14 +164,19 @@ function renderMarkdownWithMath(input: string, breaks: boolean): string {
 }
 
 /** Single-line variant (options, hints, key points): inline Markdown + $math$, any raw HTML is escaped. */
-export function renderInlineHtml(input: string): string {
+export function renderInlineHtml(input: string, inButton = false): string {
   if (!input) return '';
   const placeholders: string[] = [];
   const stash = (html: string) => `\uE000MATH${placeholders.push(html) - 1}\uE001`;
   let src = input.replace(/`([^`\n]+)`/g, (_m, code: string) => stash(`<code>${escapeHtml(code)}</code>`));
   src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_m, tex: string) => stash(renderMathSafe(tex, false)));
   src = src.replace(/(^|[^\\$])\$([^\s$](?:[^$\n]*?[^\s$])?)\$(?!\d)/g, (_m, pre: string, tex: string) => pre + stash(renderMathSafe(tex, false)));
-  const html = marked.parseInline(src) as string;
+  const html = marked.parseInline(src, inButton ? {
+    walkTokens(token) {
+      // The result itself is a button; an author link must not become a second action.
+      if (token.type === 'link' || token.type === 'image') token.href = '';
+    },
+  } : undefined) as string;
   return html.replace(/\uE000MATH(\d+)\uE001/g, (_m, idx: string) => placeholders[Number(idx)] ?? '');
 }
 
@@ -236,8 +241,8 @@ interface RichContentProps {
   breaks?: boolean;
 }
 
-export function RichInline({ text }: { text: string }) {
-  const html = useMemo(() => renderInlineHtml(text), [text]);
+export function RichInline({ text, inButton = false }: { text: string; inButton?: boolean }) {
+  const html = useMemo(() => renderInlineHtml(text, inButton), [text, inButton]);
   return <span className="rich-inline" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
