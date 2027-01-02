@@ -18,6 +18,9 @@ code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); over
 .wz-grow { flex: 1; }
 .wz-files { max-height: 260px; overflow-y: auto; border: var(--cq-border-thin) solid var(--cq-hair); border-radius: var(--cq-radius-soft); padding: var(--cq-space-2) var(--cq-space-4); }
 .wz-alert { display: flex; align-items: center; gap: var(--cq-space-3); }
+/* One file a line, long names wrapped: the student picks the right box. */
+.wz-files .tiwi-checkbox { display: flex; }
+.wz-files span { min-width: 0; overflow-wrap: anywhere; }
 
 @media (min-width: 720px) {
   .wz-field-row { flex-direction: row; align-items: flex-end; }

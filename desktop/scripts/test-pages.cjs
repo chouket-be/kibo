@@ -8,15 +8,18 @@ const { test } = require('node:test');
 const desktop = path.resolve(__dirname, '..');
 
 test('the local files of the desktop pages exist and are packaged', async (t) => {
-  const { copyTiwiPackage } = await import('../../scripts/tiwi-package.mjs');
+  const { copyTiwiPackage, DESKTOP_ART } = await import('../../scripts/tiwi-package.mjs');
   const staged = fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-pages-'));
   t.after(() => fs.rmSync(staged, { recursive: true, force: true }));
-  copyTiwiPackage(staged, ['t-pupitre.svg', 't-pupitre-dark.svg', 'tiwi-bookmark.svg', 'sprites-inline.js']);
+  copyTiwiPackage(staged, DESKTOP_ART);
   const packaged = require('../package.json').build.files;
 
-  const missing = [];
+  const missing = packaged.includes('resources/tiwi/**/*') ? [] : ['package.json: resources/tiwi/**/*'];
   for (const page of fs.readdirSync(desktop).filter((name) => name.endsWith('.html'))) {
-    for (const [, ref] of fs.readFileSync(path.join(desktop, page), 'utf8').matchAll(/(?:href|src)="\.\/([^"]+)"/g)) {
+    if (!packaged.includes(page)) missing.push(`package.json: ${page}`);
+    // Every local reference, with or without « ./ »; not anchors, nor addresses with a scheme
+    for (const [, found] of fs.readFileSync(path.join(desktop, page), 'utf8').matchAll(/\s(?:href|src)="(?![a-z]+:|#)([^"#]+)/g)) {
+      const ref = found.replace(/^\.\//, '');
       const tiwi = ref.match(/^resources\/tiwi\/(.+)$/);
       const there = tiwi ? fs.existsSync(path.join(staged, tiwi[1])) : packaged.includes(ref) && fs.existsSync(path.join(desktop, ref));
       if (!there) missing.push(`${page}: ${ref}`);

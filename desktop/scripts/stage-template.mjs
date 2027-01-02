@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { copyTiwiPackage } from '../../scripts/tiwi-package.mjs';
+import { copyTiwiPackage, DESKTOP_ART } from '../../scripts/tiwi-package.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptDir, '../..');
@@ -60,7 +60,7 @@ cpSync(join(rootDir, 'functions/lib/calendar-reader.mjs'), join(resourcesDir, 'c
 
 // Styles, fonts and artwork of the setup and capture pages. A file:// page may not
 // reference an external SVG sprite, so sprites-inline.js puts all Tiwi symbols in the document.
-copyTiwiPackage(join(resourcesDir, 'tiwi'), ['t-pupitre.svg', 't-pupitre-dark.svg', 'tiwi-bookmark.svg', 'sprites-inline.js']);
+copyTiwiPackage(join(resourcesDir, 'tiwi'), DESKTOP_ART);
 
 for (const entry of TEMPLATE_ENTRIES) {
   const src = join(rootDir, entry);
