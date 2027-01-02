@@ -429,6 +429,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
       }
       if (b.difficulty !== undefined) patch.difficulty = b.difficulty === 'easier' || b.difficulty === 'harder' ? b.difficulty : undefined;
+      if (b.webCheck !== undefined) patch.webCheck = b.webCheck !== false;
       if (b.agent) patch.agent = String(b.agent);
       const changed = !!patch.agent && patch.agent !== library.settings().agent;
       if (b.day) patch.day = b.day as Settings['day'];
@@ -673,7 +674,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   setInterval(() => void calendar.refresh(), 3_600_000).unref();
   if (library.settings().step === 'done') {
     begin();
-    void checkWeb().catch(failed);
+    if (library.settings().webCheck !== false) void checkWeb().catch(failed);
   }
 
   return { handle, store, library, scanner };

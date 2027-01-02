@@ -9,6 +9,7 @@ import { useCourseCatalog } from '../store/courseStore';
 import { LearningCards } from './LearningCards';
 import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
+import { WebCheck } from '../engine/WebCheck';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 import { readBackup, restoreBackup, type Backup } from '../store/profile';
@@ -133,6 +134,7 @@ export function ProfileView() {
             <a className="kb-link kb-tap" href="#/session">{t.hub.editSession}</a>
           </div>
         )}
+        {engine.present && <WebCheck />}
         <TextSize />
         <div className="kb-row kb-split">
           <span className="kb-row"><Glyph name="theme" /><span>{t.sidebar.theme}</span></span>
