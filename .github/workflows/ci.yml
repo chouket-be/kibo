@@ -9,6 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  # A change students can notice brings its release note with it: see AGENTS.md.
+  note:
+    name: Release note
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge commit and its base.
+          fetch-depth: 2
+      - run: git diff --name-status HEAD^1 HEAD | node scripts/notes.mjs check
+
   check:
     runs-on: ubuntu-latest
     steps:

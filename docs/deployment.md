@@ -19,10 +19,25 @@ build writes the English page (`en/`, texts in `landing/en.js`) and `sitemap.xml
 
 ## Release the desktop application
 
+Each pull request brings its release note in `notes/` (see `AGENTS.md`). The first release command after a merge
+gathers them into the notes page and the update summary, on a branch `notes/vX.Y.Z-…`: read and merge that pull
+request, then run the command again.
+
+From a computer:
+
     npm run release
 
 It takes what is on `main`, proposes the next number, waits for the build, then asks before publishing the draft.
 `npm run release -- minor` (or `major`, or `vX.Y.Z`) chooses another number. Run it again after an interruption.
+
+From GitHub, also on a phone: Actions, « Publier », « Run workflow », then choose the number. The run summary says
+either which pull request to open and merge, or that the draft is ready. Publishing the draft (« Releases », edit,
+« Publish release ») sends the update to installed copies.
+
+Tags `v*` are created by the organisation's owner only (ruleset « versions : créées par Matteo »), so nobody else can
+publish a version. Anyone who can push a branch can still read the repository's secrets through a workflow of their
+own, among them the key that signs Mac updates: before giving write access to someone, move `KIBO_UPDATE_KEY` into an
+environment restricted to `main` and the tags.
 
 ## Try it locally
 

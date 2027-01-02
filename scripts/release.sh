@@ -1,7 +1,39 @@
 #!/usr/bin/env bash
 # Publishes the desktop application from what is on origin/main: npm run release [-- minor|major|vX.Y.Z]
 # Run it again after an interruption: it takes up where it stopped.
+# With --prepare, for the « Publier » button: gathers the notes, or says which version to build, and touches nothing else.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+prepare=
+if [ "${1:-}" = --prepare ]; then prepare=1; shift; fi
+
+say() {
+  echo "$1"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$1" >> "$GITHUB_STEP_SUMMARY"; fi
+}
+
+# The notes of the merged pull requests go on a branch of their own, to be read and merged like any change
+describe() {
+  local branch link dir
+  # Named after the waiting notes: the same ones are never gathered twice, and a corrected branch is not written over
+  branch=notes/$version-$(git rev-parse --short origin/main:notes)
+  link="https://github.com/chouket-be/tiwi/compare/main...$branch?expand=1"
+  if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+    dir=$(mktemp -d)
+    git worktree add -q --detach "$dir" origin/main
+    (cd "$dir" && node "$here/notes.mjs" assemble "$version" && git add -A landing notes &&
+      git commit -qm "docs: describe what changes in Tiwi ${version#v}" && git push -q origin "HEAD:refs/heads/$branch") ||
+      { git worktree remove --force "$dir"; exit 1; }
+    git worktree remove --force "$dir"
+    # GitHub does not let its own builds open a pull request here: from the button, the link does it
+    if [ -z "${GITHUB_ACTIONS:-}" ]; then
+      gh pr create --repo github.com/chouket-be/tiwi --base main --head "$branch" \
+        --title "docs: describe what changes in Tiwi ${version#v}" \
+        --body "Notes gathered from the pull requests merged since $last. Read them, correct them, merge, then release again." || true
+    fi
+  fi
+  say "Les notes de $version sont à relire : fusionne la PR, puis recommence. $link"
+}
 
 ask() {
   local answer
@@ -20,7 +52,11 @@ same=$([ "$(git rev-parse "$last^{commit}")" = "$(git rev-parse origin/main)" ] 
 if [ "$draft" = true ] || $same; then
   version=$last
   if [ "$draft" = false ]; then
-    echo "$version est déjà publiée et il n'y a rien de nouveau sur main."
+    say "$version est déjà publiée et il n'y a rien de nouveau sur main."
+    exit 0
+  fi
+  if [ -n "$prepare" ]; then
+    say "$version attend déjà en brouillon : publie-la avant d'en préparer une autre."
     exit 0
   fi
   echo "Reprise de $version."
@@ -32,6 +68,12 @@ else
     v*.*.*) version=$1 ;;
     *) echo "Usage : npm run release [-- minor|major|vX.Y.Z]" >&2; exit 2 ;;
   esac
+  # Notes still waiting on main go on the page first; « rien à annoncer » ones only when the version has no entry yet
+  if git ls-tree --name-only origin/main notes/ | grep '\.json$' > /dev/null &&
+    { git grep -q -e '"fr"' origin/main -- notes || ! git show origin/main:landing/nouveautes.html | grep "id=\"$version\"" > /dev/null; }; then
+    describe
+    exit 0
+  fi
   # Students read what changes before they update: no entry, no version
   if ! git show origin/main:landing/nouveautes.html 2> /dev/null | grep "id=\"$version\"" > /dev/null; then
     echo "Rien à lire pour $version : ajoute son entrée dans landing/nouveautes.html, fusionne, puis recommence." >&2
@@ -41,6 +83,11 @@ else
   if ! git show "origin/main:$summary" 2>/dev/null | node "$(dirname "$0")/../desktop/update-summary.cjs" 2>/dev/null; then
     echo "Ajoute dans $summary deux ou trois points par langue (fr et en, 120 caractères par point), puis fusionne." >&2
     exit 1
+  fi
+  if [ -n "$prepare" ]; then
+    echo "version=$version" >> "$GITHUB_OUTPUT"
+    say "Construction de $version."
+    exit 0
   fi
   echo "Depuis $last :"
   git log --format='  - %s' --no-merges "$last..origin/main"
