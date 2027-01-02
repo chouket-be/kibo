@@ -3,6 +3,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+/** Where the launcher lives, and its name: installations that came from Kibo keep Kibo's, with their pins. */
+function linuxLauncher({ homeDir = os.homedir(), xdgDataHome = process.env.XDG_DATA_HOME } = {}) {
+  const dataHome = xdgDataHome && path.isAbsolute(xdgDataHome) ? xdgDataHome : path.join(homeDir, '.local', 'share');
+  const legacy = fs.existsSync(path.join(dataHome, 'kibo', 'Kibo.AppImage'))
+    || fs.existsSync(path.join(dataHome, 'applications', 'be.chouket.kibo.desktop'));
+  return { dataHome, legacy, desktopId: legacy ? 'be.chouket.kibo' : 'be.chouket.tiwi' };
+}
+
 /**
  * Self-installs the running Linux AppImage and its launcher into $XDG_DATA_HOME.
  */
@@ -18,12 +26,8 @@ function installLinuxAppImage({
     return { installed: false, reason: 'no-appimage' };
   }
 
-  const dataHome = xdgDataHome && path.isAbsolute(xdgDataHome) ? xdgDataHome : path.join(homeDir, '.local', 'share');
+  const { dataHome, legacy, desktopId } = linuxLauncher({ homeDir, xdgDataHome });
   const desktopDir = path.join(dataHome, 'applications');
-  // Keep the installed executable location and desktop ID so upgrades retain existing pins.
-  const legacy = fs.existsSync(path.join(dataHome, 'kibo', 'Kibo.AppImage'))
-    || fs.existsSync(path.join(desktopDir, 'be.chouket.kibo.desktop'));
-  const desktopId = legacy ? 'be.chouket.kibo' : 'be.chouket.tiwi';
   const appDir = path.join(dataHome, legacy ? 'kibo' : 'tiwi');
   const targetAppImage = path.join(appDir, legacy ? 'Kibo.AppImage' : 'Tiwi.AppImage');
   // GNOME can keep the Kibo texture cached by absolute path even after the PNG changes.
@@ -89,4 +93,4 @@ function installLinuxAppImage({
   return { installed: true, targetAppImage, desktopFile, iconPath: appIcon };
 }
 
-module.exports = { installLinuxAppImage };
+module.exports = { installLinuxAppImage, linuxLauncher };
