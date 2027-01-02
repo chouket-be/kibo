@@ -971,6 +971,8 @@ export const en = {
     checking: 'Tiwi is looking for new content on your course pages…',
     signedOut: '{course}: your sign-in to the course site has expired. Sign in again and tick “stay signed in”.',
     reconnect: 'Sign in again',
+    atLaunch: 'Look for new documents when Tiwi opens',
+    atLaunchWhy: 'Tiwi reads the course pages already downloaded from, with no window.',
   },
   review: {
     globalTitle: 'To review',

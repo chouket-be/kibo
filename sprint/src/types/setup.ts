@@ -56,6 +56,8 @@ export interface Settings {
   agent?: string;
   /** How hard the student wants the exercises; automatic when absent. */
   difficulty?: 'easier' | 'harder';
+  /** False: the course pages are not read again when the app opens. */
+  webCheck?: boolean;
 }
 
 export interface SourceFile { id: string; name: string; from: 'upload' | 'drive' | 'web'; size: number; pages?: number }

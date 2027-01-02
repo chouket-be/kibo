@@ -111,6 +111,21 @@ test('updating every course writes only old chapters again, updating one writes 
   assert.deepEqual(await update({ courseId: 'nope' }), { ok: false, calls: 0 });
 });
 
+test('the course pages are not read at launch once the student turned it off', async (t) => {
+  const c = course('nocheck', ['a.txt'], async () => written);
+  await c.prepare();
+  c.lib.saveSettings({ step: 'done', webCheck: false, exams: [{ ...exam, links: ['https://moodle.example/course/view.php?id=1'] }] });
+  c.lib.saveMap('c1', [{ url: 'https://moodle.example/mod/resource/view.php?id=1', title: 'a', section: '', kind: 'other', site: 'moodle.example', status: 'taken' }]);
+  const api = createApi(c.data, { run: async () => written });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  assert.equal((await (await fetch(`${url}/api/watch`)).json()).web.checking, false);
+  await fetch(`${url}/api/settings`, { method: 'POST', body: JSON.stringify({ webCheck: true }) });
+  assert.equal(c.lib.settings().webCheck, true);
+});
+
 test('start after signing in again writes the chapter that was refused', async (t) => {
   let signedIn = false;
   const c = course('signin', ['a.txt'], async () => written);

@@ -175,7 +175,7 @@ test('a session follows the student from one device to another through the Drive
   writeFileSync(join(a, 'elevenlabs.key'), 'secret');
   // Each device has its own assistant; what the student corrected follows them
   lib.saveSettings({ agent: 'chatgpt' });
-  createLibrary(b).saveSettings({ agent: 'claude' });
+  createLibrary(b).saveSettings({ agent: 'claude', webCheck: false });
   writeFileSync(join(a, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'x', now: null }] }));
   writeFileSync(join(b, 'learner.json'), JSON.stringify({ 'c1:ch1': [{ was: 'y', now: 'z' }] }));
   syncSession(a, drive);
@@ -185,6 +185,7 @@ test('a session follows the student from one device to another through the Drive
   assert.equal(createLibrary(b).settings().exams[0].title, 'Droit');
   assert.equal(createLibrary(b).sources('c1').length, 1);
   assert.equal(createLibrary(b).settings().agent, 'claude');
+  assert.equal(createLibrary(b).settings().webCheck, false, 'this computer keeps its own choice');
   writeFileSync(join(b, 'progress.json'), JSON.stringify(state({ q2: { correct: false, lastAnswered: 2 } })));
   syncSession(b, drive);
   syncSession(a, drive);

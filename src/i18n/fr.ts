@@ -973,6 +973,8 @@ export const fr: TranslationDict = {
     checking: 'Tiwi cherche des nouveautés sur les pages de tes cours…',
     signedOut: '{course} : ta connexion au site du cours a expiré. Reconnecte-toi et coche « rester connecté ».',
     reconnect: 'Se reconnecter',
+    atLaunch: 'Chercher les nouveaux documents à l’ouverture',
+    atLaunchWhy: 'Tiwi relit, sans fenêtre, les pages de cours déjà téléchargées.',
   },
   review: {
     globalTitle: 'À revoir',

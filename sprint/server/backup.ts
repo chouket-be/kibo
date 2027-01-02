@@ -104,12 +104,13 @@ export function syncSession(data: string, drive: string): { received: number; se
     if (!same(theirsFixes)) write(other, merged), sent++;
   }
 
-  // Courses and exam dates follow the latest change; the Drive's place and the assistant belong to each device
+  // Courses and exam dates follow the latest change; the Drive's place, the assistant and the check at launch belong to each device
   const local = join(data, 'settings.json'), shared = join(remote, 'settings.json');
   const here = json<Settings>(local), there = json<Settings>(shared);
   if (there?.exams.length && (!here?.exams.length || newer(shared, local))) {
     // Signed in on one computer is not signed in on the other
-    write(local, { ...there, drive, ...(here?.agent && { agent: here.agent }) });
+    // What is not set here stays unset: `undefined` is not written
+    write(local, { ...there, drive, ...(here?.agent && { agent: here.agent }), webCheck: here?.webCheck });
     const { atime, mtime } = statSync(shared);
     utimesSync(local, atime, mtime);
     received++;
