@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { TransferBanner } from './web/Transfer';
 import { downloadBackup, KIBO } from './store/webTransfer';
-import { useWindowCopy } from './engine/windowCopy';
+import { settleCopyOffer, useWindowCopy } from './engine/windowCopy';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
 import { TiwiMark } from './components/TiwiMark';
@@ -30,7 +30,7 @@ import { CourseFlashcardsView, CourseGlossaryView, GlobalReviewView } from './vi
 import { ErrorsView } from './views/ErrorsView';
 import { FeedbackView } from './views/FeedbackView';
 import { HubView } from './views/HubView';
-import { ImportView } from './views/ImportView';
+import { ImportView, withoutAssistant } from './views/ImportView';
 import { MockExamView } from './views/MockExamView';
 import { ScheduleView } from './views/ScheduleView';
 import { WorkSessionView } from './views/WorkSessionView';
@@ -42,7 +42,7 @@ export function App() {
   const { lang, t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, progressKey, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, unsavedProgress, retrySave, justHidden, showItems, clearJustHidden } = useStudyStore();
-  useWindowCopy();
+  const copyOffered = useWindowCopy();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -131,7 +131,7 @@ export function App() {
     const courses = { label: t.nav.courses, href: '#/courses' };
     switch (route.name) {
       case 'import':
-        return [courses, { label: t.app.importPrompts }];
+        return [courses, { label: withoutAssistant(engine) ? t.importView.plainTitle : t.app.importPrompts }];
       case 'session':
         return [{ label: t.nav.profile, href: '#/profile' }, { label: t.sessionForm.title }];
       case 'feedback':
@@ -306,14 +306,25 @@ export function App() {
     </div>
   );
 
+  const copyOffer = copyOffered && (
+    <div className="tiwi-sync-strip" role="status">
+      <span>{t.app.copyFound}</span>
+      <a className="tiwi-btn tiwi-btn-primary" href="#/profile?copy">{t.app.copyRestore}</a>
+      <button type="button" className="kb-link kb-tap" onClick={() => { if (window.confirm(t.app.copyRefuseConfirm)) settleCopyOffer(); }}>
+        {t.app.copyRefuse}
+      </button>
+    </div>
+  );
+
   // The first setup takes the whole window: the rest of Tiwi has nothing to show yet.
   if (route.name === 'start') return (
-    <main className="tiwi-page tiwi-start">{recovery}{engine.present ? <StartView /> : <WebStart />}</main>
+    <main className="tiwi-page tiwi-start">{recovery}{copyOffer}{engine.present ? <StartView /> : <WebStart />}</main>
   );
 
   const warnings = (
     <>
       {recovery}
+      {copyOffer}
       {location.origin === KIBO && !saveIsNewer && <TransferBanner />}
       {(saveIsNewer || syncIsNewer || saveBlocked) && (
         <div className="tiwi-error" role="alert">

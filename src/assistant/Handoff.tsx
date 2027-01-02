@@ -21,6 +21,8 @@ export function savedAssistant(): AssistantId | null {
 export function keepAssistant(id: AssistantId | null): void {
   localStorage.setItem(KEY, id ?? 'none');
 }
+/** The student said they study without one. No choice stored (a restored backup, another phone) is not that. */
+export const declinedAssistant = (): boolean => localStorage.getItem(KEY) === 'none';
 
 /** Copies the message and opens the assistant. Not awaited: the new tab must open within the same click. */
 export function sendTo(id: AssistantId, message: string): Promise<void> {

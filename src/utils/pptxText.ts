@@ -95,19 +95,88 @@ function slideNames(presentation: string, relations: string): string[] {
   });
 }
 
-const TOKENS = /<(\/?)(mc:Fallback|a:fld)\b([^<>]*)>|<([am]):t(?:\s[^<>]*)?>([^<]*)<\/\4:t>|<\/a:p>|<a:br[\s/>]/g;
+const TOKENS = /<(\/?)(mc:Fallback|a:fld|[ap]:txBody|a:p|a:pPr|a:buAutoNum|a:br)\b([^<>]*)>|<([am]):t(?:\s[^<>]*)?>([^<]*)<\/\4:t>/g;
 
-/** The words and the ends of lines of one slide: everything else is layout. One pass, whatever the file holds. */
+const ROMAN = [
+  [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'],
+  [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
+] as const;
+
+function listLabel(n: number, type: string): string {
+  let label = '';
+  if (type.startsWith('alpha')) {
+    for (let i = n; i > 0; i = Math.floor((i - 1) / 26)) label = String.fromCharCode(65 + (i - 1) % 26) + label;
+  } else if (type.startsWith('roman') && n < 4000) {
+    for (const [value, glyph] of ROMAN) {
+      label += glyph.repeat(Math.floor(n / value));
+      n %= value;
+    }
+  }
+  // shortcut: use decimal ordinals for native-script styles until exact glyphs are needed.
+  label ||= String(n);
+  if (/^(alpha|roman)Lc/.test(type)) label = label.toLowerCase();
+  if (type.endsWith('ParenBoth')) return `(${label})`;
+  if (type.endsWith('ParenR')) return `${label})`;
+  if (type.endsWith('Period')) return `${label}.`;
+  if (type.endsWith('Minus')) return `${label}-`;
+  return label;
+}
+
+/** One pass over a slide; text bodies each have their own list counters. */
 function slideText(xml: string): string {
   let text = '';
+  let paragraph = '';
+  let inParagraph = false;
+  let inProperties = false;
+  let level = 0;
+  let type = '';
+  let start = 0;
+  const lists: { type: string; start: number; n: number }[] = [];
   // Left out: the same content again for older readers, and the slide number and date
   let skipping = '';
   for (const [, closing, tag, attributes, , words] of xml.matchAll(TOKENS)) {
-    if (tag) {
-      if (skipping) {
-        if (closing && tag === skipping) skipping = '';
-      } else if (!closing && !attributes.endsWith('/') && (tag === 'mc:Fallback' || /\btype="(?:slidenum|datetime)/.test(attributes))) skipping = tag;
-    } else if (!skipping) text += words ?? '\n';
+    if (skipping) {
+      if (closing && tag === skipping) skipping = '';
+      continue;
+    }
+    const empty = attributes?.endsWith('/');
+    if (!closing && !empty && (tag === 'mc:Fallback' || (tag === 'a:fld' && /^(?:slidenum|datetime)/.test(attribute(attributes, 'type') ?? '')))) {
+      skipping = tag;
+    } else if (tag === 'p:txBody' || tag === 'a:txBody') {
+      lists.length = 0;
+    } else if (tag === 'a:p' && !closing && !empty) {
+      paragraph = '';
+      inParagraph = true;
+      inProperties = false;
+      level = start = 0;
+      type = '';
+    } else if (tag === 'a:pPr' && inParagraph) {
+      inProperties = !closing && !empty;
+      if (!closing) level = Number(attribute(attributes, 'lvl')?.match(/^[0-8]$/)?.[0] ?? 0);
+    } else if (tag === 'a:buAutoNum' && !closing && inProperties) {
+      type = attribute(attributes, 'type') ?? 'arabicPeriod';
+      const value = Number(attribute(attributes, 'startAt'));
+      start = Number.isInteger(value) && value >= 1 && value <= 32767 ? value : 0;
+    } else if (tag === 'a:p' && closing && inParagraph) {
+      if (paragraph.trim()) {
+        lists.length = Math.min(lists.length, level + 1);
+        if (type) {
+          let list = lists[level];
+          if (!list || list.type !== type || (start && start !== list.start)) {
+            list = lists[level] = { type, start: start || 1, n: (start || 1) - 1 };
+          }
+          text += `${listLabel(++list.n, type)} ${paragraph.trimStart()}`;
+        } else {
+          lists.length = Math.min(lists.length, level);
+          text += paragraph;
+        }
+      } else text += paragraph;
+      text += '\n';
+      inParagraph = false;
+    } else if (words !== undefined || (tag === 'a:br' && !closing)) {
+      if (inParagraph) paragraph += words ?? '\n';
+      else text += words ?? '\n';
+    }
   }
   return decodeEntities(text).replace(/\n\s*\n/g, '\n').trim();
 }

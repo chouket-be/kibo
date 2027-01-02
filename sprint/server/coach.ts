@@ -94,10 +94,10 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
     return e;
   };
   const chapterOf = (r: Ref, given?: Given): [CourseMeta, Chapter] => {
+    // The text typed in the window comes with the request and wins over what the engine holds. Its identifiers name files
+    if (given && given.chapter.id === r.chapterId && [r.courseId, r.chapterId].every((id) => /^[\w-]+$/.test(id))) return [given.course, given.chapter];
     const ch = getChapter(r.courseId, r.chapterId);
     if (ch) return [getCourse(r.courseId), ch];
-    // Its identifiers name files
-    if (given && given.chapter.id === r.chapterId && [r.courseId, r.chapterId].every((id) => /^[\w-]+$/.test(id))) return [given.course, given.chapter];
     throw new CoachError('invalid', 'Unknown chapter.');
   };
   const keyOf = (r: Ref) => `${r.courseId}:${r.chapterId}`;

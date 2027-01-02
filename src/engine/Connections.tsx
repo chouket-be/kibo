@@ -47,7 +47,7 @@ function Drive() {
   const [other, setOther] = useState(false);
   const [saved, setSaved] = useState(false);
   const action = useAction();
-  const { send: sendCopy } = useSendCopy();
+  const { send: sendCopy, held } = useSendCopy();
   const send = (path: string, body: unknown) => void action.run(async () => { await post(path, body); reread(); });
   if (!drive) return null;
   const none = !drive.detected && !drive.clouds.length;
@@ -58,7 +58,14 @@ function Drive() {
         <>
           <p>{drive.google?.connected ? 'Google Drive' : drive.connected}</p>
           <div className="kb-row">
-            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await sendCopy(); await post('/api/drive/export', {}); setSaved(true); })}>
+            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => {
+              setSaved(false);
+              // Nothing of this window would be sent: never said to be saved
+              if (held === 'offered' || held === 'checking') throw new Error(held === 'offered' ? t.links.copyFirst : t.links.copyChecking);
+              await sendCopy();
+              await post('/api/drive/export', {});
+              setSaved(true);
+            })}>
               <Glyph name="upload" />
               <span>{t.links.save}</span>
             </button>

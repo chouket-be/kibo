@@ -37,6 +37,35 @@ export function engineProgress(data: Partial<StudyPersistedState> | null): Study
   }
 }
 
+/**
+ * A failed or timed-out status check answers « signed out » too: only the second in a row for one assistant is believed.
+ * Answers what to believe, or null while in doubt.
+ */
+export function signInCheck() {
+  let doubted = '';
+  return (id: string, signedIn: boolean): boolean | null => {
+    const sure = signedIn || doubted === id;
+    doubted = signedIn ? '' : id;
+    return sure ? signedIn : null;
+  };
+}
+
+/** The assistant last seen signed in on this device: what needs it is there before its program has answered. */
+const LAST_ASSISTANT = 'tiwi:assistant';
+function lastAssistant(): string | null {
+  try {
+    return localStorage.getItem(LAST_ASSISTANT);
+  } catch {
+    return null;
+  }
+}
+function keepAssistant(id: string | null) {
+  try {
+    if (id) localStorage.setItem(LAST_ASSISTANT, id);
+    else localStorage.removeItem(LAST_ASSISTANT);
+  } catch { /* Storage is unavailable: the status check alone decides. */ }
+}
+
 /** Null while the engine starts; NO_ENGINE when this computer has none. */
 async function read(): Promise<Engine | null> {
   const res = await fetch('/api/app', { cache: 'no-store' });
@@ -60,6 +89,7 @@ export function useEngine(): Engine {
     let request = 0;
     let timer = 0;
     let last = '';
+    const check = signInCheck();
     const look = async () => {
       const current = ++request;
       window.clearTimeout(timer);
@@ -70,7 +100,8 @@ export function useEngine(): Engine {
       const text = found ? JSON.stringify(found) : '';
       if (found && text !== last) {
         last = text;
-        setEngine((now) => found.present && now.assistant === found.assistant && now.connected ? { ...found, connected: true } : found);
+        const remembered = lastAssistant();
+        setEngine((now) => found.present && ((now.assistant === found.assistant && now.connected) || remembered === found.assistant) ? { ...found, connected: true } : found);
       }
       if (!found?.present) {
         timer = window.setTimeout(() => void look(), found === null ? STARTING_MS : REFRESH_MS);
@@ -82,8 +113,11 @@ export function useEngine(): Engine {
         .catch(() => null);
       if (current !== request) return;
       if (status && status.id === found.assistant && typeof status.signedIn === 'boolean') {
-        const { signedIn } = status;
-        setEngine((now) => now.assistant === status.id && now.connected !== signedIn ? { ...now, connected: signedIn } : now);
+        const signedIn = check(status.id, status.signedIn);
+        if (signedIn !== null) {
+          keepAssistant(signedIn ? status.id : null);
+          setEngine((now) => now.assistant === status.id && now.connected !== signedIn ? { ...now, connected: signedIn } : now);
+        }
       }
       timer = window.setTimeout(() => void look(), REFRESH_MS);
     };

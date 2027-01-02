@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CalendarExam } from '../../sprint/src/types/setup';
 import { fmt, useI18n } from '../i18n';
 import type { DatedCourse, ExamDateReview } from '../utils/examDateReview';
 
-/** Dates the student chose not to take: they stay away while the window is open. */
+const KEPT = 'tiwi:kept-dates';
+/** Dates the student chose not to take, kept on this device. */
 const declined = new Set<string>();
+try {
+  for (const key of JSON.parse(localStorage.getItem(KEPT) ?? '[]') as string[]) declined.add(key);
+} catch { /* Unreadable or no storage: the offer is simply made again. */ }
+function decline(key: string) {
+  declined.add(key);
+  try {
+    localStorage.setItem(KEPT, JSON.stringify([...declined]));
+  } catch { /* Full or no storage: kept while the window is open. */ }
+}
 
 /** « ven. 8 janvier 09:00 » */
 export function useExamWhen() {
@@ -29,11 +39,17 @@ export function ExamDateOffers({ matches, courses, busy, onTake }: {
     const key = `${m.id} ${course.date} ${course.time} ${m.dates.map((d) => `${d.date} ${d.time}`).join()}`;
     return [key, { ...m, course, key }] as const;
   })).values()].filter((o) => !declined.has(o.key));
+  // On a phone the question appears below the fold, and an import would look like it did nothing
+  const first = useRef<HTMLDivElement>(null);
+  const asked = offers.length > 0;
+  useEffect(() => {
+    if (asked) first.current?.scrollIntoView({ block: 'nearest' });
+  }, [asked]);
 
   return (
     <>
-      {offers.map(({ key, id, course, dates }) => (
-        <div key={key} className="kb-row">
+      {offers.map(({ key, id, course, dates }, i) => (
+        <div key={key} ref={i ? undefined : first} className="kb-row">
           <span>{course.date ? fmt(t.find.differs, { title: course.title, date: when(course) }) : fmt(t.find.whichDate, { title: course.title })}</span>
           {dates.map((d) => (
             <button key={`${d.date}${d.time}`} type="button" className="tiwi-btn" disabled={busy} onClick={() => onTake(id, d)}>
@@ -41,7 +57,7 @@ export function ExamDateOffers({ matches, courses, busy, onTake }: {
             </button>
           ))}
           {course.date && (
-            <button type="button" className="kb-link kb-tap" onClick={() => { declined.add(key); setDeclined((n) => n + 1); }}>
+            <button type="button" className="kb-link kb-tap" onClick={() => { decline(key); setDeclined((n) => n + 1); }}>
               {fmt(t.find.keepDate, { date: when(course) })}
             </button>
           )}

@@ -48,7 +48,9 @@ export function reviewExamDates(exams: CalendarExam[], courses: DatedCourse[]): 
   const found = matchCourses(groups, courses);
   const matches = courses.flatMap((c, i) => {
     const g = found[i];
-    return !g || g.dates.some((d) => d.date === c.date && (!d.time || d.time === c.time)) ? [] : [{ id: c.id, dates: g.dates }];
+    // An oral window holds the student's own slot
+    const holds = (d: CalendarExam) => !d.time || d.time === c.time || (!!d.window && c.time >= d.window[0] && c.time <= d.window[1]);
+    return !g || g.dates.some((d) => d.date === c.date && holds(d)) ? [] : [{ id: c.id, dates: g.dates }];
   });
   const used = new Set(found.flatMap((g) => g?.key ?? []));
   return { read: exams.length, matches, others: groups.filter((g) => !used.has(g.key)) };

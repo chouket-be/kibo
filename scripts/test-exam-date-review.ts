@@ -16,6 +16,11 @@ assert.deepEqual(offered([exam('Droit', '2027-01-11')], [course('d', 'Droit', '2
 assert.deepEqual(offered([exam('Droit', '2027-01-08', '14:00')], [course('d', 'Droit', '2027-01-08', '09:00')]), [['d', ['2027-01-08 14:00']]]);
 assert.equal(reviewExamDates([exam('Droit', '2027-01-08')], [course('d', 'Droit', '2027-01-08', '09:00')]).read, 1);
 
+// The student's own slot inside an oral window is the same exam; outside it is not
+const oral = { ...exam('Droit', '2027-01-08', '08:00'), window: ['08:00', '18:00'] as [string, string] };
+assert.deepEqual(offered([oral], [course('d', 'Droit', '2027-01-08', '10:00')]), []);
+assert.equal(offered([oral], [course('d', 'Droit', '2027-01-08', '19:00')]).length, 1);
+
 // A course without a date is offered what was read; several dates are all left to the student
 const two = [exam('Droit', '2027-01-11'), exam('Droit', '2027-01-20')];
 assert.deepEqual(offered(two, [course('d', 'Droit')]), [['d', ['2027-01-11 09:00', '2027-01-20 09:00']]]);

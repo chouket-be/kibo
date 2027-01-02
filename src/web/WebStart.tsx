@@ -87,6 +87,7 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
       setDate('');
       setNotice(null);
     } else setNotice({ ok: false, text: res.errors.join(' ') });
+    return res.ok;
   };
   const remove = async (course: (typeof mine)[number]) => {
     const ask = course.chapters.some((ch) => ch.handWritten) ? t.courseForm.removeTyped : t.courseForm.removeAsk;
@@ -142,11 +143,14 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
           <Glyph name="back" />
           <span>{t.start.back}</span>
         </button>
-        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!mine.length} onClick={next}>
+        {/* A course typed and not added yet is added on the way */}
+        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!mine.length && !title.trim()} aria-describedby={!mine.length && !title.trim() ? 'start-needs-course' : undefined}
+          onClick={() => void (title.trim() ? add().then((added) => { if (added) next(); }) : next())}>
           <span>{t.web.next}</span>
           <Glyph name="next" />
         </button>
       </div>
+      {!mine.length && !title.trim() && <p id="start-needs-course" className="kb-caption">{t.web.needsCourse}</p>}
     </>
   );
 }

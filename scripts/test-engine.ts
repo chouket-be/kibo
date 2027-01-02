@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { isValidStatePayload } from '../functions/api/sync';
+import { signInCheck } from '../src/engine/client';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
 import { parsePairs, writeEngineChapter } from '../src/store/catalogEdit';
 import { validateImportJson } from '../src/utils/importValidation';
@@ -185,6 +186,16 @@ test('corrected exercises count in the level of a chapter', () => {
   assert.equal(three.level, 100);
   const helped = chapterMastery(chapter('c'), state({ attempts: { 'c:ch1:a': { ...attempt, help: true } } }), now);
   assert.ok(helped.level < one.level);
+});
+
+test('one failed status check does not sign the assistant out', () => {
+  const check = signInCheck();
+  assert.equal(check('claude', true), true);
+  assert.equal(check('claude', false), null);
+  assert.equal(check('claude', true), true);
+  assert.equal(check('claude', false), null);
+  assert.equal(check('gemini', false), null, 'another assistant starts over');
+  assert.equal(check('gemini', false), false);
 });
 
 console.log(`Engine: ${n} tests passed`);

@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { CalendarExam } from '../../sprint/src/types/setup';
+import { savedAssistant } from '../assistant/Handoff';
 import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
@@ -24,6 +25,10 @@ function Manual({ closed, label, children }: { closed: boolean; label: string; c
   );
 }
 
+/** No assistant to hand a prompt to: neither connected on the computer nor chosen in the browser. */
+export const withoutAssistant = (engine: { present: boolean; connected: boolean }) =>
+  !engine.connected && (engine.present || !savedAssistant());
+
 export function ImportView() {
   const { lang, t } = useI18n();
   const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson, editCatalog } = useCourseCatalog();
@@ -40,6 +45,9 @@ export function ImportView() {
   /** Exams named by the last calendar imported: as classes alone, a moved exam would go unseen. */
   const [calendarExams, setCalendarExams] = useState<CalendarExam[]>([]);
   const own = isCustom ? datedCourses(courses) : [];
+  // Then the files come first, and the prompts are folded away
+  const plain = withoutAssistant(engine);
+  const title = plain ? t.importView.plainTitle : t.importView.title;
   const takeDate = async (id: string, exam: CalendarExam) => {
     const res = await editCatalog((current) => withExamDate(current, id, exam, lang));
     if (!res.ok) setStatus({ kind: 'error', message: res.errors.join(' ') });
@@ -128,7 +136,7 @@ export function ImportView() {
     <>
       <PageHeader title={t.calendars.title} />
       <CalendarLinks commuteMin={commuteMin} />
-      <div><a className="kb-link kb-tap" href="#/import">{t.importView.title}</a></div>
+      <div><a className="kb-link kb-tap" href="#/import">{title}</a></div>
     </>
   );
 
@@ -248,12 +256,13 @@ export function ImportView() {
 
   return (
     <>
-      <PageHeader title={t.importView.title} lead={engine.present ? t.importView.lead : t.web.importLead} />
+      <PageHeader title={title} lead={plain ? t.importView.plainLead : engine.present ? t.importView.lead : t.web.importLead} />
       {!engine.present && (
         <div><a className="tiwi-btn tiwi-btn-primary" href="#/start">{t.web.setup}</a></div>
       )}
-      {!engine.present && importForm}
-      <Manual closed={!engine.present} label={t.web.advanced}>
+      {(plain || !engine.present) && importForm}
+      {plain && <CalendarLinks commuteMin={commuteMin} />}
+      <Manual closed={plain || !engine.present} label={t.web.advanced}>
       <div className="kb-row">
         {([['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini']] as const).map(([id, name]) => (
           <span key={id} className="kb-caption">
@@ -319,9 +328,9 @@ export function ImportView() {
         )}
       </section>
 
-      <CalendarLinks commuteMin={commuteMin} />
+      {!plain && <CalendarLinks commuteMin={commuteMin} />}
 
-      {engine.present && importForm}
+      {!plain && engine.present && importForm}
 
       {selectedCourse && (
         <section className="tiwi-card">

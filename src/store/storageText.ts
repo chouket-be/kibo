@@ -30,6 +30,6 @@ export function isProgressKey(key: string): boolean {
   return typeof key === 'string' && key.length > 0 && ![
     CATALOG_FALLBACK_KEY, CATALOG_REVISION_KEY, TRANSFER_PENDING_KEY, CALENDAR_LINKS_KEY,
     'kibo:profile:v1', 'kibo:learner:v1', 'kibo:device', 'tiwi-lang', 'kibo-lang',
-    'kibo:welcomed', 'kibo:assistant',
+    'kibo:welcomed', 'kibo:assistant', 'tiwi:copy-offer', 'tiwi:kept-dates',
   ].includes(key) && !/:before-(?:v\d+|engine)$/.test(key);
 }

@@ -488,7 +488,8 @@ function SessionEditor({
           <option value="">{t.schedule.chooseSession}</option>
           {others.map((o) => (
             <option key={o.value} value={o.value}>
-              {formatWeekdayShort(o.d.date, t.locale)} {formatShortDate(o.d.date, t.locale)}, {o.b.start}: {getCourse(o.b.courseId!).code} {String(o.b.chapterNum).padStart(2, '0')}
+              {/* The chapter first: a phone cuts the end of the line */}
+              {getCourse(o.b.courseId!).code} {String(o.b.chapterNum).padStart(2, '0')} · {formatWeekdayShort(o.d.date, t.locale)} {formatShortDate(o.d.date, t.locale)}, {o.b.start}
             </option>
           ))}
         </select>

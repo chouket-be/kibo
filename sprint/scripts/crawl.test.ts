@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { createScanner } from '../server/browser';
-import type { Ask } from '../server/agents/types';
+import { type Ask, CoachError } from '../server/agents/types';
 import { createLibrary } from '../server/library';
 import { moodleLinks } from '../server/links';
 
@@ -232,7 +232,6 @@ test('a Gemini failure loses neither the Moodle documents nor the next course', 
 });
 
 test('without an assistant, Moodle documents are taken without an error; with nothing to take, it is said', async () => {
-  const { CoachError } = await import('../server/agents/types');
   const s = setup(
     {
       pages: {
@@ -248,6 +247,20 @@ test('without an assistant, Moodle documents are taken without an error; with no
   const state = await s.done();
   assert.deepEqual(state.courses.map((c) => [c.stage, c.error]), [['done', undefined], ['error', 'Aucun assistant']]);
   assert.deepEqual(s.names('c1'), ['a.pdf']);
+});
+
+test('after an expired login the course is done, and the error is said', async () => {
+  const lost = 'La connexion à Claude est perdue. Reconnecte-toi depuis la page Connecteurs.';
+  const s = setup(
+    {
+      pages: { [course(1)]: { links: [link(`${M}/pluginfile.php/1/a.pdf`, 'a'), link(`${M}/local/notes.php?id=1`, 'Notes')] } },
+      files: [`${M}/pluginfile.php/1/a.pdf`],
+    },
+    async () => { throw new CoachError('signin', lost); }
+  );
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }]);
+  s.scanner.scan();
+  assert.deepEqual((await s.done()).courses.map((c) => [c.stage, c.error]), [['done', lost]]);
 });
 
 test('a window already open is used again instead of a second one', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { applyTermImport, lostContent, SAMPLE, serializeCatalog, type Catalog } from '../src/store/catalog';
-import { addCourse, draftOf, minChapters, ownContent, parsePairs, removeCourse, updateCourse, updateSession, writeOwnChapter, type CourseDraft } from '../src/store/catalogEdit';
+import { addCourse, draftOf, minChapters, ownContent, parsePairs, readingMinutes, removeCourse, updateCourse, updateSession, writeOwnChapter, type CourseDraft } from '../src/store/catalogEdit';
 import { COURSES } from '../src/data';
 import { validateImportJson } from '../src/utils/importValidation';
 import { chapterMastery } from '../src/utils/mastery';
@@ -255,6 +255,53 @@ test('a first course typed beside courses of the engine keeps the progress key',
   const sample: Catalog = { ...desk, isCustom: false };
   assert.equal(addCourse(sample, draft(), TODAY, 'fr', undefined, true).term.storageKey, sample.term.storageKey);
   assert.notEqual(addCourse(sample, draft(), TODAY, 'fr').term.storageKey, sample.term.storageKey);
+});
+
+test('a block of code stays in its item, and survives editing with the same ids', () => {
+  const code = '```c\nint main() {\n\n\treturn x :: y; // $HOME\n}\n```';
+  const text = `a :: 1\nQue fait ce code ? :: \n${code}\n\n${code}\n:: Rien\nSortie :: voici :\n${code}\nfin :: ok`;
+  const got = parsePairs(text);
+  assert.deepEqual(got.pairs, [['a', '1'], ['Que fait ce code ?', code], [code, 'Rien'], ['Sortie', `voici :\n${code}`], ['fin', 'ok']]);
+  assert.deepEqual(got.lines, [1, 2, 10, 17, 24]);
+  const save = (c: Catalog, exercises: string) => writeOwnChapter(c, 'algo', 'ch01', typed('', '', '', exercises))!;
+  const first = save(addCourse(desk, draft(), TODAY, 'fr'), text);
+  readable(first);
+  const ch = first.courses[0].chapters[0];
+  const again = save(first, ownContent(ch).exercises).courses[0].chapters[0];
+  assert.deepEqual(again.exercises, ch.exercises);
+  // One-line items keep their ids and their text
+  assert.equal(ownContent(ch).exercises.split('\n')[0], 'a :: 1');
+  assert.deepEqual(parsePairs('Q\n```\nx\n``` :: ```\ny\n```').pairs, [['Q\n```\nx\n```', '```\ny\n```']]);
+});
+
+test('a block that is never closed is refused, never merged', () => {
+  assert.deepEqual(parsePairs('a :: 1\nb ::\n```c\nx'), { pairs: [], badLine: 2, open: true });
+  assert.equal(parsePairs('a ::\n```c\nx\nb ::\n```c\ny\n```').open, true);
+});
+
+test('a second item that a block would swallow is refused, and taken after a blank line', () => {
+  const text = 'Q1 :: A1\n```c\nx\n``` :: 4';
+  assert.deepEqual(parsePairs(text), { pairs: [], badLine: 4, joined: true });
+  assert.deepEqual(parsePairs(text.replace('\n', '\n\n')).pairs, [['Q1', 'A1'], ['```c\nx\n```', '4']]);
+  assert.deepEqual(parsePairs('a :: b :: c').pairs, [['a', 'b :: c']]);
+});
+
+test('a name standing in for the code is never cut inside a word', () => {
+  const title = 'Architecture des ordinateurs avancée';
+  const c = addCourse(desk, draft({ code: '', title }), TODAY, 'fr');
+  assert.equal(c.courses[0].code, 'Architecture des…');
+  assert.equal(draftOf(c.courses[0]).code, '');
+  // Saved cut mid-word before: repaired when saved again, under the same id
+  const old: Catalog = { ...c, courses: [{ ...c.courses[0], code: title.slice(0, 24).trim() }] };
+  assert.equal(draftOf(old.courses[0]).code, '');
+  assert.deepEqual(updateCourse(old, old.courses[0].id, draftOf(old.courses[0]), draftOf(old.courses[0]), 'fr'), c);
+});
+
+test('reading time follows the lesson', () => {
+  const chapter = (lesson: string) => writeOwnChapter(addCourse(desk, draft(), TODAY, 'fr'), 'algo', 'ch01', typed(lesson, 'q :: a', ''))!.courses[0].chapters[0];
+  assert.equal(readingMinutes(chapter('mot '.repeat(900))), 5);
+  assert.equal(readingMinutes(chapter('Voir slide 3.')), 1);
+  assert.equal(readingMinutes(chapter('')), 0);
 });
 
 console.log(`${n} course form tests passed`);

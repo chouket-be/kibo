@@ -577,7 +577,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       })) as { files: { link: number; kind: string }[]; open: number[] };
     }
 
-    let trouble = '', named = 0, signedOut = false;
+    let trouble = '', named = 0, signedOut = false, expired = false;
     // A second round for the pages Gemini points to, and no third
     for (let round = 0; round < 2; round++) {
       await readQueue();
@@ -602,6 +602,8 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
         // What Moodle names is still taken
         trouble = (e as Error).message;
         signedOut = e instanceof CoachError && e.code === 'signin';
+        // A provider says « La connexion à … est perdue » when a login expired, unlike a student who never had one
+        expired = signedOut && /est perdue/.test(trouble);
         for (const l of pending) if (recognised(l.href)) take(l);
         break;
       }
@@ -620,7 +622,8 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       // Without an assistant, taking what Moodle names is all that was possible: that is no failure
       const failed = trouble && !(signedOut && found.size);
       course.stage = failed ? 'error' : 'done';
-      course.error = failed ? trouble : undefined;
+      // After an expired login the course is done, but links were left out: that is said
+      course.error = failed || expired ? trouble : undefined;
     }
     await Promise.all(open.map((p) => p.close().catch(() => {})));
   }
