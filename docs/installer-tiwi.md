@@ -1,13 +1,14 @@
 # Installer Tiwi
 
 Tiwi prépare ta session d'examens à partir de tes propres cours : un plan jour par jour, des résumés,
-des fiches, des questions et un coach.
+des fiches, des questions et un coach. Ton assistant les prépare ; sans assistant, tu écris tes chapitres
+toi-même et Tiwi garde ton plan, tes cartes, tes quiz et tes examens blancs.
 
 ## Il te faut
 
 - Un Mac, un PC Windows ou Linux, avec 2 Go libres.
 - [Google Chrome](https://www.google.com/chrome/), pour lire ton site de cours.
-- **Un** de ces comptes pour faire travailler tes agents :
+- **Un** de ces comptes pour que ton assistant prépare tes cours (facultatif) :
   - Google (Gemini) : un compte gratuit suffit pour essayer, mais sa limite arrive vite. C'est le seul
     qui écoute les cours enregistrés.
   - ChatGPT Plus ou Pro.
@@ -46,13 +47,12 @@ lancement. C'est normal pour ce fichier-là, téléchargé depuis ce lien-là.
 ## Premier démarrage
 
 1. **Ton assistant** : choisis qui prépare tes cours, puis **Connecter**. La page de connexion est celle
-   de Google, d'OpenAI ou d'Anthropic. Tiwi ne voit jamais ton mot de passe.
+   de Google, d'OpenAI ou d'Anthropic. Tiwi ne voit jamais ton mot de passe. Pas d'assistant : choisis
+   **Continuer sans assistant**, ajoute tes cours à la main ou depuis ton calendrier, et écris tes chapitres.
 2. **Tes cours** : ajoute chaque cours avec sa date d'examen et au moins un document, ou utilise
    **Trouver mes cours et mes dates** pour les prendre sur ton site de cours ou dans ton horaire.
 3. **Commencer** : Tiwi écrit tes chapitres et s'ouvre dès que le premier est prêt. Laisse-le ouvert ;
    si la limite de ton compte est atteinte, il reprend tout seul plus tard.
-
-Sans examen à préparer, choisis **Je n'ai pas d'examen à préparer** au premier écran.
 
 Tes connexions (assistant, Google Drive, voix) se changent ensuite dans **Profil**.
 
