@@ -146,6 +146,8 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
   let left: string[] = [];
   const signed = new Set<string>();
   const watching = gate(2);
+  /** Sites whose single sign-on was tried in this check and did not bring the student back. */
+  const lapsed = new Set<string>();
   const large = gate(3), recordings = gate(1);
   const held = new Map<string, { need: Need['need']; items: Held[] }>();
   const trying = new Set<string>(), visited = new Map<string, Promise<void>>();
@@ -527,6 +529,14 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
           await page.waitForURL((u) => u.hostname === host, { timeout: 20_000 }).catch(() => {});
           at = new URL(page.url());
         }
+        // Moodle forgets at each closing of Chrome, the school's sign-on may not: its own sign-in page is asked once
+        if (/\/(login|enrol)\//.test(at.pathname) && !lapsed.has(host)) {
+          await page.goto(new URL('../login/index.php', start).href, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
+          await page.waitForURL((u) => u.hostname === host && !/\/(login|auth|enrol)\//.test(u.pathname), { timeout: 30_000 }).catch(() => {});
+          await page.goto(url, { waitUntil: 'load', timeout: 60_000 }).catch(() => {});
+          at = new URL(page.url());
+          if (/\/(login|enrol)\//.test(at.pathname)) lapsed.add(host);
+        }
       }
       if (url === start && (at.hostname !== host || /\/(login|enrol)\//.test(at.pathname))) {
         course.stage = 'signin';
@@ -655,6 +665,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     const out: Checked[] = [];
     try {
       visited.clear();
+      lapsed.clear();
       for (const { courseId, link } of moodle) {
         if (dropped()) break;
         const had = new Set(library.sources(courseId).map((s) => s.id));
