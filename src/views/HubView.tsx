@@ -82,17 +82,21 @@ export function HubView() {
               <div className="kb-stack" style={{ gap: 'var(--cq-space-2)' }}>
                 <div className="kb-caption">
                   {course.code}
-                  {first && <span className="kb-num"> · {first.start}–{first.end}</span>}
                   {first && notStarted && todayPlan ? ` · ${formatLongDate(todayPlan.date, t.locale)}` : ''}
                 </div>
                 <h2 className="tiwi-page-title">{first?.title ?? chapter?.title}</h2>
                 {first?.adaptiveReason && <p className="tiwi-page-lead">{first.adaptiveReason}</p>}
-                {length && (
-                  <div className="kb-num">
-                    ≈ {fmt(t.profile.minutes, { n: length })}
-                    {slot && length > slot ? <span className="kb-caption"> · {fmt(t.difficulty.overSlot, { n: slot })}</span> : null}
-                  </div>
-                )}
+                <div className="kb-stack kb-tight">
+                  {first && (
+                    <div>{t.session.slot} <span className="kb-num">{first.start}–{first.end}</span></div>
+                  )}
+                  {length && (
+                    <div>
+                      {t.session.effort} <span className="kb-num">{fmt(t.profile.minutes, { n: length })}</span>
+                      {slot && length > slot ? <span className="kb-caption"> · {fmt(t.difficulty.overSlot, { n: slot })}</span> : null}
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="kb-row">
                 {chapter ? (

@@ -116,7 +116,8 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
         {!step && !finished && (
           <p className="tiwi-page-lead">
             {purposes[route.purpose]}
-            {block ? ` · ${block.start}–${block.end}` : ''} · ≈ {fmt(t.profile.minutes, { n: sessionMinutes(planned, steps) })}
+            {block && <><br />{t.session.slot} {block.start}–{block.end}</>}
+            <br />{t.session.effort} {fmt(t.profile.minutes, { n: sessionMinutes(planned, steps) })}
           </p>
         )}
         {!step && !finished && block?.adaptiveReason && <p className="kb-caption">{block.adaptiveReason}</p>}
@@ -366,6 +367,7 @@ function Summary({ chapter, progress, marked, route, chapterHref }: { chapter: C
           <span>{t.work.back}</span>
         </a>
         <a className="kb-link kb-tap" href={chapterHref}>{t.work.whole}</a>
+        {complete && <a className="kb-link kb-tap" href="#/courses" onClick={() => setSession(null)}>{t.session.other}</a>}
       </div>
     </>
   );
