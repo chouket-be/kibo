@@ -80,7 +80,7 @@ test('a chapter written again keeps its ids, asks nothing twice, and keeps its c
   await c.preparer.rewrite(['c1/ch01']);
   const after = c.lib.written('c1', 'ch01')!.chapter;
   assert.equal(asked.length, 1, 'same files: nothing to check, only to write');
-  assert.match(asked[0].prompt, /Sections the chapter has now[^\n]*\n- a/);
+  assert.match(asked[0].prompt, /The chapter already has these sections[^\n]*\n- a/);
   assert.equal(after.generator, 1);
   assert.deepEqual([after.sections[0].id, after.flashcards[0].id, after.quiz[0].id], [first.sections[0].id, first.flashcards[0].id, first.quiz[0].id]);
   assert.deepEqual(c.lib.rewrites(), []);
@@ -97,6 +97,22 @@ test('a chapter from before coverage was kept, written again from the same files
   const after = c.lib.written('c1', 'ch01')!.chapter;
   assert.equal(asked.length, 1, 'no check that could retire what the student learns');
   assert.deepEqual([after.sections[0].id, after.flashcards.map((x) => x.id), after.retired], [first.sections[0].id, first.flashcards.map((x) => x.id), undefined]);
+});
+
+test('a renamed section keeps the title and the read mark of the one it rewrites', async () => {
+  const of = (...sections: { title: string; was?: string }[]) => ({ ...written, sections: sections.map((s) => ({ markdown: s.title, keyPoints: [], ...s })) });
+  let answer = of({ title: 'Intro' }, { title: 'Lois' });
+  const asked: Ask[] = [];
+  const c = course('renamed', ['a.txt'], async (ask) => (asked.push(ask), answer));
+  await c.prepare();
+  // One renamed and moved, one that claims the same section again, one matched by its own title
+  answer = of({ title: 'Pourquoi des lois ?', was: 'lois' }, { title: 'Encore', was: 'Lois' }, { title: 'Intro', was: 'Inconnu' });
+  await c.preparer.rewrite(['c1/ch01']);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.deepEqual(after.sections.map((s) => [s.id, s.title]), [['s2', 'Lois'], ['s3', 'Encore'], ['s1', 'Intro']]);
+  assert.ok(after.sections.every((s) => !('was' in s)));
+  const schema = asked.at(-1)!.schema as { properties: { sections: { items: { required: string[] } } } };
+  assert.ok(schema.properties.sections.items.required.includes('was'));
 });
 
 test('updating every course writes only old chapters again, updating one writes them all', async (t) => {
