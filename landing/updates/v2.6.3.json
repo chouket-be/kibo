@@ -1,0 +1,12 @@
+{
+  "fr": [
+    "Examen blanc : Tiwi te signale les questions vides avant de rendre, sans les compter comme des erreurs.",
+    "Le carnet d’erreurs annonce l’heure de ta prochaine confirmation.",
+    "Le créneau réservé et le temps de travail estimé sont affichés séparément."
+  ],
+  "en": [
+    "Mock exams: Tiwi flags blank questions before you hand in, and does not count them as mistakes.",
+    "The error notebook tells you the time of your next confirmation.",
+    "The reserved slot and the estimated work time are now shown separately."
+  ]
+}
