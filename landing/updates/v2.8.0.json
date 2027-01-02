@@ -1,10 +1,12 @@
 {
   "fr": [
     "Tu peux écrire tes cours, t'entraîner et passer un examen blanc sans assistant.",
-    "Corrections et petites améliorations."
+    "Changer d’horaire ne marque plus de séance manquée et garde ta séance en cours.",
+    "Les longues leçons ne figent plus Safari, et retirer un cours demande confirmation."
   ],
   "en": [
     "You can write your courses, practise and take a mock exam without an assistant.",
-    "Fixes and small improvements."
+    "Changing your timetable no longer marks a session missed, and keeps the one you started.",
+    "Long lessons no longer freeze Safari, and removing a course asks first."
   ]
 }
