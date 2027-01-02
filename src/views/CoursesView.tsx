@@ -15,7 +15,7 @@ export function CoursesView() {
   const [app] = usePoll<AppState>('/api/app', 5000);
   if (!courses.length && !engine.present) return <EmptyHub />;
   // Courses the student imported: Tiwi knows no page of theirs to read again
-  const imported = engine.present && isCustom && courses.length > 0 && app?.settings.exams.length === 0;
+  const imported = engine.connected && isCustom && courses.length > 0 && app?.settings.exams.length === 0;
   return (
     <>
       <PageHeader title={t.nav.courses} />

@@ -66,7 +66,7 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
         ))}
       </nav>
       <div className="kb-sidebar-foot">
-        {engine.present && <UsageBars />}
+        {engine.connected && <UsageBars />}
         <button type="button" className="tiwi-nav-item" onClick={onOpenSearch}>
           <Glyph name="search" />
           <span>{t.common.search}</span>
