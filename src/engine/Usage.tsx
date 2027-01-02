@@ -23,7 +23,7 @@ export function UsageBars({ className = '' }: { className?: string }) {
   const rows = [[t.usage.fiveHours, used.window], [t.usage.week, used.week]] as const;
   return (
     <div className={`kb-usage ${className}`} role="group" aria-label={t.usage.title}>
-      <span className="kb-caption">{NAMES[used.agent]}</span>
+      <span className="kb-caption">{NAMES[used.agent]}{rows.some(([, left]) => left !== null) && ` · ${t.usage.remaining}`}</span>
       {used.window === null && <span className="kb-caption">{fmt(t.usage.unknown, { name: NAMES[used.agent] })}</span>}
       {rows.map(([label, left]) => left !== null && (
         <div key={label} className="kb-usage-row kb-caption">

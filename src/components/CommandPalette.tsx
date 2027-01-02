@@ -3,8 +3,9 @@ import { labsFor } from '../data/labs';
 import { fmt, useI18n } from '../i18n';
 import { simulatorsFor } from '../simulators/registry';
 import { useCourseCatalog } from '../store/courseStore';
+import { RichInline } from './RichContent';
 import { Glyph, type GlyphName } from './Tiwi';
-import { known } from '../utils/examTime';
+import { formatExamDate, known } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 import { plainText, snippet } from '../utils/searchText';
 
@@ -25,7 +26,7 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { courses } = useCourseCatalog();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -40,7 +41,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         id: `c-${c.id}`,
         kind: 'course',
         title: `${c.code} — ${c.title}`,
-        subtitle: [c.professor, c.exam.dateLabel].map(known).filter(Boolean).join(' · '),
+        subtitle: [known(c.professor), formatExamDate(c.exam, lang)].filter(Boolean).join(' · '),
         badge: t.commandPalette.badgeCourse,
         href: routeToHash({ name: 'course', courseId: c.id }),
       });
@@ -92,7 +93,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           out.push({
             id: `x-${c.id}-${ch.id}-${x.id}`,
             kind: 'exercise',
-            title: plainText(x.title),
+            title: x.title,
             subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num}: ${ch.title}`,
             badge: t.commandPalette.badgeExercise,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'exercises' }),
@@ -105,7 +106,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             id: `g-${c.id}-${ch.id}-${g.id}`,
             kind: 'glossary',
             title: g.term,
-            subtitle: g.def.replace(/\$[^$]*\$/g, t.commandPalette.mathPlaceholder).slice(0, 90),
+            subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num}: ${ch.title} · ${g.def.replace(/\$[^$]*\$/g, t.commandPalette.mathPlaceholder).slice(0, 90)}`,
             badge: t.commandPalette.badgeGlossary,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'glossary' }),
           });
@@ -115,7 +116,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           out.push({
             id: `f-${c.id}-${ch.id}-${f.id}`,
             kind: 'flashcard',
-            title: f.q.replace(/\*/g, ''),
+            title: f.q,
             subtitle: fmt(t.commandPalette.flashcardSubtitle, { code: c.code, num: ch.num }),
             badge: t.commandPalette.badgeCard,
             href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'flashcards' }),
@@ -124,7 +125,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       }
     }
     return out;
-  }, [courses, t, open]);
+  }, [courses, t, lang, open]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -224,8 +225,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
               >
                 <Glyph name={glyphOf(item)} />
                 <span className="kb-result-text">
-                  <strong>{item.title}</strong>
-                  <span>{item.subtitle}</span>
+                  <strong><RichInline text={item.title} inButton /></strong>
+                  <span><RichInline text={item.subtitle} inButton /></span>
                 </span>
                 <span className="kb-caption">{item.badge}</span>
               </button>

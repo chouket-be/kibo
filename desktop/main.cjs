@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } = require('electron');
 const { lookup } = require('node:dns/promises');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -94,6 +94,12 @@ const DESKTOP_I18N = {
     aboutDownloads: 'Open the download page',
     aboutClose: 'Close',
     menuEdit: 'Edit',
+    menuUndo: 'Undo',
+    menuRedo: 'Redo',
+    menuCut: 'Cut',
+    menuCopy: 'Copy',
+    menuPaste: 'Paste',
+    menuSelectAll: 'Select All',
     pickFolderTitle: 'Choose folder for your Tiwi workspace',
     overwriteTitle: 'Workspace Already Exists',
     overwriteMsg: 'This folder already contains a Tiwi workspace.',
@@ -106,8 +112,6 @@ const DESKTOP_I18N = {
     errLoginClosed: 'Login window is closed. Re-open it and sign in first.',
     errRunWizardFirst: 'Run the Setup Wizard first to create your workspace folder.',
     errNoFilesSelected: 'No files selected.',
-    errInvalidUrl: 'Invalid URL (expected http:// or https://).',
-    errBlockedUrl: 'Local or private network URLs are not allowed.',
   },
   fr: {
     captureTitle: 'Tiwi — Capture Moodle / LMS',
@@ -148,6 +152,12 @@ const DESKTOP_I18N = {
     aboutDownloads: 'Ouvrir la page de téléchargement',
     aboutClose: 'Fermer',
     menuEdit: 'Édition',
+    menuUndo: 'Annuler',
+    menuRedo: 'Rétablir',
+    menuCut: 'Couper',
+    menuCopy: 'Copier',
+    menuPaste: 'Coller',
+    menuSelectAll: 'Tout sélectionner',
     pickFolderTitle: 'Choisir le dossier de ton espace Tiwi',
     overwriteTitle: 'Espace déjà existant',
     overwriteMsg: 'Ce dossier contient déjà un espace Tiwi.',
@@ -160,8 +170,6 @@ const DESKTOP_I18N = {
     errLoginClosed: 'La fenêtre de connexion est fermée. Rouvre-la et connecte-toi d’abord.',
     errRunWizardFirst: 'Lance d’abord la configuration pour créer ton dossier d’étude.',
     errNoFilesSelected: 'Aucun fichier sélectionné.',
-    errInvalidUrl: 'URL invalide (http:// ou https:// attendu).',
-    errBlockedUrl: 'Les adresses locales ou réseau privé ne sont pas autorisées.',
   },
 };
 
@@ -613,6 +621,14 @@ ipcMain.on('tiwi:lang', (event, lang) => {
   buildMenu();
 });
 
+ipcMain.on('tiwi:theme', (event, theme) => {
+  if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      !isAppSender(event) || !['light', 'dark', 'system'].includes(theme)) return;
+  if (nativeTheme.themeSource === theme) return;
+  nativeTheme.themeSource = theme;
+  writeSavedConfig({ ...readSavedConfig(), theme });
+});
+
 ipcMain.on('tiwi:update-choice', (event, choice) => {
   if (!pendingUpdate || event.sender !== mainWindow?.webContents ||
       event.senderFrame !== event.sender.mainFrame || !isAppSender(event) || ![0, 1, 2].includes(choice)) return;
@@ -629,7 +645,7 @@ function ensureMainWindow() {
     minHeight: 560,
     title: 'Tiwi',
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
-    backgroundColor: '#F7F9F9',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#063136' : '#FCF5E7',
     webPreferences: {
       preload: path.join(__dirname, 'preload-app.cjs'),
       contextIsolation: true,
@@ -785,7 +801,9 @@ async function loadApp(page = '') {
 async function openSetup() {
   if (!await ensureWorkspace()) return;
   if (engine.state() !== 'ready') {
-    const loading = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('loading')}`;
+    const loading = `<!doctype html><html lang="${getDesktopLang()}"><meta charset="utf-8"><title>Tiwi</title>
+      <style>:root{color-scheme:light dark}body{margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:light-dark(#fcf5e7,#063136);color:light-dark(#143f43,#fff1d9)}</style>
+      <body>${dt('loading')}</body></html>`;
     await ensureMainWindow().loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`);
   }
   // Without its engine Tiwi still opens; loadApp and the window try again
@@ -805,7 +823,7 @@ function openCaptureWindow() {
     minHeight: 500,
     title: dt('captureTitle'),
     icon: fs.existsSync(APP_ICON) ? APP_ICON : undefined,
-    backgroundColor: '#F7F9F9',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#063136' : '#FCF5E7',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       // The page follows the application's language; its address stays the one the sender checks expect
@@ -882,13 +900,13 @@ function buildMenu() {
     {
       label: dt('menuEdit'),
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        { role: 'undo', label: dt('menuUndo') },
+        { role: 'redo', label: dt('menuRedo') },
         { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
+        { role: 'cut', label: dt('menuCut') },
+        { role: 'copy', label: dt('menuCopy') },
+        { role: 'paste', label: dt('menuPaste') },
+        { role: 'selectAll', label: dt('menuSelectAll') },
       ],
     },
   ];
@@ -1083,61 +1101,63 @@ ipcMain.handle('atelier:lms-get-courses', (event) => {
 
 ipcMain.handle('atelier:lms-open', async (event, url) => {
   assertSender(event, isCaptureSender);
-  if (typeof url !== 'string') {
-    throw new Error(dt('errInvalidUrl'));
-  }
+  if (typeof url !== 'string') return { ok: false, reason: 'invalid' };
   let parsed;
   try {
     parsed = new URL(url.trim());
   } catch {
-    throw new Error(dt('errInvalidUrl'));
+    return { ok: false, reason: 'invalid' };
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error(dt('errInvalidUrl'));
-  }
-  if (isPrivateOrLocalHost(parsed.hostname)) {
-    throw new Error(dt('errBlockedUrl'));
-  }
-  const trimmedUrl = parsed.href;
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return { ok: false, reason: 'invalid' };
+  if (isPrivateOrLocalHost(parsed.hostname)) return { ok: false, reason: 'blocked' };
+
   lmsInitialOrigin = parsed.origin;
-  const ephemeralSession = session.fromPartition('lms-capture-ephemeral');
-  if (lmsWindow && !lmsWindow.isDestroyed()) {
-    await lmsWindow.loadURL(trimmedUrl);
-    lmsWindow.focus();
-    return true;
+  if (lmsWindow) {
+    lmsWindow.hide();
+  } else {
+    const ephemeralSession = session.fromPartition('lms-capture-ephemeral');
+    lmsWindow = new BrowserWindow({
+      width: 1080,
+      height: 760,
+      title: dt('lmsLoginTitle'),
+      show: false,
+      webPreferences: {
+        session: ephemeralSession,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    lmsWindow.webContents.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
+      if (disposition === 'foreground-tab' || disposition === 'background-tab' || disposition === 'new-window') {
+        openExternalIfSafe(targetUrl);
+      }
+      return { action: 'deny' };
+    });
+    const blockUnsafeNav = (navEvent, navUrl) => {
+      if (isBlockedLmsUrl(navUrl, lmsInitialOrigin)) navEvent.preventDefault();
+    };
+    lmsWindow.webContents.on('will-navigate', blockUnsafeNav);
+    lmsWindow.webContents.on('will-redirect', blockUnsafeNav);
+    const id = lmsWindow.id;
+    lmsWindow.on('closed', () => {
+      ephemeralSession.clearStorageData().catch(() => {});
+      ephemeralSession.clearCache().catch(() => {});
+      lmsWindow = null;
+      lmsInitialOrigin = null;
+      captureWindow?.webContents.send('atelier:lms-closed', id);
+    });
   }
-  lmsWindow = new BrowserWindow({
-    width: 1080,
-    height: 760,
-    title: dt('lmsLoginTitle'),
-    webPreferences: {
-      session: ephemeralSession,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  lmsWindow.webContents.setWindowOpenHandler(({ url: targetUrl, disposition }) => {
-    if (disposition === 'foreground-tab' || disposition === 'background-tab' || disposition === 'new-window') {
-      openExternalIfSafe(targetUrl);
-    }
-    return { action: 'deny' };
-  });
-  const blockUnsafeNav = (navEvent, navUrl) => {
-    if (isBlockedLmsUrl(navUrl, lmsInitialOrigin)) {
-      navEvent.preventDefault();
-    }
-  };
-  lmsWindow.webContents.on('will-navigate', blockUnsafeNav);
-  lmsWindow.webContents.on('will-redirect', blockUnsafeNav);
-  lmsWindow.on('closed', () => {
-    ephemeralSession.clearStorageData().catch(() => {});
-    ephemeralSession.clearCache().catch(() => {});
-    lmsWindow = null;
-    lmsInitialOrigin = null;
-  });
-  await lmsWindow.loadURL(trimmedUrl);
-  return true;
+  const win = lmsWindow;
+  try {
+    await win.loadURL(parsed.href);
+  } catch {
+    if (!win.isDestroyed()) win.destroy();
+    return { ok: false, reason: 'unreachable' };
+  }
+  if (win.isDestroyed()) return { ok: false, reason: 'unreachable' };
+  win.show();
+  return { ok: true, id: win.id };
 });
 
 ipcMain.handle('atelier:lms-scan', async (event) => {
@@ -1316,6 +1336,8 @@ app.whenReady().then(async () => {
     }
   }
 
+  const { theme } = readSavedConfig();
+  if (theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme;
   buildMenu();
   await createWindow();
   if (quitting) return;

@@ -11,8 +11,11 @@ code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); over
 
 .wz-brand { display: flex; align-items: center; gap: var(--cq-space-3); }
 .wz-mark { width: auto; height: var(--cq-space-8); }
-.wz-mark-dark, [data-cq-theme="dark"] .wz-mark-light { display: none; }
-[data-cq-theme="dark"] .wz-mark-dark { display: block; }
+.wz-mark-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .wz-mark-light { display: none; }
+  .wz-mark-dark { display: block; }
+}
 
 .wz-field-row { display: flex; flex-direction: column; gap: var(--cq-space-3); }
 .wz-grow { flex: 1; }

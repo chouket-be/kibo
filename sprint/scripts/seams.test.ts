@@ -34,6 +34,15 @@ test('the marker sees the pages, and nothing changes without them', async () => 
   assert.deepEqual(asks.find((a) => a.schema)!.files, [{ path: '/p.png' }]);
 });
 
+test('an incomplete mark tells the student how to retry in their language', async () => {
+  const id = 'incomplete-grade';
+  store.writeJson('exercises.json', { [id]: { id, courseId: 'c1', chapterId: 'ch1', question: 'Q', criteria: [{ text: 'c', points: 1 }], modelAnswer: 'm', points: 1, kind: 'explanation', hints: [], served: true, helped: false } });
+  library();
+  const coach = createCoach(store, async () => ({ awarded: [], mistake: '', feedback: '', sectionId: '' }), join(dir, 'summaries'));
+  await assert.rejects(coach.grade(id, 'my answer', undefined, undefined, 'fr'), /correction.*incomplète.*Réessaie/i);
+  await assert.rejects(coach.grade(id, 'my answer', undefined, undefined, 'en'), /marking.*incomplete.*submit again/i);
+});
+
 test('a style of the course rewrites its summary, no style keeps the one already written', async () => {
   const asks: Ask[] = [];
   const run = async (ask: Ask) => (asks.push(ask), `text ${asks.length}`);

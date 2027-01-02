@@ -8,18 +8,22 @@ export const LANG_STORAGE_KEY = 'tiwi-lang';
 
 const DICTS: Record<Lang, TranslationDict> = { en, fr };
 
+function requestedLang(): Lang | null {
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
+  return asked === 'fr' || asked === 'en' ? asked : null;
+}
+
 export function detectInitialLang(): Lang {
+  const asked = requestedLang();
+  // A visit from the public site is an explicit choice; the desktop shell just supplies a default.
+  if (asked && typeof window !== 'undefined' && !window.atelierInstaller) return asked;
   try {
     const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(LANG_STORAGE_KEY) ?? localStorage.getItem('kibo-lang') : null;
     if (stored === 'fr' || stored === 'en') return stored;
   } catch {
     // Ignore storage access failures.
   }
-  // The desktop shell passes the language chosen in the setup wizard.
-  if (typeof location !== 'undefined') {
-    const asked = new URLSearchParams(location.search).get('lang');
-    if (asked === 'fr' || asked === 'en') return asked;
-  }
+  if (asked) return asked;
   if (typeof navigator !== 'undefined' && navigator.language?.startsWith('fr')) {
     return 'fr';
   }
@@ -51,6 +55,21 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(LANG_STORAGE_KEY, next);
     } catch {
       // Ignore storage quota / privacy errors.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (window.atelierInstaller) return;
+    const asked = requestedLang();
+    if (!asked) return;
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, asked);
+      // A later reload must not undo an in-app language change.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('lang');
+      window.history.replaceState(window.history.state, '', url);
+    } catch {
+      // Keep the address as a fallback if storage is blocked.
     }
   }, []);
 

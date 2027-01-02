@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { buildSite, englishPage, PAGES, sitemap, siteHeaders } from './build-site.mjs';
 import { device, DOWNLOADS } from '../landing/device.js';
 
@@ -125,6 +126,41 @@ try {
     // Only the link to the other language stays French.
     assert.doesNotMatch(english.replace('Version française', ''), /[éèàêç]/);
     assert.throws(() => englishPage(home.replace('data-i18n="lead"', 'data-i18n="unknown"')), /unknown/);
+  });
+
+  test('the language links land in the chosen language even on a previously used device', () => {
+    for (const [lang, page] of [['fr', home], ['en', englishPage(home)]] as const) {
+      const appLinks = [...page.matchAll(/href="(app\/[^"]*)"/g)];
+      assert.ok(appLinks.length > 0);
+      for (const [, href] of appLinks) assert.equal(new URL(href, 'https://tiwi.chouket.be/').searchParams.get('lang'), lang);
+    }
+    const footer = englishPage(home).match(/href="([^"]*)" hreflang="fr" data-i18n="otherLang"/);
+    assert.ok(footer);
+    const target = new URL(footer[1], 'https://tiwi.chouket.be/en/');
+    assert.equal(target.pathname, '/');
+    assert.equal(target.searchParams.get('lang'), 'fr');
+  });
+
+  test('the missing-page message and return link share the language of the English site', () => {
+    const page = landingFile('404.html');
+    const script = page.match(/<script[^>]+src="\/([^"]+)"/);
+    assert.ok(script, 'the 404 must be able to choose its language on any URL');
+    const heading = { textContent: '' };
+    const home = { textContent: '', href: '/' };
+    const document = {
+      documentElement: { lang: 'fr' },
+      referrer: 'https://tiwi.chouket.be/en/',
+      title: 'Tiwi : cette page n’existe pas',
+      querySelector: (tag: string) => tag === 'h1' ? heading : tag === 'a' ? home : null,
+    };
+    runInNewContext(landingFile(script[1]), {
+      document, URL, URLSearchParams, location: new URL('https://tiwi.chouket.be/missing/deep/link'), localStorage: { getItem: () => 'fr' },
+    });
+    assert.equal(document.documentElement.lang, 'en');
+    assert.match(document.title, /page not found/i);
+    assert.match(heading.textContent, /page not found/i);
+    assert.equal(home.href, '/en/');
+    assert.match(home.textContent, /back to/i);
   });
 
   test('a shared or found page says what it is', () => {

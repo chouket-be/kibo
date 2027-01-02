@@ -49,6 +49,7 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
   const { t } = useI18n();
   const { termConfig, engine } = useCourseCatalog();
   const entries = useEntries(route);
+  const mac = typeof navigator !== 'undefined' && /^Mac/.test(navigator.platform);
 
   return (
     <aside className="tiwi-sidebar" aria-label={t.sidebar.primaryNav}>
@@ -67,10 +68,10 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
       </nav>
       <div className="kb-sidebar-foot">
         {engine.connected && <UsageBars />}
-        <button type="button" className="tiwi-nav-item" onClick={onOpenSearch}>
+        <button type="button" className="tiwi-nav-item" onClick={onOpenSearch} aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}>
           <Glyph name="search" />
           <span>{t.common.search}</span>
-          <kbd className="tiwi-nav-note">⌘K</kbd>
+          <kbd className="tiwi-nav-note" aria-hidden="true">{mac ? '⌘K' : 'Ctrl+K'}</kbd>
         </button>
       </div>
     </aside>

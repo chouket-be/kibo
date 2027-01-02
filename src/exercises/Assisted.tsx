@@ -19,7 +19,7 @@ import type { Mark, PublicExercise } from './types';
 
 /** Exercises the assistant writes and marks, one at a time, at the level of the student. */
 export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Chapter }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { recordAttempt } = useStudyStore();
   const mastery = usePlan().chapters.find((c) => c.courseId === course.id && c.chapter.id === chapter.id)?.mastery;
   const [ex, setEx] = useState<PublicExercise | null>(null);
@@ -28,19 +28,19 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
   const [pages, setPages] = useState<string[]>([]);
   const [objection, setObjection] = useState('');
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ text: string; at?: 'answer' | 'contest' }>();
 
   const ref = { courseId: course.id, chapterId: chapter.id };
   const difficulty = courseDifficulty(course, useLearnerCard()).level;
   const context = { level: mastery?.level ?? 0, daysLeft: daysUntil(course.exam.dateIso), difficulty };
 
-  const run = async (label: string, job: () => Promise<void>) => {
+  const run = async (label: string, job: () => Promise<void>, at?: 'answer' | 'contest') => {
     setBusy(label);
-    setError('');
+    setError(undefined);
     try {
       await job();
     } catch (e) {
-      setError((e as Error).message);
+      setError({ text: (e as Error).message, at });
     }
     setBusy('');
   };
@@ -65,19 +65,19 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
     run(why ? t.exercise.checking : t.exercise.marking, async () => {
       setAnswer(text);
       setPages(sheets);
-      const m = await post<Mark>('/api/exercise/submit', { id: ex!.id, answer: text, objection: why, pages: drawn(text, sheets) });
+      const m = await post<Mark>('/api/exercise/submit', { id: ex!.id, answer: text, objection: why, pages: drawn(text, sheets), lang });
       setMark(m);
       recordAttempt(course.id, chapter.id, m.id, { score: m.score, help: m.help, mistake: m.mistake, at: Date.now() });
       void post('/api/exercise/prepare', { ref, context }).catch(() => {});
-    });
+    }, why ? 'contest' : 'answer');
 
   const theory = routeToHash({ name: 'chapter', ...ref, tab: 'study', section: mark?.sectionId || undefined });
 
   return (
     <section className="tiwi-card">
-      {error && (
+      {error && !error.at && (
         <div className="tiwi-error" role="alert">
-          <span>{error}</span>
+          <span>{error.text}</span>
           {/* With a question on screen, its own buttons try again: reloading would erase the answer */}
           {!ex && (
             <div>
@@ -128,7 +128,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
             <p key={i} className="tiwi-callout tiwi-note"><RichInline text={h} /></p>
           ))}
           {!mark ? (
-            <Answer key={ex.id} busy={!!busy} action={t.exercise.check} onSubmit={(text, sheets) => void submit(text, sheets)} />
+            <Answer key={ex.id} busy={!!busy} action={t.exercise.check} submitError={error?.at === 'answer' ? error.text : undefined} onSubmit={(text, sheets) => void submit(text, sheets)} />
           ) : (
             <>
               <MarkView mark={mark} answer={answer} />
@@ -140,6 +140,7 @@ export function Assisted({ course, chapter }: { course: CourseMeta; chapter: Cha
               </div>
               <details className="tiwi-disclosure">
                 <summary>{t.exercise.disagree}</summary>
+                {error?.at === 'contest' && <div className="tiwi-error" role="alert">{error.text}</div>}
                 <div className="kb-row">
                   <input className="tiwi-input kb-grow" value={objection} onChange={(e) => setObjection(e.target.value)} placeholder={t.exercise.why} aria-label={t.exercise.why} />
                   <button type="button" className="tiwi-btn" disabled={!objection.trim() || !!busy} onClick={() => void submit(answer, pages, objection)}>{t.exercise.contest}</button>

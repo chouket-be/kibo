@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Glyph } from '../components/Tiwi';
 import { TiwiMark } from '../components/TiwiMark';
 import { ServiceLogo } from '../components/ServiceLogo';
@@ -14,6 +14,8 @@ import { useAction } from '../engine/useAction';
 import { usePoll } from '../engine/usePoll';
 import { writeExams } from '../engine/write';
 import { useCourseCatalog } from '../store/courseStore';
+import { routeToHash } from '../utils/router';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 import { Documents, Remove } from './CourseSetupView';
 
 interface Checks { disk: boolean; internet: boolean; chrome: boolean }
@@ -27,6 +29,7 @@ export function StartView() {
   // Kept here once chosen, so that a slow read does not bring the last screen back
   const [chosen, setChosen] = useState<StartScreen | null>(null);
   const action = useAction();
+  const startHint = useId();
   // Which courses have documents: without any, nothing can be prepared
   const [filled, setFilled] = useState<Record<string, boolean>>({});
   const agent = app && (app.settings.agent ?? 'gemini');
@@ -37,7 +40,12 @@ export function StartView() {
   const connected = engine.connected && engine.assistant === agent;
   const screen = chosen ?? startScreenOf(app.settings.step);
   const named = app.settings.exams.filter((e) => e.title.trim());
-  const ready = named.length > 0 && named.every((e) => e.date && (filled[e.id] || e.folders.length > 0));
+  const missing = named.flatMap((e) => {
+    const needs = [!e.date && t.start.missingDate, !filled[e.id] && !e.folders.length && t.start.missingDocuments].filter(Boolean);
+    return needs.length ? [{ id: e.id, title: e.title, needs: needs.join(' · ') }] : [];
+  });
+  const ready = connected && named.length > 0 && missing.length === 0;
+  const preparingTitle = app.prepare.running ? t.start.preparing : app.prepare.errors.length ? t.setup.preparationFailed : t.start.preparation;
   const go = (next: StartScreen) =>
     void action.run(async () => {
       if (next === 'done') {
@@ -56,9 +64,10 @@ export function StartView() {
         <TiwiMark height={26} label="" />
         <span className="tiwi-wordmark">Tiwi</span>
       </div>
-      <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'done' && connected ? t.start.preparing : t.nav.courses}</h1>
+      <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'done' && connected ? preparingTitle : t.nav.courses}</h1>
       {screen === 'agent' && (
         <>
+          <div><a className="kb-link kb-tap" href="#/">{t.start.noExam}</a></div>
           <Computer />
           <Agent onReady={() => go('courses')} />
           <OtherComputer />
@@ -69,6 +78,13 @@ export function StartView() {
         <>
           <Courses app={app} onWritten={reread} onFilled={(id, has) => setFilled((now) => (now[id] === has ? now : { ...now, [id]: has }))} />
           <Find />
+          {!ready && (
+            <ul id={startHint} className="kb-caption">
+              {!connected && <li>{t.start.missingAssistant}</li>}
+              {!named.length && <li>{t.start.missingCourse}</li>}
+              {missing.map(({ id, title, needs }) => <li key={id}>{title} : {needs}</li>)}
+            </ul>
+          )}
           <div className="kb-row kb-split">
             <button type="button" className="kb-link kb-tap" onClick={() => go('agent')}>
               <Glyph name="back" />
@@ -77,7 +93,8 @@ export function StartView() {
             <button
               type="button"
               className="tiwi-btn tiwi-btn-primary"
-              disabled={action.busy || !ready || !connected}
+              disabled={action.busy || !ready}
+              aria-describedby={ready ? undefined : startHint}
               onClick={() => go('done')}
             >
               {t.start.start}
@@ -96,7 +113,7 @@ export function StartView() {
           )}
         </>
       )}
-      <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
+      {screen !== 'agent' && <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>}
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
@@ -199,6 +216,8 @@ function Courses({ app, onWritten, onFilled }: { app: AppState; onWritten: () =>
 function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; only: boolean; onDate: (date: string) => void; onFilled: (id: string, has: boolean) => void; onRemove: () => void }) {
   const { t } = useI18n();
   const [list] = usePoll<{ files: unknown[] }>(`/api/sources?course=${exam.id}`, 3000);
+  const [dateError, setDateError] = useState(false);
+  const dateErrorId = useId();
   const count = list?.files.length ?? 0;
   useEffect(() => {
     onFilled(exam.id, count > 0);
@@ -208,8 +227,18 @@ function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; o
     <div className="tiwi-card kb-stack kb-tight">
       <div className="kb-row kb-split">
         <strong>{exam.title}</strong>
-        <input className="tiwi-input" type="date" value={exam.date} aria-label={`${exam.title} · ${t.start.examDate}`} onChange={(e) => onDate(e.target.value)} />
+        <input
+          className="tiwi-input" type="date" value={exam.date} aria-label={`${exam.title} · ${t.start.examDate}`}
+          aria-invalid={dateError || undefined} aria-describedby={dateError ? dateErrorId : undefined}
+          onChange={(e) => {
+            const date = e.target.value;
+            const past = !!date && date !== exam.date && date < getTodayDateStr();
+            setDateError(past);
+            if (!past) onDate(date);
+          }}
+        />
       </div>
+      {dateError && <p className="tiwi-field-error" id={dateErrorId} role="alert">{t.courseForm.datePast}</p>}
       <details className="tiwi-disclosure" open={!count && !exam.folders.length}>
         <summary>{t.setup.documents}{count > 0 && ` · ${count}`}</summary>
         <Documents exam={exam} />
@@ -236,7 +265,8 @@ function Prepare({ app, connected }: { app: AppState; connected: boolean }) {
 
   return (
     <div className="kb-stack" role="status">
-      <p>{t.start.wait}</p>
+      {s.running && !s.pausedUntil && <p>{t.start.wait}</p>}
+      {!s.running && !ready && <p>{t.start.noChapterReady}</p>}
       {s.total > 0 && <p><strong>{fmt(t.start.chapters, { done: s.done, total: s.total })}</strong></p>}
       {s.running && s.pausedUntil && (
         <div className="kb-row">
@@ -248,7 +278,14 @@ function Prepare({ app, connected }: { app: AppState; connected: boolean }) {
         </div>
       )}
       {s.running && !s.pausedUntil && <p className="kb-caption">{s.doing}</p>}
-      {s.errors.map((e) => <div key={e.title} className="tiwi-error">{e.title} : {e.message}</div>)}
+      {s.errors.map((e) => (
+        <div key={`${e.courseId}:${e.chapterId ?? e.title}`} className="tiwi-error">
+          <div>{e.title} : {e.message}</div>
+          {e.courseId && (
+            <a className="kb-link kb-tap" href={routeToHash({ name: 'course-setup', setupId: e.courseId })} aria-label={`${e.title} · ${t.setup.manage}`}>{t.setup.manage}</a>
+          )}
+        </div>
+      ))}
       <GoogleDocuments courses={watch?.google ?? []} reread={rewatch} />
       {!s.running && !ready && (
         <div>

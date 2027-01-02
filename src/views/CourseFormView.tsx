@@ -70,11 +70,16 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
     };
     const end = late && extend ? date : undefined;
     setBusy(true);
-    const res = await editCatalog((current) =>
-      course ? updateCourse(current, course.id, before, after, lang, end) : addCourse(current, after, today, lang, end, engine.courses.length > 0)
-    );
+    let destination = back;
+    const res = await editCatalog((current) => {
+      if (course) return updateCourse(current, course.id, before, after, lang, end);
+      const next = addCourse(current, after, today, lang, end, engine.courses.length > 0);
+      const added = next.courses.find((item) => !current.isCustom || !current.courses.includes(item))!;
+      destination = routeToHash({ name: 'course', courseId: added.id });
+      return next;
+    });
     setBusy(false);
-    if (res.ok) window.location.hash = back;
+    if (res.ok) window.location.hash = destination;
     else setErrors({ save: res.errors });
   };
 

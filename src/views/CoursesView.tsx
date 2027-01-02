@@ -28,7 +28,7 @@ export function CoursesView() {
       )}
       {engine.present && <Find />}
       <div>
-        <a href="#/import" className="kb-link">
+        <a href="#/import" className="kb-link kb-tap">
           <Glyph name="import" />
           <span>{t.nav.importCourses}</span>
         </a>
@@ -48,7 +48,11 @@ function Unprepared({ app }: { app: AppState | null }) {
       {waiting.map((e) => (
         <li key={e.id}>
           <a className="kb-course-name" href={routeToHash({ name: 'course-setup', setupId: e.id })}>{e.title}</a>
-          {engine.connected && <span className="kb-caption">{t.setup.preparing}</span>}
+          {engine.connected && app && (
+            <span className="kb-caption">
+              {app.prepare.running ? t.setup.preparing : app.prepare.errors.some((error) => error.courseId === e.id) ? t.setup.preparationFailed : t.setup.notPrepared}
+            </span>
+          )}
         </li>
       ))}
     </ul>

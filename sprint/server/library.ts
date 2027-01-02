@@ -220,7 +220,7 @@ export function createLibrary(data: string) {
       exam: {
         // Without a date, Tiwi's own word for it: an hour without a day would sort after every exam
         dateIso: e.date ? `${e.date}T${e.time}:00` : 'TBA',
-        dateLabel: e.date ? new Date(`${e.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long' }) : 'TBA',
+        dateLabel: e.date || 'TBA',
         timeLabel: e.date ? `${e.time} – ${clock}` : 'TBA',
         durationLabel: e.minutes >= 60 ? `${Math.floor(e.minutes / 60)} h${e.minutes % 60 ? ` ${e.minutes % 60}` : ''}` : `${e.minutes} min`,
         format: e.oral ? 'Oral' : 'Written',

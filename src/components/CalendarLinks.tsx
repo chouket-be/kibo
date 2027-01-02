@@ -7,7 +7,7 @@ import { Glyph, StatusIcon } from './Tiwi';
 import { ServiceLogo } from './ServiceLogo';
 
 /** Calendars followed by link: add, refresh, remove. A link is never shown again once added. */
-export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
+export function CalendarLinks({ commuteMin }: { commuteMin: number | null }) {
   const { t } = useI18n();
   const c = t.calendars;
   const { calendars, termConfig, editCatalog } = useCourseCatalog();
@@ -16,12 +16,14 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askReplace, setAskReplace] = useState(false);
+  const [toRemove, setToRemove] = useState<{ id: string; name: string } | null>(null);
 
   // The form shows while the answer is on its way, so that it does not jump in under the pointer.
   const readable = useLinkReader(calendars.canRead, true);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
+    if (commuteMin === null) return;
     const first = calendars.links.length === 0;
     setAdding(true);
     setError(null);
@@ -72,7 +74,7 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
           <input type="text" className="tiwi-input" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div>
-          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={adding || !url.trim()}>
+          <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={adding || !url.trim() || commuteMin === null}>
             <Glyph name="plus" />
             <span>{adding ? c.reading : c.add}</span>
           </button>
@@ -110,7 +112,7 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
                     <Glyph name="refresh" />
                     <span>{c.refresh}</span>
                   </button>
-                  <button type="button" className="tiwi-btn tiwi-btn-danger" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => calendars.remove(link.id)}>
+                  <button type="button" className="tiwi-btn tiwi-btn-danger" aria-label={fmt(c.removeNamed, { name: link.name })} onClick={() => setToRemove(link)}>
                     <Glyph name="delete" />
                     <span>{c.remove}</span>
                   </button>
@@ -119,6 +121,14 @@ export function CalendarLinks({ commuteMin }: { commuteMin: number }) {
             );
           })}
         </ul>
+      )}
+      {toRemove && (
+        <ConfirmDialog title={fmt(c.removeTitle, { name: toRemove.name })} confirmLabel={c.remove} onCancel={() => setToRemove(null)} onConfirm={() => {
+          setToRemove(null);
+          calendars.remove(toRemove.id);
+        }}>
+          <p>{c.removeBody}</p>
+        </ConfirmDialog>
       )}
       {askReplace && (
         <ConfirmDialog title={c.replaceTitle} confirmLabel={c.replace} cancelLabel={c.keep} onCancel={() => setAskReplace(false)} onConfirm={() => void replaceFixed()}>

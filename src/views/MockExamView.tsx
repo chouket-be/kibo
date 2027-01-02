@@ -272,10 +272,15 @@ export function MockExamView({ course }: MockExamViewProps) {
       ? [idx]
       : []
   );
+  const handIn = () => {
+    setAsking(false);
+    setPhase('graded');
+    window.scrollTo({ top: 0 });
+  };
   const submit = () => {
     // Time up hands the copy in as it is
     if (firstBlank >= 0 && (!useTimer || remainingSec > 0)) setAsking(true);
-    else setPhase('graded');
+    else handIn();
   };
   /** After the correction, a choice says in words whether it was expected or a mistake. */
   const verdict = (expected: boolean, chosen: boolean) =>
@@ -523,14 +528,17 @@ export function MockExamView({ course }: MockExamViewProps) {
           confirmLabel={t.mockExam.submitAnyway}
           cancelLabel={t.mockExam.backToFirst}
           onCancel={() => { setAsking(false); setGoTo(firstBlank); }}
-          onConfirm={() => { setAsking(false); setPhase('graded'); }}
+          onConfirm={handIn}
         >
           <p className="kb-caption">{counts.blank === 1 ? t.mockExam.blankNoteOne : t.mockExam.blankNote}</p>
         </ConfirmDialog>
       )}
 
       {phase === 'active' && (
-        <div>
+        <div className="kb-row kb-measure">
+          <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={submit}>
+            {t.mockExam.submitExam}
+          </button>
           <button type="button" className="kb-link kb-tap" onClick={abandon}>
             <Glyph name="close" />
             <span>{t.mockExam.abandon}</span>

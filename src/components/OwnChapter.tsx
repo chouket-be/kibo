@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from './ConfirmDialog';
 import { Glyph, StatusIcon } from './Tiwi';
 import { fmt, useI18n } from '../i18n';
 import { ownContent, PAIR_CUT, parsePairs, writeEngineChapter, writeOwnChapter, type OwnDraft } from '../store/catalogEdit';
@@ -55,10 +56,10 @@ export function OwnChapter({ course, chapter }: Props) {
   const f = t.ownChapter;
   const { editCatalog, ownCourses, isEngineCourse, termConfig } = useCourseCatalog();
   const key = draftKey(course.id, chapter.id);
+  const own = ownCourses.find((c) => c.id === course.id)?.chapters.find((c) => c.id === chapter.id);
   // The saved chapter: the screen's lacks what was set aside, which saving again would then erase.
-  const [draft, setDraft] = useState(
-    () => storedDraft(key) ?? ownContent(ownCourses.find((c) => c.id === course.id)?.chapters.find((c) => c.id === chapter.id))
-  );
+  const [draft, setDraft] = useState(() => storedDraft(key) ?? ownContent(own));
+  const [toClear, setToClear] = useState<Parameters<typeof writeOwnChapter>[3] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [reading, setReading] = useState(false);
@@ -106,13 +107,23 @@ export function OwnChapter({ course, chapter }: Props) {
       lessonTitle: f.lesson, explain: f.explain, exerciseTitle: f.exerciseTitle, lesson: draft.lesson,
       cards, questions, exercises, glossary,
     };
+    if (!draft.lesson.trim() && !lists.some((list) => list.pairs.length)) {
+      if (!own?.handWritten) return setErrors([f.empty]);
+      setErrors([]);
+      setToClear(text);
+      return;
+    }
+    await save(text);
+  };
+
+  const save = async (text: Parameters<typeof writeOwnChapter>[3], clearing = false) => {
     const res = await editCatalog((current) =>
       isEngineCourse(course.id)
         ? writeEngineChapter(current, termConfig, course, chapter.id, text)
         : writeOwnChapter(current, course.id, chapter.id, text)
     );
     setErrors(res.ok ? [] : res.errors);
-    setSaved(res.ok);
+    setSaved(res.ok && !clearing);
     if (res.ok) keepDraft(key, null);
   };
 
@@ -147,6 +158,14 @@ export function OwnChapter({ course, chapter }: Props) {
         <button type="submit" className="tiwi-btn tiwi-btn-primary">{t.common.save}</button>
         <span role="status" className="kb-caption">{saved ? t.common.saved : ''}</span>
       </div>
+      {toClear && (
+        <ConfirmDialog title={f.clearTitle} confirmLabel={t.common.remove} onCancel={() => setToClear(null)} onConfirm={() => {
+          setToClear(null);
+          void save(toClear, true);
+        }}>
+          <p>{f.clearBody}</p>
+        </ConfirmDialog>
+      )}
       {errors.length > 0 && (
         <div className="tiwi-error" role="alert">
           <StatusIcon name="error" />

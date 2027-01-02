@@ -73,7 +73,7 @@ function MockStart({ courseId, count, minutes, starting, onStart }: {
 
 /** A mock exam with new questions, written and marked by the assistant. */
 export function AssistedMock({ course }: { course: CourseMeta }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { recordAttempt } = useStudyStore();
   const minutes = Math.max(30, durationOf(course.exam.durationLabel));
   const count = Math.min(14, Math.max(5, Math.round(minutes / 12)));
@@ -88,9 +88,14 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   const [working, setWorking] = useState<{ token: string; text: string; base?: Kept | null; writing?: true }>();
   const generating = useRef<{ base: Kept | null } | null>(null);
   const [error, setError] = useState('');
+  const markingError = useRef<HTMLDivElement>(null);
   const [unreadQuestion, setUnreadQuestion] = useState<number | null>(null);
   /** Blanks found when finishing before time: how many, and where the first one is. */
   const [asking, setAsking] = useState<{ count: number; first: number }>();
+
+  useEffect(() => {
+    if (error) markingError.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
 
   useEffect(() => {
     const unsubscribe = store.subscribe(sync);
@@ -213,7 +218,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         },
         request: (q, copy, index) => {
           setWorking({ token: run, text: fmt(t.exercise.mockMarking, { i: index + 1, n: questions.length }) });
-          return post<Mark>('/api/exercise/submit', { id: q.id, ...copy });
+          return post<Mark>('/api/exercise/submit', { id: q.id, ...copy, lang });
         },
         save: async (mark, q) => {
           const active = state.current();
@@ -245,7 +250,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         lead={course.shortTitle || course.title}
         actions={q && !submission ? <span className="tiwi-timer-row tiwi-timer"><Glyph name="timer" />{formatTimerMMSS(left)}</span> : undefined}
       />
-      {error && <div className="tiwi-error" role="alert">{error}</div>}
+      {error && !submission && <div className="tiwi-error" role="alert">{error}</div>}
       {saveStatus !== 'saved' && <div className="tiwi-error" role="alert">
         {saveStatus === 'conflict' ? (conflicted ? t.exercise.mockUnsavedConflict : t.exercise.mockChanged) : t.exercise.mockSaveFailed}
       </div>}
@@ -338,6 +343,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       {submission && (
         <section className="tiwi-card">
           <h2 className="kb-heading">{marks.length || !unmarked ? fmt(t.exercise.points, { got, points: max }) : t.exercise.mockSubmitted}</h2>
+          {error && <div ref={markingError} className="tiwi-error" role="alert">{error}</div>}
           <div className="kb-row">
             {unmarked > 0 ? <>
               <span>{fmt(t.exercise.mockUnmarked, { n: unmarked })}</span>

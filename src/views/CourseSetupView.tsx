@@ -17,6 +17,7 @@ import { usePoll } from '../engine/usePoll';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { routeToHash } from '../utils/router';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 
 interface Sources {
   files: { id: string; name: string }[];
@@ -27,12 +28,19 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
   const [app, reread] = usePoll<AppState>('/api/app', 3000);
   const [fresh] = useState(() => newCourse(lang));
   const [edited, setEdited] = useState<ExamSetup | null>(null);
+  const [dateError, setDateError] = useState(false);
+  const dateErrorId = useId();
   const action = useAction();
   if (!app) return null;
 
   const saved = app.settings.exams.find((e) => e.id === setupId);
   const isNew = setupId === 'new';
-  if (!isNew && !saved) return <div className="tiwi-empty"><a className="kb-link" href="#/courses">{t.nav.courses}</a></div>;
+  if (!isNew && !saved) return (
+    <div className="tiwi-empty">
+      <p>{t.setup.courseNotFound}</p>
+      <a className="kb-link kb-tap" href="#/courses">{t.setup.backToCourses}</a>
+    </div>
+  );
   const exam = edited ?? saved ?? fresh;
   const set = (patch: Partial<ExamSetup>) => setEdited({ ...exam, ...patch });
 
@@ -59,6 +67,11 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
         className="tiwi-card"
         onSubmit={(e) => {
           e.preventDefault();
+          if (exam.date && exam.date !== saved?.date && exam.date < getTodayDateStr()) {
+            setDateError(true);
+            e.currentTarget.querySelector<HTMLInputElement>('input[type=date]')?.focus();
+            return;
+          }
           void action.run(async () => {
             await save(exam);
             if (isNew) window.location.hash = routeToHash({ name: 'course-setup', setupId: exam.id });
@@ -72,7 +85,8 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
         <div className="kb-row">
           <label className="tiwi-field">
             {t.setup.date}
-            <input className="tiwi-input" type="date" value={exam.date} onChange={(e) => set({ date: e.target.value })} />
+            <input className="tiwi-input" type="date" value={exam.date} aria-invalid={dateError || undefined} aria-describedby={dateError ? dateErrorId : undefined} onChange={(e) => { setDateError(false); set({ date: e.target.value }); }} />
+            {dateError && <span className="tiwi-field-error" id={dateErrorId} role="alert">{t.courseForm.datePast}</span>}
           </label>
           <label className="tiwi-field">
             {t.setup.time}
@@ -132,6 +146,7 @@ export function Documents({ exam }: { exam: ExamSetup }) {
   const [list, refresh] = usePoll<Sources>(`/api/sources?course=${exam.id}`, 3000);
   const [sending, setSending] = useState('');
   const [refused, setRefused] = useState<string[]>([]);
+  const [toRemove, setToRemove] = useState<Sources['files'][number] | null>(null);
   const action = useAction();
 
   const add = async (files: File[]) => {
@@ -166,12 +181,20 @@ export function Documents({ exam }: { exam: ExamSetup }) {
       {list?.files.map((f) => (
         <div key={f.id} className="kb-row kb-split">
           <span className="kb-break">{f.name}</span>
-          <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/sources/remove', { courseId: exam.id, id: f.id }); refresh(); })}>
+          <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => setToRemove(f)}>
             <Glyph name="delete" />
             <span>{t.common.remove}</span>
           </button>
         </div>
       ))}
+      {toRemove && (
+        <ConfirmDialog title={fmt(t.setup.removeDocumentTitle, { name: toRemove.name })} confirmLabel={t.common.remove} onCancel={() => setToRemove(null)} onConfirm={() => {
+          setToRemove(null);
+          void action.run(async () => { await post('/api/sources/remove', { courseId: exam.id, id: toRemove.id }); refresh(); });
+        }}>
+          <p>{t.setup.removeDocumentBody}</p>
+        </ConfirmDialog>
+      )}
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>
   );
@@ -242,7 +265,8 @@ function Folders({ exam, onChange }: { exam: ExamSetup; onChange: (folders: stri
           </div>
         ) : (
           <>
-            <strong>{at.path || '/'}</strong>
+            {(at.path || at.folders.length > 0) && <strong>{at.path || '/'}</strong>}
+            {!at.folders.length && <p className="kb-caption">{at.path ? t.setup.noSubfolders : t.setup.noFolders}</p>}
             <div className="kb-row">
               {at.path && (
                 <>

@@ -15,6 +15,7 @@ const I18N = {
     scanningBtn: 'Scanning…',
     scanIdle: 'Sign in and navigate to a course page, then click <strong>Scan Current Page</strong>.',
     scanOpened: 'Login window opened. Sign in manually, navigate to a course page, then click "Scan Current Page".',
+    scanClosed: 'The login window is closed. Open it again to scan a course page.',
     scanNone: 'Scanned "{title}" — no downloadable links found on this page.',
     scanFound: 'Found {n} file link(s) on "{title}".',
     saveCourseLabel: 'Save into course folder',
@@ -32,8 +33,9 @@ const I18N = {
     openPreBtn: 'Open Preprocessed Folder',
     closeBtn: 'Done',
     errUrl: 'Enter a valid http:// or https:// URL for your Moodle / LMS page.',
-    errOpen: 'Could not open login window.',
-    errScan: 'Failed to scan current page.',
+    errOpen: 'Tiwi couldn’t open that page. Check the address and your connection, then try again.',
+    errBlocked: 'Use your course platform’s public address, not a local or private network address.',
+    errScan: 'Tiwi couldn’t scan this page. Open a course page in the login window and try again.',
     errSelect: 'Select at least one file to download.',
     errDownload: 'Download failed.',
   },
@@ -50,6 +52,7 @@ const I18N = {
     scanningBtn: 'Analyse en cours…',
     scanIdle: 'Connecte-toi et va sur la page d’un cours, puis clique sur <strong>Analyser la page actuelle</strong>.',
     scanOpened: 'Fenêtre de connexion ouverte. Connecte-toi manuellement, ouvre la page d’un cours, puis clique sur «\u00a0Analyser la page actuelle\u00a0».',
+    scanClosed: 'La fenêtre de connexion est fermée. Rouvre-la pour analyser la page d’un cours.',
     scanNone: '«\u00a0{title}\u00a0» analysée — aucun lien téléchargeable trouvé sur cette page.',
     scanFound: '{n} lien(s) de fichier trouvé(s) sur «\u00a0{title}\u00a0».',
     saveCourseLabel: 'Enregistrer dans le dossier du cours',
@@ -67,8 +70,9 @@ const I18N = {
     openPreBtn: 'Ouvrir le dossier préparé',
     closeBtn: 'Terminé',
     errUrl: 'Saisis une URL http:// ou https:// valide pour ta page Moodle / LMS.',
-    errOpen: 'Impossible d’ouvrir la fenêtre de connexion.',
-    errScan: 'Échec de l’analyse de la page actuelle.',
+    errOpen: 'Tiwi n’a pas pu ouvrir cette page. Vérifie l’adresse et ta connexion, puis réessaie.',
+    errBlocked: 'Utilise l’adresse publique de ta plateforme de cours, pas une adresse locale ou de réseau privé.',
+    errScan: 'Tiwi n’a pas pu analyser cette page. Ouvre la page d’un cours dans la fenêtre de connexion, puis réessaie.',
     errSelect: 'Sélectionne au moins un fichier à télécharger.',
     errDownload: 'Échec du téléchargement.',
   },
@@ -77,7 +81,9 @@ const I18N = {
 let currentLang = detectLang();
 let lastScan = null;
 let lastPreDir = null;
-let scanState = 'idle'; // 'idle' | 'opened' | 'none' | 'found'
+let scanState = 'idle';
+let loginId = null;
+let closedLoginId = null;
 let lastDownloadRes = null;
 
 function t() {
@@ -106,10 +112,20 @@ const closeBtn = document.getElementById('close-btn');
 function showError(msg) {
   errorBox.querySelector('span').textContent = msg;
   errorBox.hidden = !msg;
+  if (msg) errorBox.scrollIntoView({ block: 'nearest' });
+}
+
+function clearScan(state) {
+  scanState = state;
+  lastScan = null;
+  linksWrap.hidden = true;
+  linksList.innerHTML = '';
+  renderScanMeta();
 }
 
 function renderScanMeta() {
   if (scanState === 'opened') scanMeta.textContent = t().scanOpened;
+  else if (scanState === 'closed') scanMeta.textContent = t().scanClosed;
   else if (scanState === 'none' && lastScan) scanMeta.textContent = fmt(t().scanNone, { title: lastScan.title });
   else if (scanState === 'found' && lastScan) scanMeta.textContent = fmt(t().scanFound, { n: lastScan.links.length, title: lastScan.title });
   else scanMeta.innerHTML = t().scanIdle;
@@ -164,6 +180,14 @@ async function init() {
   }
 }
 
+window.atelierInstaller?.onLmsClosed((id) => {
+  closedLoginId = id;
+  if (id !== loginId) return;
+  loginId = null;
+  scanBtn.disabled = true;
+  clearScan('closed');
+});
+
 openLoginBtn.addEventListener('click', async () => {
   showError('');
   const url = urlInput.value.trim();
@@ -171,28 +195,40 @@ openLoginBtn.addEventListener('click', async () => {
     showError(t().errUrl);
     return;
   }
+  openLoginBtn.disabled = scanBtn.disabled = true;
+  linksWrap.hidden = true;
   try {
-    await window.atelierInstaller.lmsOpen(url);
-    scanBtn.disabled = false;
-    scanState = 'opened';
-    renderScanMeta();
-  } catch (err) {
-    showError(err.message || t().errOpen);
+    const result = await window.atelierInstaller.lmsOpen(url);
+    if (!result.ok) {
+      showError(result.reason === 'invalid' ? t().errUrl : result.reason === 'blocked' ? t().errBlocked : t().errOpen);
+    } else if (result.id === closedLoginId) {
+      clearScan('closed');
+    } else {
+      loginId = result.id;
+      clearScan('opened');
+    }
+  } catch {
+    showError(t().errOpen);
+  } finally {
+    openLoginBtn.disabled = false;
+    scanBtn.disabled = loginId === null;
+    linksWrap.hidden = scanState !== 'found';
   }
 });
 
 scanBtn.addEventListener('click', async () => {
   showError('');
-  scanBtn.disabled = true;
+  const id = loginId;
+  openLoginBtn.disabled = scanBtn.disabled = true;
+  clearScan('opened');
   scanBtn.textContent = t().scanningBtn;
   try {
     const res = await window.atelierInstaller.lmsScan();
+    if (loginId !== id) return;
     lastScan = res;
-    linksList.innerHTML = '';
     if (!res.links.length) {
       scanState = 'none';
       renderScanMeta();
-      linksWrap.hidden = true;
       return;
     }
     scanState = 'found';
@@ -211,10 +247,11 @@ scanBtn.addEventListener('click', async () => {
       linksList.appendChild(label);
     }
     linksWrap.hidden = false;
-  } catch (err) {
-    showError(err.message || t().errScan);
+  } catch {
+    if (loginId === id) showError(t().errScan);
   } finally {
-    scanBtn.disabled = false;
+    openLoginBtn.disabled = false;
+    scanBtn.disabled = loginId === null;
     scanBtn.textContent = t().scanBtn;
   }
 });
@@ -249,8 +286,8 @@ downloadBtn.addEventListener('click', async () => {
     lastDownloadRes = res;
     renderDoneSummary();
     doneCard.hidden = false;
-  } catch (err) {
-    showError(err.message || t().errDownload);
+  } catch {
+    showError(t().errDownload);
   } finally {
     downloadBtn.disabled = false;
     downloadBtn.textContent = t().downloadBtn;

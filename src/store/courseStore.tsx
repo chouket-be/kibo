@@ -7,7 +7,7 @@ import type { TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
 import { withCalendars } from '../utils/calendarLinks';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
-import { validateAssistantImport, validateImportJson, type ImportOptions } from '../utils/importValidation';
+import { validateAssistantImport, validateImportJson, type ImportDiagnostics, type ImportOptions } from '../utils/importValidation';
 import { personalScheduleFor } from '../utils/personalSchedule';
 import {
   applyTermImport,
@@ -47,7 +47,7 @@ export type ImportResult =
   | { ok: true; message: string; undo?: CatalogUndo }
   /** Nothing was changed: the student must accept to lose this content first. */
   | { ok: false; losses: string[] }
-  | { ok: false; errors: string[] };
+  | ({ ok: false } & ImportDiagnostics);
 
 /** The way back from one change, closed by any later change of the catalog. */
 export interface CatalogUndo {
@@ -429,7 +429,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
       if (!checked.ok) return checked;
       const { bundle } = checked;
       if (bundle.kind === 'chapter-bundle') return importJsonText(raw);
-      if (bundle.kind !== 'term-bundle') return { ok: false, errors: ['Expected kind "term-bundle" with the courses and their chapters.'] };
+      if (bundle.kind !== 'term-bundle') return { ok: false, issue: 'format', errors: ['Expected kind "term-bundle" with the courses and their chapters.'] };
       return change((current) => ({ next: applySetupAnswer(current, bundle.courses), message: '' }), []);
     },
     [change, importJsonText]
@@ -442,8 +442,8 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
           ok: false,
           errors: [
             lang === 'fr'
-              ? 'Fichier calendrier .ics invalide (BEGIN:VCALENDAR manquant).'
-              : 'Not a valid .ics calendar file (missing BEGIN:VCALENDAR).',
+              ? 'Ce calendrier est illisible. Exporte-le de nouveau au format .ics, puis réessaie.'
+              : 'This calendar could not be read. Export it again as an .ics file and try again.',
           ],
         };
       }

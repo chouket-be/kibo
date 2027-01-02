@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -34,6 +35,26 @@ test('a written timetable gives the courses when none has been typed yet', async
   // The timetable of a whole faculty is not one student's: their courses are asked first
   listed = 40;
   assert.match((await send()).error, /Ajoute d’abord tes cours/);
+});
+
+test('unreadable calendar uploads return a calendar error without asking an assistant', async (t) => {
+  // The engine reads the test's isolated paths at import time.
+  const { createApi } = await import('../server/api');
+  const api = createApi(join(dir, 'unreadable'), { run: async () => assert.fail('an .ics must not be sent to the assistant') });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=Examens.ICS&title=Algèbre`;
+  for (const body of [
+    'not a calendar',
+    'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:NOT--A--DATE\r\nSUMMARY:Algebra exam\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+  ]) {
+    const res = await fetch(url, { method: 'POST', body });
+    assert.equal(res.status, 422);
+    const error = await res.json();
+    assert.equal(error.code, 'invalid-calendar');
+    assert.doesNotMatch(error.error, /NOT--A--DATE|invalid date-time/i);
+  }
 });
 
 test('a page of a weekly timetable gives its exams, matched to the courses or new', async () => {

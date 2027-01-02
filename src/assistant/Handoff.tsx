@@ -3,7 +3,7 @@ import { Glyph, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { useI18n } from '../i18n';
 import { assistantUrl } from '../utils/assistantUrl';
-import { PASTED_REQUEST } from '../utils/importValidation';
+import { importDiagnosticMessage, PASTED_REQUEST, type ImportDiagnostics } from '../utils/importValidation';
 import { looksScanned, pdfText, withDocuments } from '../utils/pdfText';
 import { repairMessage } from '../utils/setupMessage';
 
@@ -47,13 +47,13 @@ export function AssistantChoice({ chosen, onChoose }: { chosen: AssistantId | nu
  * The exchange with the student's own assistant: Tiwi copies the message and opens it, the student brings the
  * answer back. `onAnswer` returns what is wrong with the answer, or nothing when it is taken.
  */
-export function Handoff({ message, documents, onAnswer }: { message: string; documents?: boolean; onAnswer: (raw: string) => Promise<string[] | null> }) {
+export function Handoff({ message, documents, onAnswer }: { message: string; documents?: boolean; onAnswer: (raw: string) => Promise<ImportDiagnostics | null> }) {
   const { lang, t } = useI18n();
   const [assistant, setAssistant] = useState(savedAssistant);
   const [asked, setAsked] = useState(false);
   const [text, setText] = useState('');
   const [byHand, setByHand] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[] | null>(null);
+  const [failure, setFailure] = useState<ImportDiagnostics | null>(null);
   const [files, setFiles] = useState<{ name: string; text: string }[]>([]);
   const [reading, setReading] = useState(false);
   const [attach, setAttach] = useState<string[]>([]);
@@ -86,11 +86,13 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
   };
   const take = async (raw: string) => {
     if (!raw.trim()) return;
-    setErrors(await onAnswer(raw));
+    setFailure(await onAnswer(raw));
   };
   const paste = async () => {
     try {
-      await take(await navigator.clipboard.readText());
+      const raw = await navigator.clipboard.readText();
+      if (raw.trim()) setText(raw);
+      await take(raw);
     } catch {
       // Reading the clipboard refused: the field below takes the answer.
     }
@@ -139,7 +141,7 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
             value={text}
             aria-label={t.web.pasteHere}
             placeholder={t.web.pasteHere}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); setFailure(null); }}
             onPaste={(e) => {
               const raw = e.clipboardData.getData('text');
               e.preventDefault();
@@ -154,12 +156,13 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
           )}
         </>
       )}
-      {errors && (
+      {failure && (
         <div className="tiwi-error" role="alert">
-          {errors.includes(PASTED_REQUEST) ? <p>{t.web.pastedRequest}</p> : (
+          <p>{importDiagnosticMessage(failure, t) ?? say(t.web.unreadable)}</p>
+          {!failure.errors.includes(PASTED_REQUEST) && (
             <>
-              <p>{say(t.web.unreadable)}</p>
-              <button type="button" className="tiwi-btn" onClick={() => copy(repairMessage(errors, lang))}>
+              <p>{t.web.retryAnswer}</p>
+              <button type="button" className="tiwi-btn" onClick={() => copy(repairMessage(failure.errors, lang))}>
                 <Glyph name="refresh" />
                 <span>{t.web.repair}</span>
               </button>

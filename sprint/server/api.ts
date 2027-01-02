@@ -9,7 +9,7 @@ import type { ExamSetup, OutlineChapter, Settings, WizardStep, PrepareState } fr
 import { createAudio, type Voice } from './audio';
 import { copyWindow, keepWindow, savedSession, syncSession } from './backup';
 import { createScanner } from './browser';
-import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
+import { CalendarReadError, createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, keptSummary, summaryStamp } from './coach';
 import { createDiscovery } from './discover';
 import { createExtra, pageFiles } from './extra-routes';
@@ -671,7 +671,7 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
     'POST /api/exercise/hint': async (b) => ({ hint: await coach.hint(b.id) }),
     'POST /api/exercise/own': (b) => coach.own(b.ref, b.chapter, String(b.exercise), !!b.helped),
     'POST /api/exercise/submit': async (b) => {
-      const mark = await coach.grade(b.id, String(b.answer), b.objection, pageFiles(store, b.pages));
+      const mark = await coach.grade(b.id, String(b.answer), b.objection, pageFiles(store, b.pages), b.lang === 'fr' ? 'fr' : 'en');
       void sync();
       return mark;
     },
@@ -727,8 +727,8 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
         const bytes = await body(req);
         const titles = url.searchParams.getAll('title');
         const text = bytes.toString('utf8');
-        if (isCalendar(text)) return json(res, 200, await received(calendar.file(text), titles));
         const name = url.searchParams.get('name') ?? '';
+        if (/\.ics$/i.test(name) || isCalendar(text)) return json(res, 200, await received(calendar.file(text), titles));
         if (!titles.length) return json(res, 200, { found: await discovery.timetableCourses(name, bytes) });
         return json(res, 200, { exams: await discovery.timetableFile(name, bytes, titles) });
       }
@@ -751,9 +751,9 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       if (!route) return json(res, 404, { error: 'Introuvable' });
       return json(res, 200, await route(sent, url));
     } catch (e) {
-      const code = e instanceof CoachError ? e.code : 'error';
+      const code = e instanceof CalendarReadError ? 'invalid-calendar' : e instanceof CoachError ? e.code : 'error';
       store.log('error', { where: url.pathname, code, message: (e as Error).message });
-      return json(res, code === 'limit' ? 429 : 500, { error: (e as Error).message, code });
+      return json(res, code === 'invalid-calendar' ? 422 : code === 'limit' ? 429 : 500, { error: (e as Error).message, code });
     }
   }
 

@@ -16,9 +16,10 @@ const ACCEPT = 'image/png,image/jpeg,.pdf,.docx,.pptx,.txt,.md,.ipynb,.csv,.html
  * An answer by keyboard, dictated, or on pages. A page is first read back as text, so that the student can correct
  * what was seen before it is marked.
  */
-export function Answer({ busy, action, onSubmit, onDraft, draft, editable = true, canEdit, active = true, onPageWork, allowExclusion = false }: {
+export function Answer({ busy, action, submitError, onSubmit, onDraft, draft, editable = true, canEdit, active = true, onPageWork, allowExclusion = false }: {
   busy: boolean;
   action: string;
+  submitError?: string;
   onSubmit: (text: string, pages: string[]) => void;
   onDraft?: (update: (draft: Draft) => Draft, source: DraftChange) => void;
   onPageWork?: (kind: 'upload' | 'read', startedAt: number) => (() => void) | undefined;
@@ -173,8 +174,8 @@ export function Answer({ busy, action, onSubmit, onDraft, draft, editable = true
             change((now) => ({ ...now, typed: text }));
           }} placeholder={done.length ? t.pages.more : t.exercise.yourAnswer} aria-label={t.exercise.yourAnswer} />
         : answer && <p className="tiwi-callout tiwi-note kb-note">{answer}</p>}
-      {error && <div className="tiwi-error" role="alert">{error}</div>}
       {working && <p className="kb-caption" role="status">{working}</p>}
+      {(error || submitError) && <div className="tiwi-error" role="alert">{error || submitError}</div>}
       {(fresh.length > 0 || editable) && (
         <div className="kb-row">
           {fresh.length > 0 ? (

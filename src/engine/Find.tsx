@@ -3,6 +3,7 @@ import type { CalendarExam } from '../../sprint/src/types/setup';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ExamDateOffers, useExamWhen } from '../components/ExamDateOffers';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
@@ -10,7 +11,7 @@ import { addCourse } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
 import { datedCourses, reviewExamDates, withExamDate } from '../utils/examDateReview';
 import { getTodayDateStr } from '../utils/scheduleEngine';
-import { get, post, sendFile } from './api';
+import { engineErrorMessage, get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
 import { type AppState, type ExamSetup, newCourse } from './setup';
 import { useAction } from './useAction';
@@ -33,7 +34,7 @@ type CalendarState = NonNullable<Reading['calendar']> & { following: boolean; fa
 export function Find() {
   const { t } = useI18n();
   return (
-    <details className="tiwi-disclosure">
+    <details className="tiwi-disclosure kb-find">
       <summary>
         <span className="kb-row">
           <Glyph name="search" />
@@ -177,6 +178,7 @@ function Timetable() {
   const [app, reread] = usePoll<AppState>('/api/app', 5000);
   const [link, setLink] = useState('');
   const [page, setPage] = useState(false);
+  const [askUnfollow, setAskUnfollow] = useState(false);
   const [message, setMessage] = useState('');
   /** Dates read in a document: unlike a calendar's, the engine does not keep them. */
   const [listed, setListed] = useState<CalendarExam[]>([]);
@@ -268,7 +270,7 @@ function Timetable() {
           continue;
         }
         const query = new URLSearchParams([['name', file.name], ...titles.map((title) => ['title', title])]);
-        await sendFile<Reading>(`/api/discover/timetable?${query}`, file).then((r) => readings.push(r), (e: Error) => refused.push(`${file.name} : ${e.message}`));
+        await sendFile<Reading>(`/api/discover/timetable?${query}`, file).then((r) => readings.push(r), (e: unknown) => refused.push(`${file.name} : ${engineErrorMessage(e, t.common)}`));
       }
       if (readings.length) await apply(readings);
       if (refused.length) throw new Error(refused.join(' '));
@@ -337,8 +339,16 @@ function Timetable() {
       ))}
       {calendar?.following && (
         <div>
-          <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/calendar/forget', {}); refresh(); })}>{t.find.unfollow}</button>
+          <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => setAskUnfollow(true)}>{t.find.unfollow}</button>
         </div>
+      )}
+      {askUnfollow && (
+        <ConfirmDialog title={t.find.unfollowTitle} confirmLabel={t.find.unfollow} onCancel={() => setAskUnfollow(false)} onConfirm={() => {
+          setAskUnfollow(false);
+          void action.run(async () => { await post('/api/calendar/forget', {}); refresh(); });
+        }}>
+          <p>{t.find.unfollowBody}</p>
+        </ConfirmDialog>
       )}
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </section>

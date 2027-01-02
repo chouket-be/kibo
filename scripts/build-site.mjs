@@ -38,7 +38,8 @@ export function englishPage(french) {
     .replace('content="fr_BE"', 'content="en_GB"')
     .replace('/shots/share-fr.jpg', '/shots/share-en.jpg')
     .replace(/(property="og:image:alt" content=")[^"]*/, `$1Tiwi: ${text('title')}`)
-    .replace('href="/en/" hreflang="en"', 'href="/" hreflang="fr"')
+    .replace('href="/en/" hreflang="en"', 'href="/?lang=fr" hreflang="fr"')
+    .replaceAll('href="app/?lang=fr"', 'href="app/?lang=en"')
     .replace(/(<(\w+)\b[^>]*\sdata-i18n="(\w+)"[^>]*>)[^<]*(<\/\2>)/g, (_, open, _tag, key, close) => `${open}${text(key)}${close}`)
     .replace(/<[^>]*\sdata-i18n-alt="(\w+)"[^>]*>/g, (tag, key) => tag.replace(/(\salt=")[^"]*/, `$1${text(key)}`))
     .replace(/<[^>]*\sdata-i18n-label="(\w+)"[^>]*>/g, (tag, key) => tag.replace(/(\saria-label=")[^"]*/, `$1${text(key)}`));
