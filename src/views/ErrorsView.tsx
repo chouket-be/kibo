@@ -34,15 +34,18 @@ export function ErrorsView() {
   const code = (ch: Chapter) => `${getCourse(ch.courseId).code} · ${t.common.chapterShort} ${String(ch.num).padStart(2, '0')}`;
   const { nextAt } = live;
   const [, setDue] = useState(0);
-  // The header follows the clock. The list is only made again when it is empty, so no question moves under the student.
+  // The header follows the clock.
   useEffect(() => {
     if (!nextAt) return;
-    const timer = window.setTimeout(() => {
-      setDue(nextAt);
-      if (!list.length) setRound((r) => r + 1);
-    }, nextAt - Date.now() + 500);
+    const timer = window.setTimeout(() => setDue(nextAt), nextAt - Date.now() + 500);
     return () => window.clearTimeout(timer);
-  }, [nextAt, list.length]);
+  }, [nextAt]);
+  // An empty list is made again as soon as a question falls due, whatever rendered the screen (the timer may have slept).
+  // A list with questions is left alone: none moves under the student.
+  const stale = !list.length && live.questions.length > 0;
+  useEffect(() => {
+    if (stale) setRound((r) => r + 1);
+  }, [stale]);
   const nextLabel = nextAt && fmt(
     { today: t.errors.nextToday, tomorrow: t.errors.nextTomorrow, later: t.errors.nextOn }[dueDay(nextAt, Date.now())],
     {
