@@ -21,7 +21,7 @@ import type { Provider } from './agents/types';
 import { refusal } from '../src/utils/formats';
 import { extensionOf } from './extract';
 import { MEDIA } from './media';
-import { CoachError, type Runner } from './agents/types';
+import { type Ask, CoachError, type Quota, type Runner } from './agents/types';
 import { readSent } from './learner';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
@@ -83,7 +83,7 @@ export function driveFiles(library: Library, store: Store, summaries: string) {
   });
 }
 
-export function createApi(data: string, options: { run?: Runner; voice?: Voice; onQuit?: () => void; settleMs?: number; fetch?: Fetch } = {}) {
+export function createApi(data: string, options: { run?: Runner; quota?: () => Promise<Quota | null>; voice?: Voice; onQuit?: () => void; settleMs?: number; fetch?: Fetch } = {}) {
   const store = createStore(data);
   const library = createLibrary(data);
   const summaries = join(data, 'summaries');
@@ -98,15 +98,47 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const answer: Runner =
     options.run ??
     ((ask) => (ask.files?.some((f) => MEDIA.includes(extensionOf(f.path))) && !provider().listens ? provider('gemini') : provider()).run(ask));
+  const agentId = () => library.settings().agent ?? 'gemini';
+  /** A stand-in for the agents has no account to ask. */
+  const readQuota = options.quota ?? (options.run ? async () => null : () => provider().quota());
+  /** Read at most once a minute: the bar asks often, and asking starts a program. */
+  let seen: { at: number; agent: string; value: Promise<Quota | null> } | null = null;
+  const usage = () => {
+    if (!seen || seen.agent !== agentId() || Date.now() - seen.at > 60_000) seen = { at: Date.now(), agent: agentId(), value: readQuota().catch(() => null) };
+    return seen.value;
+  };
+  /** shortcut: requests that run together are counted in each other's share; an average over ten evens it out. */
+  async function measure(kind: NonNullable<Ask['meter']>, before: Promise<Quota | null>) {
+    const [from, to] = [(await before)?.window, (await readQuota().catch(() => null))?.window];
+    seen = null;
+    // A window that opened again meanwhile says nothing
+    if (from != null && to != null && from >= to) store.log('cost', { agent: agentId(), kind, percent: from - to });
+  }
+  /** The part of the five-hour window one request of each kind took lately; null before any was measured. */
+  function costs() {
+    const log = store.file('log.jsonl');
+    const lines = (existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [])
+      .filter((l) => l.includes('"type":"cost"'))
+      .map((l) => JSON.parse(l) as { agent: string; kind: string; percent: number })
+      .filter((l) => l.agent === agentId());
+    const mean = (kind: string) => {
+      const last = lines.filter((l) => l.kind === kind).slice(-10);
+      return last.length ? last.reduce((sum, l) => sum + l.percent, 0) / last.length : null;
+    };
+    return { summary: mean('summary'), chapter: mean('chapter') };
+  }
   /** Timed, to know where the waiting goes. Neither a title nor a file name is written. */
   const runner: Runner = async (ask) => {
     const started = Date.now();
     const properties = (ask.schema as { properties?: object } | undefined)?.properties ?? {};
     const kind = ask.files?.length ? 'reading' : 'chapters' in properties ? 'plan' : 'sections' in properties ? 'writing' : 'other';
-    const note = (result: string) => store.log('request', { agent: library.settings().agent ?? 'gemini', model: ask.model, kind, pages: ask.files?.[0]?.pages, ms: Date.now() - started, result });
+    const note = (result: string) => store.log('request', { agent: agentId(), model: ask.model, kind, pages: ask.files?.[0]?.pages, ms: Date.now() - started, result });
+    // Read beside the request, not before it: the student does not wait for the meter
+    const before = ask.meter ? readQuota().catch(() => null) : null;
     try {
       const out = await answer(ask);
       note('ok');
+      if (before) void measure(ask.meter!, before);
       return out;
     } catch (e) {
       note(e instanceof CoachError ? e.code : 'error');
@@ -177,7 +209,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const report = createReport({ library, run: runner, coach, onChange: reload });
   let unplanned: PrepareState['errors'] = [];
   const clearPlanFailure = (courseId: string) => { unplanned = unplanned.filter((error) => error.courseId !== courseId); };
-  const watcher = createWatcher({ library, preparer, quota: async () => (await provider().quota())?.window ?? null, before: sync, mirror, onChange: reload, onPlanned: clearPlanFailure });
+  const watcher = createWatcher({ library, preparer, quota: async () => (await readQuota())?.window ?? null, before: sync, mirror, onChange: reload, onPlanned: clearPlanFailure });
   const failed = (e: Error) => store.log('error', { where: 'watch', message: e.message });
   const watch = () => void watcher.scan().catch(failed);
   /** Two looks a moment apart: a file still being copied moves between them. */
@@ -214,6 +246,21 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
 
   /** One update after the other: the course pages first, so that a chapter is not written twice. */
   let updating: Promise<unknown> = Promise.resolve(), updates = 0;
+  /** A rewrite can be put off: it is not started on what is left for studying. */
+  async function spare() {
+    const left = (await readQuota())?.window ?? null;
+    if (left !== null && left < RESERVE) throw new CoachError('limit', 'Ton quota est presque épuisé : réessaie plus tard.');
+  }
+
+  /** The sheet of one chapter written again; its questions and what the student did with them stay. */
+  async function regenerate(courseId: string, chapterId: string) {
+    examOf(courseId);
+    if (!library.outline(courseId).chapters.some((c) => c.id === chapterId) || !library.hasChapter(courseId, chapterId)) throw new CoachError('invalid', 'Chapitre inconnu.');
+    await spare();
+    void preparer.rewrite([`${courseId}/${chapterId}`]);
+    return preparing();
+  }
+
   /** One course: all its chapters are written again. Every course: those an older generator wrote. */
   async function update(courseId?: string) {
     const exams = courseId === undefined ? library.settings().exams : [examOf(courseId)];
@@ -222,10 +269,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
         const written = c.include ? library.written(e.id, c.id)?.chapter : undefined;
         return written && (courseId !== undefined || (written.generator ?? 0) < GENERATOR_VERSION);
       }).map((c) => `${e.id}/${c.id}`));
-    if (keys.length) {
-      const left = (await provider().quota())?.window ?? null;
-      if (left !== null && left < RESERVE) throw new CoachError('limit', 'Ton quota est presque épuisé : réessaie la mise à jour plus tard.');
-    }
+    if (keys.length) await spare();
     updates++;
     updating = updating
       .then(() => checkWeb(exams).catch(failed))
@@ -448,7 +492,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       return next;
     },
     'GET /api/checks': () => checks(),
-    'GET /api/quota': async () => (await provider().quota()) ?? { window: null, week: null, missing: false },
+    'GET /api/quota': async () => ({ ...((await usage()) ?? { window: null, week: null, missing: false }), agent: agentId(), cost: costs() }),
     'GET /api/setup': async () => ({ id: provider().id, ...provider().state(), ...(await provider().status()) }),
     'POST /api/setup/install': () => (provider().install(), { ok: true }),
     'POST /api/setup/signin': () => (provider().signin(), { ok: true }),
@@ -460,6 +504,7 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/drive/google': () => (google.connect(), { ok: true }),
     'GET /api/watch': () => watching(),
     'POST /api/update': (b) => update(b.courseId === undefined ? undefined : String(b.courseId)),
+    'POST /api/regenerate': (b) => regenerate(String(b.courseId), String(b.chapterId)),
     // The student has signed in again in the window Tiwi opened
     'POST /api/web/signed': () => (void checkWeb(library.settings().exams.filter((e) => signedOut.has(e.id)), true).catch(failed), { ok: true }),
     'POST /api/watch/check': () => (check(), watcher.state()),
@@ -583,8 +628,11 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     'POST /api/audio': (b) => audio.start(b.ref, readSent(b.learner)),
     'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
     'POST /api/summary': async (b) => {
+      const passive = b.passive === true;
+      // Nobody asked: nothing is taken from what is left for studying
+      if (passive && ((await usage())?.window ?? 100) < RESERVE) return { markdown: '' };
       // A course of the student's own comes with its text
-      const markdown = await coach.summary(b.ref, readSent(b.learner), b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined);
+      const markdown = await coach.summary(b.ref, readSent(b.learner), b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined, { force: b.force === true, refresh: passive });
       void sync();
       return { markdown };
     },

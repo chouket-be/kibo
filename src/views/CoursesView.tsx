@@ -11,13 +11,21 @@ import { HubCourses } from './HubCourses';
 
 export function CoursesView() {
   const { t } = useI18n();
-  const { courses, engine } = useCourseCatalog();
+  const { courses, engine, isCustom } = useCourseCatalog();
+  const [app] = usePoll<AppState>('/api/app', 5000);
   if (!courses.length && !engine.present) return <EmptyHub />;
+  // Courses the student imported: Tiwi knows no page of theirs to read again
+  const imported = engine.present && isCustom && courses.length > 0 && app?.settings.exams.length === 0;
   return (
     <>
       <PageHeader title={t.nav.courses} />
       <HubCourses titled={false}>{engine.present && <Unprepared />}</HubCourses>
       {engine.present && <Update />}
+      {imported && (
+        <p className="kb-caption">
+          {t.usage.imported} <a className="kb-link" href={routeToHash({ name: 'course-setup', setupId: 'new' })}>{t.usage.connect}</a>
+        </p>
+      )}
       {engine.present && <Find />}
       <div>
         <a href="#/import" className="kb-link">

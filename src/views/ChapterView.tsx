@@ -15,6 +15,7 @@ import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
 import { chapterPaper, printDocument } from '../utils/printDocument';
 import { ForYou } from '../engine/ForYou';
+import { RegenerateSheet } from '../engine/Regenerate';
 import { TextStyle, useTextStyle } from '../engine/TextStyle';
 import { Listen } from '../engine/Listen';
 import { Assisted } from '../exercises/Assisted';
@@ -178,8 +179,9 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
 
       {tab === 'study' && engine.present && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
-          <div>
+          <div className="kb-row">
             <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
+            {assisted && <RegenerateSheet courseId={course.id} chapterId={chapter.id} />}
           </div>
           {assisted && engine.voice && <Listen courseId={course.id} chapterId={chapter.id} />}
         </div>

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { HOME } from '../paths';
 import { connector, events, installer, locate, once, withoutKeys } from './cli';
 import { images } from './pages';
-import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Runner, unknownReset } from './types';
+import { type Ask, CoachError, gate, isLimit, type Model, type Plan, type Provider, type Quota, type Runner, unknownReset } from './types';
 
 const EFFORT: Record<Model, string> = { quick: 'low', normal: 'medium', strong: 'high' };
 /**
@@ -91,15 +91,27 @@ export interface CodexAccount { type?: string; planType?: string | null }
 export const codexPlan = (account: CodexAccount | undefined): Plan =>
   account?.type === 'apiKey' ? 'api' : ['free', 'go'].includes(account?.planType ?? '') ? 'free' : null;
 
+interface Window { usedPercent: number; windowDurationMins?: number | null }
+export interface CodexLimits { rateLimits?: { primary?: Window | null; secondary?: Window | null } }
+
+/** What is left of the five hours and of the week: a window is known by its length, not by its place. */
+export function codexQuota({ rateLimits }: CodexLimits): Quota {
+  const left = (minutes: number) => {
+    const found = [rateLimits?.primary, rateLimits?.secondary].find((w) => w?.windowDurationMins === minutes);
+    return found ? Math.max(0, 100 - found.usedPercent) : null;
+  };
+  return { window: left(5 * 60), week: left(7 * 24 * 60), missing: false };
+}
+
 /** Asked to Codex's own server, which answers only while its input stays open. */
-export function codexAccount(binary: string, cwd: string, timeoutMs = 15_000): Promise<CodexAccount | undefined> {
+function codexAsk<T>(binary: string, cwd: string, method: string, params: object | undefined, timeoutMs = 15_000): Promise<T | undefined> {
   return new Promise((resolve) => {
     const child = spawn(binary, ['app-server'], { cwd, env: env(), stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     let out = '';
-    const end = (account?: CodexAccount) => {
+    const end = (result?: T) => {
       clearTimeout(timer);
       child.kill();
-      resolve(account);
+      resolve(result);
     };
     const timer = setTimeout(end, timeoutMs);
     child.on('error', () => end());
@@ -107,14 +119,16 @@ export function codexAccount(binary: string, cwd: string, timeoutMs = 15_000): P
     child.stdout.on('data', (d) => {
       out += d;
       // The last piece may be a line still being written
-      const answer = events<{ id?: number; result?: { account?: CodexAccount } }>(out.slice(0, out.lastIndexOf('\n') + 1)).find((e) => e.id === 2);
-      if (answer) end(answer.result?.account);
+      const answer = events<{ id?: number; result?: T }>(out.slice(0, out.lastIndexOf('\n') + 1)).find((e) => e.id === 2);
+      if (answer) end(answer.result);
     });
     child.stdin.on('error', () => {});
     const clientInfo = { name: 'tiwi', title: 'Tiwi', version: '1.0.0' };
-    child.stdin.write([{ id: 1, method: 'initialize', params: { clientInfo } }, { method: 'initialized' }, { id: 2, method: 'account/read', params: {} }].map((m) => `${JSON.stringify(m)}\n`).join(''));
+    child.stdin.write([{ id: 1, method: 'initialize', params: { clientInfo } }, { method: 'initialized' }, { id: 2, method, params }].map((m) => `${JSON.stringify(m)}\n`).join(''));
   });
 }
+
+export const codexAccount = async (binary: string, cwd: string, timeoutMs?: number) => (await codexAsk<{ account?: CodexAccount }>(binary, cwd, 'account/read', {}, timeoutMs))?.account;
 
 export function createCodex(data: string): Provider {
   const setup = connector('ChatGPT');
@@ -141,7 +155,11 @@ export function createCodex(data: string): Provider {
     },
     code: setup.code,
     state: setup.state,
-    quota: async () => null,
+    quota: async () => {
+      if (!existsSync(program())) return null;
+      const found = await codexAsk<CodexLimits>(program(), join(data, 'work'), 'account/rateLimits/read', undefined);
+      return found ? codexQuota(found) : null;
+    },
     resetTime: async () => unknownReset(),
   };
 }

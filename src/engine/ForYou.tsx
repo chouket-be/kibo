@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Glyph } from '../components/Tiwi';
 import { PdfButton } from '../components/PdfButton';
@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import { post } from './api';
 import { useLearnerRecords } from './records';
+import { Regenerate } from './Regenerate';
 
 /**
  * A synthesis of the chapter written for this student, on request, read in a window over the page. It stays loaded
@@ -36,13 +37,22 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-b
     dialog.current?.close();
   };
 
-  const write = async () => {
+  const ask = (how: { force?: boolean; passive?: boolean } = {}) => {
+    // The engine holds the text of the courses it prepared only
+    const own = isEngineCourse(courseId) ? {} : { course: getCourse(courseId), chapter: getChapter(courseId, chapterId) };
+    return post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId }, learner: records(), ...own, ...how });
+  };
+
+  // Entering the chapter, or a session on it: a summary written before and out of date is written again, unseen
+  useEffect(() => {
+    void ask({ passive: true }).catch(() => {});
+  }, [courseId, chapterId]);
+
+  const write = async (force = false) => {
     setBusy(true);
     setError('');
     try {
-      // The engine holds the text of the courses it prepared only
-      const own = isEngineCourse(courseId) ? {} : { course: getCourse(courseId), chapter: getChapter(courseId, chapterId) };
-      setText((await post<{ markdown: string }>('/api/summary', { ref: { courseId, chapterId }, learner: records(), ...own })).markdown);
+      setText((await ask({ force })).markdown);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -72,7 +82,7 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-b
             <button type="button" className="kb-link kb-tap" onClick={close}>{t.common.close}</button>
           </div>
           <div ref={body} className="kb-reader-body kb-stack">
-            {busy && <p className="kb-caption" role="status">{t.assistant.thinking}</p>}
+            {busy && <p className="kb-caption" role="status">{t.usage.writing}</p>}
             {error && (
               <>
                 <div className="tiwi-error" role="alert">{error}</div>
@@ -84,6 +94,7 @@ export function ForYou({ courseId, chapterId, title, kicker, className = 'tiwi-b
                 <RichContent markdown={text} />
                 <div className="kb-row">
                   <PdfButton name={`${title} - ${t.paper.summary}`} label={t.paper.summary} className="kb-link kb-tap" icon={<Glyph name="sheet" />} build={() => printDocument([{ kicker, title, sections: [{ markdown: text }] }], lang, t.paper)} />
+                  <Regenerate label={t.usage.summary} body={t.usage.summaryBody} kind="summary" disabled={busy} onConfirm={() => void write(true)} />
                 </div>
               </>
             )}

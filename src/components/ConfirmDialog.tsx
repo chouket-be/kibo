@@ -34,6 +34,8 @@ export function ConfirmDialog({ title, confirmLabel, cancelLabel, stacked, onCon
       aria-labelledby="confirm-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
+        // Asked from inside another window: Escape leaves that one open
+        e.stopPropagation();
         onCancel();
       }}
     >

@@ -18,6 +18,7 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 const { createApi } = await import('../server/api');
 const { createLibrary } = await import('../server/library');
 const { createPreparer } = await import('../server/prepare');
+const { codexQuota } = await import('../server/agents/codex');
 
 const exam = { id: 'c1', code: '', title: 'Droit', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] };
 const written = { title: 'x', summary: 's', estimatedMinutes: 30, sections: [{ title: 'a', markdown: 'm', keyPoints: [] }], glossary: [], flashcards: [{ q: 'q', a: 'a' }], quiz: [{ q: 'q', options: ['a', 'b'], answer: 0, explain: '' }], exercises: [] };
@@ -124,6 +125,38 @@ test('the course pages are not read at launch once the student turned it off', a
   assert.equal((await (await fetch(`${url}/api/watch`)).json()).web.checking, false);
   await fetch(`${url}/api/settings`, { method: 'POST', body: JSON.stringify({ webCheck: true }) });
   assert.equal(c.lib.settings().webCheck, true);
+});
+
+test('one chapter is written again on request, its cost is measured, and nothing under the reserve', async (t) => {
+  let left = 80, calls = 0;
+  // Each writing takes three percent of the window
+  const run: Runner = async (ask) => (calls++, ask.meter && (left -= 3), written);
+  const c = course('one', ['a.txt'], async () => written);
+  await c.prepare();
+  const api = createApi(c.data, { run, quota: async () => ({ window: left, week: 90, missing: false }) });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (body: object) => fetch(`${url}/api/regenerate`, { method: 'POST', body: JSON.stringify(body) });
+  const settled = async () => {
+    for (let i = 0; i < 200 && (await (await fetch(`${url}/api/prepare`)).json()).running; i++) await new Promise((r) => setTimeout(r, 10));
+  };
+  assert.equal((await post({ courseId: 'c1', chapterId: 'nope' })).ok, false);
+  assert.equal((await post({ courseId: 'c1', chapterId: 'ch01' })).ok, true);
+  await settled();
+  assert.equal(calls, 1);
+  const usage = await (await fetch(`${url}/api/quota`)).json();
+  assert.deepEqual([usage.window, usage.cost.chapter, usage.cost.summary], [77, 3, null]);
+  left = 10;
+  assert.equal((await post({ courseId: 'c1', chapterId: 'ch01' })).status, 429);
+  assert.equal(calls, 1);
+});
+
+test('the windows of ChatGPT are told apart by their length, and said as what is left', async () => {
+  const week = { usedPercent: 40, windowDurationMins: 10_080 };
+  assert.deepEqual(codexQuota({ rateLimits: { primary: week, secondary: { usedPercent: 120, windowDurationMins: 300 } } }), { window: 0, week: 60, missing: false });
+  assert.deepEqual(codexQuota({}), { window: null, week: null, missing: false });
 });
 
 test('start after signing in again writes the chapter that was refused', async (t) => {

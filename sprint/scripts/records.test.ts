@@ -56,13 +56,14 @@ test('a chapter never worked on asks and stamps as before', async () => {
   assert.equal(asks.length, 1);
 });
 
-test('the summary is written again when the level changes band, not before', async () => {
+test('a level that moves does not rewrite the summary; the student can ask for it', async () => {
   const { coach, asks } = setup('band');
+  await coach.summary(ref, untouched);
   await coach.summary(ref, missed);
-  await coach.summary(ref, { ...missed, level: 20 });
+  assert.equal(await coach.summary(ref, { ...missed, level: 70 }), 'Résumé 1');
   assert.equal(asks.length, 1);
-  await coach.summary(ref, { ...missed, level: 70 });
-  assert.equal(asks.length, 2);
+  assert.equal(await coach.summary(ref, { ...missed, level: 70 }, undefined, { force: true }), 'Résumé 2');
+  assert.match(asks[1].prompt, /Level on this chapter: 70\/100/);
 });
 
 test('the audio is written from the records of the window', async () => {

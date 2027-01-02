@@ -6,7 +6,7 @@ import { COURSES, getChapter, getCourse } from '../src/data';
 import type { Chapter, CourseId, CourseMeta } from '../src/types/course';
 import { type AskFile, CoachError, type Runner } from './agents/types';
 import { styleNoteOf } from './style';
-import { type Profile, profileFor, type Sent } from './learner';
+import { profileFor, type Sent } from './learner';
 import * as P from './prompts';
 import { checkSheet } from './sheet';
 import type { Store } from './store';
@@ -78,11 +78,10 @@ const SUMMARY_VERSION = 'v2';
 export const summaryStamp = (ch: Pick<Chapter, 'sections'>, note: string, fixes?: Fix[]) =>
   [SUMMARY_VERSION, stampOf(ch), note && createHash('sha1').update(note).digest('hex').slice(0, 8), fixStamp(fixes)].join(':');
 
-/** The summary on disk while it still matches `stamp`; asked without a band, one written for any level does. */
-export function keptSummary(file: string, stamp: string, band?: Profile['band']): string | undefined {
+/** The summary on disk while it still matches `stamp`. Whatever level it was written for: a level that moves does not rewrite it. */
+export function keptSummary(file: string, stamp: string): string | undefined {
   const written = existsSync(file) && existsSync(`${file}.from`) ? readFileSync(`${file}.from`, 'utf8') : '';
-  const ends = band ? [`:${band}`] : ['', ':weak', ':fragile', ':solid'];
-  return ends.some((end) => written === stamp + end) ? readFileSync(file, 'utf8') : undefined;
+  return ['', ':weak', ':fragile', ':solid'].some((end) => written === stamp + end) ? readFileSync(file, 'utf8') : undefined;
 }
 
 /** `styleNote` says how the student wants a course written; nothing when they asked for nothing. */
@@ -106,22 +105,24 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   const writing = new Map<string, Promise<string>>();
   /** What was last asked for each file: an older writing that ends later does not replace it. */
   const latest = new Map<string, string>();
-  async function summary(r: Ref, sent?: Sent, given?: Given): Promise<string> {
+  /** `force`: the student asks for a new one. `refresh`: nobody asked, only one that is out of date is written again. */
+  async function summary(r: Ref, sent?: Sent, given?: Given, { force = false, refresh = false } = {}): Promise<string> {
     const [course, ch] = chapterOf(r, given);
     // Nothing to adapt to before the first work on the chapter
     const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
     const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
     const system = note ? `${ask.system}\n\n${note}` : ask.system;
     const f = join(summaryDir, `${r.courseId}-${r.chapterId}.md`), stamp = summaryStamp(ch, note, store.fixes()[keyOf(r)]);
-    // Only who asks for exactly the same thing shares a writing
-    const key = createHash('sha256').update(f).update(stamp).update(system).update(ask.prompt).digest('hex');
-    latest.set(f, key);
-    const kept = keptSummary(f, stamp, profile?.band);
+    const kept = force ? undefined : keptSummary(f, stamp);
     if (kept !== undefined) return kept;
+    if (refresh && !existsSync(f)) return '';
+    // One writing for one state of the chapter: reopening it meanwhile, with a level that moved, waits for the same one
+    const key = `${f}:${stamp}`;
+    latest.set(f, key);
     if (!writing.has(key))
       writing.set(
         key,
-        (run({ model: P.MODELS.summary, ...ask, system, timeoutMs: 400_000 }) as Promise<string>)
+        (run({ model: P.MODELS.summary, ...ask, system, timeoutMs: 400_000, meter: 'summary' }) as Promise<string>)
           .then((raw) => {
             const text = checkSheet(raw);
             if (latest.get(f) === key) {

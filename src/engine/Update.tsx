@@ -7,6 +7,7 @@ import { engineChanged } from './client';
 import type { AppState } from './setup';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
+import { Estimate } from './Usage';
 
 /** Looks for new documents and writes chapters again, after saying what it costs: one course, or all. */
 export function Update({ courseId }: { courseId?: string }) {
@@ -46,6 +47,7 @@ export function Update({ courseId }: { courseId?: string }) {
         >
           <p>{t.update.search}</p>
           <p>{count ? fmt(t.update.rewrite, { n: count }) : t.update.none}</p>
+          {count > 0 && <Estimate kind="chapter" count={count} />}
         </ConfirmDialog>
       )}
     </>
