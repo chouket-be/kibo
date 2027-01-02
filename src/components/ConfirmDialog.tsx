@@ -7,13 +7,15 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   /** `Cancel` when absent. */
   cancelLabel?: string;
+  /** Two full-width choices, cancel first and most visible: for when confirming is what the student may regret. */
+  stacked?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children: ReactNode;
 }
 
 /** Asks before something is lost. Cancelling has the focus, and Escape cancels. */
-export function ConfirmDialog({ title, confirmLabel, cancelLabel, onConfirm, onCancel, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, confirmLabel, cancelLabel, stacked, onConfirm, onCancel, children }: ConfirmDialogProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function ConfirmDialog({ title, confirmLabel, cancelLabel, onConfirm, onC
   return createPortal(
     <dialog
       ref={ref}
-      className="tiwi-dialog kb-confirm"
+      className={`tiwi-dialog kb-confirm${stacked ? ' kb-confirm-stacked' : ''}`}
       aria-labelledby="confirm-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -38,10 +40,10 @@ export function ConfirmDialog({ title, confirmLabel, cancelLabel, onConfirm, onC
       <h2 className="kb-heading" id="confirm-dialog-title">{title}</h2>
       {children}
       <div className="kb-row kb-confirm-actions">
-        <button type="button" className="tiwi-btn" onClick={onCancel}>
+        <button type="button" className={stacked ? 'tiwi-btn tiwi-btn-primary' : 'tiwi-btn'} onClick={onCancel}>
           {cancelLabel ?? t.common.cancel}
         </button>
-        <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={onConfirm}>
+        <button type="button" className={stacked ? 'kb-link kb-tap' : 'tiwi-btn tiwi-btn-primary'} onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

@@ -26,6 +26,10 @@
 .kb-confirm { max-height: calc(100dvh - 32px); overflow-y: auto; overflow-wrap: anywhere; }
 .kb-confirm > * + * { margin-top: var(--cq-space-4); }
 .kb-confirm-actions { justify-content: flex-end; }
+.tiwi-dialog.kb-confirm-stacked { width: min(320px, calc(100vw - 48px)); text-align: center; }
+.kb-confirm-stacked > p { margin-top: var(--cq-space-2); }
+.kb-confirm-stacked > .kb-confirm-actions { flex-direction: column; align-items: stretch; gap: var(--cq-space-2); margin-top: var(--cq-space-5); }
+.kb-confirm-stacked .kb-confirm-actions > * { justify-content: center; min-height: 48px; }
 
 /* A text read on its own, over the page */
  .kb-reader { width: min(var(--kb-paper-width), 100%); height: 92dvh; padding: 0; overflow: hidden; }
