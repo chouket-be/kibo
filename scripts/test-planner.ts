@@ -388,6 +388,20 @@ test('warm-up activity keeps its study credit without completing a regular slot'
   assert.equal(done(), true, 'later regular work can still complete the slot');
   assert.equal(done(false), false, 'a manual unchecked slot stays unchecked');
 });
+test('a day kept in one language is read in the current one, and stays as stored', () => {
+  const now = noon(TERM_CONFIG.period.start);
+  const english = buildPlan(COURSES, empty(), now, TERM_CONFIG, 'en');
+  const s = empty();
+  s.dayPlans[english.toFreeze!.date] = english.toFreeze!.plan;
+  const stored = JSON.stringify(s.dayPlans);
+  const reasons = (lang: 'en' | 'fr', state: PlannerState) =>
+    buildPlan(COURSES, state, now, TERM_CONFIG, lang).days[0].blocks.flatMap((b) => (b.adaptiveReason ? [b.adaptiveReason] : []));
+  assert.ok(reasons('en', s).length > 0);
+  assert.deepEqual(reasons('fr', s), reasons('fr', empty()));
+  assert.notDeepEqual(reasons('fr', s), reasons('en', s));
+  assert.equal(JSON.stringify(s.dayPlans), stored);
+});
+
 const readAll = (s: PlannerState) => {
   for (const sec of studyChapter.sections) s.readSections[`${chapterKey}:${sec.id}`] = true;
   return s;

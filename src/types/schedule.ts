@@ -30,6 +30,8 @@ export interface PlannedSession {
   key: string; // `${courseId}:${chapterId}`
   purpose: StudyPurpose;
   reason?: string;
+  /** The language `reason` was written in: a day kept from before is read in the current one. */
+  reasonLang?: 'en' | 'fr';
   done?: boolean;
   pinned?: boolean;
 }
