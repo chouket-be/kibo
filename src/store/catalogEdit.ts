@@ -203,16 +203,20 @@ export function ownContent(chapter: Chapter | undefined): OwnDraft {
 
 type Pairs = [string, string][];
 
-/** One item per line, `question :: answer`, or two columns pasted from a spreadsheet. */
-export function parsePairs(text: string): { pairs: [string, string][]; badLine?: number } {
+/** What separates the two parts. Spaces around `::` keep code such as std::vector whole. */
+export const PAIR_CUT = /\t| :: /;
+
+/** One item per line, `question :: answer`, or two columns pasted from a spreadsheet. `twice`: the bad line repeats one. */
+export function parsePairs(text: string): { pairs: [string, string][]; badLine?: number; twice?: boolean } {
   const pairs = new Map<string, string>();
   for (const [i, line] of text.split('\n').entries()) {
     if (!line.trim()) continue;
-    // Spaces around `::` keep code such as std::vector whole.
-    const cut = /\t| :: /.exec(line);
+    const cut = PAIR_CUT.exec(line);
     const q = cut ? line.slice(0, cut.index).trim() : '';
     const a = cut ? line.slice(cut.index + cut[0].length).trim() : '';
     if (!q || !a) return { pairs: [], badLine: i + 1 };
+    // One would silently take the other's place
+    if (pairs.has(q)) return { pairs: [], badLine: i + 1, twice: true };
     pairs.set(q, a);
   }
   return { pairs: [...pairs] };

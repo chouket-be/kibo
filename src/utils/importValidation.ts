@@ -244,7 +244,7 @@ function hasUnsafeKeys(value: unknown, depth = 0): boolean {
   return false;
 }
 
-function checkMathBalance(text: string, label: string, errors: string[]) {
+export function checkMathBalance(text: string, label: string, errors: string[]) {
   const cleaned = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]+`/g, '');
   const displayMatches = cleaned.match(/\$\$/g) ?? [];
   if (displayMatches.length % 2 !== 0) {

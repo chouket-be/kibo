@@ -147,6 +147,16 @@ export function buildCourseSynthesisMarkdown(
       }
       lines.push('');
     }
+    // A chapter the student typed is short, and nothing else holds it: all of it goes
+    if (ch.handWritten) {
+      for (const s of ch.sections) lines.push(s.markdown, '');
+      const pairs = [
+        ...ch.flashcards.map((c) => `- ${c.q} :: ${c.a}`),
+        ...ch.quiz.map((q) => `- ${q.q} :: ${String(q.answer)}`),
+        ...ch.exercises.map((x) => `- ${x.statement} :: ${x.solution}`),
+      ];
+      if (pairs.length) lines.push('**Cards, questions and exercises:**', ...pairs, '');
+    }
     if (ch.glossary.length) {
       lines.push('**Glossary:**');
       for (const g of ch.glossary) {

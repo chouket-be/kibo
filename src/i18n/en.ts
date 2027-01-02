@@ -810,8 +810,12 @@ export const en = {
   ownChapter: {
     edit: 'Edit my chapter',
     lesson: 'My lesson',
-    lessonHint: 'Plain text or Markdown. Write a dollar sign as \\$.',
-    lessonTitle: 'My notes',
+    lessonHint: 'Plain text or Markdown. For a price, put a backslash before the dollar sign: \\$5.',
+    pdfOnly: 'PDF only: export PowerPoint slides as PDF first.',
+    notPdf: 'Only a PDF is read. Export your slides as PDF first.',
+    twice: '{field}, line {n}: this one is already above.',
+    line: '{field}, line {n}',
+    loneDollar: '{where}: one $ has no partner. For a price, write \\$.',
     cards: 'Flashcards',
     questions: 'Questions for the quiz and the mock exam',
     exercises: 'Exercises',
@@ -826,6 +830,7 @@ export const en = {
     explain: 'Written by you.',
   },
   courseForm: {
+    removeTyped: 'Remove “{title}” and the chapters you typed?',
     addTitle: 'Add a course',
     editTitle: 'Edit course',
     edit: 'Edit',
@@ -1219,7 +1224,8 @@ export const en = {
     trendsChartAria: 'Energy and lesson understanding trend',
   },
   importView: {
-    notReadable: 'A PDF or a photo cannot be read here. Use an .ics calendar, or type the course by hand.',
+    notReadable: 'Only a calendar (.ics) or a Tiwi file (.json) is read here. A PDF can be added to a chapter, on its page.',
+    isBackup: 'This is a backup of your progress: restore it with “Restore a backup” in your profile.',
     undo: 'Undo the last change',
     notUndone: 'Import not undone: your assistant has changed your courses since.',
     undone: 'Import undone. Your courses are back as they were.',

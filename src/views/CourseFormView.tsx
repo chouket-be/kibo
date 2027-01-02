@@ -80,6 +80,8 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
 
   const remove = async () => {
     if (!course) return;
+    // The undo lasts a moment; what was typed by hand exists nowhere else
+    if (course.chapters.some((ch) => ch.handWritten) && !window.confirm(fmt(f.removeTyped, { title: course.title }))) return;
     setBusy(true);
     const res = await editCatalog((current) => removeCourse(current, course.id));
     setBusy(false);

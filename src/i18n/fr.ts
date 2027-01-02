@@ -812,8 +812,12 @@ export const fr: TranslationDict = {
   ownChapter: {
     edit: 'Modifier mon chapitre',
     lesson: 'Mon cours',
-    lessonHint: 'Texte simple ou Markdown. Écris un signe dollar \\$.',
-    lessonTitle: 'Mes notes',
+    lessonHint: 'Texte simple ou Markdown. Pour un prix, mets une barre oblique devant le dollar : \\$5.',
+    pdfOnly: 'PDF seulement : exporte d’abord tes diapos PowerPoint en PDF.',
+    notPdf: 'Seul un PDF est lu. Exporte d’abord tes diapos en PDF.',
+    twice: '{field}, ligne {n} : celle-ci est déjà plus haut.',
+    line: '{field}, ligne {n}',
+    loneDollar: '{where} : un signe $ est resté seul. Pour un prix, écris \\$.',
     cards: 'Cartes',
     questions: 'Questions pour le quiz et l’examen blanc',
     exercises: 'Exercices',
@@ -828,6 +832,7 @@ export const fr: TranslationDict = {
     explain: 'Écrit par toi.',
   },
   courseForm: {
+    removeTyped: 'Retirer « {title} » et les chapitres que tu as tapés ?',
     addTitle: 'Ajouter un cours',
     editTitle: 'Modifier le cours',
     edit: 'Modifier',
@@ -1221,7 +1226,8 @@ export const fr: TranslationDict = {
     trendsChartAria: 'Tendance d’énergie et de compréhension des leçons',
   },
   importView: {
-    notReadable: 'Un PDF ou une photo ne peut pas être lu ici. Utilise un calendrier .ics, ou encode le cours à la main.',
+    notReadable: 'Seul un calendrier (.ics) ou un fichier Tiwi (.json) est lu ici. Un PDF s’ajoute à un chapitre, sur sa page.',
+    isBackup: 'C’est une sauvegarde de ta progression : remets-la avec « Restaurer une sauvegarde » dans ton profil.',
     undo: 'Annuler le dernier changement',
     notUndone: 'Import non annulé\u00a0: ton assistant a modifié tes cours entre-temps.',
     undone: 'Import annulé. Tes cours sont revenus comme avant.',

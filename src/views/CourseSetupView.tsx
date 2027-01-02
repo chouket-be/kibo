@@ -331,7 +331,8 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
       {prepare.pausedUntil && (
         <p>{fmt(t.setup.paused, { time: new Date(prepare.pausedUntil).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
       )}
-      <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />
+      {/* Without an assistant there is nothing to try again */}
+      {engine.connected && <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />}
       <CoverageDetails rows={coverage} />
       <GoogleDocuments courses={watch?.google.filter((g) => g.courseId === exam.id) ?? []} reread={rewatch} />
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}

@@ -207,8 +207,9 @@ const typed = (lesson: string, cards: string, questions: string, exercises = '',
   exercises: parsePairs(exercises).pairs, glossary: parsePairs(glossary).pairs,
 });
 
-test('pairs: one per line, code with :: kept whole, a line without an answer named', () => {
-  assert.deepEqual(parsePairs('a :: 1\n\nstd::vector :: tableau\r\nc\td\na :: 2').pairs, [['a', '2'], ['std::vector', 'tableau'], ['c', 'd']]);
+test('pairs: one per line, code with :: kept whole, a line without an answer or a repeat named', () => {
+  assert.deepEqual(parsePairs('a :: 1\n\nstd::vector :: tableau\r\nc\td').pairs, [['a', '1'], ['std::vector', 'tableau'], ['c', 'd']]);
+  assert.deepEqual(parsePairs('a :: 1\nb :: 2\na :: 3'), { pairs: [], badLine: 3, twice: true });
   assert.equal(parsePairs('a :: 1\nsans réponse').badLine, 2);
   assert.equal(parsePairs('a :: ').badLine, 1);
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import { post } from './api';
 import { GoogleDocuments } from './GoogleDocuments';
 import { CoverageDetails, WritingFailures } from './PreparationDetails';
@@ -19,6 +20,7 @@ interface Calendar {
 /** Updates from followed folders, Google, the calendar, and chapter preparation. */
 export function News() {
   const { t } = useI18n();
+  const { engine } = useCourseCatalog();
   const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
   const [calendar, recalendar] = usePoll<Calendar>('/api/calendar', 60_000);
   const [prepare, reprepare] = usePoll<Preparing>('/api/prepare', 10_000);
@@ -86,7 +88,8 @@ export function News() {
           </button>
         </div>
       )}
-      {prepare && <WritingFailures errors={failures} running={prepare.running} reread={reprepare} />}
+      {/* Without an assistant there is nothing to try again */}
+      {engine.connected && prepare && <WritingFailures errors={failures} running={prepare.running} reread={reprepare} />}
       <CoverageDetails rows={incomplete} />
       {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       {calendar?.failing && <p className="kb-caption">{t.news.calendarFailing}</p>}

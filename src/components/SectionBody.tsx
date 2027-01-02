@@ -18,7 +18,7 @@ export function SectionBody({ chapter, section, markdown, figures, simHref }: {
   return (
     <>
       <HighlightArea courseId={chapter.courseId} chapterId={chapter.id} sectionId={section.id}>
-        <RichContent className="kb-lesson-text" markdown={markdown ?? section.markdown} figures={figures} simHref={simHref} />
+        <RichContent className="kb-lesson-text" markdown={markdown ?? section.markdown} figures={figures} simHref={simHref} breaks={chapter.handWritten} />
 
         {section.keyPoints && section.keyPoints.length > 0 && (
           <details className="tiwi-takeaway kb-takeaway" open>

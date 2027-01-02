@@ -4,7 +4,9 @@ import { accept, type PlatformCourse, withDates, withPlatform } from '../../spri
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
+import { addCourse } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
 import { type AppState, type ExamSetup, newCourse } from './setup';
@@ -174,13 +176,27 @@ function Timetable() {
   const [message, setMessage] = useState('');
   const action = useAction();
   // Without an assistant, only a calendar can be read
-  const { engine } = useCourseCatalog();
+  const { engine, courses, editCatalog } = useCourseCatalog();
   const exams = app?.settings.exams ?? [];
   const titles = exams.map((e) => e.title).filter(Boolean);
   const blank = () => newCourse(lang);
 
   const groups = groupExams(calendar?.exams ?? []);
-  const { choices, others } = fillExams(exams, groups);
+  const { choices, others: unknown } = fillExams(exams, groups);
+  const others = unknown.filter((g) => !courses.some((c) => c.title === g.title));
+
+  /** A card of the engine waits for an assistant: without one, the course is the student's own, with its date. */
+  const addByHand = (g: (typeof others)[number]) =>
+    void action.run(async () => {
+      const exam = g.dates[0];
+      const draft = {
+        code: g.code, title: g.title, date: exam.date, time: exam.time, professor: '', room: '',
+        format: exam.oral ? ('Oral' as const) : ('Written' as const),
+        chapters: Array.from({ length: 8 }, (_, i) => ({ title: fmt(t.web.chapter, { n: i + 1 }) })),
+      };
+      const res = await editCatalog((current) => addCourse(current, draft, getTodayDateStr(), lang, exam.date, engine.courses.length > 0));
+      if (!res.ok) throw new Error(res.errors.join(' '));
+    });
 
   /** Puts what was read on the courses and says how many dates it gave. */
   const apply = async (readings: Reading[]) => {
@@ -283,10 +299,10 @@ function Timetable() {
           ))}
         </div>
       ))}
-      {titles.length > 0 && others.map((g) => (
+      {(titles.length > 0 || !engine.connected) && others.map((g) => (
         <div key={g.key} className="kb-row kb-split">
           <span>{g.title} <span className="kb-caption">· {g.dates.map((d) => day(d.date)).join(' / ')}</span></span>
-          <button type="button" className="kb-link kb-tap" onClick={() => save((all) => [...all, cardFor(g, blank())])}>
+          <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => (engine.connected ? save((all) => [...all, cardFor(g, blank())]) : addByHand(g))}>
             <Glyph name="plus" />
             <span>{t.hub.addCourse}</span>
           </button>
