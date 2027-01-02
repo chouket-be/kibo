@@ -1026,7 +1026,7 @@ export const fr: TranslationDict = {
     blankNoteOne: 'Elle ne compte pas comme une erreur.',
     backToFirst: 'Revenir à la première',
     submitAnyway: 'Rendre quand même',
-    report: 'Réussies\u00a0: {right} · Incorrectes\u00a0: {wrong} · Non tentées\u00a0: {blank}',
+    report: 'Réussies\u00a0:\u00a0{right} · Incorrectes\u00a0:\u00a0{wrong} · Non tentées\u00a0:\u00a0{blank}',
     pending: '{n} à évaluer · score provisoire',
     untried: 'Non tentée',
     toAssess: 'À évaluer',
