@@ -3,6 +3,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
+import { Estimate } from '../engine/Usage';
+import { usePoll } from '../engine/usePoll';
 import { fmt, useI18n } from '../i18n';
 import { amendMockDraft, isBlankCopy, keepMock, markMock, mockPageWork, mockSecondsLeft, prepareMock, type MockSubmission } from '../session/timedMock';
 import { useStudyStore } from '../store/useStudyStore';
@@ -36,6 +38,39 @@ interface Kept {
 
 const id = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
+/** Who asked last for each course: a screen that was left must not save the same questions a second time. */
+const newest = new Map<string, string>();
+
+/** The way into a mock exam, and how far its writing is: the server goes on while this screen is away. */
+function MockStart({ courseId, count, minutes, starting, onStart }: {
+  courseId: string; count: number; minutes: number; starting: boolean; onStart: () => void;
+}) {
+  const { t } = useI18n();
+  const [server] = usePoll<{ written: number | null }>(`/api/mock?course=${courseId}`, 3000);
+  const written = server?.written ?? null;
+  const under = written !== null;
+  // A writing this screen did not start (left and came back, reloaded): asking again hands over the same one
+  useEffect(() => {
+    if (under && !starting) onStart();
+  }, [under]);
+  if (starting || under) {
+    return <p className="kb-caption" role="status">{written === null ? fmt(t.exercise.mockWriting, { n: count }) : fmt(t.exercise.mockProgress, { i: written, n: count })}</p>;
+  }
+  return (
+    <section className="tiwi-card">
+      {/* shortcut: 40 s a question as measured with Gemini; measure it if the assistants differ a lot */}
+      <p>{fmt(t.exercise.mockIntro, { n: count, min: minutes, wait: Math.round((count * 40) / 60) })}</p>
+      <Estimate kind="question" count={count} />
+      <div>
+        <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={onStart}>
+          <ActivityGlyph name="play" />
+          <span>{t.session.start}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** A mock exam with new questions, written and marked by the assistant. */
 export function AssistedMock({ course }: { course: CourseMeta }) {
   const { t } = useI18n();
@@ -50,7 +85,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   const [conflictAt, setConflictAt] = useState<number>();
   const [, tick] = useState(0);
   const [pageWork] = useState(() => mockPageWork(() => tick((n) => n + 1)));
-  const [working, setWorking] = useState<{ token: string; text: string; base?: Kept | null }>();
+  const [working, setWorking] = useState<{ token: string; text: string; base?: Kept | null; writing?: true }>();
   const generating = useRef<{ base: Kept | null } | null>(null);
   const [error, setError] = useState('');
   const [unreadQuestion, setUnreadQuestion] = useState<number | null>(null);
@@ -78,6 +113,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   }
   const workToken = exam?.submission?.run ?? exam?.attempt;
   const busy = working && (working.token === workToken || ('base' in working && working.base === exam)) ? working.text : '';
+  const writing = !!busy && !!working?.writing;
   const left = exam ? mockSecondsLeft(exam, minutes) : minutes * 60;
   const expired = left === 0;
   const running = !!q && !submission && !expired;
@@ -111,7 +147,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     const generation = { base: before };
     generating.current = generation;
     const attempt = id();
-    setWorking({ token: attempt, text: fmt(t.exercise.mockWriting, { n: count }), base: before });
+    newest.set(course.id, attempt);
+    setWorking({ token: attempt, text: fmt(t.exercise.mockWriting, { n: count }), base: before, writing: true });
     setAsking(undefined);
     setError('');
     setUnreadQuestion(null);
@@ -120,6 +157,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         // The engine holds no text of a chapter the student typed
         const chapterIds = course.chapters.filter((c) => !c.handWritten).map((c) => c.id).sort(() => Math.random() - 0.5);
         const { questions } = await post<{ questions: PublicExercise[] }>('/api/mock', { courseId: course.id, chapterIds, count });
+        if (newest.get(course.id) !== attempt) throw new Error('superseded');
         const since = Date.now();
         return { attempt, questions, since, endsAt: since + minutes * 60_000, answers: {}, sheets: {}, drafts: {}, visited: [0], at: 0 };
       });
@@ -212,18 +250,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
         {saveStatus === 'conflict' ? (conflicted ? t.exercise.mockUnsavedConflict : t.exercise.mockChanged) : t.exercise.mockSaveFailed}
       </div>}
       {!submission && unreadQuestion !== null && <div className="tiwi-error" role="alert">{fmt(expired ? t.exercise.mockReadAfterTime : t.exercise.mockUnread, { n: unreadQuestion })}</div>}
-      {busy && <p className="kb-caption" role="status">{busy}</p>}
-      {!q && !busy && (
-        <section className="tiwi-card">
-          <p>{fmt(t.exercise.mockIntro, { n: count, min: minutes })}</p>
-          <div>
-            <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => void start()}>
-              <ActivityGlyph name="play" />
-              <span>{t.session.start}</span>
-            </button>
-          </div>
-        </section>
-      )}
+      {busy && !writing && <p className="kb-caption" role="status">{busy}</p>}
+      {(writing || (!q && !busy)) && <MockStart courseId={course.id} count={count} minutes={minutes} starting={writing} onStart={() => void start()} />}
       {exam && !submission && q && (
         <section className="tiwi-card">
           {expired && <p className="tiwi-callout tiwi-note" role="status">{t.exercise.mockTimeLocked}</p>}
@@ -318,9 +346,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
                 <span>{t.app.workspaceRetry}</span>
               </button>
               <button type="button" className="kb-link kb-tap" disabled={conflicted || !!busy} onClick={() => void abandon()}>{t.mockExam.abandon}</button>
-            </> : (
+            </> : (<>
               <button type="button" className="tiwi-btn" disabled={conflicted || !!busy} onClick={() => void start()}>{t.exercise.mockStartAnother}</button>
-            )}
+              {!busy && <Estimate kind="question" count={count} />}
+            </>)}
           </div>
           {questions.map((question, i) => {
             const mark = marks.find((m) => m.id === question.id);

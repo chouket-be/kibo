@@ -21,6 +21,8 @@ interface Site {
   files?: string[];
   /** Addresses that send the visitor elsewhere. */
   redirects?: Record<string, string>;
+  /** A sign-in page that the school's sign-on passes by itself: nothing sends elsewhere afterwards. */
+  signOn?: string;
   /** What a page answers when asked for as a file. */
   html?: Record<string, string>;
   /** Addresses that answer « not found ». */
@@ -91,6 +93,7 @@ function chrome(site: Site, tabs: string[] = []) {
           await new Promise((r) => setTimeout(r, 5));
           load.now--;
           log.push(`page ${url}`);
+          if (url === site.signOn) site.redirects = {};
           at = site.redirects?.[url] ?? url;
           // A visit ends where the redirections lead
           if (site.sso?.includes(new URL(at).hostname)) site.closed?.delete(new URL(at).hostname);
@@ -588,6 +591,20 @@ test('a check says that the sign-in has expired, and opens nothing', async () =>
   const [found] = await s.scanner.refresh([{ courseId: 'c1', link: course(1) }]);
   assert.equal(found.stage, 'signin');
   assert.deepEqual(s.launched, []);
+});
+
+test('a check signs back in through the school sign-on when Moodle alone has forgotten', async () => {
+  const pdf = `${M}/pluginfile.php/9/a.pdf`;
+  const s = setup({
+    pages: { [course(1)]: { links: [link(pdf, 'a')] } },
+    files: [pdf],
+    redirects: { [course(1)]: `${M}/enrol/index.php` },
+    signOn: `${M}/login/index.php`,
+  });
+  const [found] = await s.scanner.refresh([{ courseId: 'c1', link: course(1) }]);
+  assert.equal(found.stage, 'done');
+  assert.deepEqual(found.files.map((f) => f.name), ['a.pdf']);
+  assert.deepEqual(s.launched, [], 'no window was shown');
 });
 
 test('no check beside a window the student has', async () => {

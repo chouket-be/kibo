@@ -30,6 +30,7 @@ export const outlineSchema = {
 
 const str = { type: 'string' };
 const list = (properties: Record<string, object>, minItems = 1) => ({ type: 'array', minItems, items: { type: 'object', properties, required: Object.keys(properties) } });
+const section = { title: str, markdown: str, keyPoints: { type: 'array', items: str }, sourcePages: str };
 export const chapterSchema = {
   type: 'object',
   properties: {
@@ -37,7 +38,7 @@ export const chapterSchema = {
     summary: str,
     estimatedMinutes: { type: 'integer' },
     difficulty: { type: 'integer', minimum: 1, maximum: 5 },
-    sections: list({ title: str, markdown: str, keyPoints: { type: 'array', items: str }, sourcePages: str }, 2),
+    sections: list(section, 2),
     glossary: list({ term: str, def: str }),
     // None at all is right for a chapter with nothing to examine
     flashcards: list({ q: str, a: str }, 0),
@@ -52,6 +53,9 @@ const additionSchema = {
   ...chapterSchema,
   properties: Object.fromEntries(Object.entries(chapterSchema.properties).map(([k, v]) => [k, ['glossary', 'flashcards', 'quiz', 'exercises'].includes(k) ? { ...v, minItems: 0 } : v])),
 };
+
+/** For a chapter that exists: each section also says which current one it rewrites, so that read marks follow it. */
+const following = <T extends { properties: object }>(schema: T) => ({ ...schema, properties: { ...schema.properties, sections: list({ ...section, was: str }, 2) } });
 
 type Raw = Omit<Chapter, 'id' | 'courseId' | 'num' | 'sources' | 'sourceCoverage' | 'sections'> & { sections: (Chapter['sections'][number] & { sourcePages?: string })[] };
 
@@ -123,13 +127,21 @@ export function keepIds(fresh: Chapter, old: Chapter, retired: Set<string>, revi
     let n = lastNumber([...before, ...(old.retired ?? []).filter((id) => id[0] === prefix).map((id) => ({ id }))]);
     return [...kept, ...after.filter((x) => !known.has(same(text(x)))).map((x) => ({ ...x, id: `${prefix}${++n}` }))];
   };
-  // Sections are rewritten each time: what was read stays read where the title stays and nothing was wrong
-  const titles = new Map(revised ? [] : old.sections.map((x) => [same(x.title), x.id]));
+  // Sections are rewritten each time: what was read stays read on the section that takes the place of another, unless something was wrong
+  const current = new Map(revised ? [] : old.sections.map((x) => [same(x.title), x]));
+  const take = (title = '') => {
+    const found = current.get(same(title));
+    current.delete(same(title));
+    return found;
+  };
+  const rewritten: (Chapter['sections'][number] & { was?: string })[] = fresh.sections;
+  // What says which section it rewrites is served first; the rest is matched by its own title
+  const named = rewritten.map((x) => take(x.was));
   let n = Math.max(lastNumber(old.sections), old.lastSection ?? 0);
-  const sections = fresh.sections.map((x) => {
-    const id = titles.get(same(x.title));
-    titles.delete(same(x.title));
-    return { ...x, id: id ?? `s${++n}` };
+  const sections = rewritten.map(({ was, ...x }, i) => {
+    const before = named[i] ?? take(x.title);
+    // Its title stays with it: highlights are listed under it
+    return before ? { ...x, id: before.id, title: before.title } : { ...x, id: `s${++n}` };
   });
   return {
     ...fresh,
@@ -361,7 +373,8 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     const before = old?.chapter.sourceCoverage;
     const key = `${exam.id}/${plan.id}`;
     const askedAgain = library.rewrites().includes(key);
-    const sameFiles = !!before && signature(attempted) === signature(before.attempted ?? old.files);
+    // A chapter from before coverage was kept says its files beside it
+    const sameFiles = !!old && signature(attempted) === signature(before?.attempted ?? old.files);
     // Adding or removing deferred recordings changes coverage, not the material used for the chapter.
     if (!askedAgain && before && sameFiles) {
       const files = plan.files.map((id): SourceCoverage => {
@@ -443,8 +456,8 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       for (const x of items) if (!judged.get(x.id)) retired.add(x.id);
       state.doing = `Rédaction de « ${plan.title} »`;
     }
-    // Read marks and highlights stay on the sections whose title stays
-    const titles = old ? `\nSections the chapter has now: keep a title, written exactly the same, wherever it still fits.\n${old.chapter.sections.map((x) => `- ${x.title}`).join('\n')}` : '';
+    // Read marks and highlights are the student's: they follow a section that takes the place of another
+    const titles = old ? `\nThe chapter already has these sections, and the student has marked some as read. Write one section for each, in this order, under the same title. In "was", copy the title of the current section it rewrites; leave "was" empty only for a section about something none of them covers.\n${old.chapter.sections.map((x) => `- ${x.title}`).join('\n')}` : '';
     const still = <T extends { id: string }>(list: T[]) => list.filter((x) => !retired.has(x.id));
     const addition = !!old && still(old.chapter.flashcards).length > 0 && still(old.chapter.quiz).length > 0;
     const asked = addition ? [...still(old.chapter.flashcards).map((c) => c.q), ...still(old.chapter.quiz).map((c) => c.q), ...still(old.chapter.exercises).map((c) => c.statement.slice(0, 200))] : [];
@@ -453,7 +466,7 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
       : 'Glossary terms (up to 12), flashcards (up to 12), multiple choice questions with 4 options (up to 8, answer is the index from 0) and exercises with hints and full solutions (up to 3): as many as the subject matter calls for, none if it has nothing to examine.';
     const raw = (await run({
       model: 'normal',
-      schema: addition ? additionSchema : chapterSchema,
+      schema: old ? following(addition ? additionSchema : chapterSchema) : addition ? additionSchema : chapterSchema,
       timeoutMs: 420_000,
       meter: 'chapter',
       system: `You write one exam chapter for a university student who has not followed the course. Write everything in ${LANGUAGE[exam.language]}. Use only facts from the material and be exact. Teach a self-contained syllabus, not a digest. Cover the supplied notions, assumptions, diagrams, methods and exceptions without referring the reader back to slides. The summary field is a one-sentence lead. Build progressive sections around short questions in title, not a fixed word count. In markdown, start with a concrete situation and explain how and why in short paragraphs, one idea each. Define terms, show formulas in LaTeX between $ signs, work through examples with intermediate steps and units, then interpret the result. Keep takeaways in keyPoints. Cite exact files and pages in sourcePages. Label derived solutions. Put a short exam pitfall or intuition on separate lines (:::warn Title or :::intuition Title, body, :::) when useful. Draw the important relationships, distributions and processes in the relevant sections, not in an appendix. Never nest figures inside callouts. Escape newlines and quotes inside JSON strings.

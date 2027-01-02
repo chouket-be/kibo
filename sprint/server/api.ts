@@ -117,11 +117,11 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
     return seen.value;
   };
   /** shortcut: requests that run together are counted in each other's share; an average over ten evens it out. */
-  async function measure(kind: NonNullable<Ask['meter']>, before: Promise<Quota | null>) {
+  async function measure(kind: NonNullable<Ask['meter']> | 'question', before: Promise<Quota | null>, count = 1) {
     const [from, to] = [(await before)?.window, (await readQuota().catch(() => null))?.window];
     seen = null;
     // A window that opened again meanwhile says nothing
-    if (from != null && to != null && from >= to) store.log('cost', { agent: agentId(), kind, percent: from - to });
+    if (from != null && to != null && from >= to) store.log('cost', { agent: agentId(), kind, percent: (from - to) / count });
   }
   /** The part of the five-hour window one request of each kind took lately; null before any was measured. */
   function costs() {
@@ -134,7 +134,7 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       const last = lines.filter((l) => l.kind === kind).slice(-10);
       return last.length ? last.reduce((sum, l) => sum + l.percent, 0) / last.length : null;
     };
-    return { summary: mean('summary'), chapter: mean('chapter') };
+    return { summary: mean('summary'), chapter: mean('chapter'), question: mean('question') };
   }
   /** Timed, to know where the waiting goes. Neither a title nor a file name is written. */
   const runner: Runner = async (ask) => {
@@ -663,7 +663,14 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       return mark;
     },
     'POST /api/chat': async (b) => ({ reply: await coach.chat(b as Parameters<typeof coach.chat>[0]) }),
-    'POST /api/mock': async (b) => ({ questions: await coach.mock(b.courseId, b.chapterIds, b.count) }),
+    'GET /api/mock': (_b, url) => ({ written: coach.mockWritten((url.searchParams.get('course') ?? '') as CourseId) }),
+    'POST /api/mock': async (b) => {
+      // A screen that joins a writing already under way measures nothing
+      const before = coach.mockWritten(b.courseId) === null ? readQuota().catch(() => null) : null;
+      const questions = await coach.mock(b.courseId, b.chapterIds, b.count);
+      if (before) void measure('question', before, questions.length);
+      return { questions };
+    },
   };
 
   const json = (res: ServerResponse, status: number, value: unknown) =>

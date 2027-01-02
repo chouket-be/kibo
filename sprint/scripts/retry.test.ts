@@ -80,10 +80,39 @@ test('a chapter written again keeps its ids, asks nothing twice, and keeps its c
   await c.preparer.rewrite(['c1/ch01']);
   const after = c.lib.written('c1', 'ch01')!.chapter;
   assert.equal(asked.length, 1, 'same files: nothing to check, only to write');
-  assert.match(asked[0].prompt, /Sections the chapter has now[^\n]*\n- a/);
+  assert.match(asked[0].prompt, /The chapter already has these sections[^\n]*\n- a/);
   assert.equal(after.generator, 1);
   assert.deepEqual([after.sections[0].id, after.flashcards[0].id, after.quiz[0].id], [first.sections[0].id, first.flashcards[0].id, first.quiz[0].id]);
   assert.deepEqual(c.lib.rewrites(), []);
+});
+
+test('a chapter from before coverage was kept, written again from the same files, loses nothing', async () => {
+  const asked: Ask[] = [];
+  const c = course('uncovered', ['a.txt'], async (ask) => (asked.push(ask), written));
+  await c.prepare();
+  const { sourceCoverage, generator, ...first } = c.lib.written('c1', 'ch01')!.chapter;
+  c.lib.saveChapter('c1', first, c.ids);
+  asked.length = 0;
+  await c.preparer.rewrite(['c1/ch01']);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.equal(asked.length, 1, 'no check that could retire what the student learns');
+  assert.deepEqual([after.sections[0].id, after.flashcards.map((x) => x.id), after.retired], [first.sections[0].id, first.flashcards.map((x) => x.id), undefined]);
+});
+
+test('a renamed section keeps the title and the read mark of the one it rewrites', async () => {
+  const of = (...sections: { title: string; was?: string }[]) => ({ ...written, sections: sections.map((s) => ({ markdown: s.title, keyPoints: [], ...s })) });
+  let answer = of({ title: 'Intro' }, { title: 'Lois' });
+  const asked: Ask[] = [];
+  const c = course('renamed', ['a.txt'], async (ask) => (asked.push(ask), answer));
+  await c.prepare();
+  // One renamed and moved, one that claims the same section again, one matched by its own title
+  answer = of({ title: 'Pourquoi des lois ?', was: 'lois' }, { title: 'Encore', was: 'Lois' }, { title: 'Intro', was: 'Inconnu' });
+  await c.preparer.rewrite(['c1/ch01']);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.deepEqual(after.sections.map((s) => [s.id, s.title]), [['s2', 'Lois'], ['s3', 'Encore'], ['s1', 'Intro']]);
+  assert.ok(after.sections.every((s) => !('was' in s)));
+  const schema = asked.at(-1)!.schema as { properties: { sections: { items: { required: string[] } } } };
+  assert.ok(schema.properties.sections.items.required.includes('was'));
 });
 
 test('updating every course writes only old chapters again, updating one writes them all', async (t) => {
@@ -151,6 +180,50 @@ test('one chapter is written again on request, its cost is measured, and nothing
   left = 10;
   assert.equal((await post({ courseId: 'c1', chapterId: 'ch01' })).status, 429);
   assert.equal(calls, 1);
+});
+
+test('a mock exam says how far it is, is written once for a screen that asks again, and its cost per question is measured', async (t) => {
+  let left = 80, calls = 0;
+  const waiting: (() => void)[] = [];
+  const question = { question: 'Q', criteria: [{ text: 'c', points: 2 }], modelAnswer: 'a', finalValues: [] };
+  const c = course('mock', ['a.txt'], async () => written);
+  await c.prepare();
+  const run: Runner = async () => {
+    calls++;
+    left -= 2;
+    await new Promise<void>((go) => waiting.push(go));
+    return question;
+  };
+  const api = createApi(c.data, { run, quota: async () => ({ window: left, week: 90, missing: false }) });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const until = async (done: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 200 && !await done(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(await done());
+  };
+  const written_ = async () => (await (await fetch(`${url}/api/mock?course=c1`)).json()).written;
+  const post = () => fetch(`${url}/api/mock`, { method: 'POST', body: JSON.stringify({ courseId: 'c1', chapterIds: ['ch01'], count: 3 }) }).then((r) => r.json());
+  const answer = () => waiting.splice(0).forEach((go) => go());
+  assert.equal(await written_(), null);
+  const first = post();
+  await until(() => waiting.length === 2);
+  const again = post();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await written_(), 0);
+  answer();
+  await until(() => waiting.length === 1);
+  assert.equal(await written_(), 2);
+  answer();
+  const [a, b] = await Promise.all([first, again]);
+  assert.equal(calls, 3);
+  assert.equal(a.questions.length, 3);
+  assert.deepEqual(b.questions, a.questions);
+  assert.equal(await written_(), null);
+  // Six percent for three questions, counted once although two screens asked
+  await until(async () => (await (await fetch(`${url}/api/quota`)).json()).cost.question !== null);
+  assert.equal((await (await fetch(`${url}/api/quota`)).json()).cost.question, 2);
 });
 
 test('the windows of ChatGPT are told apart by their length, and said as what is left', async () => {

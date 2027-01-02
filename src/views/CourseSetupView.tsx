@@ -333,7 +333,7 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
       )}
       {/* Without an assistant there is nothing to try again */}
       {engine.connected && <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />}
-      <CoverageDetails rows={coverage} />
+      <CoverageDetails rows={coverage} courseId={exam.id} />
       <GoogleDocuments courses={watch?.google.filter((g) => g.courseId === exam.id) ?? []} reread={rewatch} />
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
