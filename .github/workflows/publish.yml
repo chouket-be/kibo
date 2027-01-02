@@ -1,0 +1,51 @@
+name: Publier
+
+# The button: Actions, « Publier », « Run workflow ». It first has the version's notes merged, then builds the
+# installers and leaves the version as a draft. Publishing that draft on GitHub sends it to installed copies, and
+# creates its tag, which only the organisation's owner may do.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Quel numéro ?
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+
+jobs:
+  prepare:
+    name: Notes et numéro
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          bash scripts/release.sh --prepare "$BUMP"
+
+  build:
+    name: Construction
+    needs: prepare
+    if: needs.prepare.outputs.version
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit
