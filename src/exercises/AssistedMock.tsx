@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { RichContent } from '../components/RichContent';
 import { post } from '../engine/api';
 import { fmt, useI18n } from '../i18n';
-import { amendMockDraft, keepMock, markMock, mockPageWork, mockSecondsLeft, prepareMock, type MockSubmission } from '../session/timedMock';
+import { amendMockDraft, isBlankCopy, keepMock, markMock, mockPageWork, mockSecondsLeft, prepareMock, type MockSubmission } from '../session/timedMock';
 import { useStudyStore } from '../store/useStudyStore';
 import type { CourseMeta } from '../types/course';
 import { examInProgress } from '../utils/examInProgress';
@@ -53,6 +54,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   const generating = useRef<{ base: Kept | null } | null>(null);
   const [error, setError] = useState('');
   const [unreadQuestion, setUnreadQuestion] = useState<number | null>(null);
+  /** Blanks found when finishing before time: how many, and where the first one is. */
+  const [asking, setAsking] = useState<{ count: number; first: number }>();
 
   useEffect(() => {
     const unsubscribe = store.subscribe(sync);
@@ -109,6 +112,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     generating.current = generation;
     const attempt = id();
     setWorking({ token: attempt, text: fmt(t.exercise.mockWriting, { n: count }), base: before });
+    setAsking(undefined);
     setError('');
     setUnreadQuestion(null);
     try {
@@ -134,7 +138,7 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     else if (i !== active.at) void keep(active, { ...active, at: i, visited: active.visited.includes(i) ? active.visited : [...active.visited, i] });
   };
 
-  const finish = async () => {
+  const finish = async (anyway = false) => {
     const before = state.current();
     if (!before || before !== exam || busy || state.blocked()) return;
     const prepared = submission ?? prepareMock(questions, before.answers, before.sheets, before.drafts, pageWork.pending(pageScope));
@@ -143,6 +147,13 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       setUnreadQuestion(prepared.unread + 1);
       go(prepared.unread);
       return;
+    }
+    if (!anyway && !submission && mockSecondsLeft(before, minutes) > 0) {
+      const blanks = questions.flatMap((x, i) => (isBlankCopy(prepared.copy[x.id]) ? [i] : []));
+      if (blanks.length) {
+        setAsking({ count: blanks.length, first: blanks[0] });
+        return;
+      }
     }
     if ('missingPages' in prepared && !window.confirm(t.exercise.mockMissingPages)) return;
     const run = id();
@@ -180,8 +191,13 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
   };
 
   const marks = submission?.marks ?? [];
+  // A blank marked by an earlier version keeps its mark
+  const blanks = submission
+    ? questions.filter((x) => !marks.some((m) => m.id === x.id) && submission.copy[x.id] && isBlankCopy(submission.copy[x.id]))
+    : [];
+  const unmarked = questions.length - marks.length - blanks.length;
   const got = marks.reduce((a, m) => a + m.got, 0);
-  const max = marks.reduce((a, m) => a + m.points, 0);
+  const max = marks.reduce((a, m) => a + m.points, 0) + blanks.reduce((a, x) => a + x.points, 0);
 
   return (
     <>
@@ -292,10 +308,10 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
       )}
       {submission && (
         <section className="tiwi-card">
-          <h2 className="kb-heading">{marks.length ? fmt(t.exercise.points, { got, points: max }) : t.exercise.mockSubmitted}</h2>
+          <h2 className="kb-heading">{marks.length || !unmarked ? fmt(t.exercise.points, { got, points: max }) : t.exercise.mockSubmitted}</h2>
           <div className="kb-row">
-            {marks.length < questions.length ? <>
-              <span>{fmt(t.exercise.mockUnmarked, { n: questions.length - marks.length })}</span>
+            {unmarked > 0 ? <>
+              <span>{fmt(t.exercise.mockUnmarked, { n: unmarked })}</span>
               <button type="button" className="tiwi-btn" disabled={conflicted || !!busy} onClick={() => void finish()}>
                 <Glyph name="refresh" />
                 <span>{t.app.workspaceRetry}</span>
@@ -310,13 +326,25 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
             const answer = submission.copy[question.id]?.answer;
             return (
               <details key={question.id} className="tiwi-disclosure">
-                <summary>{i + 1}. {mark ? fmt(t.exercise.points, { got: mark.got, points: mark.points }) : t.exercise.yourAnswer}</summary>
+                <summary>{i + 1}. {mark ? fmt(t.exercise.points, { got: mark.got, points: mark.points }) : blanks.includes(question) ? t.mockExam.untried : t.exercise.yourAnswer}</summary>
                 <RichContent markdown={question.question} />
-                {mark ? <MarkView mark={mark} answer={answer} /> : <p className="tiwi-callout tiwi-note kb-note">{answer}</p>}
+                {mark ? <MarkView mark={mark} answer={answer} /> : !blanks.includes(question) && <p className="tiwi-callout tiwi-note kb-note">{answer}</p>}
               </details>
             );
           })}
         </section>
+      )}
+      {asking && !submission && !expired && (
+        <ConfirmDialog
+          stacked
+          title={asking.count === 1 ? t.mockExam.blankTitleOne : fmt(t.mockExam.blankTitle, { n: asking.count })}
+          confirmLabel={t.mockExam.submitAnyway}
+          cancelLabel={t.mockExam.backToFirst}
+          onCancel={() => { setAsking(undefined); go(asking.first); }}
+          onConfirm={() => { setAsking(undefined); void finish(true); }}
+        >
+          <p className="kb-caption">{asking.count === 1 ? t.mockExam.blankNoteOne : t.mockExam.blankNote}</p>
+        </ConfirmDialog>
       )}
     </>
   );

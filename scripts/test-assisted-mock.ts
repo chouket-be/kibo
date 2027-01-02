@@ -158,6 +158,42 @@ test('an in-flight upload on another question blocks submission and its pre-dead
   });
 });
 
+test('only what the student left on the sheet goes to the marker', async () => {
+  const sent: string[] = [];
+  const marking = (copy: MockSubmission['copy']) => markMock(questions, { copy, marks: [], run: 'r' }, {
+    active: () => true,
+    request: async (q) => { sent.push(q.id); return { ...mark, id: q.id }; },
+    save: async () => true,
+    error: (error) => { throw error; },
+  });
+  await marking({ q1: { answer: '-' }, q2: { answer: '-', pages: ['photo-1'] } });
+  assert.deepEqual(sent, ['q2'], 'a drawing without text is an answer');
+  sent.length = 0;
+  await marking({ q1: { answer: '-' }, q2: { answer: '-' } });
+  assert.deepEqual(sent, []);
+});
+
+test('a blank counts in the total as not attempted, and asks for no retry', () => {
+  const html = renderExam({ ...base, submission: { copy: { q1: copy.q1, q2: { answer: '-' } }, marks: [mark], run: 'first' } });
+  assert.match(html, /1 \/ 4 pt/);
+  assert.match(html, /Not attempted/);
+  assert.match(html, /Start another mock exam/);
+  assert.doesNotMatch(html, /not marked yet|Try again/);
+});
+
+test('an entirely blank exam has its report without any marking', () => {
+  const html = renderExam({ ...base, submission: { copy: { q1: { answer: '-' }, q2: { answer: '-' } }, marks: [], run: 'first' } });
+  assert.match(html, /0 \/ 4 pt/);
+  assert.doesNotMatch(html, /not marked yet|Try again/);
+});
+
+test('a blank marked by the previous version is counted once', () => {
+  const zero = { ...mark, id: 'q2', got: 0, score: 0 };
+  const html = renderExam({ ...base, submission: { copy: { q1: copy.q1, q2: { answer: '-' } }, marks: [mark, zero], run: 'first' } });
+  assert.match(html, /1 \/ 4 pt/);
+  assert.doesNotMatch(html, /Not attempted/);
+});
+
 test('quota keeps the newest in-memory draft and lets it be frozen and marked without storage', async (t) => {
   // Node's Web Locks can leave the lock held when the write callback throws.
   if ('navigator' in globalThis) t.mock.getter(globalThis, 'navigator', () => undefined);
@@ -203,8 +239,8 @@ test('quota keeps the newest in-memory draft and lets it be frozen and marked wi
     },
     error: (error) => { throw error; },
   });
-  assert.deepEqual(sent, ['Latest unsaved answer', '-']);
-  assert.deepEqual(state.current()?.submission?.marks.map((m) => m.id), ['q1', 'q2']);
+  assert.deepEqual(sent, ['Latest unsaved answer'], 'the blank question is not sent to the marker');
+  assert.deepEqual(state.current()?.submission?.marks.map((m) => m.id), ['q1']);
   assert.deepEqual(store.load(), base);
   quota = false;
   const local = state.current()!;

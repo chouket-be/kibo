@@ -37,6 +37,9 @@ export function amendMockDraft(mock: MockDrafts, id: string, update: (draft: Dra
   if (after !== before) return after;
 }
 
+/** Nothing written and nothing drawn: `prepareMock` puts a dash there. Such a copy is not marked. */
+export const isBlankCopy = ({ answer, pages }: Copy): boolean => answer === '-' && !pages?.length;
+
 export function prepareMock(
   questions: PublicExercise[],
   answers: Record<string, string>,
@@ -173,7 +176,7 @@ export async function markMock(questions: PublicExercise[], submission: MockSubm
   const marked = new Set(submission.marks.map(({ id }) => id));
   for (const [index, q] of questions.entries()) {
     if (!active()) return;
-    if (marked.has(q.id)) continue;
+    if (marked.has(q.id) || isBlankCopy(submission.copy[q.id])) continue;
     let mark: Mark;
     try {
       mark = await request(q, submission.copy[q.id], index);
