@@ -47,6 +47,7 @@
       "saved-setup.cjs",
       "save-pdf.cjs",
       "capture.html",
+      "capture.css",
       "capture.js"
     ],
     "extraResources": [

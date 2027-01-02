@@ -769,6 +769,8 @@ function openCaptureWindow() {
     backgroundColor: '#F7F9F9',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
+      // The page follows the application's language; its address stays the one the sender checks expect
+      additionalArguments: [`--tiwi-lang=${getDesktopLang()}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

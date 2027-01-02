@@ -1,19 +1,9 @@
-const LANG_KEY = 'tiwi-lang';
-
-function detectLang() {
-  try {
-    const saved = localStorage.getItem(LANG_KEY) ?? localStorage.getItem('kibo-lang');
-    if (saved === 'fr' || saved === 'en') return saved;
-  } catch {
-    // ignore storage errors
-  }
-  return typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('fr') ? 'fr' : 'en';
-}
+/** The application's language, given by the preload. */
+const detectLang = () => (window.atelierInstaller?.lang === 'fr' ? 'fr' : 'en');
 
 const I18N = {
   en: {
     pageTitle: 'Tiwi — Moodle / LMS Capture',
-    langGroupAria: 'Language',
     title: 'Capture Course Materials',
     subtitle: 'Sign in yourself in an ephemeral window, select which PDFs/slides to download, and preprocess them locally for your assistant.',
     step1Title: '1. Sign in to your course platform',
@@ -49,7 +39,6 @@ const I18N = {
   },
   fr: {
     pageTitle: 'Tiwi — Capture Moodle / LMS',
-    langGroupAria: 'Langue',
     title: 'Capturer les supports de cours',
     subtitle: 'Connecte-toi dans une fenêtre temporaire, sélectionne les PDF/slides à télécharger et prépare-les localement pour ton assistant.',
     step1Title: '1. Se connecter à ta plateforme de cours',
@@ -132,20 +121,9 @@ function renderDoneSummary() {
   doneSummary.textContent = fmt(t().doneSummary, { downloaded: lastDownloadRes.downloaded, failNote });
 }
 
-function applyLang(lang, persist = true) {
-  currentLang = lang === 'fr' ? 'fr' : 'en';
+function applyLang() {
   document.documentElement.lang = currentLang;
   document.title = t().pageTitle;
-  if (persist) {
-    try {
-      localStorage.setItem(LANG_KEY, currentLang);
-    } catch {
-      // ignore storage errors
-    }
-  }
-  document.querySelectorAll('[data-set-lang]').forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.getAttribute('data-set-lang') === currentLang));
-  });
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (key in t()) el.textContent = t()[key];
@@ -163,10 +141,7 @@ function applyLang(lang, persist = true) {
 }
 
 async function init() {
-  document.querySelectorAll('[data-set-lang]').forEach((btn) => {
-    btn.addEventListener('click', () => applyLang(btn.getAttribute('data-set-lang')));
-  });
-  applyLang(currentLang, false);
+  applyLang();
 
   try {
     const courses = await window.atelierInstaller.lmsGetCourses();
