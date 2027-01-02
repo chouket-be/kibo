@@ -82,6 +82,31 @@ test('the Drive keeps the caption of a figure and no interactive answer', async 
   assert.doesNotMatch(out, /Secret|tiwi-|steps/);
 });
 
+test('reopened while it is written, with a level that moved, a summary is written once', async () => {
+  load('avant');
+  const { summaries } = coach('reopened');
+  const done: ((text: string) => void)[] = [];
+  const c = createCoach(createStore(join(summaries, '..')), () => new Promise<string>((r) => done.push(r)), summaries);
+  const first = c.summary(ref, { level: 12, started: true, state: {} });
+  const again = c.summary(ref, { level: 30, started: true, state: {} });
+  assert.equal(done.length, 1);
+  done[0]('once');
+  assert.deepEqual(await Promise.all([first, again]), ['once', 'once']);
+  assert.equal(await c.summary(ref), 'once');
+  assert.equal(done.length, 1);
+});
+
+test('entering a chapter writes again only a summary that exists and is out of date', async () => {
+  load('avant');
+  const { coach: c } = coach('passive');
+  const enter = () => c.summary(ref, undefined, undefined, { refresh: true });
+  assert.equal(await enter(), '', 'never asked for: nothing is written');
+  assert.equal(await c.summary(ref), 'Résumé 1');
+  assert.equal(await enter(), 'Résumé 1');
+  load('après');
+  assert.equal(await enter(), 'Résumé 2');
+});
+
 test('writings from different inputs are not shared, and the older does not replace the newer', async () => {
   load('avant');
   const { summaries } = coach('flight');

@@ -13,6 +13,8 @@ export interface Ask {
   /** JSON schema of the answer; without it the answer is plain text. */
   schema?: object;
   timeoutMs?: number;
+  /** What the student may ask for again: how much of the limit it takes is measured, to say it beforehand. */
+  meter?: 'summary' | 'chapter';
 }
 export class CoachError extends Error {
   constructor(public code: 'limit' | 'timeout' | 'invalid' | 'unavailable' | 'signin', message: string) {

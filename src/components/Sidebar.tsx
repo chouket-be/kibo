@@ -1,6 +1,7 @@
 import { Glyph, type GlyphName } from './Tiwi';
 import { TiwiMark } from './TiwiMark';
 import { useI18n } from '../i18n';
+import { UsageBars } from '../engine/Usage';
 import { useCourseCatalog } from '../store/courseStore';
 import { useActiveCourses } from '../store/useActiveCourses';
 import { useStudyStore } from '../store/useStudyStore';
@@ -46,7 +47,7 @@ export function useEntries(route: Route) {
 
 export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: () => void }) {
   const { t } = useI18n();
-  const { termConfig } = useCourseCatalog();
+  const { termConfig, engine } = useCourseCatalog();
   const entries = useEntries(route);
 
   return (
@@ -65,6 +66,7 @@ export function Sidebar({ route, onOpenSearch }: { route: Route; onOpenSearch: (
         ))}
       </nav>
       <div className="kb-sidebar-foot">
+        {engine.present && <UsageBars />}
         <button type="button" className="tiwi-nav-item" onClick={onOpenSearch}>
           <Glyph name="search" />
           <span>{t.common.search}</span>

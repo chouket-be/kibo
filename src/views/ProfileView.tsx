@@ -10,6 +10,7 @@ import { LearningCards } from './LearningCards';
 import { Connections } from '../engine/Connections';
 import { Knowledge } from '../engine/Knowledge';
 import { WebCheck } from '../engine/WebCheck';
+import { UsageBars } from '../engine/Usage';
 import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 import { readBackup, restoreBackup, type Backup } from '../store/profile';
@@ -116,6 +117,8 @@ export function ProfileView() {
   return (
     <>
       <PageHeader title={t.nav.profile} />
+      {/* Beside the page it is in the sidebar, which a phone does not have */}
+      {engine.present && <UsageBars className="kb-usage-phone tiwi-card" />}
       {engine.present && <Knowledge />}
       <LearningCards />
       <Rhythm key={restores} />
