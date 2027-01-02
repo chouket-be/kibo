@@ -16,7 +16,7 @@ const { keepEngine } = require('./engine-keeper.cjs');
 const { studyCopy } = require('./app-dist.cjs');
 const { startUpdates, showAbout } = require('./updates.cjs');
 const { savePdf } = require('./save-pdf.cjs');
-const { installLinuxAppImage } = require('./linux-install.cjs');
+const { installLinuxAppImage, linuxLauncher } = require('./linux-install.cjs');
 
 const currentProfile = app.getPath('userData');
 const profile = profilePath(app.getPath('appData'), currentProfile);
@@ -26,6 +26,8 @@ if (profile !== currentProfile) {
 }
 // Match the existing NSIS shortcuts and taskbar identity, even after the executable is renamed.
 if (process.platform === 'win32') app.setAppUserModelId('be.chouket.kibo');
+// GNOME finds the window's icon by this name: a name without a launcher shows a grey gear
+if (process.platform === 'linux') app.setDesktopName(`${linuxLauncher().desktopId}.desktop`);
 
 const APP_ICON = path.join(__dirname, 'build', 'icon.png');
 
@@ -589,6 +591,15 @@ function showUpdate(offer) {
     if (!mainWindow?.webContents.isLoadingMainFrame()) presentUpdate();
   });
 }
+
+/** The language chosen inside the app: the menus and the update window follow it. */
+ipcMain.on('tiwi:lang', (event, lang) => {
+  if (!isAppSender(event) || (lang !== 'fr' && lang !== 'en')) return;
+  const saved = readSavedConfig();
+  if (saved.lang === lang) return;
+  writeSavedConfig({ ...saved, lang });
+  buildMenu();
+});
 
 ipcMain.on('tiwi:update-choice', (event, choice) => {
   if (!pendingUpdate || event.sender !== mainWindow?.webContents ||

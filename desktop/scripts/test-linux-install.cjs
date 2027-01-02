@@ -3,12 +3,26 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { installLinuxAppImage } = require('../linux-install.cjs');
+const { installLinuxAppImage, linuxLauncher } = require('../linux-install.cjs');
 const desktopPkg = require('../package.json');
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'tiwi-linux-install-'));
 }
+
+// GNOME ties a window to its launcher by name: a computer that came from Kibo keeps Kibo's
+test('the window is named after the launcher installed on this computer', () => {
+  const dir = makeTempDir();
+  try {
+    const xdgDataHome = path.join(dir, 'share');
+    assert.equal(linuxLauncher({ xdgDataHome }).desktopId, 'be.chouket.tiwi');
+    fs.mkdirSync(path.join(xdgDataHome, 'applications'), { recursive: true });
+    fs.writeFileSync(path.join(xdgDataHome, 'applications', 'be.chouket.kibo.desktop'), '');
+    assert.equal(linuxLauncher({ xdgDataHome }).desktopId, 'be.chouket.kibo');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('installs AppImage, icon and .desktop entry into XDG_DATA_HOME', () => {
   const dir = makeTempDir();
