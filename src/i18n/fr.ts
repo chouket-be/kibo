@@ -153,6 +153,8 @@ export const fr: TranslationDict = {
     quit: 'Quitter la séance',
     start: 'Commencer',
     other: 'Choisir autre chose',
+    slot: 'Créneau réservé\u00a0:',
+    effort: 'Travail estimé\u00a0:',
     later: 'Ensuite',
     done: 'Fini pour aujourd’hui',
   },

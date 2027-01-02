@@ -151,6 +151,8 @@ export const en = {
     quit: 'Leave the session',
     start: 'Start',
     other: 'Choose something else',
+    slot: 'Reserved slot:',
+    effort: 'Estimated work:',
     later: 'Next',
     done: 'Done for today',
   },
