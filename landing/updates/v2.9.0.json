@@ -1,0 +1,12 @@
+{
+  "fr": [
+    "La fenêtre Moodle s'affiche de nouveau correctement, dans la langue de l'application.",
+    "Tu peux ajouter le texte de tes diapos PowerPoint (.pptx) à un chapitre, sans les exporter en PDF.",
+    "Corrigé : dates d'examen d'une autre matière à l'import, faux cours au collage, textes trop pâles."
+  ],
+  "en": [
+    "The Moodle window displays properly again, in the language of the app.",
+    "You can add the text of your PowerPoint slides (.pptx) to a chapter, without exporting them to PDF.",
+    "Fixed: exam dates of another course on import, a fake course when pasting, and text that was too pale."
+  ]
+}

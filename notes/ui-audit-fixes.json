@@ -1,5 +1,0 @@
-{
-  "fr": "Corrigé : dates d'examen d'une autre matière à l'import, faux cours au collage, textes trop pâles.",
-  "en": "Fixed: exam dates of another course on import, a fake course when pasting, and text that was too pale.",
-  "page": "Un calendrier ne propose plus la date d'une autre matière, « Coller la réponse » refuse la demande de Tiwi, une adresse de cours refusée n'écrase plus la bonne, un cours sans date se modifie, et les textes gris sont plus lisibles. Tiwi dit aussi quand son moteur s'arrête ou quand il ne peut pas créer ton dossier d'étude."
-}
