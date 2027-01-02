@@ -34,6 +34,8 @@ The **Publier** workflow (or `npm run release`) builds, **smoke-tests** and chec
 - **Windows (`.exe`)**: if SmartScreen warns about an unsigned build, click **More info → Run anyway**.
 - **Linux (`.AppImage`)**: run `chmod +x Tiwi*.AppImage` then launch it.
 
+What is planned next: [`ROADMAP.md`](./ROADMAP.md).
+
 ## Key Features
 
 - **Adaptive multi-course & multi-campus schedule** — 3 rhythm presets (`blocus`, `early`, `semester`), light/rest days, recovery mode, pinned sessions, `TBA` exam dates, direct **`.ics` calendar import**, **calendar links** read again at each opening, per-campus commutes (`commuteByCampus`), symmetric inter-campus transfers (`campusTransfers`), zero commute across long same-campus gaps, and mandatory breathing buffers (`transitionMin`, default 10 min).

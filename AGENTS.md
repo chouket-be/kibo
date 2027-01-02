@@ -21,3 +21,8 @@ package files) adds one file `notes/<short-name>.json`. The check `Release note`
 
 Do not write `landing/nouveautes.html` or `landing/updates/` for a new version: `npm run release` and the « Publier »
 button gather these files into a pull request that Matteo reads and merges.
+
+## Roadmap
+
+`ROADMAP.md` is public. A pull request that ships one of its items removes it there. Nothing about a person, a business
+plan or an unfixed security weakness goes in it.
