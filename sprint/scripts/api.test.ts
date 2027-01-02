@@ -70,6 +70,30 @@ test('a calendar arrives by link or by file, and its link stays on this computer
   assert.equal(dropped.calendar.exams[0].title, 'Droit');
 });
 
+test('a calendar of lessons is taken when no assistant can be asked about exams', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { CoachError } = await import('../server/agents/types');
+  const ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nSUMMARY:Droit\nDTSTART:20990110T080000Z\nDTEND:20990110T100000Z\nEND:VEVENT\nEND:VCALENDAR\n';
+  let asked = 0;
+  const api = createApi(join(dir, 'no-assistant'), { run: async () => { asked++; throw new CoachError('signin', 'x'); } });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=h.ics&title=Droit`, { method: 'POST', body: ics });
+  assert.equal(res.status, 200);
+  assert.deepEqual([asked, (await res.json() as { exams: unknown[] }).exams], [1, []]);
+});
+
+test('an assistant that was never installed is said to be signed out, not broken', async (t) => {
+  const { createApi } = await import('../server/api');
+  const api = createApi(join(dir, 'never-installed'));
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=h.txt&title=Droit`, { method: 'POST', body: 'Examen de droit le 10 janvier' });
+  assert.equal((await res.json() as { code?: string }).code, 'signin');
+});
+
 test('a course takes a folder of the computer, chosen from the home directory, without a Drive', async (t) => {
   const { createApi } = await import('../server/api');
   const { createLibrary } = await import('../server/library');

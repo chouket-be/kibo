@@ -34,7 +34,8 @@ export function ReportError({ courseId, chapterId, id, kind, onDone }: {
     engineChanged();
   };
   useEffect(() => tell, []);
-  if (!engine.present || !isEngineCourse(courseId)) return null;
+  // `own-`: typed by the student, unknown to the engine
+  if (!engine.connected || !isEngineCourse(courseId) || id.startsWith('own-')) return null;
 
   const item = { courseId, chapterId, id, kind };
   const done = () => {

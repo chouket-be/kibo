@@ -3,9 +3,9 @@ import type { Chapter, CourseMeta } from '../types/course';
 /** Time for a chapter the student studies from their own notes: about two sessions. */
 const SELF_STUDY_MINUTES = 90;
 
-/** Without anything to read or answer, only the student can tell the level. */
+/** With nothing to answer, and nothing to read but their own text, only the student can tell the level. */
 export const isSelfStudy = (ch: Chapter): boolean =>
-  !ch.sections.length && !ch.quiz.length && !ch.flashcards.length && !ch.exercises.length;
+  (!ch.sections.length || !!ch.handWritten) && !ch.quiz.length && !ch.flashcards.length && !ch.exercises.length;
 
 /**
  * Chapters the planner can schedule: the written ones, and those the student added without content.

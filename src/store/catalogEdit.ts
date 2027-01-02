@@ -1,8 +1,8 @@
 import { TERM_CONFIG as BUILTIN_TERM } from '../term.config';
-import type { CourseMeta, ExamInfo, PlannedChapter } from '../types/course';
+import type { Chapter, CourseMeta, ExamInfo, PlannedChapter } from '../types/course';
 import { known } from '../utils/examTime';
 import { addDays, isTbaExamDate, type ScheduleLang } from '../utils/scheduleEngine';
-import type { Catalog } from './catalog';
+import { fingerprint, type Catalog } from './catalog';
 
 /** What the course form shows. Empty text means "not known yet". */
 export interface CourseDraft {
@@ -112,8 +112,16 @@ const withEnd = (catalog: Catalog, end: string | undefined): Catalog =>
     ? { ...catalog, term: { ...catalog.term, period: { ...catalog.term.period, end } } }
     : catalog;
 
-export function addCourse(current: Catalog, draft: CourseDraft, today: string, lang: ScheduleLang, periodEnd?: string): Catalog {
-  const desk = withEnd(current.isCustom ? current : ownSession(today, draft.date, lang), periodEnd);
+/** `keepProgress`: courses of the desktop engine are on screen, and their progress stays under the current key. */
+export function addCourse(
+  current: Catalog, draft: CourseDraft, today: string, lang: ScheduleLang, periodEnd?: string, keepProgress = false
+): Catalog {
+  let own = current;
+  if (!current.isCustom) {
+    own = ownSession(today, draft.date, lang);
+    if (keepProgress) own.term.storageKey = current.term.storageKey;
+  }
+  const desk = withEnd(own, periodEnd);
   const uses = (n: number) => desk.courses.filter((c) => c.colorVar === `var(--course-${n})`).length;
   const color = COLORS.reduce((best, n) => (uses(n) < uses(best) ? n : best));
   const title = draft.title.trim();
@@ -172,6 +180,116 @@ export function updateCourse(
     chapters: course.chapters.map((ch) => ({ ...ch, title: renamed(ch) })),
   };
   return withEnd({ ...current, courses: byExam(current.courses.map((c) => (c.id === id ? next : c))) }, periodEnd);
+}
+
+/** The fields of the hand-writing form, as typed. */
+export interface OwnDraft {
+  lesson: string;
+  cards: string;
+  questions: string;
+  exercises: string;
+  glossary: string;
+}
+
+export function ownContent(chapter: Chapter | undefined): OwnDraft {
+  return {
+    lesson: chapter?.sections[0]?.markdown ?? '',
+    cards: (chapter?.flashcards ?? []).map((c) => `${c.q} :: ${c.a}`).join('\n'),
+    questions: (chapter?.quiz ?? []).map((q) => `${q.q} :: ${String(q.answer)}`).join('\n'),
+    exercises: (chapter?.exercises ?? []).map((x) => `${x.statement} :: ${x.solution}`).join('\n'),
+    glossary: (chapter?.glossary ?? []).map((g) => `${g.term} :: ${g.def}`).join('\n'),
+  };
+}
+
+type Pairs = [string, string][];
+
+/** One item per line, `question :: answer`, or two columns pasted from a spreadsheet. */
+export function parsePairs(text: string): { pairs: [string, string][]; badLine?: number } {
+  const pairs = new Map<string, string>();
+  for (const [i, line] of text.split('\n').entries()) {
+    if (!line.trim()) continue;
+    // Spaces around `::` keep code such as std::vector whole.
+    const cut = /\t| :: /.exec(line);
+    const q = cut ? line.slice(0, cut.index).trim() : '';
+    const a = cut ? line.slice(cut.index + cut[0].length).trim() : '';
+    if (!q || !a) return { pairs: [], badLine: i + 1 };
+    pairs.set(q, a);
+  }
+  return { pairs: [...pairs] };
+}
+
+/**
+ * Saves what the student typed as a chapter. Item ids follow the question, so that progress survives a
+ * reorder or a corrected answer. Returns null for a chapter that is gone or was not written by hand.
+ */
+export function writeOwnChapter(
+  current: Catalog,
+  courseId: string,
+  chapterId: string,
+  text: {
+    lessonTitle: string;
+    explain: string;
+    /** `{n}` is the number of the exercise. */
+    exerciseTitle: string;
+    lesson: string;
+    cards: Pairs;
+    questions: Pairs;
+    exercises: Pairs;
+    glossary: Pairs;
+  }
+): Catalog | null {
+  const course = current.courses.find((c) => c.id === courseId);
+  const planned = course?.plannedChapters.find((p) => p.id === chapterId);
+  const before = course?.chapters.find((c) => c.id === chapterId);
+  if (!course || !planned || (before && !before.handWritten)) return null;
+
+  const lesson = text.lesson.trim();
+  const chapter: Chapter = {
+    id: chapterId, courseId, num: planned.num, title: planned.title, sources: [], summary: planned.description,
+    estimatedMinutes: 90, handWritten: true,
+    sections: lesson ? [{ id: 'own', title: text.lessonTitle, markdown: lesson }] : [],
+    glossary: text.glossary.map(([term, def]) => ({ id: `own-g-${fingerprint(term)}`, term, def })),
+    flashcards: text.cards.map(([q, a]) => ({ id: `own-c-${fingerprint(q)}`, q, a })),
+    quiz: text.questions.map(([q, answer]) => ({ id: `own-q-${fingerprint(q)}`, type: 'short', q, answer, explain: text.explain })),
+    exercises: text.exercises.map(([statement, solution], i) => ({
+      id: `own-x-${fingerprint(statement)}`, title: text.exerciseTitle.replace('{n}', String(i + 1)), source: text.explain,
+      difficulty: 'medium', statement, hints: [], solution,
+    })),
+  };
+  const empty = !lesson && ![chapter.flashcards, chapter.quiz, chapter.exercises, chapter.glossary].some((items) => items.length);
+  const next: CourseMeta = {
+    ...course,
+    // Emptied again, the chapter stays in the schedule
+    plannedChapters: course.plannedChapters.map((p) => (p.id === chapterId ? { ...p, selfStudy: true } : p)),
+    chapters: [...course.chapters.filter((c) => c.id !== chapterId), ...(empty ? [] : [chapter])].sort((a, b) => a.num - b.num),
+  };
+  return { ...current, courses: current.courses.map((c) => (c === course ? next : c)) };
+}
+
+/**
+ * The same, for a chapter of a course of the desktop engine: only what was typed is saved, under the same ids,
+ * where the engine never writes. `course` and `term` are those on screen.
+ */
+export function writeEngineChapter(
+  current: Catalog,
+  term: Catalog['term'],
+  course: CourseMeta,
+  chapterId: string,
+  text: Parameters<typeof writeOwnChapter>[3]
+): Catalog | null {
+  const planned = course.plannedChapters.find((p) => p.id === chapterId);
+  // Nothing of the sample goes with it, and the progress stays under its key
+  const desk = current.isCustom ? current : { term: { ...term, storageKey: current.term.storageKey }, courses: [], isCustom: true };
+  const mine = desk.courses.find((c) => c.id === course.id);
+  if (!planned || (mine && !mine.ofEngine)) return null;
+  const typed: CourseMeta = mine ?? {
+    ...course, ofEngine: true, professorAdviceMarkdown: '', formulaSheetMarkdown: undefined, plannedChapters: [], chapters: [],
+  };
+  const plannedChapters = typed.plannedChapters.some((p) => p.id === chapterId)
+    ? typed.plannedChapters
+    : [...typed.plannedChapters, planned].sort((a, b) => a.num - b.num);
+  const courses = [...desk.courses.filter((c) => c !== mine), { ...typed, plannedChapters }];
+  return writeOwnChapter({ ...desk, courses }, course.id, chapterId, text);
 }
 
 export function removeCourse(current: Catalog, id: string): Catalog | null {

@@ -80,6 +80,11 @@ export function ImportView() {
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
+    // Dropping ignores the picker's filter: a PDF or a photo would be read as text
+    if (file.type === 'application/pdf' || file.type.startsWith('image/')) {
+      setStatus({ kind: 'error', message: t.importView.notReadable });
+      return;
+    }
     file
       .text()
       .then((txt) => {

@@ -36,6 +36,8 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
   const { t, lang } = useI18n();
   const { state, getCourseStats, getChapterStats } = useStudyStore();
   const { isCustom, isEngineCourse, engine } = useCourseCatalog();
+  /** The student's own course: its chapters can be typed here. */
+  const writtenHere = isCustom && !isEngineCourse(course.id);
   const plan = usePlan();
   const stats = getCourseStats(course);
   const { exam } = course;
@@ -61,7 +63,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
     const restyled = engine.present && isEngineCourse(course.id);
     const chapters = [];
     for (const ch of course.chapters) {
-      const view = restyled ? await post<{ sections: Record<string, string> | null }>('/api/style', { courseId: course.id, chapterId: ch.id }) : null;
+      const view = restyled && !ch.handWritten ? await post<{ sections: Record<string, string> | null }>('/api/style', { courseId: course.id, chapterId: ch.id }) : null;
       chapters.push(chapterPaper(course, ch, view?.sections, t.common.chapterShort));
     }
     return printDocument(chapters, lang, t.paper, { formulas: course.formulaSheetMarkdown });
@@ -133,9 +135,9 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
 
         {!course.chapters.length && (
           <div>
-            <a href={prepareHref(course, !engine.present && isCustom)} className="tiwi-btn tiwi-btn-primary">
-              <Glyph name="assistant" />
-              <span>{t.course.prepareWithAgent}</span>
+            <a href={prepareHref(course, writtenHere)} className="tiwi-btn tiwi-btn-primary">
+              <Glyph name={writtenHere ? 'notes' : 'assistant'} />
+              <span>{writtenHere ? t.course.writeFirst : t.course.prepareWithAgent}</span>
             </a>
           </div>
         )}
@@ -232,7 +234,7 @@ export function CourseView({ course, onOpenFormula }: CourseViewProps) {
                 </div>
                 <div className="tiwi-entry-actions">
                   <Chip tone={tone} icon={icon}>{level?.label ?? t.common.queuedTitle}</Chip>
-                  {!engine.present && isCustom && (
+                  {(writtenHere || isEngineCourse(course.id)) && (
                     <a className="kb-link kb-tap" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: pc.id, tab: 'study' })}>{t.web.write}</a>
                   )}
                 </div>

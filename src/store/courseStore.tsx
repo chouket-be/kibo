@@ -144,7 +144,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
   const planTerm = useMemo(() => withRhythm(withCalendars(termConfig, calendars.links, lang), rhythm, lang), [termConfig, calendars.links, rhythm, lang]);
   const isSample = !isCustom && !engine.courses.length;
   const isEngineCourse = useCallback(
-    (id: CourseId) => engine.courses.some((c) => c.id === id) && !(isCustom && ownCourses.some((c) => c.id === id)),
+    (id: CourseId) => engine.courses.some((c) => c.id === id) && !(isCustom && ownCourses.some((c) => c.id === id && !c.ofEngine)),
     [engine.courses, ownCourses, isCustom]
   );
 

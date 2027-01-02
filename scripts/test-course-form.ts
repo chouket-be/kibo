@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { applyTermImport, SAMPLE, serializeCatalog, type Catalog } from '../src/store/catalog';
-import { addCourse, draftOf, minChapters, removeCourse, updateCourse, updateSession, type CourseDraft } from '../src/store/catalogEdit';
+import { applyTermImport, lostContent, SAMPLE, serializeCatalog, type Catalog } from '../src/store/catalog';
+import { addCourse, draftOf, minChapters, ownContent, parsePairs, removeCourse, updateCourse, updateSession, writeOwnChapter, type CourseDraft } from '../src/store/catalogEdit';
 import { COURSES } from '../src/data';
 import { validateImportJson } from '../src/utils/importValidation';
 import { chapterMastery } from '../src/utils/mastery';
 import { buildPlan, type PlannerState } from '../src/utils/planner';
-import { studyChapters } from '../src/utils/selfStudy';
+import { isSelfStudy, studyChapters } from '../src/utils/selfStudy';
 import { studyTarget } from '../src/utils/studyDay';
 
 let n = 0;
@@ -199,6 +199,61 @@ test('a file from an agent does not take the student’s chapters out of the sch
   const c = addCourse(desk, draft(), TODAY, 'fr');
   const file = c.courses.map((x) => ({ ...x, plannedChapters: x.plannedChapters.map(({ selfStudy: _, ...p }) => p) }));
   assert.ok(sessions(applyTermImport(c, undefined, file)).length > 0);
+});
+
+const typed = (lesson: string, cards: string, questions: string, exercises = '', glossary = '') => ({
+  lessonTitle: 'Mes notes', explain: 'Écrit par toi.', exerciseTitle: 'Exercice {n}', lesson,
+  cards: parsePairs(cards).pairs, questions: parsePairs(questions).pairs,
+  exercises: parsePairs(exercises).pairs, glossary: parsePairs(glossary).pairs,
+});
+
+test('pairs: one per line, code with :: kept whole, a line without an answer named', () => {
+  assert.deepEqual(parsePairs('a :: 1\n\nstd::vector :: tableau\r\nc\td\na :: 2').pairs, [['a', '2'], ['std::vector', 'tableau'], ['c', 'd']]);
+  assert.equal(parsePairs('a :: 1\nsans réponse').badLine, 2);
+  assert.equal(parsePairs('a :: ').badLine, 1);
+});
+
+test('a chapter typed by hand is saved, read back and edited without losing progress', () => {
+  const start = addCourse(desk, draft(), TODAY, 'fr');
+  const c = writeOwnChapter(start, 'algo', 'ch01', typed('Voir slide 3.', 'Tri ? :: Ordre', 'Coût ? :: n log n'))!;
+  readable(c);
+  const ch = c.courses[0].chapters[0];
+  assert.deepEqual([ch.sections.length, ch.flashcards.length, ch.quiz.length, isSelfStudy(ch)], [1, 1, 1, false]);
+  const again = writeOwnChapter(c, 'algo', 'ch01', typed('', 'Neuf ? :: 9\nTri ? :: Un ordre', ''))!.courses[0].chapters[0];
+  assert.equal(again.flashcards[1].id, ch.flashcards[0].id);
+  assert.equal(ownContent(again).cards, 'Neuf ? :: 9\nTri ? :: Un ordre');
+});
+
+test('typed exercises and glossary are read back, and alone they make a chapter', () => {
+  const c = writeOwnChapter(addCourse(desk, draft(), TODAY, 'fr'), 'algo', 'ch01', typed('', '', '', 'Trie [3,1] :: [1,3]', 'Pile :: LIFO'))!;
+  readable(c);
+  const ch = c.courses[0].chapters[0];
+  assert.deepEqual([ch.exercises[0].title, ch.glossary[0].term], ['Exercice 1', 'Pile']);
+  const text = ownContent(ch);
+  assert.deepEqual([text.exercises, text.glossary], ['Trie [3,1] :: [1,3]', 'Pile :: LIFO']);
+});
+
+test('a lesson alone is still studied from notes, and an emptied chapter stays planned', () => {
+  const c = writeOwnChapter(addCourse(desk, draft(), TODAY, 'fr'), 'algo', 'ch01', typed('Mon texte', '', ''))!;
+  assert.ok(isSelfStudy(c.courses[0].chapters[0]));
+  const emptied = writeOwnChapter(c, 'algo', 'ch01', typed('', '', ''))!;
+  assert.equal(emptied.courses[0].chapters.length, 0);
+  assert.equal(studyChapters(emptied.courses[0]).length, 3);
+});
+
+test('hand-writing never replaces a chapter from an assistant, and the reverse is announced', () => {
+  const c = addCourse(desk, draft(), TODAY, 'fr');
+  const agent: Catalog = { ...c, courses: [{ ...c.courses[0], chapters: [written('ch01', 'algo')] }] };
+  assert.equal(writeOwnChapter(agent, 'algo', 'ch01', typed('x', '', '')), null);
+  const mine = writeOwnChapter(c, 'algo', 'ch01', typed('x', '', ''))!;
+  assert.equal(lostContent(mine, agent.courses).chapters[0].count, 1);
+  assert.equal(lostContent(agent, agent.courses).chapters.length, 0);
+});
+
+test('a first course typed beside courses of the engine keeps the progress key', () => {
+  const sample: Catalog = { ...desk, isCustom: false };
+  assert.equal(addCourse(sample, draft(), TODAY, 'fr', undefined, true).term.storageKey, sample.term.storageKey);
+  assert.notEqual(addCourse(sample, draft(), TODAY, 'fr').term.storageKey, sample.term.storageKey);
 });
 
 console.log(`${n} course form tests passed`);

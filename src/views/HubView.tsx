@@ -51,7 +51,7 @@ export function HubView() {
 
   // The plan's chapter carries the effort this student needs
   const planned = chapter && (studyPlan.chapters.find((c) => c.courseId === chapter.courseId && c.chapter.id === chapter.id)?.chapter ?? chapter);
-  const length = planned && sessionMinutes(planned, planSession(planned, purpose, state, now.getTime(), engine.present && isEngineCourse(planned.courseId)));
+  const length = planned && sessionMinutes(planned, planSession(planned, purpose, state, now.getTime(), engine.connected && isEngineCourse(planned.courseId) && !planned.handWritten));
   const slot = first && toMinutes(first.end) - toMinutes(first.start);
 
   const start = () => {

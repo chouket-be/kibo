@@ -65,8 +65,8 @@ export const fr: TranslationDict = {
     reading: 'Lecture de tes documents…',
     joined: 'Ajoutés au message :',
     scanned: 'Ce sont des images : joins-les toi-même dans {name}.',
-    writeTitle: 'Préparer le chapitre {n} : {title}',
-    write: 'Préparer',
+    writeTitle: 'Rédiger le chapitre {n} : {title}',
+    write: 'Rédiger',
     mark: 'Faire corriger ma réponse',
     talk: 'En parler avec mon assistant',
     askQuestion: 'Poser une question',
@@ -105,6 +105,7 @@ export const fr: TranslationDict = {
     setup: 'Préparer mes cours avec mon assistant',
     advanced: 'Avancé : messages à copier et export',
     manualImport: 'Importer sans assistant',
+    withAssistant: 'Ou avec un assistant (facultatif)',
     importLead: 'Ajoute un cours, ton horaire, ou les chapitres préparés par ton assistant.',
   },
   feedback: {
@@ -392,6 +393,7 @@ export const fr: TranslationDict = {
     redo: 'Refaire cette réponse',
   },
   setup: {
+    connectFirst: 'Connecter un assistant pour préparer ce cours',
     name: 'Nom du cours',
     date: 'Date de l’examen',
     time: 'Heure',
@@ -425,6 +427,8 @@ export const fr: TranslationDict = {
     removeBody: 'Sa date et ses documents ne seront plus utilisés.',
   },
   find: {
+    needsAssistant: 'Un PDF, une photo ou une page web demandent un assistant.',
+    calendarFile: 'Ou dépose un calendrier .ics',
     title: 'Trouver mes cours et mes dates',
     site: 'Depuis le site des cours',
     siteAddress: 'Adresse du site des cours',
@@ -458,7 +462,7 @@ export const fr: TranslationDict = {
     billed: 'Ce compte n’a pas d’abonnement : chaque utilisation de Tiwi sera facturée.',
     useGemini: 'Utiliser Gemini, qui marche avec un compte gratuit',
     next: 'Continuer',
-    noExam: 'Je n’ai pas d’examen à préparer',
+    noExam: 'Continuer sans assistant',
     otherComputer: 'J’utilise déjà Tiwi sur un autre ordinateur',
     useDrive: 'Chercher dans mon Drive',
     resume: 'Reprendre ma session',
@@ -752,6 +756,7 @@ export const fr: TranslationDict = {
   },
   hub: {
     addCourse: 'Ajouter un cours',
+    addByHand: 'Ajouter un cours à la main',
     editSession: 'Modifier la session',
     outsidePeriod: 'Hors planning',
     noSession: 'Aucune séance à venir aujourd’hui',
@@ -804,6 +809,24 @@ export const fr: TranslationDict = {
     cardsDue: '{n} cartes à revoir',
     quizExStats: '{qc}/{qt} quiz · {ed}/{et} ex.',
   },
+  ownChapter: {
+    edit: 'Modifier mon chapitre',
+    lesson: 'Mon cours',
+    lessonHint: 'Texte simple ou Markdown. Écris un signe dollar \\$.',
+    lessonTitle: 'Mes notes',
+    cards: 'Cartes',
+    questions: 'Questions pour le quiz et l’examen blanc',
+    exercises: 'Exercices',
+    glossary: 'Glossaire',
+    pairHint: 'Une par ligne : question :: réponse',
+    exerciseHint: 'Un par ligne : énoncé :: solution',
+    glossaryHint: 'Un par ligne : terme :: définition',
+    exerciseTitle: 'Exercice {n}',
+    addPdf: 'Ajouter le texte d’un PDF au cours',
+    scannedPdf: 'Ce PDF ne contient que des images : aucun texte n’a pu être lu.',
+    badLine: '{field}, ligne {n} : sépare les deux parties par :: avec une espace de chaque côté.',
+    explain: 'Écrit par toi.',
+  },
   courseForm: {
     addTitle: 'Ajouter un cours',
     editTitle: 'Modifier le cours',
@@ -849,6 +872,7 @@ export const fr: TranslationDict = {
   },
   course: {
     prepareWithAgent: 'Préparer les chapitres avec mon assistant',
+    writeFirst: 'Rédiger le premier chapitre',
     examDetails: 'Détails de l’examen',
     examDate: 'Date de l’examen',
     slotRoom: 'Horaire et salle',
@@ -1035,6 +1059,8 @@ export const fr: TranslationDict = {
     withHelp: 'Avec aide',
   },
   mockExam: {
+    ownQuestions: 'Prendre les questions du cours, sans assistant',
+    assistantQuestions: 'Demander de nouvelles questions à mon assistant',
     emptyTitle: 'Examen blanc {code}',
     emptyBody: 'Aucun chapitre n’est encore rédigé pour {code}. Les examens blancs se débloquent dès qu’un chapitre est ajouté.',
     title: 'Examen blanc',
@@ -1195,6 +1221,7 @@ export const fr: TranslationDict = {
     trendsChartAria: 'Tendance d’énergie et de compréhension des leçons',
   },
   importView: {
+    notReadable: 'Un PDF ou une photo ne peut pas être lu ici. Utilise un calendrier .ics, ou encode le cours à la main.',
     undo: 'Annuler le dernier changement',
     notUndone: 'Import non annulé\u00a0: ton assistant a modifié tes cours entre-temps.',
     undone: 'Import annulé. Tes cours sont revenus comme avant.',
@@ -1377,7 +1404,7 @@ Renvoie UNIQUEMENT du JSON valide correspondant à ce schéma :
   }
 }
 
-Règles de formatage : garde tous les ID uniques, équilibre CHAQUE délimiteur math $ et $$ hors blocs de code, et utilise des indices MCQ en base 0 (nombre ou tableau de nombres pour choix multiples). Si le chapitre est très dense, découpe-le proprement en deux messages successifs plutôt que de supprimer des exercices.`,
+Règles de formatage : garde tous les ID uniques, équilibre CHAQUE délimiteur math $ et $$ hors blocs de code, et utilise des indices MCQ en base 0 (nombre ou tableau de nombres pour choix multiples). Réponds avec un seul JSON complet, en un seul message : si le chapitre est très dense, écris moins de cartes et de questions plutôt que de le découper.`,
     noneYet: 'aucun pour le moment',
   },
 };

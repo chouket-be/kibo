@@ -3,6 +3,7 @@ import { Glyph, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
+import { engineChanged } from './client';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
 
@@ -37,6 +38,10 @@ export function Agent({ onReady }: { onReady?: () => void }) {
     wanted.current = false;
     call('/api/setup/signin');
   }, [s]);
+  // The rest of Tiwi shows or hides what needs an assistant
+  useEffect(() => {
+    if (s) engineChanged();
+  }, [s?.signedIn]);
 
   if (!s) return <p className="kb-caption" role="status">{t.assistant.thinking}</p>;
   const { name, company } = AGENTS.find((a) => a.id === s.id) ?? AGENTS[0];

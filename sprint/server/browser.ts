@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { createFetcher, type Need, recognised, transcript, LARGE } from './external';
 import { stream } from './stream';
-import { gate, type Runner } from './agents/types';
+import { CoachError, gate, type Runner } from './agents/types';
 import type { Library, MapEntry } from './library';
 import { BLOCKED, isPublic, type Link, MOODLE_PAGE, moodleLinks } from './links';
 import type { SourceFile } from '../src/types/setup';
@@ -567,7 +567,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       })) as { files: { link: number; kind: string }[]; open: number[] };
     }
 
-    let trouble = '', named = 0;
+    let trouble = '', named = 0, signedOut = false;
     // A second round for the pages Gemini points to, and no third
     for (let round = 0; round < 2; round++) {
       await readQueue();
@@ -591,6 +591,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       } catch (e) {
         // What Moodle names is still taken
         trouble = (e as Error).message;
+        signedOut = e instanceof CoachError && e.code === 'signin';
         for (const l of pending) if (recognised(l.href)) take(l);
         break;
       }
@@ -606,8 +607,10 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       course.missed.push(...missed);
       library.saveLinks(course.courseId, missed.filter((m) => !m.dead).map(({ title, url }) => ({ title, url })));
       library.saveMap(course.courseId, [...map.values()]);
-      course.stage = trouble ? 'error' : 'done';
-      course.error = trouble || undefined;
+      // Without an assistant, taking what Moodle names is all that was possible: that is no failure
+      const failed = trouble && !(signedOut && found.size);
+      course.stage = failed ? 'error' : 'done';
+      course.error = failed ? trouble : undefined;
     }
     await Promise.all(open.map((p) => p.close().catch(() => {})));
   }

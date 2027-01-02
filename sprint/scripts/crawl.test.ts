@@ -228,6 +228,25 @@ test('a Gemini failure loses neither the Moodle documents nor the next course', 
   assert.deepEqual(s.names('c1'), ['a.pdf']);
 });
 
+test('without an assistant, Moodle documents are taken without an error; with nothing to take, it is said', async () => {
+  const { CoachError } = await import('../server/agents/types');
+  const s = setup(
+    {
+      pages: {
+        [course(1)]: { links: [link(`${M}/pluginfile.php/1/a.pdf`, 'a'), link(`${M}/local/notes.php?id=1`, 'Notes')] },
+        [course(2)]: { links: [link(`${M}/local/notes.php?id=2`, 'Notes')] },
+      },
+      files: [`${M}/pluginfile.php/1/a.pdf`],
+    },
+    async () => { throw new CoachError('signin', 'Aucun assistant'); }
+  );
+  await s.scanner.open([{ courseId: 'c1', link: course(1) }, { courseId: 'c2', link: course(2) }]);
+  s.scanner.scan();
+  const state = await s.done();
+  assert.deepEqual(state.courses.map((c) => [c.stage, c.error]), [['done', undefined], ['error', 'Aucun assistant']]);
+  assert.deepEqual(s.names('c1'), ['a.pdf']);
+});
+
 test('a window already open is used again instead of a second one', async () => {
   const s = setup({}, undefined, true);
   await s.scanner.open([{ courseId: 'c1', link: course(1) }]);

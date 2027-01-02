@@ -102,6 +102,8 @@ export interface Chapter {
   estimatedMinutes?: number;
   /** 1 (straightforward) to 5 (very demanding), from the agent that wrote the chapter. */
   difficulty?: number;
+  /** Typed by the student in Tiwi, who may edit it there. */
+  handWritten?: boolean;
   /** Computed for this student, never stored: what the chapter's minutes are multiplied by. */
   effort?: number;
   /** Optional relative exam weight used by the adaptive planner (default 1.0). */
@@ -125,6 +127,8 @@ export interface CourseMeta {
   exam: ExamInfo;
   professorAdviceMarkdown: string;
   formulaSheetMarkdown?: string;
+  /** Only what the student typed into a course of the desktop engine: shown over it, under the same id. */
+  ofEngine?: boolean;
   plannedChapters: PlannedChapter[];
   chapters: Chapter[];
 }

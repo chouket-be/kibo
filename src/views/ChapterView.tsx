@@ -5,6 +5,7 @@ import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
+import { OwnChapter } from '../components/OwnChapter';
 import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
@@ -62,7 +63,9 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   });
   const [pdf, setPdf] = useState<File | null>(null);
   const { engine, isEngineCourse } = useCourseCatalog();
-  const assisted = engine.present && isEngineCourse(course.id);
+  // Typed into a course of the engine: the engine holds no text of it
+  const typedInEngine = isEngineCourse(course.id) && !!chapter.handWritten;
+  const assisted = engine.connected && isEngineCourse(course.id) && !typedInEngine;
 
   useEffect(() => {
     setLastVisited({
@@ -177,7 +180,8 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </p>
       )}
 
-      {tab === 'study' && engine.present && (
+      {/* A synthesis already written for a course of the engine stays readable without the assistant */}
+      {tab === 'study' && engine.present && !typedInEngine && (engine.connected || isEngineCourse(course.id)) && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
           <div className="kb-row">
             <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
@@ -187,10 +191,17 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </div>
       )}
 
-      {tab === 'study' && !engine.present && (
+      {tab === 'study' && !engine.connected && (
         <div className="kb-narrow">
           <TalkAbout key={`${course.id}:${chapter.id}`} chapter={chapter} />
         </div>
+      )}
+
+      {tab === 'study' && chapter.handWritten && (
+        <details className="tiwi-disclosure kb-narrow">
+          <summary>{t.ownChapter.edit}</summary>
+          <OwnChapter key={`${course.id}:${chapter.id}`} course={course} chapter={chapter} />
+        </details>
       )}
 
       {tab === 'study' && (
@@ -436,7 +447,7 @@ function StudyTab({
   const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
   const { engine, isEngineCourse } = useCourseCatalog();
-  const style = useTextStyle(course.id, chapter.id, engine.present && isEngineCourse(course.id));
+  const style = useTextStyle(course.id, chapter.id, engine.present && isEngineCourse(course.id) && !chapter.handWritten);
   const [styling, setStyling] = useState(false);
   const job = style.view?.job;
 
@@ -1046,7 +1057,7 @@ export function ExerciseCard({
         </div>
       )}
 
-      {engine.present ? (
+      {engine.connected ? (
         <>
           {answering || asked ? (
             <OwnAnswer {...at} exercise={ex} helped={hintsShown > 0 || showSolution} onGrade={onGrade} />

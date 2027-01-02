@@ -97,7 +97,16 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
   const hears = async () => provider().listens || (await provider('gemini').status()).signedIn;
   const answer: Runner =
     options.run ??
-    ((ask) => (ask.files?.some((f) => MEDIA.includes(extensionOf(f.path))) && !provider().listens ? provider('gemini') : provider()).run(ask));
+    (async (ask) => {
+      const used = ask.files?.some((f) => MEDIA.includes(extensionOf(f.path))) && !provider().listens ? provider('gemini') : provider();
+      try {
+        return await used.run(ask);
+      } catch (e) {
+        // A program that was never installed is nobody signed in, not a breakdown
+        if (e instanceof CoachError && e.code === 'unavailable' && !(await used.status()).installed) throw new CoachError('signin', 'Aucun assistant n’est connecté.');
+        throw e;
+      }
+    });
   const agentId = () => library.settings().agent ?? 'gemini';
   /** A stand-in for the agents has no account to ask. */
   const readQuota = options.quota ?? (options.run ? async () => null : () => provider().quota());
@@ -281,11 +290,16 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
   const discovery = createDiscovery(runner, scanner, work);
   const calendar = createCalendar(library, { fetch: options.fetch });
 
-  /** Gemini is only asked when no event of the calendar says it is an exam. */
+  /** Gemini is only asked when no event of the calendar says it is an exam. Without it, the calendar is still taken. */
   const received = async (read: Read, titles: string[]) => ({
     page: read.page,
     calendar: calendar.view(),
-    exams: read.text && titles.length ? await discovery.timetableText(read.text, titles) : [],
+    exams: read.text && titles.length
+      ? await discovery.timetableText(read.text, titles).catch((e) => {
+          if (e instanceof CoachError) return [];
+          throw e;
+        })
+      : [],
   });
 
   const google = createGoogle(data, () => {

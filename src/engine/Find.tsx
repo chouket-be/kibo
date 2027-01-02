@@ -4,6 +4,7 @@ import { accept, type PlatformCourse, withDates, withPlatform } from '../../spri
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
 import { type AppState, type ExamSetup, newCourse } from './setup';
@@ -172,6 +173,8 @@ function Timetable() {
   const [page, setPage] = useState(false);
   const [message, setMessage] = useState('');
   const action = useAction();
+  // Without an assistant, only a calendar can be read
+  const { engine } = useCourseCatalog();
   const exams = app?.settings.exams ?? [];
   const titles = exams.map((e) => e.title).filter(Boolean);
   const blank = () => newCourse(lang);
@@ -199,6 +202,7 @@ function Timetable() {
     void action.run(async () => {
       setMessage('');
       const r = await post<Reading & { page: boolean; exams: Guess[] }>('/api/calendar/link', { link: link.trim(), titles });
+      if (r.page && !engine.connected) throw new Error(t.find.needsAssistant);
       if (r.page) return openSite();
       await apply([r]);
     });
@@ -208,6 +212,10 @@ function Timetable() {
       const readings: Reading[] = [];
       const refused: string[] = [];
       for (const file of files) {
+        if (!engine.connected && !/\.ics$/i.test(file.name)) {
+          refused.push(`${file.name} : ${t.find.needsAssistant}`);
+          continue;
+        }
         const query = new URLSearchParams([['name', file.name], ...titles.map((title) => ['title', title])]);
         await sendFile<Reading>(`/api/discover/timetable?${query}`, file).then((r) => readings.push(r), (e: Error) => refused.push(`${file.name} : ${e.message}`));
       }
@@ -233,11 +241,26 @@ function Timetable() {
         <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://… / webcal://…" aria-label={t.find.calendarLink} />
         <button type="submit" className="tiwi-btn" disabled={action.busy}>{t.find.read}</button>
       </form>
-      <label className="tiwi-drop">
+      <label
+        className="tiwi-drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          readFiles([...e.dataTransfer.files]);
+        }}
+      >
         <Glyph name="upload" />
-        <span>{t.find.file}</span>
-        <input type="file" multiple hidden accept=".ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv" onChange={(e) => { readFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        <span>{engine.connected ? t.find.file : t.find.calendarFile}</span>
+        {/* Out of sight, not hidden: the keyboard reaches it */}
+        <input type="file" multiple className="kb-sr" accept={engine.connected ? '.ics,.pdf,.png,.jpg,.jpeg,.docx,.html,.txt,.csv' : '.ics'} onChange={(e) => { readFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
       </label>
+      {/* Also when reading failed, a used-up quota included: the date can always be typed */}
+      {(!engine.connected || action.error) && (
+        <p className="kb-caption">
+          {!engine.connected && `${t.find.needsAssistant} `}
+          <a className="kb-link" href="#/add-course">{t.hub.addByHand}</a>
+        </p>
+      )}
       {page && (
         <>
           <p>{t.find.showTimetable}</p>

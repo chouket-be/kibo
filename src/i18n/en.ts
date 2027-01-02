@@ -63,8 +63,8 @@ export const en = {
     reading: 'Reading your documents…',
     joined: 'Added to the message:',
     scanned: 'These are pictures: attach them yourself in {name}.',
-    writeTitle: 'Prepare chapter {n}: {title}',
-    write: 'Prepare',
+    writeTitle: 'Write chapter {n}: {title}',
+    write: 'Write',
     mark: 'Have my answer marked',
     talk: 'Talk about it with my assistant',
     askQuestion: 'Ask a question',
@@ -103,6 +103,7 @@ export const en = {
     setup: 'Prepare my courses with my assistant',
     advanced: 'Advanced: messages to copy and export',
     manualImport: 'Import without an assistant',
+    withAssistant: 'Or with an assistant (optional)',
     importLead: 'Add a course, your timetable, or the chapters prepared by your assistant.',
   },
   feedback: {
@@ -390,6 +391,7 @@ export const en = {
     redo: 'Redo this answer',
   },
   setup: {
+    connectFirst: 'Connect an assistant to prepare this course',
     name: 'Name of the course',
     date: 'Date of the exam',
     time: 'Time',
@@ -423,6 +425,8 @@ export const en = {
     removeBody: 'Its date and its documents will no longer be used.',
   },
   find: {
+    needsAssistant: 'A PDF, a photo or a web page needs an assistant.',
+    calendarFile: 'Or drop an .ics calendar',
     title: 'Find my courses and exam dates',
     site: 'From the course site',
     siteAddress: 'Address of the course site',
@@ -456,7 +460,7 @@ export const en = {
     billed: 'This account has no subscription: each use of Tiwi will be billed.',
     useGemini: 'Use Gemini, which works with a free account',
     next: 'Continue',
-    noExam: 'I have no exam to prepare',
+    noExam: 'Continue without an assistant',
     otherComputer: 'I already use Tiwi on another computer',
     useDrive: 'Look in my Drive',
     resume: 'Resume my session',
@@ -750,6 +754,7 @@ export const en = {
   },
   hub: {
     addCourse: 'Add a course',
+    addByHand: 'Add a course by hand',
     editSession: 'Edit session',
     outsidePeriod: 'Not in the schedule',
     noSession: 'No more sessions today',
@@ -802,6 +807,24 @@ export const en = {
     cardsDue: '{n} cards due',
     quizExStats: '{qc}/{qt} quiz · {ed}/{et} ex',
   },
+  ownChapter: {
+    edit: 'Edit my chapter',
+    lesson: 'My lesson',
+    lessonHint: 'Plain text or Markdown. Write a dollar sign as \\$.',
+    lessonTitle: 'My notes',
+    cards: 'Flashcards',
+    questions: 'Questions for the quiz and the mock exam',
+    exercises: 'Exercises',
+    glossary: 'Glossary',
+    pairHint: 'One per line: question :: answer',
+    exerciseHint: 'One per line: statement :: solution',
+    glossaryHint: 'One per line: term :: definition',
+    exerciseTitle: 'Exercise {n}',
+    addPdf: 'Add the text of a PDF to the lesson',
+    scannedPdf: 'This PDF is only pictures: no text could be read.',
+    badLine: '{field}, line {n}: separate the two parts with :: and a space on each side.',
+    explain: 'Written by you.',
+  },
   courseForm: {
     addTitle: 'Add a course',
     editTitle: 'Edit course',
@@ -847,6 +870,7 @@ export const en = {
   },
   course: {
     prepareWithAgent: 'Prepare the chapters with my assistant',
+    writeFirst: 'Write the first chapter',
     examDetails: 'Exam details',
     examDate: 'Exam date',
     slotRoom: 'Slot & room',
@@ -1033,6 +1057,8 @@ export const en = {
     withHelp: 'With help',
   },
   mockExam: {
+    ownQuestions: 'Use the questions of the course, without the assistant',
+    assistantQuestions: 'Ask my assistant for new questions',
     emptyTitle: '{code} Mock Exam',
     emptyBody: 'No chapters are authored for {code} yet. Mock exams unlock as soon as chapters are added.',
     title: 'Mock Exam',
@@ -1193,6 +1219,7 @@ export const en = {
     trendsChartAria: 'Energy and lesson understanding trend',
   },
   importView: {
+    notReadable: 'A PDF or a photo cannot be read here. Use an .ics calendar, or type the course by hand.',
     undo: 'Undo the last change',
     notUndone: 'Import not undone: your assistant has changed your courses since.',
     undone: 'Import undone. Your courses are back as they were.',
@@ -1375,7 +1402,7 @@ Output ONLY valid JSON matching this schema:
   }
 }
 
-Formatting rules: keep all IDs unique, balance EVERY $ and $$ math delimiter outside code blocks, and use 0-based MCQ answer indices (number or number[] for multi-select). If the chapter is very dense, split it cleanly across two sequential messages rather than dropping exercises.`,
+Formatting rules: keep all IDs unique, balance EVERY $ and $$ math delimiter outside code blocks, and use 0-based MCQ answer indices (number or number[] for multi-select). Answer with one complete JSON in a single message: if the chapter is very dense, write fewer flashcards and questions rather than splitting it.`,
     noneYet: 'none yet',
   },
 };

@@ -1,14 +1,15 @@
 import { Handoff } from '../assistant/Handoff';
+import { OwnChapter } from '../components/OwnChapter';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import type { CourseMeta, PlannedChapter } from '../types/course';
 import { chapterMessage } from '../utils/assistantMessages';
 import { validateImportJson } from '../utils/importValidation';
 
-/** A chapter still to write, in the browser: the student's assistant writes it, Tiwi takes it in. */
+/** A chapter still to write: the student types it, or has their assistant write it. */
 export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter: PlannedChapter }) {
   const { lang, t } = useI18n();
-  const { importJsonText } = useCourseCatalog();
+  const { importJsonText, isEngineCourse } = useCourseCatalog();
   const take = async (raw: string) => {
     const checked = validateImportJson(raw);
     if (!checked.ok) return checked.errors;
@@ -22,8 +23,17 @@ export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter:
   return (
     <section className="kb-stack kb-narrow">
       <h1 className="kb-heading">{fmt(t.web.writeTitle, { n: chapter.num, title: chapter.title })}</h1>
-      <Handoff key={chapter.id} documents message={chapterMessage(t.importView.promptChapter, t.importView.noneYet, course, chapter, lang)} onAnswer={take} />
-      <a className="kb-link kb-tap" href="#/import">{t.web.manualImport}</a>
+      <OwnChapter key={chapter.id} course={course} chapter={chapter} />
+      {/* The engine writes the chapters of its own courses */}
+      {!isEngineCourse(course.id) && (
+        <details className="tiwi-disclosure">
+          <summary>{t.web.withAssistant}</summary>
+          <div className="kb-stack">
+            <Handoff key={chapter.id} documents message={chapterMessage(t.importView.promptChapter, t.importView.noneYet, course, chapter, lang)} onAnswer={take} />
+            <a className="kb-link kb-tap" href="#/import">{t.web.manualImport}</a>
+          </div>
+        </details>
+      )}
     </section>
   );
 }

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { withDefaults, type StudyPersistedState } from '../store/state';
 import type { CourseMeta } from '../types/course';
 
 export interface Engine {
   /** This computer has the engine: the assistant can answer. */
   present: boolean;
+  /** An assistant is signed in: what asks it something is shown. False without an engine. */
+  connected: boolean;
   /** False until the desktop app has said whether it has an engine. */
   known: boolean;
   /** A voice service is connected: dictating and listening are possible. */
@@ -17,7 +19,7 @@ export interface Engine {
   progress: StudyPersistedState | null;
 }
 
-export const NO_ENGINE: Engine = { present: false, known: true, voice: false, courses: [], periodStart: '', progress: null };
+export const NO_ENGINE: Engine = { present: false, connected: false, known: true, voice: false, courses: [], periodStart: '', progress: null };
 
 const REFRESH_MS = 30_000;
 const CHANGED = 'tiwi:engine-changed';
@@ -45,7 +47,7 @@ async function read(): Promise<Engine | null> {
   const data = saved.ok ? ((await saved.json()) as { data: Partial<StudyPersistedState> | null }).data : null;
   const status = await fetch('/api/status', { cache: 'no-store' });
   const voice = status.ok && !!((await status.json()) as { voice?: boolean }).voice;
-  return { present: true, known: true, voice, assistant: app.settings.agent ?? 'gemini', courses: app.courses, periodStart: app.settings.periodStart, progress: engineProgress(data) };
+  return { present: true, connected: true, known: true, voice, assistant: app.settings.agent ?? 'gemini', courses: app.courses, periodStart: app.settings.periodStart, progress: engineProgress(data) };
 }
 
 /** The engine of the desktop app, read again now and then: chapters are written while the window is open. */
@@ -82,5 +84,24 @@ export function useEngine(): Engine {
       window.removeEventListener(CHANGED, back);
     };
   }, []);
-  return engine;
+
+  // Asked apart from the rest: the engine runs the assistant's program to know, which takes a moment.
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    if (!engine.present) return;
+    let live = true;
+    const ask = () =>
+      void fetch('/api/setup', { cache: 'no-store' })
+        .then((res) => (res.ok ? (res.json() as Promise<{ signedIn: boolean }>) : null))
+        // No answer changes nothing
+        .then((status) => { if (live && status) setSignedOut(!status.signedIn); })
+        .catch(() => undefined);
+    ask();
+    window.addEventListener(CHANGED, ask);
+    return () => {
+      live = false;
+      window.removeEventListener(CHANGED, ask);
+    };
+  }, [engine.present, engine.assistant]);
+  return useMemo(() => ({ ...engine, connected: engine.present && !signedOut }), [engine, signedOut]);
 }

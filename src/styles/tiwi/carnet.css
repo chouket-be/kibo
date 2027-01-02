@@ -693,6 +693,10 @@
   transition: var(--cq-move-touch);
 }
 
+.tiwi-drop:has(input:focus-visible) {
+  outline: var(--cq-border-focus) solid var(--cq-focus);
+  outline-offset: 2px;
+}
 .tiwi-drop[data-state="over"] {
   background: var(--cq-selected);
   color: var(--cq-on-selected);
