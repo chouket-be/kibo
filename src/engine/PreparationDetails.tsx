@@ -32,13 +32,13 @@ export function WritingFailures({ errors, running, courseId, reread }: {
   );
 }
 
-export function CoverageDetails({ rows }: { rows: NonNullable<Preparing['coverage']> }) {
+export function CoverageDetails({ rows, courseId: only }: { rows: NonNullable<Preparing['coverage']>; courseId?: string }) {
   const { t } = useI18n();
   const status = { planned: t.news.sourcePlanned, partial: t.news.sourcePartial, sent: t.news.sourceSent };
   const reason = { budget: t.news.sourceBudget, deferred: t.news.sourceDeferred, missing: t.news.sourceMissing };
   return rows.map(({ courseId, course, chapterId, title, coverage }) => (
     <details key={`${courseId}/${chapterId}`} className="tiwi-disclosure">
-      <summary>{t.news.sourceCoverage} · {course} · {title}</summary>
+      <summary>{t.news.sourceCoverage} · {!only && `${course} · `}{title}</summary>
       {coverage ? (
         <>
           <p className="kb-caption">{t.news.sourceCoverageNote}</p>

@@ -7,7 +7,7 @@ interface Used {
   window: number | null;
   week: number | null;
   /** Percent of the five-hour window one request took lately. */
-  cost: { summary: number | null; chapter: number | null };
+  cost: { summary: number | null; chapter: number | null; question: number | null };
 }
 
 const NAMES = { gemini: 'Gemini', chatgpt: 'ChatGPT', claude: 'Claude' };

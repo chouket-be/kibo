@@ -327,7 +327,7 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
         <p>{fmt(t.setup.paused, { time: new Date(prepare.pausedUntil).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
       )}
       <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />
-      <CoverageDetails rows={coverage} />
+      <CoverageDetails rows={coverage} courseId={exam.id} />
       <GoogleDocuments courses={watch?.google.filter((g) => g.courseId === exam.id) ?? []} reread={rewatch} />
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
