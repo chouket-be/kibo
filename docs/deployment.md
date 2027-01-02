@@ -14,7 +14,7 @@ build writes the English page (`en/`, texts in `landing/en.js`) and `sitemap.xml
 - The protections (`public/_headers`, rule `/*`) cover the page and the app: no script written in a page, no file from
   another site.
 - `functions/` is not sent. On an open site the calendar reader would be a public relay, and sync needs Cloudflare Access.
-- The desktop app is not concerned: it is released with a tag (`release-desktop.yml`).
+- The desktop app is not concerned: it has its own release, below.
 - Unfinished work can be merged as long as nothing leads to it.
 
 ## Release the desktop application
@@ -33,6 +33,10 @@ It takes what is on `main`, proposes the next number, waits for the build, then 
 From GitHub, also on a phone: Actions, « Publier », « Run workflow », then choose the number. The run summary says
 either which pull request to open and merge, or that the draft is ready. Publishing the draft (« Releases », edit,
 « Publish release ») sends the update to installed copies.
+
+Read the version pull request before merging it: a version with one note gets a thin summary for the update window.
+After publishing, GitHub's « latest release » page can lag a few minutes; `node desktop/scripts/check-channel.mjs
+after-rename` says when every update channel serves the new version.
 
 Tags `v*` are created by the organisation's owner only (ruleset « versions : créées par Matteo »), so nobody else can
 publish a version. Anyone who can push a branch can still read the repository's secrets through a workflow of their
