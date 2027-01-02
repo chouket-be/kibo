@@ -41,6 +41,16 @@ test('a chapter gets our ids and loses its broken questions', () => {
   assert.match(c.sections[0].markdown, /Source : f\.pdf p\. 1/);
 });
 
+test('what a course brought from before the engine holds is shown with it', () => {
+  const lib = createLibrary(join(dir, 'extras'));
+  const exam = { id: 'c1', code: '', title: 'Droit', date: '2027-01-10', time: '09:00', minutes: 90, oral: false, conditions: '', language: 'fr' as const, links: [], folders: [] };
+  assert.equal(lib.courseMeta(exam).formulaSheetMarkdown, undefined);
+  lib.saveOutline('c1', { chapters: [], examFiles: [] });
+  writeFileSync(join(lib.data, 'courses/c1/course.json'), JSON.stringify({ formulaSheetMarkdown: '$a$', exam: { room: 'A.03' } }));
+  const meta = lib.courseMeta(exam);
+  assert.deepEqual([meta.formulaSheetMarkdown, meta.exam.room, meta.exam.format], ['$a$', 'A.03', 'Written']);
+});
+
 test('an empty chapter is refused', () => {
   assert.throws(() => toChapter({ ...(raw as object), sections: [] } as never, 'c1', outline, 1, []), /incomplet/);
 });
