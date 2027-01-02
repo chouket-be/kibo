@@ -5,7 +5,11 @@ import { ownContent, PAIR_CUT, parsePairs, writeEngineChapter, writeOwnChapter, 
 import { useCourseCatalog } from '../store/courseStore';
 import type { CourseMeta, PlannedChapter } from '../types/course';
 import { checkMathBalance } from '../utils/importValidation';
+import { importedBlock, splitLesson } from '../utils/lessonText';
 import { pdfText } from '../utils/pdfText';
+import { pptxText } from '../utils/pptxText';
+
+const draftKey = (courseId: string, chapterId: string) => `tiwi:draft:${courseId}:${chapterId}`;
 
 /** What is typed and not yet saved is kept on the device: a reload or a closed tab loses nothing. */
 const storedDraft = (key: string): OwnDraft | null => {
@@ -30,16 +34,27 @@ const loneDollar = (text: string) => {
   return found.length > 0;
 };
 
-/** The text of a PDF as a lesson: nothing of it is a formula, a heading or a code block. */
-const asLesson = (text: string) =>
-  text.replace(/\$/g, '\\$').replace(/^[ \t]+/gm, '').replace(/^(?=[#>]|=+\s*$|-{2,}\s*$)/gm, '\\');
+type Props = { course: CourseMeta; chapter: Pick<PlannedChapter, 'id' | 'title'> };
+
+/** The form of a saved chapter, folded away, unless something typed in it was not saved. */
+export function EditOwnChapter({ course, chapter }: Props) {
+  const { t } = useI18n();
+  // As it was on arrival: saving must not close the form
+  const [open] = useState(() => storedDraft(draftKey(course.id, chapter.id)) !== null);
+  return (
+    <details className="tiwi-disclosure kb-narrow" open={open}>
+      <summary>{t.ownChapter.edit}</summary>
+      <OwnChapter course={course} chapter={chapter} />
+    </details>
+  );
+}
 
 /** A chapter the student writes: lesson, cards and questions, without any assistant. */
-export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: Pick<PlannedChapter, 'id' | 'title'> }) {
+export function OwnChapter({ course, chapter }: Props) {
   const { t } = useI18n();
   const f = t.ownChapter;
   const { editCatalog, ownCourses, isEngineCourse, termConfig } = useCourseCatalog();
-  const key = `tiwi:draft:${course.id}:${chapter.id}`;
+  const key = draftKey(course.id, chapter.id);
   // The saved chapter: the screen's lacks what was set aside, which saving again would then erase.
   const [draft, setDraft] = useState(
     () => storedDraft(key) ?? ownContent(ownCourses.find((c) => c.id === course.id)?.chapters.find((c) => c.id === chapter.id))
@@ -49,7 +64,7 @@ export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: P
   const [reading, setReading] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
-  // From the latest text: a PDF is read while the student goes on typing
+  // From the latest text: a file is read while the student goes on typing
   const set = (patch: (now: OwnDraft) => Partial<OwnDraft>) => {
     setDraft((now) => {
       const next = { ...now, ...patch(now) };
@@ -59,15 +74,20 @@ export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: P
     setSaved(false);
   };
 
-  const addPdf = async (file: File) => {
-    if (!/\.pdf$/i.test(file.name)) return setErrors([f.notPdf]);
+  const addFile = async (file: File) => {
+    const slides = /\.pptx$/i.test(file.name);
+    if (!slides && !/\.pdf$/i.test(file.name)) return setErrors([f.wrongType]);
+    const there = splitLesson(draft.lesson).some((s) => s.title === file.name.trim());
+    if (there && !window.confirm(fmt(f.again, { name: file.name }))) return;
     setReading(true);
-    const found = await pdfText(file).catch(() => '');
+    // null: slides that cannot be read, here or in this browser
+    const found = slides ? await pptxText(file).catch(() => null) : await pdfText(file).catch(() => '');
     setReading(false);
+    if (found === null) return setErrors([f.badPptx]);
     // Pages that are only pictures give no text at all
-    if (!found) return setErrors([f.scannedPdf]);
+    if (!found) return setErrors([f.noText]);
     setErrors([]);
-    set((now) => ({ lesson: [now.lesson.trim(), asLesson(found)].filter(Boolean).join('\n\n') }));
+    set((now) => ({ lesson: [now.lesson.trim(), importedBlock(file.name, found)].filter(Boolean).join('\n\n') }));
   };
 
   const submit = async (e: FormEvent) => {
@@ -75,7 +95,7 @@ export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: P
     const lists = (['cards', 'questions', 'exercises', 'glossary'] as const).map((name) => ({ name, ...parsePairs(draft[name]) }));
     const wrong = lists.flatMap(({ name, badLine, twice }) => (badLine ? [fmt(twice ? f.twice : f.badLine, { n: badLine, field: f[name] })] : []));
     // Where a formula is drawn, a single `$` cannot be saved: said here, naming the place
-    if (loneDollar(draft.lesson)) wrong.push(fmt(f.loneDollar, { where: f.lesson }));
+    if (splitLesson(draft.lesson).some((s) => loneDollar(s.markdown))) wrong.push(fmt(f.loneDollar, { where: f.lesson }));
     for (const name of ['questions', 'exercises'] as const) {
       const at = draft[name].split('\n').findIndex((line) => line.split(PAIR_CUT).some(loneDollar));
       if (at >= 0) wrong.push(fmt(f.loneDollar, { where: fmt(f.line, { field: f[name], n: at + 1 }) }));
@@ -108,16 +128,16 @@ export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: P
     <form className="kb-stack" onSubmit={(e) => void submit(e)}>
       {field('lesson', f.lesson, f.lessonHint)}
       <div>
-        <input ref={picker} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => {
+        <input ref={picker} type="file" hidden accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pptx" onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
-          if (file) void addPdf(file);
+          if (file) void addFile(file);
         }} />
         <button type="button" className="tiwi-btn" disabled={reading} onClick={() => picker.current?.click()}>
           <Glyph name="upload" />
-          <span>{reading ? t.web.reading : f.addPdf}</span>
+          <span>{reading ? t.web.reading : f.addFile}</span>
         </button>
-        <span className="kb-caption">{f.pdfOnly}</span>
+        <span className="kb-caption">{f.fileTypes}</span>
       </div>
       {field('cards', f.cards, f.pairHint)}
       {field('questions', f.questions, f.pairHint)}

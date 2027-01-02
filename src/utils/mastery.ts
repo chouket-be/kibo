@@ -61,9 +61,9 @@ export const confirmAt = (r: QuizResult): number | undefined =>
   r.correct && r.missedAt !== undefined ? r.missedAt + CONFIRM_AFTER : undefined;
 export const isErrorDue = (r: QuizResult | undefined, now: number): boolean =>
   isOpenError(r) && now >= (confirmAt(r!) ?? 0);
-/** A failed exercise comes back the next day, one done with help two days later. */
+/** A failed exercise is to redo at once, like a missed question; one done with help comes back two days later. */
 export const isExerciseDue = (g: ExerciseGradeResult | undefined, now: number): boolean =>
-  !!g && g.grade !== 'alone' && now - g.at >= (g.grade === 'failed' ? CONFIRM_AFTER : 2 * DAY);
+  !!g && (g.grade === 'failed' || (g.grade === 'help' && now - g.at >= 2 * DAY));
 
 /* ---------- Level of a chapter ---------- */
 

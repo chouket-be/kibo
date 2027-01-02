@@ -35,3 +35,11 @@ assert.equal(errors.waiting, 2);
 assert.equal(errors.nextAt, at('2027-01-05T19:00'), 'the first hour among those waiting');
 assert.equal(collectErrors(state, at('2027-01-05T22:00'), 'all', [chapter]).nextAt, undefined);
 console.log('  ✓ next confirmation time');
+
+const now = at('2027-01-05T10:00');
+const graded = (grade: 'failed' | 'help') => collectErrors(
+  { quizResults: {}, exerciseGrades: { 'net:ch:x': { grade, at: now } } } as unknown as StudyPersistedState,
+  now, 'all', [{ ...chapter, quiz: [], exercises: [{ id: 'x', title: 'x', source: '', difficulty: 'easy', statement: '', hints: [], solution: '' }] }],
+).exercises.length;
+assert.equal(graded('failed'), 1, 'a failed exercise is listed at once');
+assert.equal(graded('help'), 0, 'one done with help waits');

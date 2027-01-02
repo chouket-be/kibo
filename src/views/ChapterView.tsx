@@ -5,7 +5,7 @@ import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
-import { OwnChapter } from '../components/OwnChapter';
+import { EditOwnChapter } from '../components/OwnChapter';
 import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
@@ -199,10 +199,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
       )}
 
       {tab === 'study' && chapter.handWritten && (
-        <details className="tiwi-disclosure kb-narrow">
-          <summary>{t.ownChapter.edit}</summary>
-          <OwnChapter key={`${course.id}:${chapter.id}`} course={course} chapter={chapter} />
-        </details>
+        <EditOwnChapter key={`own:${course.id}:${chapter.id}`} course={course} chapter={chapter} />
       )}
 
       {tab === 'study' && (

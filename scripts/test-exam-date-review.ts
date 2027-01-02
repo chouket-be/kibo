@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { CalendarExam } from '../sprint/src/types/setup';
-import { type DatedCourse, reviewExamDates } from '../src/utils/examDateReview';
+import { type DatedCourse, examsInCalendar, reviewExamDates } from '../src/utils/examDateReview';
 
 const exam = (title: string, date: string, time = '09:00', code = ''): CalendarExam => ({ title, code, date, time, minutes: 120, window: null, oral: null });
 const course = (id: string, title: string, date = '', time = '', code = ''): DatedCourse => ({ id, title, date, time, code });
@@ -39,5 +39,10 @@ const mine = [course('d', 'Droit', '2027-01-08', '09:00')];
 const before = JSON.stringify([exams, mine]);
 assert.deepEqual(reviewExamDates(exams, mine).others.map((g) => g.title), ['Chimie']);
 assert.equal(JSON.stringify([exams, mine]), before);
+
+// A calendar file imported in the window: its exam is found among the classes
+const vevent = (summary: string, start: string, extra = '') => `BEGIN:VEVENT\nUID:${start}\nSUMMARY:${summary}\nDTSTART:${start}00\nDTEND:${start.slice(0, 9)}235900\n${extra}END:VEVENT\n`;
+const ics = `BEGIN:VCALENDAR\n${vevent('Examen : Droit', '20270111T1400')}${vevent('CM Droit', '20270105T0900')}END:VCALENDAR`;
+assert.deepEqual(offered(examsInCalendar(ics, '2027-01-02'), mine), [['d', ['2027-01-11 14:00']]]);
 
 console.log('Exam date review: ok');

@@ -285,8 +285,9 @@
   background: var(--cq-accent);
 }
 
-.tiwi-progress-projected {
-  background: var(--cq-selected);
+/* The projection is a mark on the track, not a fill: nothing done must not look nearly full. */
+.tiwi-course-progress > i.tiwi-progress-projected {
+  background: transparent;
   border-right: var(--cq-border-strong) solid var(--cq-focus);
 }
 
@@ -542,7 +543,10 @@
   background: var(--cq-quiet-pressed);
 }
 
-.tiwi-btn[aria-pressed="true"] {
+/* Hover stays after a tap on a phone: a pressed button keeps its own background under its own text. */
+.tiwi-btn[aria-pressed="true"],
+.tiwi-btn[aria-pressed="true"]:hover:not(:disabled),
+.tiwi-btn[aria-pressed="true"]:active:not(:disabled) {
   background: var(--cq-selected);
   color: var(--cq-on-selected);
   border-color: var(--cq-focus);

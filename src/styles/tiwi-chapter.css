@@ -41,6 +41,10 @@
 .rich-content.tiwi-syllabus :is(th, td) { overflow-wrap: break-word; }
 .rich-content pre.tiwi-code { display: block; }
 .rich-content .katex-display { margin-block: 0; }
+/* The text of a file, line by line as it was read */
+.rich-content .kb-imported { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+/* A section may be named after its file */
+.kb-section .kb-heading { min-width: 0; overflow-wrap: anywhere; }
 .kb-lesson-text.rich-content.tiwi-syllabus { gap: var(--cq-space-5); font-size: var(--cq-size-reading); line-height: var(--read-leading, 1.65); }
 .kb-lesson-text.rich-content :is(h3, h4) { font-size: 1.2em; }
 .kb-callout-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-3); }

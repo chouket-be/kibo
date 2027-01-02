@@ -92,7 +92,7 @@ export function HighlightArea({ courseId, chapterId, sectionId, children }: { co
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, prefix, sectionId]);
 
-  const place = (r: DOMRect) => ({ x: Math.min(Math.max(r.left + r.width / 2, 150), window.innerWidth - 150), y: Math.min(r.bottom + 10, window.innerHeight - 70) });
+  const place = (r: DOMRect) => ({ x: Math.min(Math.max(r.left + r.width / 2, 158), window.innerWidth - 158), y: Math.min(r.bottom + 10, window.innerHeight - 70) });
 
   // A selection inside the section opens the two buttons
   useEffect(() => {
