@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -70,6 +70,30 @@ test('a calendar arrives by link or by file, and its link stays on this computer
   assert.equal(dropped.calendar.exams[0].title, 'Droit');
 });
 
+test('a calendar of lessons is taken when no assistant can be asked about exams', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { CoachError } = await import('../server/agents/types');
+  const ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nSUMMARY:Droit\nDTSTART:20990110T080000Z\nDTEND:20990110T100000Z\nEND:VEVENT\nEND:VCALENDAR\n';
+  let asked = 0;
+  const api = createApi(join(dir, 'no-assistant'), { run: async () => { asked++; throw new CoachError('signin', 'x'); } });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=h.ics&title=Droit`, { method: 'POST', body: ics });
+  assert.equal(res.status, 200);
+  assert.deepEqual([asked, (await res.json() as { exams: unknown[] }).exams], [1, []]);
+});
+
+test('an assistant that was never installed is said to be signed out, not broken', async (t) => {
+  const { createApi } = await import('../server/api');
+  const api = createApi(join(dir, 'never-installed'));
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=h.txt&title=Droit`, { method: 'POST', body: 'Examen de droit le 10 janvier' });
+  assert.equal((await res.json() as { code?: string }).code, 'signin');
+});
+
 test('a course takes a folder of the computer, chosen from the home directory, without a Drive', async (t) => {
   const { createApi } = await import('../server/api');
   const { createLibrary } = await import('../server/library');
@@ -97,6 +121,69 @@ test('a course takes a folder of the computer, chosen from the home directory, w
   const outline = await call('/api/outline', { courseId: 'c2' });
   assert.equal(outline.chapters.length, 1);
   assert.deepEqual((await call('/api/sources?course=c2')).files.map((f: { name: string }) => f.name), ['a.txt']);
+});
+
+test('the window’s backup reaches the Drive, one file per computer, with no exam to sync', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { createLibrary } = await import('../server/library');
+  const drive = join(dir, 'shared-drive');
+  mkdirSync(drive, { recursive: true });
+  const computer = async (name: string) => {
+    const data = join(dir, name);
+    createLibrary(data).saveSettings({ drive });
+    const api = createApi(data, { run: async () => 'ok' });
+    const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+    await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+    t.after(() => (server.closeAllConnections(), server.close()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return (path: string, body: string) => fetch(url + path, { method: 'POST', body });
+  };
+  const copies = () => {
+    const folder = join(drive, 'Tiwi', 'Copies');
+    return readdirSync(folder).map((f) => readFileSync(join(folder, f), 'utf8')).sort();
+  };
+
+  // Over the 4 MB the other requests are limited to
+  const first = await computer('computer-a');
+  const big = JSON.stringify({ version: 1, note: 'é'.repeat(3 * 1024 * 1024) }, null, 2);
+  assert.equal((await first('/api/backup', big)).status, 200);
+  await first('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big]);
+
+  for (const bad of ['{"version":', '{"courses":[]}', 'null']) assert.equal((await first('/api/backup', bad)).ok, false);
+  await first('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big]);
+
+  const second = await computer('computer-b');
+  await second('/api/backup', '{"version":1}');
+  await second('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big, '{"version":1}'].sort());
+});
+
+test('an emptied or new window does not overwrite the copy that holds the courses', async () => {
+  const { copyWindow, keepWindow } = await import('../server/backup');
+  const course = (id: string, ...typed: string[]) => ({ id, chapters: typed.map((ch) => ({ id: ch, handWritten: true })) });
+  const full = JSON.stringify({ version: 1, catalog: { courses: [course('droit', 'ch01'), course('algo')] } });
+  const more = JSON.stringify({ version: 1, catalog: { courses: [course('droit', 'ch01', 'ch02'), course('algo'), course('chimie')] } });
+  const after = (name: string, next: string) => {
+    const data = join(dir, name), drive = join(dir, `${name}-drive`);
+    mkdirSync(data, { recursive: true });
+    const folder = join(drive, 'Tiwi', 'Copies');
+    for (const text of [full, next]) {
+      keepWindow(data, Buffer.from(text));
+      assert.equal(copyWindow(data, drive), true);
+    }
+    // The file of this computer comes first: a dated one is longer
+    return readdirSync(folder).sort((x, y) => x.length - y.length).map((f) => readFileSync(join(folder, f), 'utf8'));
+  };
+
+  assert.deepEqual(after('grown', more), [more]);
+  // An unreadable workspace file, a window with new storage, a typed chapter gone
+  for (const [name, next] of [
+    ['emptied', JSON.stringify({ version: 1, catalog: { courses: [] } })],
+    ['moved', '{"version":1}'],
+    ['chapter', JSON.stringify({ version: 1, catalog: { courses: [course('droit'), course('algo')] } })],
+  ]) assert.deepEqual(after(name, next), [next, full], name);
 });
 
 test('a copy to the Drive that could not be made is not said to be done', async (t) => {

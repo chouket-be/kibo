@@ -105,17 +105,18 @@ export function createCoach(store: Store, run: Runner, summaryDir: string, style
   const writing = new Map<string, Promise<string>>();
   /** What was last asked for each file: an older writing that ends later does not replace it. */
   const latest = new Map<string, string>();
-  /** `force`: the student asks for a new one. `refresh`: nobody asked, only one that is out of date is written again. */
-  async function summary(r: Ref, sent?: Sent, given?: Given, { force = false, refresh = false } = {}): Promise<string> {
+  /** `force` writes a new summary; `refresh` only updates an existing one; `kept` never writes. */
+  async function summary(r: Ref, sent?: Sent, given?: Given, { force = false, refresh = false, kept = false } = {}): Promise<string> {
     const [course, ch] = chapterOf(r, given);
+    const note = styleNote(r.courseId, r.chapterId);
+    const f = join(summaryDir, `${r.courseId}-${r.chapterId}.md`), stamp = summaryStamp(ch, note, store.fixes()[keyOf(r)]);
+    const saved = !force || kept ? keptSummary(f, stamp) : undefined;
+    if (kept || saved !== undefined) return saved ?? '';
+    if (refresh && !existsSync(f)) return '';
     // Nothing to adapt to before the first work on the chapter
     const profile = sent?.started ? profileFor(store, ch, sent) : undefined;
-    const note = styleNote(r.courseId, r.chapterId), ask = P.summaryAsk(course, ch, profile);
+    const ask = P.summaryAsk(course, ch, profile);
     const system = note ? `${ask.system}\n\n${note}` : ask.system;
-    const f = join(summaryDir, `${r.courseId}-${r.chapterId}.md`), stamp = summaryStamp(ch, note, store.fixes()[keyOf(r)]);
-    const kept = force ? undefined : keptSummary(f, stamp);
-    if (kept !== undefined) return kept;
-    if (refresh && !existsSync(f)) return '';
     // One writing for one state of the chapter: reopening it meanwhile, with a level that moved, waits for the same one
     const key = `${f}:${stamp}`;
     latest.set(f, key);

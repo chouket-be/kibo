@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { renderInlineHtml, renderRichHtml } from '../src/components/RichContent';
 import { isValidStatePayload } from '../functions/api/sync';
 import { addEngineCourses, engineTerm } from '../src/engine/courses';
+import { parsePairs, writeEngineChapter } from '../src/store/catalogEdit';
+import { validateImportJson } from '../src/utils/importValidation';
+import { SAMPLE, serializeCatalog } from '../src/store/catalog';
 import { needsSignIn } from '../src/engine/scan';
 import { importEngineProgress } from '../src/engine/progress';
 import { learnerRecords } from '../src/engine/records';
@@ -78,6 +81,30 @@ test('a course of the student is never replaced by one of the engine', () => {
 test('the sample course gives way to the courses of the engine', () => {
   assert.deepEqual(addEngineCourses([course('sample', '2027-01-10')], [course('cabc', '2027-01-20')], false).map((c) => c.id), ['cabc']);
   assert.deepEqual(addEngineCourses([course('sample', '2027-01-10')], [], false).map((c) => c.id), ['sample']);
+});
+
+test('a chapter typed into a course of the engine is shown over it, and nothing else is copied', () => {
+  const engine = { ...course('cabc', '2027-01-20', 'var(--course-1)'), chapters: [], plannedChapters: [
+    { id: 'ch1', num: 1, title: 'Graphs', sourceLabel: '', description: '' },
+    { id: 'ch2', num: 2, title: 'Trees', sourceLabel: '', description: '' },
+  ] };
+  const sample = { ...SAMPLE, isCustom: false };
+  const text = { lessonTitle: 'n', explain: 'e', exerciseTitle: 'x {n}', lesson: 'mine', cards: parsePairs('q :: a').pairs, questions: [], exercises: [], glossary: [] };
+  const saved = writeEngineChapter(sample, sample.term, engine, 'ch2', text)!;
+  assert.deepEqual([saved.isCustom, saved.term.storageKey, saved.courses.length], [true, sample.term.storageKey, 1]);
+  assert.ok(validateImportJson(serializeCatalog(saved), { allowEmptyCourses: true }).ok);
+  assert.deepEqual(saved.courses[0].plannedChapters.map((p) => p.id), ['ch2']);
+
+  // The engine writes both chapters later: the student's text stays, and theirs still takes the other
+  const later = { ...engine, title: 'Renamed', chapters: [chapter('cabc'), { ...chapter('cabc'), id: 'ch2', num: 2, title: 'From the engine' }] };
+  const [shown] = addEngineCourses(saved.courses, [later], true);
+  assert.deepEqual([shown.title, shown.chapters.map((c) => [c.id, !!c.handWritten])], ['Renamed', [['ch1', false], ['ch2', true]]]);
+  assert.deepEqual(shown.plannedChapters.map((p) => p.id), ['ch1', 'ch2']);
+
+  // Emptied again, the chapter of the engine comes back; a course of the student's own is never written over
+  const emptied = writeEngineChapter(saved, sample.term, engine, 'ch2', { ...text, lesson: '', cards: [] })!;
+  assert.equal(addEngineCourses(emptied.courses, [later], true)[0].chapters[1].title, 'From the engine');
+  assert.equal(writeEngineChapter({ ...saved, courses: [course('cabc', '2027-01-20')] }, sample.term, engine, 'ch2', text), null);
 });
 
 test('the period covers the exams of the engine', () => {

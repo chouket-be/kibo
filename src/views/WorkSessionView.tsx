@@ -32,7 +32,9 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
   const { state, setSessionsDone } = useStudyStore();
   const plan = usePlan();
   const stored = useSession();
-  const assistant = engine.present && isEngineCourse(course.id);
+  // Typed into a course of the engine: the engine holds no text of it
+  const typedInEngine = isEngineCourse(course.id) && !!chapter.handWritten;
+  const assistant = engine.connected && isEngineCourse(course.id) && !typedInEngine;
   const date = route.date ?? getTodayDateStr();
   const saved = stored && stored.courseId === course.id && stored.chapterId === chapter.id && stored.purpose === route.purpose
     && (stored.date ?? getTodayDateStr(new Date(stored.startedAt))) === date ? stored : null;
@@ -98,7 +100,7 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
         </div>
         {!finished && (
           <div className="kb-row">
-            {engine.present && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
+            {engine.present && !typedInEngine && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
             {session && (
               <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
                 <Glyph name="close" />

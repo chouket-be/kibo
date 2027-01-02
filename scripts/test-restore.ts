@@ -5,9 +5,10 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SAMPLE, type StoredCatalog } from '../src/store/catalog';
 import { catalogRevision, readCatalog, writeCatalog } from '../src/store/catalogStorage';
+import { useSendCopy } from '../src/engine/windowCopy';
 import { CourseProvider, useCourseCatalog, type CourseCatalogValue } from '../src/store/courseStore';
 import { addToCard, EMPTY_CARD, loadCard, saveCard } from '../src/store/learner';
-import { backupText, DEFAULT_PROFILE, loadProfile, restoreBackup, saveProfile } from '../src/store/profile';
+import { backupText, DEFAULT_PROFILE, loadProfile, readBackup, restoreBackup, saveProfile } from '../src/store/profile';
 import { DEFAULT_STATE, loadState } from '../src/store/state';
 import { StudyProvider, useStudyStore, type StudyContextValue } from '../src/store/useStudyStore';
 import { db, fault, installStorage, local, resetStorage } from './fake-storage';
@@ -19,11 +20,14 @@ const html = { setAttribute() {}, removeAttribute() {}, style: { setProperty() {
 const page = { ...target(), nodeType: 9, documentElement: html, visibilityState: 'visible' };
 const frame: Record<string, unknown> = { ...target(), document: page, setTimeout, clearTimeout, HTMLIFrameElement: class {} };
 Object.assign(globalThis, { window: frame, document: page });
-// The workspace file of the desktop app, when a test has one; no other address answers.
+// The workspace file of the desktop app, when a test has one, and its engine; no other address answers.
 let file: string | null = null;
-globalThis.fetch = (async (url: string) => String(url).includes('workspace-bundle') && file !== null
-  ? new Response(file, { headers: { 'content-type': 'application/json' } })
-  : new Response('', { status: 404 })) as typeof fetch;
+const json = (text: string) => new Response(text, { headers: { 'content-type': 'application/json' } });
+globalThis.fetch = (async (url: string) => {
+  if (String(url).includes('workspace-bundle') && file !== null) return json(file);
+  if (url === '/api/app' && frame.atelierInstaller) return json('{"courses":[],"settings":{"periodStart":""}}');
+  return new Response('', { status: 404 });
+}) as typeof fetch;
 
 let catalog: CourseCatalogValue;
 let study: StudyContextValue;
@@ -278,6 +282,35 @@ await test('the workspace file of the desktop app follows the restore and its un
   assert.equal(JSON.parse(file!).courses[0].title, 'Assistant');
   assert.equal(catalog.ownCourses[0].title, 'Assistant');
   assert.deepEqual(read(), ['c:ch1:restored']);
+});
+
+await test('a chapter typed by hand comes back from the backup that goes to the Drive', async () => {
+  const typed = { ...named('Typed'), courses: [{ ...SAMPLE.courses[0], title: 'Typed', chapters: [{ ...SAMPLE.courses[0].chapters[0], handWritten: true }] }] };
+  const checked = readBackup(backupText(progress('typed', 60), null, undefined, typed));
+  assert.ok(checked.ok && checked.backup.catalog);
+  const [course] = JSON.parse(checked.backup.catalog.text).courses;
+  assert.equal(course.chapters[0].handWritten, true);
+  assert.deepEqual(course.chapters[0].sections, SAMPLE.courses[0].chapters[0].sections);
+});
+
+await test('an unreadable workspace file sends no copy to the Drive', async () => {
+  frame.atelierInstaller = {};
+  for (const [bundle, sends] of [[JSON.stringify({ ...named('Read'), kind: 'term-bundle' }), true], ['{', false]] as const) {
+    file = bundle;
+    let copy: ReturnType<typeof useSendCopy> | undefined;
+    const Copy = () => {
+      catalog = useCourseCatalog();
+      copy = useSendCopy();
+      return null;
+    };
+    const container = { ...target(), nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: page, textContent: '' };
+    const root = createRoot(container as never);
+    root.render(createElement(CourseProvider, null, createElement(StudyProvider, null, createElement(Copy))));
+    await settle(() => catalog.isLoaded && catalog.engine.present);
+    assert.equal(catalog.workspaceErrors.length > 0, !sends);
+    assert.equal(copy!.ready, sends);
+    root.unmount();
+  }
 });
 
 console.log(`Restore: ${n} tests passed`);

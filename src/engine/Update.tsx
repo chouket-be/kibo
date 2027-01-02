@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import { post } from './api';
 import { engineChanged } from './client';
 import type { AppState } from './setup';
@@ -12,11 +13,13 @@ import { Estimate } from './Usage';
 /** Looks for new documents and writes chapters again, after saying what it costs: one course, or all. */
 export function Update({ courseId }: { courseId?: string }) {
   const { t } = useI18n();
+  const { engine } = useCourseCatalog();
   const [app, reread] = usePoll<AppState>('/api/app', 5000);
   const action = useAction();
   const [asking, setAsking] = useState(false);
   const rows = app?.prepare.coverage?.filter((row) => !courseId || row.courseId === courseId) ?? [];
-  if (!app || !rows.length) return null;
+  // Writing chapters again needs the assistant
+  if (!engine.connected || !app || !rows.length) return null;
   const count = courseId ? rows.length : rows.filter((row) => row.outdated).length;
   const label = courseId ? t.update.course : t.update.all;
 

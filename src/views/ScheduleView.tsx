@@ -361,7 +361,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
                             </button>
                           )}
                           {canEdit && (
-                            <button type="button" className="kb-link kb-tap" onClick={() => pinSession(day.date, block.slot!, FREE_SLOT)}>
+                            <button type="button" className="kb-link kb-tap" onClick={() => pinSession(day, block.slot!, FREE_SLOT)}>
                               <Glyph name="delete" />
                               <span>{t.common.remove}</span>
                             </button>
@@ -390,7 +390,7 @@ export function ScheduleView({ initialDate }: ScheduleViewProps) {
             </ol>
             {day.freed?.map((free) => (
               <div key={free.slot}>
-                <button type="button" className="tiwi-btn" onClick={() => pinSession(day.date, free.slot, null)}>
+                <button type="button" className="tiwi-btn" onClick={() => pinSession(day, free.slot, null)}>
                   <Glyph name="refresh" />
                   <span>{fmt(t.schedule.restore, { start: free.start, end: free.end })}</span>
                 </button>
@@ -430,7 +430,7 @@ function SessionEditor({
   block: ScheduleBlock;
   day: DailySchedule;
   plan: DailySchedule[];
-  onPin: (date: string, slot: number, key: string | null) => void;
+  onPin: (day: DailySchedule, slot: number, key: string | null) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -497,20 +497,20 @@ function SessionEditor({
         {replacement || swap ? (
           <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => apply(() => {
             if (swap) {
-              onPin(day.date, block.slot!, swap.k);
-              onPin(swap.d.date, swap.b.slot!, key);
+              onPin(day, block.slot!, swap.k);
+              onPin(swap.d, swap.b.slot!, key);
             } else if (replacement) {
-              onPin(day.date, block.slot!, replacement);
+              onPin(day, block.slot!, replacement);
             }
           })}>
             {t.common.save}
           </button>
         ) : block.pinned ? (
-          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day.date, block.slot!, null))}>
+          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day, block.slot!, null))}>
             {t.schedule.letPlanDecide}
           </button>
         ) : (
-          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day.date, block.slot!, key))}>
+          <button type="button" className="tiwi-btn" onClick={() => apply(() => onPin(day, block.slot!, key))}>
             <Glyph name="pin" />
             <span>{t.schedule.keepItHere}</span>
           </button>

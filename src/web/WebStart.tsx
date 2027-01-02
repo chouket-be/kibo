@@ -88,6 +88,12 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
       setNotice(null);
     } else setNotice({ ok: false, text: res.errors.join(' ') });
   };
+  const remove = async (course: (typeof mine)[number]) => {
+    const ask = course.chapters.some((ch) => ch.handWritten) ? t.courseForm.removeTyped : t.courseForm.removeAsk;
+    if (!window.confirm(fmt(ask, { title: course.title }))) return;
+    const res = await editCatalog((current) => removeCourse(current, course.id));
+    setNotice(res.ok ? null : { ok: false, text: res.errors.join(' ') });
+  };
   const timetable = async (file: File | undefined) => {
     if (!file) return;
     const res = await importIcsText(await file.text());
@@ -100,7 +106,7 @@ function Courses({ back, next }: { back: () => void; next: () => void }) {
         {mine.map((c) => (
           <li key={c.id} className="kb-row kb-split">
             <span><strong>{c.title}</strong> <span className="kb-caption">{c.exam.dateIso === 'TBA' ? '' : c.exam.dateLabel}</span></span>
-            <button type="button" className="kb-link kb-tap" aria-label={fmt(t.web.removeNamed, { name: c.title })} onClick={() => void editCatalog((current) => removeCourse(current, c.id))}>
+            <button type="button" className="kb-link kb-tap" aria-label={fmt(t.web.removeNamed, { name: c.title })} onClick={() => void remove(c)}>
               <Glyph name="delete" />
               <span>{t.web.remove}</span>
             </button>

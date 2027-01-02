@@ -3,6 +3,7 @@
  * of their devices wrote there. No server of ours holds anything. Keys, the browser profile and
  * the original videos stay on the device.
  */
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { mergeStates } from '../src/store/merge';
@@ -36,7 +37,40 @@ function adopt(drive: string): string {
   return remote;
 }
 
-/** What a second device needs to carry on; nothing else ever leaves this one. */
+const windowFile = (data: string) => join(data, 'window.json');
+
+/** The window's whole backup, as it sent it: its courses and its progress are nowhere else in `data`. */
+export function keepWindow(data: string, bytes: Buffer) {
+  writeFileSync(`${windowFile(data)}.tmp`, bytes);
+  renameSync(`${windowFile(data)}.tmp`, windowFile(data));
+}
+
+/** The courses of a backup and the chapters typed in them. */
+const held = (path: string) =>
+  (json<{ catalog?: { courses: { id: string; chapters: { id: string; handWritten?: boolean }[] }[] } }>(path)?.catalog?.courses ?? []).flatMap((c) =>
+    [c.id, ...c.chapters.filter((ch) => ch.handWritten).map((ch) => `${c.id}/${ch.id}`)]);
+
+/**
+ * Puts that backup in the Drive, for the student to restore by hand. One file per computer:
+ * an empty second computer cannot overwrite the first. A copy holding a course or a typed chapter that the
+ * new one lacks, as after a window emptied or moved, is kept beside it.
+ */
+export function copyWindow(data: string, drive: string): boolean {
+  const from = windowFile(data);
+  if (!existsSync(from)) return false;
+  const idFile = join(data, 'window.id');
+  if (!existsSync(idFile)) writeFileSync(idFile, randomUUID());
+  const to = join(drive, 'Tiwi', 'Copies', `tiwi-${readFileSync(idFile, 'utf8')}.json`);
+  if (existsSync(to)) {
+    if (readFileSync(from).equals(readFileSync(to))) return false;
+    const sent = new Set(held(from));
+    if (held(to).some((key) => !sent.has(key))) renameSync(to, `${to.slice(0, -'.json'.length)}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  }
+  put(from, to);
+  return true;
+}
+
+/** What a second device needs to carry on; apart from the window's copy, nothing else ever leaves this one. */
 const FOLDERS = ['courses', 'summaries', 'notes'];
 const FILES = ['exercises.json'];
 const MAX_SIZE = 50 * 1024 * 1024;

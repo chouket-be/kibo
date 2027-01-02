@@ -19,7 +19,7 @@ interface CourseFormViewProps {
 export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
   const { t, lang } = useI18n();
   const f = t.courseForm;
-  const { termConfig, isCustom, editCatalog } = useCourseCatalog();
+  const { termConfig, isCustom, editCatalog, engine } = useCourseCatalog();
   const today = getTodayDateStr();
 
   // As the form opened: an agent may change the course meanwhile, and only the student's changes are saved.
@@ -71,7 +71,7 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
     const end = late && extend ? date : undefined;
     setBusy(true);
     const res = await editCatalog((current) =>
-      course ? updateCourse(current, course.id, before, after, lang, end) : addCourse(current, after, today, lang, end)
+      course ? updateCourse(current, course.id, before, after, lang, end) : addCourse(current, after, today, lang, end, engine.courses.length > 0)
     );
     setBusy(false);
     if (res.ok) window.location.hash = back;
@@ -80,6 +80,9 @@ export function CourseFormView({ course, onRemoved }: CourseFormViewProps) {
 
   const remove = async () => {
     if (!course) return;
+    // The undo lasts a moment; what was typed by hand exists nowhere else
+    const ask = course.chapters.some((ch) => ch.handWritten) ? f.removeTyped : f.removeAsk;
+    if (!window.confirm(fmt(ask, { title: course.title }))) return;
     setBusy(true);
     const res = await editCatalog((current) => removeCourse(current, course.id));
     setBusy(false);

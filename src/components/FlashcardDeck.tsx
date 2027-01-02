@@ -205,7 +205,7 @@ export function FlashcardDeck({ cards, emptyMessage, defaultFilter = 'all' }: Fl
               <RichContent markdown={flipped ? current.a : current.q} />
             </div>
 
-            <div className="kb-caption">{!flipped && t.flashcardDeck.revealHint}</div>
+            <div className="kb-caption">{!flipped && t.flashcardDeck.revealAnswer}</div>
           </div>
 
           {flipped ? (

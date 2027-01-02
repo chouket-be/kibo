@@ -14,6 +14,7 @@ import { engineChanged } from '../engine/client';
 import { type AppState, type ExamSetup, type Watching, newCourse } from '../engine/setup';
 import { usePoll } from '../engine/usePoll';
 import { fmt, useI18n } from '../i18n';
+import { useCourseCatalog } from '../store/courseStore';
 import { routeToHash } from '../utils/router';
 
 interface Sources {
@@ -157,7 +158,8 @@ export function Documents({ exam }: { exam: ExamSetup }) {
       <label className="tiwi-drop">
         <Glyph name="upload" />
         <span>{sending || t.setup.drop}</span>
-        <input type="file" multiple hidden onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        {/* Out of sight, not hidden: the keyboard reaches it */}
+        <input type="file" multiple className="kb-sr" onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ''; }} />
       </label>
       {refused.map((line) => <div key={line} className="tiwi-error" role="alert">{line}</div>)}
       {list?.files.map((f) => (
@@ -316,6 +318,9 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
 
 function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState['prepare']; reread: () => void }) {
   const { t } = useI18n();
+  const { engine, courses } = useCourseCatalog();
+  // A course with no written chapter has no page yet
+  const listed = courses.some((c) => c.id === exam.id);
   const action = useAction();
   const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
   const errors = prepare.errors.filter((e) => e.courseId === exam.id);
@@ -326,16 +331,24 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
       {prepare.pausedUntil && (
         <p>{fmt(t.setup.paused, { time: new Date(prepare.pausedUntil).toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' }) })}</p>
       )}
-      <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />
+      {/* Without an assistant there is nothing to try again */}
+      {engine.connected && <WritingFailures errors={errors} running={prepare.running} courseId={exam.id} reread={reread} />}
       <CoverageDetails rows={coverage} courseId={exam.id} />
       <GoogleDocuments courses={watch?.google.filter((g) => g.courseId === exam.id) ?? []} reread={rewatch} />
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
-        <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(async () => { await post('/api/start', {}); engineChanged(); reread(); })}>
-          <ActivityGlyph name="play" />
-          <span>{t.setup.prepare}</span>
-        </button>
-        <a className="kb-link kb-tap" href={routeToHash({ name: 'course', courseId: exam.id })}>{t.common.open}</a>
+        {engine.connected ? (
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(async () => { await post('/api/start', {}); engineChanged(); reread(); })}>
+            <ActivityGlyph name="play" />
+            <span>{t.setup.prepare}</span>
+          </button>
+        ) : (
+          <>
+            <a className="kb-link kb-tap" href="#/profile">{t.setup.connectFirst}</a>
+            {!listed && <a className="kb-link kb-tap" href="#/add-course">{t.hub.addByHand}</a>}
+          </>
+        )}
+        {listed && <a className="kb-link kb-tap" href={routeToHash({ name: 'course', courseId: exam.id })}>{t.common.open}</a>}
       </div>
       <Update courseId={exam.id} />
     </section>

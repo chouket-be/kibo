@@ -131,7 +131,7 @@ function renderMathSafe(tex: string, displayMode: boolean): string {
   }
 }
 
-function renderMarkdownWithMath(input: string): string {
+function renderMarkdownWithMath(input: string, breaks: boolean): string {
   const placeholders: string[] = [];
   const stash = (html: string) => {
     const token = `\uE000MATH${placeholders.length}\uE001`;
@@ -154,7 +154,7 @@ function renderMarkdownWithMath(input: string): string {
   });
 
   // 5. Parse remaining Markdown
-  let html = marked.parse(src) as string;
+  let html = marked.parse(src, { breaks }) as string;
 
   // 6. Restore stashed blocks
   html = html.replace(/\uE000MATH(\d+)\uE001/g, (_m, idx: string) => placeholders[Number(idx)] ?? '');
@@ -181,7 +181,8 @@ export function renderInlineHtml(input: string): string {
  * Body with **markdown** and $math$.
  * :::
  */
-export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
+/** `breaks`: every line end shows, for a text the student typed. */
+export function renderRichHtml(markdown: string, lang: Lang = 'en', breaks = false): string {
   if (!markdown) return '';
 
   const fencedBlocks: string[] = [];
@@ -198,7 +199,7 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
   const withCallouts = withoutFences.replace(calloutRegex, (_match, type: string, customTitle: string | undefined, body: string) => {
     const restoredBody = body.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
     const label = (customTitle && customTitle.trim()) || calloutLabels[type] || type;
-    const bodyHtml = renderMarkdownWithMath(restoredBody);
+    const bodyHtml = renderMarkdownWithMath(restoredBody, breaks);
     const [className, icon] = CALLOUT_STYLES[type];
     const token = `\n\n\uE002CALLOUT${calloutBlocks.length}\uE003\n\n`;
     calloutBlocks.push(
@@ -208,7 +209,7 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en'): string {
   });
   const replaced = withCallouts.replace(/\uE004FENCE(\d+)\uE005/g, (_fm, fi: string) => fencedBlocks[Number(fi)] ?? '');
 
-  let html = renderMarkdownWithMath(replaced);
+  let html = renderMarkdownWithMath(replaced, breaks);
   html = html.replace(/<p>\s*\uE002CALLOUT(\d+)\uE003\s*<\/p>/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
   html = html.replace(/\uE002CALLOUT(\d+)\uE003/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
   // Raw HTML is escaped above, so every <pre> here comes from the Markdown renderer.
@@ -224,6 +225,7 @@ interface RichContentProps {
   className?: string;
   figures?: Figure[];
   simHref?: string;
+  breaks?: boolean;
 }
 
 export function RichInline({ text }: { text: string }) {
@@ -232,9 +234,9 @@ export function RichInline({ text }: { text: string }) {
 }
 
 /** Section Markdown with its figures; `simHref` gives the page of the simulators of the chapter. */
-export function renderWithFigures(markdown: string, figures: Figure[], simHref?: string, lang: Lang = 'en'): string {
-  if (!figures.length) return renderRichHtml(markdown, lang);
-  const html = renderRichHtml(placeFigures(markdown, figures).markdown, lang);
+export function renderWithFigures(markdown: string, figures: Figure[], simHref?: string, lang: Lang = 'en', breaks = false): string {
+  if (!figures.length) return renderRichHtml(markdown, lang, breaks);
+  const html = renderRichHtml(placeFigures(markdown, figures).markdown, lang, breaks);
   return html.replace(/(?:<p>\s*)?\uE010(\d+)\uE011(?:\s*<\/p>)?/g, (_m, i: string) => {
     const f = figures[Number(i)];
     if (!f) return '';
@@ -243,9 +245,9 @@ export function renderWithFigures(markdown: string, figures: Figure[], simHref?:
   });
 }
 
-export function RichContent({ markdown, className, figures, simHref }: RichContentProps) {
+export function RichContent({ markdown, className, figures, simHref, breaks }: RichContentProps) {
   const { lang, t } = useI18n();
-  const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang), [markdown, figures, simHref, lang]);
+  const html = useMemo(() => renderWithFigures(markdown, figures ?? [], simHref, lang, breaks), [markdown, figures, simHref, lang, breaks]);
   return (
     <div
       className={`rich-content tiwi-syllabus tiwi-lesson${className ? ` ${className}` : ''}`}

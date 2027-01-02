@@ -244,7 +244,7 @@ function hasUnsafeKeys(value: unknown, depth = 0): boolean {
   return false;
 }
 
-function checkMathBalance(text: string, label: string, errors: string[]) {
+export function checkMathBalance(text: string, label: string, errors: string[]) {
   const cleaned = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]+`/g, '');
   const displayMatches = cleaned.match(/\$\$/g) ?? [];
   if (displayMatches.length % 2 !== 0) {
@@ -277,7 +277,8 @@ function validateChapter(ch: unknown, expectedCourseId: string, errors: string[]
   }
   const id = typeof ch.id === 'string' ? ch.id.trim() : '';
   const prefix = `${expectedCourseId}/${id || '?'}`;
-  checkStandalone(ch, prefix, errors);
+  // A student may note "see slide 3" to themselves.
+  if (ch.handWritten !== true) checkStandalone(ch, prefix, errors);
   if (!id) errors.push(`[${prefix}] Chapter "id" is required.`);
   if (typeof ch.courseId !== 'string' || ch.courseId !== expectedCourseId) {
     errors.push(`[${prefix}] Chapter "courseId" must equal "${expectedCourseId}".`);

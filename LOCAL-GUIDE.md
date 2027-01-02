@@ -108,6 +108,8 @@ At the bottom of the left sidebar:
 
 ## 5. Updating lectures, timetables & generating a personalized synthesis
 
+**Without any assistant:** add a course, open one of its chapters and type your lesson (or add the text of a PDF to it), flashcards, questions, exercises and glossary (one `question :: answer` per line; two columns pasted from a spreadsheet work too). Review, quiz, mock exam and error notebook then use them. The steps below are optional.
+
 1. Add new lecture PDFs/TDs to your local folder (or use **Capture from Moodle / LMS** inside the Desktop app).
 2. Send your agent the **Step 2: next chapter prompt** from the **Import / AI** tab (2-step workflow: skeleton once, then one chapter at a time).
 3. Drop or paste the returned `.json` into Tiwi — existing progress stays untouched!

@@ -20,13 +20,27 @@ export const reconnectCalendars = {
   en: 'Reconnect my calendars',
 };
 
+// The browser does not say whether the file was saved
+const downloadRequested = {
+  fr: 'Téléchargement demandé : vérifie que le fichier est bien arrivé.',
+  en: 'Download requested: check that the file has arrived.',
+};
+
 export function downloadBackup(text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `atelier-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `tiwi-study-progress-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const note = document.createElement('div');
+  note.className = 'tiwi-toast';
+  note.setAttribute('role', 'status');
+  // Inside an open dialog, or it would be drawn under it
+  (document.querySelector('dialog[open]') ?? document.body).append(note);
+  // Filled once it is on the page, so that a screen reader announces it
+  window.setTimeout(() => { note.textContent = downloadRequested[document.documentElement.lang === 'en' ? 'en' : 'fr']; }, 100);
+  window.setTimeout(() => note.remove(), 6000);
 }
 
 interface TransferJournal {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { TransferBanner } from './web/Transfer';
 import { downloadBackup, KIBO } from './store/webTransfer';
+import { useWindowCopy } from './engine/windowCopy';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
 import { TiwiMark } from './components/TiwiMark';
@@ -12,7 +13,7 @@ import { StartView } from './views/StartView';
 import { Assistant } from './assistant/Assistant';
 import { assistantFor } from './assistant/context';
 import { setOnScreen, useOnScreen } from './assistant/screen';
-import { AssistedMock } from './exercises/AssistedMock';
+import { CourseExam } from './exercises/CourseExam';
 import { CourseSetupView } from './views/CourseSetupView';
 import { CoursesView } from './views/CoursesView';
 import { ProfileView } from './views/ProfileView';
@@ -41,6 +42,7 @@ export function App() {
   const { lang, t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, progressKey, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, unsavedProgress, retrySave, justHidden, showItems, clearJustHidden } = useStudyStore();
+  useWindowCopy();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.
@@ -112,9 +114,11 @@ export function App() {
     if (!activeCourse?.formulaSheetMarkdown) setFormulaOpen(false);
   }, [activeCourse]);
 
-  const assistant = engine.present
+  /** The engine holds no text of a chapter the student typed. */
+  const typedHere = (route.name === 'chapter' || route.name === 'work') && !!getChapter(route.courseId, route.chapterId)?.handWritten;
+  const assistant = engine.connected
     ? assistantFor(route, {
-        engine: 'courseId' in route && isEngineCourse(route.courseId),
+        engine: 'courseId' in route && isEngineCourse(route.courseId) && !typedHere,
         desktop: engine.present,
         title: route.name === 'chapter' || route.name === 'work' ? getChapter(route.courseId, route.chapterId)?.title : undefined,
         step: onScreen.talk,
@@ -205,8 +209,8 @@ export function App() {
         return <WorkSessionView key={`${route.courseId}:${route.chapterId}:${route.purpose}`} course={course} chapter={chapter} route={route} />;
       }
       case 'course-exam':
-        return engine.present && isEngineCourse(route.courseId) ? (
-          <AssistedMock key={route.courseId} course={getCourse(route.courseId)} />
+        return engine.connected && isEngineCourse(route.courseId) && getCourse(route.courseId).chapters.some((ch) => !ch.handWritten) ? (
+          <CourseExam key={route.courseId} course={getCourse(route.courseId)} />
         ) : (
           <MockExamView key={route.courseId} course={getCourse(route.courseId)} />
         );
@@ -219,7 +223,7 @@ export function App() {
         const chapter = getChapter(route.courseId, route.chapterId);
         if (!chapter) {
           const planned = course.plannedChapters.find((p) => p.id === route.chapterId);
-          if (!engine.present && planned && isCustom) return <WriteChapter key={planned.id} course={course} chapter={planned} />;
+          if (planned && (isCustom || isEngineCourse(course.id))) return <WriteChapter key={planned.id} course={course} chapter={planned} />;
           return (
             <div className="tiwi-empty">
               <p>{fmt(t.app.chapterQueued, { id: route.chapterId })}</p>

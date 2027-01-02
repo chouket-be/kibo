@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { fmt, useI18n } from '../i18n';
 import { post } from './api';
+import { useEngine } from './client';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
 
@@ -12,6 +13,9 @@ interface Learner { courses: { title: string; chapters: Chapter[] }[] }
 export function Knowledge() {
   const { t } = useI18n();
   const [learner, reread] = usePoll<Learner>('/api/learner', 10_000);
+  const { connected } = useEngine();
+  // Without an assistant nothing will ever be noted; what already was stays correctable
+  if (!connected && !learner?.courses.length) return null;
   return (
     <section className="kb-stack kb-tight">
       <h2 className="kb-heading">{t.profile.knows}</h2>

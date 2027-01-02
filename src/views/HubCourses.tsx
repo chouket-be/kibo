@@ -67,11 +67,17 @@ export function HubCourses({ titled = true, children }: { titled?: boolean; chil
         </details>
       )}
       {children}
-      <div>
-        <a href={engine.present ? '#/setup/new' : '#/add-course'} className="kb-link">
+      <div className="kb-row">
+        <a href={engine.connected ? '#/setup/new' : '#/add-course'} className="kb-link">
           <Glyph name="plus" />
           <span>{t.hub.addCourse}</span>
         </a>
+        {engine.connected && (
+          <a href="#/add-course" className="kb-link">
+            <Glyph name="notes" />
+            <span>{t.hub.addByHand}</span>
+          </a>
+        )}
       </div>
     </section>
   );

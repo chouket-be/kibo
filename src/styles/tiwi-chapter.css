@@ -11,7 +11,8 @@
 .kb-keys-fit { max-width: 420px; }
 
 /* ---- Lesson and table of contents ---- */
-.kb-study-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-8); min-width: 0; scroll-margin-top: var(--cq-space-4); }
+/* Flex, not grid, around the lesson: WebKit lays nested grids out exponentially, freezing a long chapter for a minute. */
+.kb-study-main { display: flex; flex-direction: column; gap: var(--cq-space-8); min-width: 0; scroll-margin-top: var(--cq-space-4); }
  @media screen {
    .tiwi-page:has(.tiwi-study) { container-type: inline-size; max-width: calc(var(--kb-paper-width) + 240px + 3 * var(--cq-space-8)); }
    .kb-study-main { width: min(100%, var(--kb-paper-width)); margin-inline: auto; }
@@ -21,9 +22,9 @@
      .tiwi-study .kb-toc { position: static; max-height: none; width: min(100%, var(--kb-paper-width)); margin-inline: auto; padding-left: 0; border-left: 0; }
    }
  }
-.kb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-4); scroll-margin-top: var(--cq-space-4); }
+.kb-section { display: flex; flex-direction: column; gap: var(--cq-space-4); scroll-margin-top: var(--cq-space-4); }
 /* HighlightArea wraps the text in one element. */
-.kb-section > div:has(> .kb-lesson-text) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-5); }
+.kb-section > div:has(> .kb-lesson-text) { display: flex; flex-direction: column; gap: var(--cq-space-5); }
 .kb-section-foot { padding-top: var(--cq-space-4); border-top: var(--cq-border-thin) solid var(--cq-hair); }
 .kb-toc { max-height: calc(100dvh - var(--cq-space-8)); overflow-y: auto; overflow-wrap: anywhere; }
 .kb-toc .tiwi-toc-item { min-height: var(--cq-control-min); }
@@ -136,6 +137,8 @@
   .kb-print { font-size: 11pt; }
   .kb-print h1, .kb-print h2, .kb-print h3 { break-after: avoid; }
   .kb-print h3 { margin-bottom: var(--cq-space-2); }
+  /* Paper does not scroll: a long line of code goes to the next one. */
+  .kb-print pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .kb-print header { border-bottom: var(--cq-border-strong) solid var(--cq-hair); margin-bottom: var(--cq-space-4); }
   .kb-print .tiwi-callout, .kb-print figure, .kb-print table, .kb-print li, .kb-print .kb-paper-item { break-inside: avoid; }
   /* A grid broken over pages leaves blank ones: plain blocks, spaced by hand */

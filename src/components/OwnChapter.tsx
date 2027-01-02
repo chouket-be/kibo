@@ -1,0 +1,138 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { Glyph, StatusIcon } from './Tiwi';
+import { fmt, useI18n } from '../i18n';
+import { ownContent, PAIR_CUT, parsePairs, writeEngineChapter, writeOwnChapter, type OwnDraft } from '../store/catalogEdit';
+import { useCourseCatalog } from '../store/courseStore';
+import type { CourseMeta, PlannedChapter } from '../types/course';
+import { checkMathBalance } from '../utils/importValidation';
+import { pdfText } from '../utils/pdfText';
+
+/** What is typed and not yet saved is kept on the device: a reload or a closed tab loses nothing. */
+const storedDraft = (key: string): OwnDraft | null => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as OwnDraft | null;
+  } catch {
+    return null;
+  }
+};
+const keepDraft = (key: string, draft: OwnDraft | null) => {
+  try {
+    if (draft) localStorage.setItem(key, JSON.stringify(draft));
+    else localStorage.removeItem(key);
+  } catch {
+    // A full storage: the text stays on screen
+  }
+};
+
+const loneDollar = (text: string) => {
+  const found: string[] = [];
+  checkMathBalance(text, '', found);
+  return found.length > 0;
+};
+
+/** The text of a PDF as a lesson: nothing of it is a formula, a heading or a code block. */
+const asLesson = (text: string) =>
+  text.replace(/\$/g, '\\$').replace(/^[ \t]+/gm, '').replace(/^(?=[#>]|=+\s*$|-{2,}\s*$)/gm, '\\');
+
+/** A chapter the student writes: lesson, cards and questions, without any assistant. */
+export function OwnChapter({ course, chapter }: { course: CourseMeta; chapter: Pick<PlannedChapter, 'id' | 'title'> }) {
+  const { t } = useI18n();
+  const f = t.ownChapter;
+  const { editCatalog, ownCourses, isEngineCourse, termConfig } = useCourseCatalog();
+  const key = `tiwi:draft:${course.id}:${chapter.id}`;
+  // The saved chapter: the screen's lacks what was set aside, which saving again would then erase.
+  const [draft, setDraft] = useState(
+    () => storedDraft(key) ?? ownContent(ownCourses.find((c) => c.id === course.id)?.chapters.find((c) => c.id === chapter.id))
+  );
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
+  const [reading, setReading] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  // From the latest text: a PDF is read while the student goes on typing
+  const set = (patch: (now: OwnDraft) => Partial<OwnDraft>) => {
+    setDraft((now) => {
+      const next = { ...now, ...patch(now) };
+      keepDraft(key, next);
+      return next;
+    });
+    setSaved(false);
+  };
+
+  const addPdf = async (file: File) => {
+    if (!/\.pdf$/i.test(file.name)) return setErrors([f.notPdf]);
+    setReading(true);
+    const found = await pdfText(file).catch(() => '');
+    setReading(false);
+    // Pages that are only pictures give no text at all
+    if (!found) return setErrors([f.scannedPdf]);
+    setErrors([]);
+    set((now) => ({ lesson: [now.lesson.trim(), asLesson(found)].filter(Boolean).join('\n\n') }));
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const lists = (['cards', 'questions', 'exercises', 'glossary'] as const).map((name) => ({ name, ...parsePairs(draft[name]) }));
+    const wrong = lists.flatMap(({ name, badLine, twice }) => (badLine ? [fmt(twice ? f.twice : f.badLine, { n: badLine, field: f[name] })] : []));
+    // Where a formula is drawn, a single `$` cannot be saved: said here, naming the place
+    if (loneDollar(draft.lesson)) wrong.push(fmt(f.loneDollar, { where: f.lesson }));
+    for (const name of ['questions', 'exercises'] as const) {
+      const at = draft[name].split('\n').findIndex((line) => line.split(PAIR_CUT).some(loneDollar));
+      if (at >= 0) wrong.push(fmt(f.loneDollar, { where: fmt(f.line, { field: f[name], n: at + 1 }) }));
+    }
+    if (wrong.length) return setErrors(wrong);
+    const [cards, questions, exercises, glossary] = lists.map((list) => list.pairs);
+    const text = {
+      lessonTitle: f.lesson, explain: f.explain, exerciseTitle: f.exerciseTitle, lesson: draft.lesson,
+      cards, questions, exercises, glossary,
+    };
+    const res = await editCatalog((current) =>
+      isEngineCourse(course.id)
+        ? writeEngineChapter(current, termConfig, course, chapter.id, text)
+        : writeOwnChapter(current, course.id, chapter.id, text)
+    );
+    setErrors(res.ok ? [] : res.errors);
+    setSaved(res.ok);
+    if (res.ok) keepDraft(key, null);
+  };
+
+  const field = (name: keyof OwnDraft, label: string, hint: string) => (
+    <label className="tiwi-field">
+      <span className="tiwi-label">{label}</span>
+      <textarea className="tiwi-input kb-textarea" value={draft[name]} onChange={(e) => { const { value } = e.target; set(() => ({ [name]: value })); }} />
+      <span className="kb-caption">{hint}</span>
+    </label>
+  );
+
+  return (
+    <form className="kb-stack" onSubmit={(e) => void submit(e)}>
+      {field('lesson', f.lesson, f.lessonHint)}
+      <div>
+        <input ref={picker} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void addPdf(file);
+        }} />
+        <button type="button" className="tiwi-btn" disabled={reading} onClick={() => picker.current?.click()}>
+          <Glyph name="upload" />
+          <span>{reading ? t.web.reading : f.addPdf}</span>
+        </button>
+        <span className="kb-caption">{f.pdfOnly}</span>
+      </div>
+      {field('cards', f.cards, f.pairHint)}
+      {field('questions', f.questions, f.pairHint)}
+      {field('exercises', f.exercises, f.exerciseHint)}
+      {field('glossary', f.glossary, f.glossaryHint)}
+      <div className="kb-row">
+        <button type="submit" className="tiwi-btn tiwi-btn-primary">{t.common.save}</button>
+        <span role="status" className="kb-caption">{saved ? t.common.saved : ''}</span>
+      </div>
+      {errors.length > 0 && (
+        <div className="tiwi-error" role="alert">
+          <StatusIcon name="error" />
+          {errors.map((error) => <p key={error}>{error}</p>)}
+        </div>
+      )}
+    </form>
+  );
+}

@@ -11,7 +11,7 @@ import type { fr } from '../i18n/fr';
 import type { Chapter, CourseMeta, QuizQuestion } from '../types/course';
 
 export type PaperLabels = typeof fr.paper;
-export interface PaperSection { title?: string; markdown: string; keyPoints?: string[]; figures?: Figure[] }
+export interface PaperSection { title?: string; markdown: string; keyPoints?: string[]; figures?: Figure[]; breaks?: boolean }
 export interface PaperChapter {
   kicker: string;
   title: string;
@@ -26,7 +26,7 @@ export const chapterPaper = (course: CourseMeta, ch: Chapter, styled: Record<str
   kicker: `${course.code} · ${short} ${String(ch.num).padStart(2, '0')}`,
   title: ch.title,
   lead: ch.summary,
-  sections: ch.sections.map((s) => ({ title: s.title, markdown: styled?.[s.id] ?? s.markdown, keyPoints: s.keyPoints, figures: figuresFor(course.id, ch.id, s.id) })),
+  sections: ch.sections.map((s) => ({ title: s.title, markdown: styled?.[s.id] ?? s.markdown, keyPoints: s.keyPoints, figures: figuresFor(course.id, ch.id, s.id), ...(ch.handWritten ? { breaks: true } : {}) })),
   exercises: ch.exercises,
   quiz: ch.quiz,
 });
@@ -66,16 +66,16 @@ export function printDocument(chapters: PaperChapter[], lang: Lang, t: PaperLabe
     answers.push({ label: fmt(t[kind], { n }), markdown });
     return n;
   };
-  const rich = (markdown: string, figures: Figure[] = []) =>
+  const rich = (markdown: string, figures: Figure[] = [], breaks = false) =>
     // A picture left for later would be missing from the page
-    renderWithFigures(paperBlocks(markdown, keep, t), figures, undefined, lang).replace(/ loading="lazy"/g, '');
+    renderWithFigures(paperBlocks(markdown, keep, t), figures, undefined, lang, breaks).replace(/ loading="lazy"/g, '');
 
   const parts = chapters.map((ch) => {
     const sections = ch.sections.map((s) => {
       const points = s.keyPoints?.length
         ? `<div class="tiwi-callout tiwi-note"><div class="tiwi-callout-label">${t.keyPoints}</div><ul>${s.keyPoints.map((p) => `<li>${renderInlineHtml(p)}</li>`).join('')}</ul></div>`
         : '';
-      return `${s.title ? `<h2>${renderInlineHtml(s.title)}</h2>` : ''}${rich(s.markdown, s.figures)}${points}`;
+      return `${s.title ? `<h2>${renderInlineHtml(s.title)}</h2>` : ''}${rich(s.markdown, s.figures, s.breaks)}${points}`;
     });
     const exercises = (ch.exercises ?? []).map((e) => `<div class="kb-paper-item"><h3>${fmt(t.exercise, { n: keep('exercise', e.solution) })}</h3>${rich(e.statement)}</div>`);
     const quiz = (ch.quiz ?? []).map((q) => {

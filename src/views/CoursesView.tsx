@@ -15,11 +15,11 @@ export function CoursesView() {
   const [app] = usePoll<AppState>('/api/app', 5000);
   if (!courses.length && !engine.present) return <EmptyHub />;
   // Courses the student imported: Tiwi knows no page of theirs to read again
-  const imported = engine.present && isCustom && courses.length > 0 && app?.settings.exams.length === 0;
+  const imported = engine.connected && isCustom && courses.length > 0 && app?.settings.exams.length === 0;
   return (
     <>
       <PageHeader title={t.nav.courses} />
-      <HubCourses titled={false}>{engine.present && <Unprepared />}</HubCourses>
+      <HubCourses titled={false}>{engine.present && <Unprepared app={app} />}</HubCourses>
       {engine.present && <Update />}
       {imported && (
         <p className="kb-caption">
@@ -38,10 +38,9 @@ export function CoursesView() {
 }
 
 /** Courses the engine knows but has not written a chapter of yet. */
-function Unprepared() {
+function Unprepared({ app }: { app: AppState | null }) {
   const { t } = useI18n();
-  const { courses } = useCourseCatalog();
-  const [app] = usePoll<AppState>('/api/app', 5000);
+  const { courses, engine } = useCourseCatalog();
   const waiting = (app?.settings.exams ?? []).filter((e) => e.title && !courses.some((c) => c.id === e.id));
   if (!waiting.length) return null;
   return (
@@ -49,7 +48,7 @@ function Unprepared() {
       {waiting.map((e) => (
         <li key={e.id}>
           <a className="kb-course-name" href={routeToHash({ name: 'course-setup', setupId: e.id })}>{e.title}</a>
-          <span className="kb-caption">{t.setup.preparing}</span>
+          {engine.connected && <span className="kb-caption">{t.setup.preparing}</span>}
         </li>
       ))}
     </ul>

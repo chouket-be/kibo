@@ -65,6 +65,8 @@ Export `chNN: Chapter` with:
 - `courseId`: matches parent `CourseMeta.id`.
 - `num`: integer matching order.
 - `title`, `sources` (exact filenames/page ranges), `summary`, optional `estimatedMinutes`, optional `weight`.
+- `ofEngine: true` (on a course) holds only what the student typed into a course of the desktop engine: Tiwi shows it over that course, under the same `id`. Agents keep it as it is.
+- `handWritten: true` marks a chapter the student typed in Tiwi. Agents never set it, and ask before replacing such a chapter: the student can no longer edit it in the app afterwards.
 - `sections` contain the full syllabus, not just revision notes. `sources` may include an optional stable HTTPS link as `[Lecture 1, pp. 1–8](https://example.edu/lecture.pdf#page=1)` or a bare HTTPS URL. Other entries are plain citations. Never include credentials or temporary signed URLs: citations travel with the exported course.
 - Keep explanations and solutions self-contained. Slide directions such as “see slide 8” are rejected. Keep citations in `sources` or exercise `source`. Include the actual formulas and illustrate them with a captioned local figure or Markdown image with descriptive alt text.
 - `sections`: `{ id, title, markdown, keyPoints?, questionIds?, simulatorIds?, exerciseIds? }[]`

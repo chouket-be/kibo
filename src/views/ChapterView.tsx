@@ -5,12 +5,14 @@ import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
+import { OwnChapter } from '../components/OwnChapter';
 import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
 import { ItemActions, NotUseful } from '../components/ItemActions';
 import { hiddenIn } from '../store/hidden';
 import { fmt, useI18n } from '../i18n';
+import { savedAssistant } from '../assistant/Handoff';
 import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
 import { chapterPaper, printDocument } from '../utils/printDocument';
@@ -62,7 +64,9 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   });
   const [pdf, setPdf] = useState<File | null>(null);
   const { engine, isEngineCourse } = useCourseCatalog();
-  const assisted = engine.present && isEngineCourse(course.id);
+  // Typed into a course of the engine: the engine holds no text of it
+  const typedInEngine = isEngineCourse(course.id) && !!chapter.handWritten;
+  const assisted = engine.connected && isEngineCourse(course.id) && !typedInEngine;
 
   useEffect(() => {
     setLastVisited({
@@ -177,7 +181,8 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </p>
       )}
 
-      {tab === 'study' && engine.present && (
+      {/* A prepared synthesis stays readable without the assistant */}
+      {tab === 'study' && engine.present && !typedInEngine && (
         <div key={`for-you:${course.id}:${chapter.id}`} className="kb-stack kb-narrow">
           <div className="kb-row">
             <ForYou courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={`${course.code} · ${t.common.chapterShort} ${String(chapter.num).padStart(2, '0')}`} />
@@ -187,10 +192,17 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </div>
       )}
 
-      {tab === 'study' && !engine.present && (
+      {tab === 'study' && !engine.present && savedAssistant() !== null && (
         <div className="kb-narrow">
           <TalkAbout key={`${course.id}:${chapter.id}`} chapter={chapter} />
         </div>
+      )}
+
+      {tab === 'study' && chapter.handWritten && (
+        <details className="tiwi-disclosure kb-narrow">
+          <summary>{t.ownChapter.edit}</summary>
+          <OwnChapter key={`${course.id}:${chapter.id}`} course={course} chapter={chapter} />
+        </details>
       )}
 
       {tab === 'study' && (
@@ -436,7 +448,7 @@ function StudyTab({
   const shown = stepped ? (chapter.sections[safeCurrent] ? [chapter.sections[safeCurrent]] : []) : chapter.sections;
 
   const { engine, isEngineCourse } = useCourseCatalog();
-  const style = useTextStyle(course.id, chapter.id, engine.present && isEngineCourse(course.id));
+  const style = useTextStyle(course.id, chapter.id, engine.present && isEngineCourse(course.id) && !chapter.handWritten);
   const [styling, setStyling] = useState(false);
   const job = style.view?.job;
 
@@ -454,7 +466,7 @@ function StudyTab({
                 icon={<Glyph name="sheet" />}
                 build={() => printDocument([chapterPaper(course, chapter, style.view?.sections, t.common.chapterShort)], lang, t.paper)}
               />
-              {style.view && (
+              {engine.connected && style.view && (
                 <button type="button" className="kb-link kb-touch" aria-expanded={styling} onClick={() => setStyling((o) => !o)}>{t.style.open}</button>
               )}
               <button type="button" className="kb-link kb-touch" onClick={() => setReading({ stepped: !stepped })}>
@@ -463,9 +475,9 @@ function StudyTab({
             </span>
           </nav>
         )}
-        {styling && style.view && <TextStyle style={style} onClose={() => setStyling(false)} />}
-        {job && <p className={job.error ? 'tiwi-error' : 'kb-caption'} role="status">{job.error ? fmt(t.style.failed, { error: job.error }) : fmt(t.style.writing, { done: job.done, total: job.total })}</p>}
-        {style.view?.sections && !styling && (
+        {engine.connected && styling && style.view && <TextStyle style={style} onClose={() => setStyling(false)} />}
+        {engine.connected && job && <p className={job.error ? 'tiwi-error' : 'kb-caption'} role="status">{job.error ? fmt(t.style.failed, { error: job.error }) : fmt(t.style.writing, { done: job.done, total: job.total })}</p>}
+        {style.view?.sections && (!styling || !engine.connected) && (
           <p className="kb-caption">
             {t.style.applied} <button type="button" className="kb-link kb-tap" onClick={() => void style.restore()}>{t.style.original}</button>
           </p>
@@ -1046,7 +1058,7 @@ export function ExerciseCard({
         </div>
       )}
 
-      {engine.present ? (
+      {engine.connected ? (
         <>
           {answering || asked ? (
             <OwnAnswer {...at} exercise={ex} helped={hintsShown > 0 || showSolution} onGrade={onGrade} />
@@ -1062,7 +1074,7 @@ export function ExerciseCard({
         </>
       ) : (
         <>
-          <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />
+          {!engine.present && savedAssistant() !== null && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
           {keys}
         </>
       )}

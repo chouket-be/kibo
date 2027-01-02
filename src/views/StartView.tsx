@@ -13,27 +13,39 @@ import { type AppState, type ExamSetup, newCourse, startScreenOf, type StartScre
 import { useAction } from '../engine/useAction';
 import { usePoll } from '../engine/usePoll';
 import { writeExams } from '../engine/write';
+import { useCourseCatalog } from '../store/courseStore';
 import { Documents, Remove } from './CourseSetupView';
 
 interface Checks { disk: boolean; internet: boolean; chrome: boolean }
+type StartApp = AppState & { settings: { agent?: string } };
 
 /** The first setup of the desktop app, in three screens: the assistant, the courses, the preparation. */
 export function StartView() {
   const { t } = useI18n();
-  const [app, reread] = usePoll<AppState>('/api/app', 2000);
+  const { engine } = useCourseCatalog();
+  const [app, reread] = usePoll<StartApp>('/api/app', 2000);
   // Kept here once chosen, so that a slow read does not bring the last screen back
   const [chosen, setChosen] = useState<StartScreen | null>(null);
   const action = useAction();
   // Which courses have documents: without any, nothing can be prepared
   const [filled, setFilled] = useState<Record<string, boolean>>({});
+  const agent = app && (app.settings.agent ?? 'gemini');
+  useEffect(() => {
+    if (agent && agent !== engine.assistant) engineChanged();
+  }, [agent, engine.assistant]);
   if (!app) return <p className="tiwi-empty" role="status">{t.app.opening}</p>;
+  const connected = engine.connected && engine.assistant === agent;
   const screen = chosen ?? startScreenOf(app.settings.step);
   const named = app.settings.exams.filter((e) => e.title.trim());
   const ready = named.length > 0 && named.every((e) => e.date && (filled[e.id] || e.folders.length > 0));
   const go = (next: StartScreen) =>
     void action.run(async () => {
-      if (next === 'done') await post('/api/start', {});
-      else await post('/api/settings', { step: next });
+      if (next === 'done') {
+        if (!connected) return;
+        await post('/api/start', {});
+      } else {
+        await post('/api/settings', { step: next });
+      }
       setChosen(next);
       reread();
     });
@@ -44,14 +56,12 @@ export function StartView() {
         <TiwiMark height={26} label="" />
         <span className="tiwi-wordmark">Tiwi</span>
       </div>
-      <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'courses' ? t.nav.courses : t.start.preparing}</h1>
+      <h1 className="kb-heading">{screen === 'agent' ? t.start.assistant : screen === 'done' && connected ? t.start.preparing : t.nav.courses}</h1>
       {screen === 'agent' && (
         <>
           <Computer />
           <Agent onReady={() => go('courses')} />
           <OtherComputer />
-          {/* Leaving this page is enough: the app then opens here without an exam */}
-          <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
           <a className="kb-link kb-tap" href="https://tiwi.chouket.be/confidentialite.html" target="_blank" rel="noreferrer">{t.about.privacy}</a>
         </>
       )}
@@ -67,7 +77,7 @@ export function StartView() {
             <button
               type="button"
               className="tiwi-btn tiwi-btn-primary"
-              disabled={action.busy || !ready}
+              disabled={action.busy || !ready || !connected}
               onClick={() => go('done')}
             >
               {t.start.start}
@@ -75,7 +85,18 @@ export function StartView() {
           </div>
         </>
       )}
-      {screen === 'done' && <Prepare app={app} />}
+      {screen === 'done' && (
+        <>
+          <Prepare app={app} connected={connected} />
+          {!connected && (
+            <button type="button" className="kb-link kb-tap" onClick={() => go('agent')} disabled={action.busy}>
+              <Glyph name="back" />
+              <span>{t.start.assistant}</span>
+            </button>
+          )}
+        </>
+      )}
+      <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a>
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
     </div>
   );
@@ -198,7 +219,7 @@ function Course({ exam, only, onDate, onFilled, onRemove }: { exam: ExamSetup; o
   );
 }
 
-function Prepare({ app }: { app: AppState }) {
+function Prepare({ app, connected }: { app: AppState; connected: boolean }) {
   const { t } = useI18n();
   const action = useAction();
   const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
@@ -210,6 +231,8 @@ function Prepare({ app }: { app: AppState }) {
     engineChanged();
     window.location.hash = '#/';
   }, [ready]);
+
+  if (!connected) return <GoogleDocuments courses={watch?.google ?? []} reread={rewatch} />;
 
   return (
     <div className="kb-stack" role="status">

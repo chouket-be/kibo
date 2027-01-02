@@ -61,6 +61,11 @@ export function ImportView() {
 
   const applyImport = async (text: string, fileName?: string, acceptedLosses: string[] = []) => {
     const trimmed = text.trim();
+    // A backup of the progress is restored from the profile, not imported here
+    if (trimmed.startsWith('{') && /"readSections"\s*:/.test(trimmed)) {
+      setStatus({ kind: 'error', message: t.importView.isBackup });
+      return;
+    }
     const isIcs =
       /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
       (Boolean(fileName && /\.ics$/i.test(fileName)) && !trimmed.startsWith('{'));
@@ -80,6 +85,11 @@ export function ImportView() {
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
+    // Dropping ignores the picker's filter: a PDF, a photo or slides would be read as text
+    if (!/\.(json|ics|txt)$/i.test(file.name)) {
+      setStatus({ kind: 'error', message: t.importView.notReadable });
+      return;
+    }
     file
       .text()
       .then((txt) => {
@@ -203,14 +213,19 @@ export function ImportView() {
             <StatusIcon name="error" />
             {status.message}
           </strong>
-          <ul className="kb-errors">
-            {status.errors?.map((e, i) => (
-              <li key={i}>{e}</li>
-            ))}
-          </ul>
-          <div>
-            <CopyErrorsButton errors={status.errors ?? []} />
-          </div>
+          {/* A refused file has no detail to hand to an assistant */}
+          {status.errors && (
+            <>
+              <ul className="kb-errors">
+                {status.errors.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+              <div>
+                <CopyErrorsButton errors={status.errors} />
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

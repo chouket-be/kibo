@@ -185,7 +185,7 @@ const BACKUP_MAP_VALUES: Record<(typeof MAP_FIELDS)[number], Check> = {
   dayPlans: fields({
     frozen: isBoolean,
     slots: listOf(fields({ slot: isNumber, key: isString, purpose: oneOf('learn', 'practice', 'reinforce', 'review', 'oral-prep', 'exam-warmup') }, {
-      reason: isString, reasonLang: oneOf('en', 'fr'), done: isBoolean, pinned: isBoolean,
+      start: isString, end: isString, reason: isString, reasonLang: oneOf('en', 'fr'), done: isBoolean, pinned: isBoolean,
     })),
   }),
   pins: recordOf(isString),

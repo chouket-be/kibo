@@ -693,6 +693,16 @@
   transition: var(--cq-move-touch);
 }
 
+/* Icon, title and hint wrap on a phone instead of sharing one line */
+button.tiwi-drop:has(> svg) {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tiwi-drop:has(input:focus-visible) {
+  outline: var(--cq-border-focus) solid var(--cq-focus);
+  outline-offset: 2px;
+}
 .tiwi-drop[data-state="over"] {
   background: var(--cq-selected);
   color: var(--cq-on-selected);

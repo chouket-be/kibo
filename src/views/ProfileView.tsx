@@ -118,7 +118,7 @@ export function ProfileView() {
     <>
       <PageHeader title={t.nav.profile} />
       {/* Beside the page it is in the sidebar, which a phone does not have */}
-      {engine.present && <UsageBars className="kb-usage-phone tiwi-card" />}
+      {engine.connected && <UsageBars className="kb-usage-phone tiwi-card" />}
       {engine.present && <Knowledge />}
       <LearningCards />
       <Rhythm key={restores} />

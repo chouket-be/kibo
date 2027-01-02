@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { COURSES } from '../src/data';
 import { GoogleDocuments } from '../src/engine/GoogleDocuments';
+import { currentWritingFailures } from '../src/engine/News';
 import { CoverageDetails, WritingFailures } from '../src/engine/PreparationDetails';
+import type { Preparing } from '../src/engine/setup';
 
 const reread = () => {};
 
@@ -17,6 +20,21 @@ test('two failed chapters show their errors and a manual retry', () => {
   assert.match(html, /<li><strong>Arithmetic<\/strong> — Incomplete response<\/li>/);
   assert.match(html, /<button[^>]*><svg[\s\S]*Retry writing/);
   assert.doesNotMatch(html, / disabled/);
+});
+
+test('handwritten replacements disappear from writing failures without hiding course-wide errors', () => {
+  const chapter = { ...COURSES[0].chapters[0], handWritten: true };
+  const replaced = { courseId: chapter.courseId, chapterId: chapter.id, title: 'Replaced chapter', message: 'Old error' };
+  const other = { courseId: 'other', chapterId: chapter.id, title: 'Pending chapter', message: 'Retry needed' };
+  const whole = { courseId: chapter.courseId, title: 'Whole course', message: 'No usable documents' };
+  const getChapter = (courseId: string, chapterId: string) => courseId === chapter.courseId && chapterId === chapter.id ? chapter : undefined;
+  const render = (errors: Preparing['errors']) =>
+    renderToStaticMarkup(createElement(WritingFailures, { errors: currentWritingFailures(errors, getChapter), running: false, reread }));
+  const html = render([replaced, other, whole]);
+  assert.doesNotMatch(html, /Replaced chapter|Old error/);
+  assert.match(html, /Pending chapter.*Retry needed/);
+  assert.match(html, /Whole course.*No usable documents/);
+  assert.equal(render([replaced]), '');
 });
 
 test('the last successful Google fetch and refresh remain visible without pending shortcuts', () => {

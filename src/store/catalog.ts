@@ -106,8 +106,12 @@ export function lostContent(current: Catalog, next: CourseMeta[]): { courses: Co
     chapters: current.courses.flatMap((course) => {
       const after = byId.get(course.id);
       if (!after) return [];
-      const kept = new Set(after.chapters.map((ch) => ch.id));
-      const count = course.chapters.filter((ch) => !kept.has(ch.id)).length;
+      const kept = new Map(after.chapters.map((ch) => [ch.id, ch]));
+      // What the student typed, replaced by another text, is lost too.
+      const count = course.chapters.filter((ch) => {
+        const now = kept.get(ch.id);
+        return !now || (ch.handWritten && !now.handWritten);
+      }).length;
       return count ? [{ course, count }] : [];
     }),
   };

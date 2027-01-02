@@ -154,7 +154,8 @@ export function AssistedMock({ course }: { course: CourseMeta }) {
     setUnreadQuestion(null);
     try {
       await state.generate(before, async () => {
-        const chapterIds = course.chapters.map((c) => c.id).sort(() => Math.random() - 0.5);
+        // The engine holds no text of a chapter the student typed
+        const chapterIds = course.chapters.filter((c) => !c.handWritten).map((c) => c.id).sort(() => Math.random() - 0.5);
         const { questions } = await post<{ questions: PublicExercise[] }>('/api/mock', { courseId: course.id, chapterIds, count });
         if (newest.get(course.id) !== attempt) throw new Error('superseded');
         const since = Date.now();
