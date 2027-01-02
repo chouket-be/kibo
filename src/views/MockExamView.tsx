@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityGlyph, Chip, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { RichContent, RichInline } from '../components/RichContent';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ItemActions } from '../components/ItemActions';
+import { QuizCard } from './ChapterView';
 import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
 import { quizKey, useStudyStore } from '../store/useStudyStore';
 import type { ExamAttempt } from '../utils/mastery';
 import { alreadySubmitted, examInProgress, keepSubmitted } from '../utils/examInProgress';
 import { formatTimerMMSS } from '../utils/examTime';
+import { outcomeOf, tally } from '../utils/mockResult';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
 
@@ -58,6 +62,11 @@ export function MockExamView({ course }: MockExamViewProps) {
   // The clock runs on while the student is away, as in the exam room
   const [endsAt, setEndsAt] = useState(kept?.endsAt ?? 0);
   const [remainingSec, setRemainingSec] = useState(() => (kept ? Math.max(0, Math.round((kept.endsAt - Date.now()) / 1000)) : 0));
+  const [asking, setAsking] = useState(false);
+  /** The question to bring into view, once the dialog is gone. */
+  const [goTo, setGoTo] = useState<number>();
+  /** The blanks being worked, as they stood when the student asked. */
+  const [practice, setPractice] = useState<number[] | null>(null);
 
   const pool = useMemo(() => {
     const list: ExamItem[] = [];
@@ -90,8 +99,17 @@ export function MockExamView({ course }: MockExamViewProps) {
   const newExam = () => {
     // Only this report: another tab may already be running the next exam
     if (alreadySubmitted(store.load(), endsAt)) store.clear();
+    setPractice(null);
     setPhase('setup');
   };
+
+  useEffect(() => {
+    if (goTo === undefined) return;
+    const question = document.getElementById(`mock-q-${goTo}`);
+    question?.focus({ preventScroll: true });
+    question?.scrollIntoView({ block: 'center' });
+    setGoTo(undefined);
+  }, [goTo]);
 
   const abandon = () => {
     if (!window.confirm(t.mockExam.abandonConfirm)) return;
@@ -111,24 +129,18 @@ export function MockExamView({ course }: MockExamViewProps) {
     setShortDrafts({});
     setShortSelfGrade({});
     setSubmittedAt(undefined);
+    setAsking(false);
+    setPractice(null);
     setRemainingSec(minutes * 60);
     setEndsAt(Date.now() + minutes * 60_000);
     recorded.current = false;
     setPhase('active');
   };
 
-  const evaluateItem = (idx: number, item: ExamItem): boolean => {
-    const q = item.question;
-    if (q.type === 'mcq') {
-      const expected = Array.isArray(q.answer) ? q.answer : [q.answer];
-      const chosen = mcqAnswers[idx] ?? [];
-      return expected.length === chosen.length && expected.every((v) => chosen.includes(v));
-    }
-    if (q.type === 'tf') {
-      return tfAnswers[idx] === q.answer;
-    }
-    return !!shortSelfGrade[idx]?.correct;
-  };
+  const outcomes = items.map((it, idx) =>
+    outcomeOf(it.question, { mcq: mcqAnswers[idx], tf: tfAnswers[idx], draft: shortDrafts[idx], selfGrade: shortSelfGrade[idx]?.correct })
+  );
+  const counts = tally(outcomes);
 
   // The answers count for the level of each chapter; the short answers count when the student grades them.
   useEffect(() => {
@@ -146,19 +158,11 @@ export function MockExamView({ course }: MockExamViewProps) {
     }
     setSubmittedAt(Date.now());
     items.forEach((it, idx) => {
-      const q = it.question;
-      if (q.type === 'mcq') {
-        const chosen = mcqAnswers[idx] ?? [];
-        if (!chosen.length) return;
-        const expected = Array.isArray(q.answer) ? q.answer : [q.answer];
-        const ok = expected.length === chosen.length && expected.every((v) => chosen.includes(v));
-        recordQuizAnswer(course.id, it.chapterId, q.id, ok);
-      } else if (q.type === 'tf') {
-        if (tfAnswers[idx] === undefined) return;
-        recordQuizAnswer(course.id, it.chapterId, q.id, tfAnswers[idx] === q.answer);
-      }
+      // A blank is not a mistake; a short answer waits for the student's own judgement
+      if (it.question.type === 'short' || outcomes[idx] === 'blank') return;
+      recordQuizAnswer(course.id, it.chapterId, it.question.id, outcomes[idx] === 'right');
     });
-  }, [phase, items, mcqAnswers, tfAnswers, course.id, recordQuizAnswer, store, endsAt]);
+  }, [phase, items, outcomes, course.id, recordQuizAnswer, store, endsAt]);
   const gradeShort = (idx: number, item: ExamItem, ok: boolean) => {
     const grade = shortSelfGrade[idx];
     if (grade?.correct === ok) return;
@@ -258,12 +262,24 @@ export function MockExamView({ course }: MockExamViewProps) {
     );
   }
 
-  const totalScore = phase === 'graded' ? items.filter((it, idx) => evaluateItem(idx, it)).length : 0;
+  const totalScore = phase === 'graded' ? counts.right : 0;
   const scorePct = items.length > 0 ? Math.round((100 * totalScore) / items.length) : 0;
   const timeLeft = formatTimerMMSS(remainingSec);
+  const firstBlank = outcomes.indexOf('blank');
+  /** Blanks not answered since the copy was handed in. */
+  const untried = items.flatMap((it, idx) =>
+    outcomes[idx] === 'blank' && (state.quizResults[quizKey(course.id, it.chapterId, it.question.id)]?.lastAnswered ?? 0) <= (submittedAt ?? Infinity)
+      ? [idx]
+      : []
+  );
+  const submit = () => {
+    // Time up hands the copy in as it is
+    if (firstBlank >= 0 && (!useTimer || remainingSec > 0)) setAsking(true);
+    else setPhase('graded');
+  };
   /** After the correction, a choice says in words whether it was expected or a mistake. */
   const verdict = (expected: boolean, chosen: boolean) =>
-    phase !== 'graded' ? null : expected ? (
+    expected ? (
       <Chip tone="ok" icon="corrected">{t.mockExam.optionRight}</Chip>
     ) : chosen ? (
       <Chip tone="err" icon="error">{t.mockExam.optionWrong}</Chip>
@@ -283,7 +299,7 @@ export function MockExamView({ course }: MockExamViewProps) {
               </span>
             )}
             {phase === 'active' ? (
-              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => setPhase('graded')}>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={submit}>
                 {t.mockExam.submitExam}
               </button>
             ) : (
@@ -298,10 +314,19 @@ export function MockExamView({ course }: MockExamViewProps) {
 
       {phase === 'graded' && (
         <div className="tiwi-card kb-measure">
+          <p className="kb-flat">{fmt(t.mockExam.report, counts)}</p>
+          {counts.pending > 0 && <p className="kb-caption kb-flat">{fmt(t.mockExam.pending, { n: counts.pending })}</p>}
+          {!practice && untried.length > 0 && (
+            <div>
+              <button type="button" className="tiwi-btn tiwi-btn-primary" onClick={() => setPractice(untried)}>
+                {fmt(t.mockExam.workUntried, { n: untried.length })}
+              </button>
+            </div>
+          )}
           <h2 className="kb-heading">{t.mockExam.breakdown}</h2>
           {Array.from(new Set(items.map((i) => i.chapterId))).map((chId) => {
             const subset = items.map((it, idx) => ({ it, idx })).filter((x) => x.it.chapterId === chId);
-            const ok = subset.filter((x) => evaluateItem(x.idx, x.it)).length;
+            const ok = subset.filter((x) => outcomes[x.idx] === 'right').length;
             const pct = Math.round((100 * ok) / subset.length);
             return (
               <div key={chId} className="kb-stack kb-tight">
@@ -319,23 +344,60 @@ export function MockExamView({ course }: MockExamViewProps) {
         </div>
       )}
 
+      {practice ? (
+        <div className="kb-stack kb-measure">
+          <div className="kb-row kb-split">
+            <h2 className="kb-heading">{fmt(t.mockExam.untriedTitle, { n: practice.length })}</h2>
+            <button type="button" className="kb-link kb-tap" onClick={() => setPractice(null)}>{t.mockExam.seeCopy}</button>
+          </div>
+          {practice.map((idx) => {
+            const { chapterId, question } = items[idx];
+            return (
+              <QuizCard
+                key={idx}
+                question={question}
+                index={idx + 1}
+                report={<ItemActions courseId={course.id} chapterId={chapterId} id={question.id} kind="quiz" />}
+                onGrade={(ok) => recordQuizAnswer(course.id, chapterId, question.id, ok)}
+              />
+            );
+          })}
+        </div>
+      ) : (
       <div className="kb-stack kb-measure">
         {items.map((item, idx) => {
           const q = item.question;
           const isGraded = phase === 'graded';
-          const ok = isGraded && evaluateItem(idx, item);
+          const outcome = outcomes[idx];
+          const blank = isGraded && outcome === 'blank';
+          // A blank shows nothing of the answer, so that working on it later is not copying
+          const shown = isGraded && !blank;
           const isMulti = q.type === 'mcq' && Array.isArray(q.answer);
+          const correction = isGraded && (
+            <div className="tiwi-correction tiwi-callout tiwi-note">
+              <RichContent markdown={q.explain} />
+              {outcome !== 'right' && (
+                <a className="kb-link kb-tap" href={routeToHash({
+                  name: 'chapter', courseId: course.id, chapterId: item.chapterId, tab: 'study',
+                  section: sectionForQuestion(course.chapters.find((ch) => ch.id === item.chapterId)!, q),
+                })}>{t.chapter.revisit}</a>
+              )}
+            </div>
+          );
 
           return (
-            <article key={`${item.chapterId}-${q.id}-${idx}`} className="tiwi-check">
+            <article key={`${item.chapterId}-${q.id}-${idx}`} id={`mock-q-${idx}`} tabIndex={-1} className="tiwi-check">
               <div className="kb-row kb-split kb-caption">
                 <span>
                   <span className="kb-num">#{idx + 1}</span> · {t.common.chapterShort} {String(item.chapterNum).padStart(2, '0')} ·{' '}
                   {q.type === 'mcq' ? (isMulti ? t.mockExam.badgeMulti : t.mockExam.badgeMcq) : q.type === 'tf' ? t.mockExam.badgeTf : t.mockExam.badgeShort}
                 </span>
                 {isGraded && (
-                  <Chip tone={ok ? 'ok' : 'err'} icon={ok ? 'corrected' : 'error'}>
-                    {ok ? t.chapter.passed : t.chapter.needsReview}
+                  <Chip
+                    tone={outcome === 'right' ? 'ok' : outcome === 'wrong' ? 'err' : 'warn'}
+                    icon={outcome === 'right' ? 'corrected' : outcome === 'wrong' ? 'error' : 'todo'}
+                  >
+                    {{ right: t.chapter.passed, wrong: t.chapter.needsReview, blank: t.mockExam.untried, pending: t.mockExam.toAssess }[outcome]}
                   </Chip>
                 )}
               </div>
@@ -354,7 +416,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                         type="button"
                         disabled={isGraded}
                         className="tiwi-option"
-                        data-state={isGraded ? (expected.includes(optIdx) ? 'correct' : isSelected ? 'incorrect' : undefined) : undefined}
+                        data-state={shown ? (expected.includes(optIdx) ? 'correct' : isSelected ? 'incorrect' : undefined) : undefined}
                         aria-pressed={isSelected}
                         onClick={() => {
                           setMcqAnswers((prev) => {
@@ -368,7 +430,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                       >
                         <span className="kb-num">{String.fromCharCode(65 + optIdx)}.</span>
                         <span><RichInline text={opt} /></span>
-                        {verdict(expected.includes(optIdx), isSelected)}
+                        {shown && verdict(expected.includes(optIdx), isSelected)}
                       </button>
                     );
                   })}
@@ -385,13 +447,13 @@ export function MockExamView({ course }: MockExamViewProps) {
                         type="button"
                         disabled={isGraded}
                         className="tiwi-option"
-                        data-state={isGraded ? (val === q.answer ? 'correct' : active ? 'incorrect' : undefined) : undefined}
+                        data-state={shown ? (val === q.answer ? 'correct' : active ? 'incorrect' : undefined) : undefined}
                         aria-pressed={active}
                         onClick={() => setTfAnswers((prev) => ({ ...prev, [idx]: val }))}
                       >
                         <span />
                         <span>{val ? t.common.trueLabel : t.common.falseLabel}</span>
-                        {verdict(val === q.answer, active)}
+                        {shown && verdict(val === q.answer, active)}
                       </button>
                     );
                   })}
@@ -407,7 +469,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                     value={shortDrafts[idx] ?? ''}
                     onChange={(e) => setShortDrafts((prev) => ({ ...prev, [idx]: e.target.value }))}
                   />
-                  {isGraded && (
+                  {shown && (
                     <div className="tiwi-correction kb-stack">
                       <strong className="kb-caption">{t.mockExam.modelAnswer}</strong>
                       <RichContent markdown={q.answer} />
@@ -429,21 +491,43 @@ export function MockExamView({ course }: MockExamViewProps) {
                 </>
               )}
 
-              {isGraded && (
-                <div className="tiwi-correction tiwi-callout tiwi-note">
-                  <RichContent markdown={q.explain} />
-                  {!ok && (
-                    <a className="kb-link kb-tap" href={routeToHash({
-                      name: 'chapter', courseId: course.id, chapterId: item.chapterId, tab: 'study',
-                      section: sectionForQuestion(course.chapters.find((ch) => ch.id === item.chapterId)!, q),
-                    })}>{t.chapter.revisit}</a>
+              {blank ? (
+                <details className="tiwi-disclosure">
+                  <summary>{t.mockExam.seeCorrection}</summary>
+                  {q.type === 'short' ? (
+                    <>
+                      <p className="kb-flat"><strong>{t.mockExam.rightAnswer}</strong></p>
+                      <RichContent markdown={q.answer} />
+                    </>
+                  ) : (
+                    <p className="kb-flat">
+                      <strong>{t.mockExam.rightAnswer}</strong>{' '}
+                      <RichInline text={q.type === 'tf' ? (q.answer ? t.common.trueLabel : t.common.falseLabel) : [q.answer].flat().map((i) => q.options[i]).join(', ')} />
+                    </p>
                   )}
-                </div>
+                  {correction}
+                </details>
+              ) : (
+                correction
               )}
             </article>
           );
         })}
       </div>
+      )}
+
+      {phase === 'active' && asking && (
+        <ConfirmDialog
+          stacked
+          title={counts.blank === 1 ? t.mockExam.blankTitleOne : fmt(t.mockExam.blankTitle, { n: counts.blank })}
+          confirmLabel={t.mockExam.submitAnyway}
+          cancelLabel={t.mockExam.backToFirst}
+          onCancel={() => { setAsking(false); setGoTo(firstBlank); }}
+          onConfirm={() => { setAsking(false); setPhase('graded'); }}
+        >
+          <p className="kb-caption">{counts.blank === 1 ? t.mockExam.blankNoteOne : t.mockExam.blankNote}</p>
+        </ConfirmDialog>
+      )}
 
       {phase === 'active' && (
         <div>
