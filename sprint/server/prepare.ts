@@ -361,7 +361,8 @@ export function createPreparer(library: Library, run: Runner, work: string, onCh
     const before = old?.chapter.sourceCoverage;
     const key = `${exam.id}/${plan.id}`;
     const askedAgain = library.rewrites().includes(key);
-    const sameFiles = !!before && signature(attempted) === signature(before.attempted ?? old.files);
+    // A chapter from before coverage was kept says its files beside it
+    const sameFiles = !!old && signature(attempted) === signature(before?.attempted ?? old.files);
     // Adding or removing deferred recordings changes coverage, not the material used for the chapter.
     if (!askedAgain && before && sameFiles) {
       const files = plan.files.map((id): SourceCoverage => {

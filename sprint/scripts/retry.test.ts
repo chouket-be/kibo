@@ -86,6 +86,19 @@ test('a chapter written again keeps its ids, asks nothing twice, and keeps its c
   assert.deepEqual(c.lib.rewrites(), []);
 });
 
+test('a chapter from before coverage was kept, written again from the same files, loses nothing', async () => {
+  const asked: Ask[] = [];
+  const c = course('uncovered', ['a.txt'], async (ask) => (asked.push(ask), written));
+  await c.prepare();
+  const { sourceCoverage, generator, ...first } = c.lib.written('c1', 'ch01')!.chapter;
+  c.lib.saveChapter('c1', first, c.ids);
+  asked.length = 0;
+  await c.preparer.rewrite(['c1/ch01']);
+  const after = c.lib.written('c1', 'ch01')!.chapter;
+  assert.equal(asked.length, 1, 'no check that could retire what the student learns');
+  assert.deepEqual([after.sections[0].id, after.flashcards.map((x) => x.id), after.retired], [first.sections[0].id, first.flashcards.map((x) => x.id), undefined]);
+});
+
 test('updating every course writes only old chapters again, updating one writes them all', async (t) => {
   let calls = 0;
   const run: Runner = async () => (calls++, written);
