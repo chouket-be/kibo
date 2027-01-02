@@ -25,7 +25,7 @@ npm --prefix desktop install
 npm run desktop:build
 ```
 
-Push a `v*` tag (or run the **Release Desktop Installers** workflow manually) to build, **smoke-test**, checksum, and publish installers via [`.github/workflows/release-desktop.yml`](./.github/workflows/release-desktop.yml):
+The **Publier** workflow (or `npm run release`) builds, **smoke-tests** and checksums the installers, then leaves the version as a draft to publish: see [`docs/deployment.md`](./docs/deployment.md#release-the-desktop-application).
 - **macOS (one universal `.dmg` for Apple Silicon and Intel)**: ad-hoc signed and strictly verified with `codesign --verify --deep --strict`. On first launch if macOS Gatekeeper blocks an unnotarized download, drag **Tiwi.app** to `/Applications` and run:
   ```bash
   xattr -cr "/Applications/Tiwi.app"

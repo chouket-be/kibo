@@ -5,9 +5,18 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+  # The « Publier » button (publish.yml): builds and drafts a version whose tag does not exist yet.
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
 
 permissions:
   contents: read
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
   build:
@@ -80,10 +89,10 @@ jobs:
 
       # The tag is the version that installed copies compare with their own.
       - name: Take the version from the tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.version || startsWith(github.ref, 'refs/tags/v')
         working-directory: desktop
         shell: bash
-        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+        run: npm version "${VERSION#v}" --no-git-tag-version --allow-same-version
 
       # Optional code signing & notarization (skipped automatically when secrets are absent):
       #   macOS:   CSC_LINK, CSC_KEY_PASSWORD, APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER
@@ -177,7 +186,7 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository_id == '1515238434'
+    if: (inputs.version || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && github.repository_id == '1515238434'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -188,7 +197,7 @@ jobs:
           persist-credentials: false
 
       - name: Check public update routes before signing
-        run: node desktop/scripts/check-channel.mjs after-rename "$GITHUB_REF_NAME"
+        run: node desktop/scripts/check-channel.mjs after-rename "$VERSION"
 
       - name: Download all installer artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -199,7 +208,7 @@ jobs:
       - name: Sign the list of Mac archives
         env:
           TIWI_UPDATE_KEY: ${{ secrets.KIBO_UPDATE_KEY }}
-        run: node desktop/scripts/sign-mac-update.mjs release-assets "${GITHUB_REF_NAME#v}"
+        run: node desktop/scripts/sign-mac-update.mjs release-assets "${VERSION#v}"
 
       # Old public links use these names; both names must deliver the same installer.
       - name: Keep historical installer download names
@@ -219,3 +228,13 @@ jobs:
         with:
           files: release-assets/*
           draft: true
+          tag_name: ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+
+      # What the update clients will check, before anybody is asked to publish.
+      - name: Check the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node desktop/scripts/check-channel.mjs draft "$VERSION"
+          echo "$VERSION attend en brouillon. Pour la diffuser : https://github.com/$GITHUB_REPOSITORY/releases, puis « Publish release »." >> "$GITHUB_STEP_SUMMARY"
