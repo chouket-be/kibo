@@ -184,6 +184,8 @@ export function MockExamView({ course }: MockExamViewProps) {
   }
 
   if (phase === 'setup') {
+    const noQuestions = !course.chapters.some((ch) => ch.quiz.length);
+    const typed = noQuestions ? course.chapters.find((ch) => ch.handWritten) : undefined;
     return (
       <>
         <PageHeader title={t.mockExam.title} />
@@ -247,8 +249,17 @@ export function MockExamView({ course }: MockExamViewProps) {
             </div>
           </div>
 
+          {pool.length === 0 && (
+            <p id="ex-empty" className="kb-caption">{noQuestions ? t.mockExam.noQuestions : t.mockExam.checkChapter}</p>
+          )}
+          {typed && (
+            <div>
+              <a className="kb-link kb-tap" href={routeToHash({ name: 'chapter', courseId: course.id, chapterId: typed.id, tab: 'study' })}>{t.ownChapter.edit}</a>
+            </div>
+          )}
+
           <div className="kb-row">
-            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={pool.length === 0} onClick={startExam}>
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={pool.length === 0} aria-describedby={pool.length === 0 ? 'ex-empty' : undefined} onClick={startExam}>
               <ActivityGlyph name="play" />
               <span>{t.mockExam.startExam}</span>
             </button>

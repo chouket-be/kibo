@@ -16,9 +16,51 @@ export function keepSubmitted<T extends Attempt>(store: { load(): T | null; save
   if (!alreadySubmitted(store.load(), exam.endsAt)) store.clear();
 }
 
+const PREFIX = 'kibo:exam:';
+
+/** Every mock exam kept on this device, as stored: for the backup. */
+export function savedExams(): Record<string, string> {
+  const found: Record<string, string> = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PREFIX)) found[key] = localStorage.getItem(key)!;
+    }
+  } catch {
+    // No storage: nothing was kept
+  }
+  return found;
+}
+
+/** The exams of a backup that a screen can open: a damaged one is left out. */
+export function readExams(raw: unknown): [key: string, text: string][] {
+  if (typeof raw !== 'object' || !raw) return [];
+  return Object.entries(raw as Record<string, string>).filter(([key, text]) => {
+    try {
+      const exam = JSON.parse(text);
+      return Array.isArray(key.startsWith(`${PREFIX}quiz:`) ? exam.items : key.startsWith(`${PREFIX}assisted:`) ? exam.questions : null);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** True when `here` is a later attempt than `there`, which must not replace it. */
+export function laterExam(here: string, there: string): boolean {
+  const at = (text: string) => {
+    try {
+      const exam = JSON.parse(text) as { endsAt?: number; since?: number };
+      return exam.endsAt ?? exam.since ?? 0;
+    } catch {
+      return 0;
+    }
+  };
+  return at(here) > at(there);
+}
+
 /** A mock exam not finished yet, kept so that leaving the screen or reloading does not lose it. */
 export function examInProgress<T>(kind: 'quiz' | 'assisted', courseId: string, storage?: Storage) {
-  const key = `kibo:exam:${kind}:${courseId}`;
+  const key = `${PREFIX}${kind}:${courseId}`;
   const on = () => storage ?? localStorage;
   const event = `${key}:changed`;
   const writer = {};

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { setCourses } from '../src/data';
 import type { Chapter, CourseMeta } from '../src/types/course';
 import type { Ask } from '../server/agents/types';
 import { createCoach } from '../server/coach';
@@ -51,6 +52,14 @@ test('the synthesis is written from the text that was sent', async () => {
   assert.equal(await coach.summary(ref, undefined, { course, chapter }), 'written');
   assert.match(asks[0].prompt, /L = lambda W/);
   await assert.rejects(() => coach.summary({ courseId: 'mine', chapterId: 'none' }));
+});
+
+test('the text typed in the window wins over the chapter the engine holds', async () => {
+  const typed = { ...chapter, courseId: 'held', sections: [{ id: 's1', title: 'Typed', markdown: 'typed by hand' }] };
+  setCourses([{ ...course, id: 'held', chapters: [{ ...typed, sections: chapter.sections }] }]);
+  await coach.summary({ courseId: 'held', chapterId: 'ch1' }, undefined, { course, chapter: typed });
+  assert.match(asks.at(-1)!.prompt, /typed by hand/);
+  setCourses([]);
 });
 
 test('the chat reads the text that was sent, and the exercise on screen', async () => {

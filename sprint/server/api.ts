@@ -7,7 +7,7 @@ import { applyCourses } from '../src/setup-courses';
 import type { CourseId } from '../src/types/course';
 import type { ExamSetup, OutlineChapter, Settings, WizardStep, PrepareState } from '../src/types/setup';
 import { createAudio, type Voice } from './audio';
-import { copyWindow, keepWindow, savedSession, syncSession } from './backup';
+import { copyWindow, keepWindow, readWindow, savedSession, syncSession } from './backup';
 import { createScanner } from './browser';
 import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, keptSummary, summaryStamp } from './coach';
@@ -290,13 +290,14 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
   const discovery = createDiscovery(runner, scanner, work);
   const calendar = createCalendar(library, { fetch: options.fetch });
 
-  /** Gemini is only asked when no event of the calendar says it is an exam. Without it, the calendar is still taken. */
+  /** Gemini is only asked when no event of the calendar says it is an exam. Signed out, the calendar is still taken. */
   const received = async (read: Read, titles: string[]) => ({
     page: read.page,
     calendar: calendar.view(),
     exams: read.text && titles.length
       ? await discovery.timetableText(read.text, titles).catch((e) => {
-          if (e instanceof CoachError) return [];
+          // A limit or a timeout is said, so the student can type the date instead
+          if (e instanceof CoachError && e.code === 'signin') return [];
           throw e;
         })
       : [],
@@ -665,6 +666,7 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       void sync();
       return mark;
     },
+    'GET /api/backup': () => ({ copy: readWindow(data) }),
     'POST /api/chat': async (b) => ({ reply: await coach.chat(b as Parameters<typeof coach.chat>[0]) }),
     'GET /api/mock': (_b, url) => ({ written: coach.mockWritten((url.searchParams.get('course') ?? '') as CourseId) }),
     'POST /api/mock': async (b) => {

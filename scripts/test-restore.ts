@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { SAMPLE, type StoredCatalog } from '../src/store/catalog';
 import { catalogRevision, readCatalog, writeCatalog } from '../src/store/catalogStorage';
-import { useSendCopy } from '../src/engine/windowCopy';
+import { useSendCopy, useWindowCopy } from '../src/engine/windowCopy';
 import { CourseProvider, useCourseCatalog, type CourseCatalogValue } from '../src/store/courseStore';
 import { addToCard, EMPTY_CARD, loadCard, saveCard } from '../src/store/learner';
 import { backupText, DEFAULT_PROFILE, loadProfile, readBackup, restoreBackup, saveProfile } from '../src/store/profile';
@@ -23,7 +23,14 @@ Object.assign(globalThis, { window: frame, document: page });
 // The workspace file of the desktop app, when a test has one, and its engine; no other address answers.
 let file: string | null = null;
 const json = (text: string) => new Response(text, { headers: { 'content-type': 'application/json' } });
-globalThis.fetch = (async (url: string) => {
+/** The copy the engine holds, and what the window asked about it and sent. */
+const held = { copy: null as string | null, fails: 0, asked: 0, sent: [] as unknown[] };
+globalThis.fetch = (async (url: string, init?: RequestInit) => {
+  if (url === '/api/backup') {
+    if (init?.method === 'POST') held.sent.push(init.body);
+    else if (held.asked++ < held.fails) return new Response('', { status: 503 });
+    return json(JSON.stringify({ copy: held.copy }));
+  }
   if (String(url).includes('workspace-bundle') && file !== null) return json(file);
   if (url === '/api/app' && frame.atelierInstaller) return json('{"courses":[],"settings":{"periodStart":""}}');
   return new Response('', { status: 404 });
@@ -293,8 +300,92 @@ await test('a chapter typed by hand comes back from the backup that goes to the 
   assert.deepEqual(course.chapters[0].sections, SAMPLE.courses[0].chapters[0].sections);
 });
 
+await test('the last mock exam comes back with a backup, and one without exams still restores', async () => {
+  const key = 'kibo:exam:quiz:c';
+  const exam = (endsAt: number) => JSON.stringify({ items: [], endsAt, submittedAt: endsAt });
+  const old = backup();
+  local.set(key, exam(5));
+  const text = backup();
+  local.delete(key);
+  assert.deepEqual(await restore(text), { ok: true });
+  await settle();
+  assert.equal(local.get(key), exam(5));
+  assert.equal(await study.undoProgressImport!(), true);
+  await settle();
+  assert.equal(local.get(key), undefined);
+  // An attempt made since the backup is not replaced
+  local.set(key, exam(9));
+  assert.deepEqual(await restore(text), { ok: true });
+  await settle();
+  assert.deepEqual(await restore(old), { ok: true });
+  assert.equal(local.get(key), exam(9));
+
+  const damaged = readBackup(JSON.stringify({ ...JSON.parse(old), exams: { [key]: '{cut', 'kibo:profile:v1': exam(1) } }));
+  assert.deepEqual(damaged.ok && damaged.backup.exams, []);
+});
+
+/** A window of the desktop app, opened and closed: its waits last an instant. */
+async function openWindow(done: () => boolean) {
+  let copy: ReturnType<typeof useSendCopy> | undefined;
+  let offered = false;
+  const Window = () => {
+    catalog = useCourseCatalog();
+    offered = useWindowCopy();
+    copy = useSendCopy();
+    return null;
+  };
+  const container = { ...target(), nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: page, textContent: '' };
+  const root = createRoot(container as never);
+  root.render(createElement(CourseProvider, null, createElement(StudyProvider, null, createElement(Window))));
+  await settle(() => catalog.isLoaded && catalog.engine.present && done());
+  // Long enough for a send that was due
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const seen = { offered, ready: copy!.ready, sent: held.sent.length };
+  root.unmount();
+  return seen;
+}
+
+async function desktop(copy: string, run: () => Promise<void>) {
+  Object.assign(held, { copy, fails: 0, asked: 0, sent: [] });
+  frame.atelierInstaller = {};
+  frame.setTimeout = (run: () => void, ms: number) => setTimeout(run, Math.min(ms, 5));
+  frame.dispatchEvent = (event: Event) => events.dispatchEvent(event);
+  frame.addEventListener = events.addEventListener.bind(events);
+  frame.removeEventListener = events.removeEventListener.bind(events);
+  try {
+    await run();
+  } finally {
+    Object.assign(frame, target(), { setTimeout });
+  }
+}
+const events = new EventTarget();
+
+await test('nothing is sent until the copy has been read, however long that takes', () => desktop(backup(), async () => {
+  local.delete(KEY);
+  held.fails = Infinity;
+  assert.deepEqual(await openWindow(() => held.asked > 2), { offered: false, ready: false, sent: 0 });
+  // The student answers a question meanwhile, and opens Tiwi again
+  local.set(KEY, JSON.stringify(progress('after', 70)));
+  held.fails = held.asked + 1;
+  assert.deepEqual(await openWindow(() => held.asked > held.fails), { offered: true, ready: false, sent: 0 });
+}));
+
+await test('a copy from a newer Tiwi is offered, never written over', () => desktop(JSON.stringify({ ...JSON.parse(backup()), version: 999 }), async () => {
+  local.delete(KEY);
+  assert.deepEqual(await openWindow(() => held.asked > 0), { offered: true, ready: false, sent: 0 });
+}));
+
+await test('a window that had work is not asked again when a new term empties it', () => desktop(backup(), async () => {
+  assert.equal((await openWindow(() => held.sent.length > 0)).ready, true);
+  local.delete(KEY);
+  held.sent = [];
+  const next = await openWindow(() => held.sent.length > 0);
+  assert.deepEqual([next.offered, next.ready, held.asked], [false, true, 0]);
+}));
+
 await test('an unreadable workspace file sends no copy to the Drive', async () => {
   frame.atelierInstaller = {};
+  local.set('tiwi:copy-offer', 'settled');
   for (const [bundle, sends] of [[JSON.stringify({ ...named('Read'), kind: 'term-bundle' }), true], ['{', false]] as const) {
     file = bundle;
     let copy: ReturnType<typeof useSendCopy> | undefined;

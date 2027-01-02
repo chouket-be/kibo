@@ -84,6 +84,20 @@ test('a calendar of lessons is taken when no assistant can be asked about exams'
   assert.deepEqual([asked, (await res.json() as { exams: unknown[] }).exams], [1, []]);
 });
 
+test('a limit or a timeout while reading the exams of a calendar is said, not shown as none found', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { CoachError } = await import('../server/agents/types');
+  const ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:1\nSUMMARY:Droit\nDTSTART:20990110T080000Z\nDTEND:20990110T100000Z\nEND:VEVENT\nEND:VCALENDAR\n';
+  for (const code of ['limit', 'timeout'] as const) {
+    const api = createApi(join(dir, `exams-${code}`), { run: async () => { throw new CoachError(code, 'x'); } });
+    const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+    await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+    t.after(() => (server.closeAllConnections(), server.close()));
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/discover/timetable?name=h.ics&title=Droit`, { method: 'POST', body: ics });
+    assert.deepEqual([res.ok, (await res.json() as { code?: string }).code], [false, code]);
+  }
+});
+
 test('an assistant that was never installed is said to be signed out, not broken', async (t) => {
   const { createApi } = await import('../server/api');
   const api = createApi(join(dir, 'never-installed'));
@@ -158,6 +172,20 @@ test('the window’s backup reaches the Drive, one file per computer, with no ex
   await second('/api/backup', '{"version":1}');
   await second('/api/drive/export', '{}');
   assert.deepEqual(copies(), [big, '{"version":1}'].sort());
+});
+
+test('the copy the window sent can be read back by a window that lost its storage', async (t) => {
+  const { createApi } = await import('../server/api');
+  const api = createApi(join(dir, 'read-back'), { run: async () => 'ok' });
+  const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+  await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+  t.after(() => (server.closeAllConnections(), server.close()));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/backup`;
+
+  assert.deepEqual(await (await fetch(url)).json(), { copy: null });
+  const sent = '{\n  "version": 1, "note": "é"\n}';
+  await fetch(url, { method: 'POST', body: sent });
+  assert.deepEqual(await (await fetch(url)).json(), { copy: sent });
 });
 
 test('an emptied or new window does not overwrite the copy that holds the courses', async () => {

@@ -17,6 +17,7 @@
 /* ---- Flashcard ---- */
 .kb-flashcard { align-content: space-between; min-height: 240px; cursor: pointer; }
 .kb-flashcard-body { min-width: 0; overflow-x: auto; text-align: center; font-size: var(--cq-size-reading); }
+.kb-flashcard-body pre { text-align: left; }
 
 /* ---- Review groups ---- */
 .kb-group-title { margin: 0; font-size: 1rem; }

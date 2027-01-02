@@ -24,8 +24,18 @@ const COLORS = [1, 2, 3, 4, 5, 6];
 const CODE_LENGTH = 24;
 const TBA = 'TBA';
 
+/** A long name keeps whole words, and always the first one. */
+const shortName = (title: string) => {
+  const name = title.trim();
+  return name.length <= CODE_LENGTH ? name : `${/^(?:.{0,23}[^\s](?=\s)|\S+)/.exec(name)![0]}${/\s/.test(name) ? '…' : ''}`;
+};
+
 /** Tags need a code: the name stands in when the student gives none. */
-const codeFor = (code: string, title: string) => code.trim() || title.trim().slice(0, CODE_LENGTH).trim();
+const codeFor = (code: string, title: string) => code.trim() || shortName(title);
+
+/** Names were cut at 24 characters, mid-word: a code saved that way is still not one the student typed. */
+const isNameCode = (code: string, title: string) =>
+  code === shortName(title) || code === title.trim().slice(0, CODE_LENGTH).trim();
 
 const examDate = (exam: ExamInfo) => (isTbaExamDate(exam.dateIso) ? '' : exam.dateIso.trim().slice(0, 10));
 const clocks = (exam: ExamInfo): string[] =>
@@ -37,7 +47,7 @@ const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}
 
 export function draftOf(course: CourseMeta): CourseDraft {
   return {
-    code: course.code === codeFor('', course.title) ? '' : course.code,
+    code: isNameCode(course.code, course.title) ? '' : course.code,
     title: course.title,
     date: examDate(course.exam),
     time: clocks(course.exam)[0] ?? '',
@@ -155,7 +165,8 @@ export function updateCourse(
   const course = current.courses.find((c) => c.id === id);
   if (!course) return null;
   const title = after.title.trim() !== before.title ? after.title.trim() : course.title;
-  const code = after.code.trim() !== before.code || (!before.code && title !== course.title) ? codeFor(after.code, title) : course.code;
+  const derived = !before.code && (title !== course.title || isNameCode(course.code, course.title));
+  const code = after.code.trim() !== before.code || derived ? codeFor(after.code, title) : course.code;
   const shortTitle = course.shortTitle === course.code ? code : title !== course.title ? '' : course.shortTitle;
 
   let exam = course.exam;
@@ -195,33 +206,94 @@ export interface OwnDraft {
 export function ownContent(chapter: Chapter | undefined): OwnDraft {
   return {
     lesson: (chapter?.sections ?? []).map((s) => (s.heading ? `## ${s.title}\n\n${s.markdown}` : s.markdown)).join('\n\n'),
-    cards: (chapter?.flashcards ?? []).map((c) => `${c.q} :: ${c.a}`).join('\n'),
-    questions: (chapter?.quiz ?? []).map((q) => `${q.q} :: ${String(q.answer)}`).join('\n'),
-    exercises: (chapter?.exercises ?? []).map((x) => `${x.statement} :: ${x.solution}`).join('\n'),
-    glossary: (chapter?.glossary ?? []).map((g) => `${g.term} :: ${g.def}`).join('\n'),
+    cards: written((chapter?.flashcards ?? []).map((c) => [c.q, c.a])),
+    questions: written((chapter?.quiz ?? []).map((q) => [q.q, String(q.answer)])),
+    exercises: written((chapter?.exercises ?? []).map((x) => [x.statement, x.solution])),
+    glossary: written((chapter?.glossary ?? []).map((g) => [g.term, g.def])),
   };
 }
 
 type Pairs = [string, string][];
 
-/** What separates the two parts. Spaces around `::` keep code such as std::vector whole. */
-export const PAIR_CUT = /\t| :: /;
+/** A part that begins with a block of several lines. */
+const BLOCK = /^```.*\n/;
 
-/** One item per line, `question :: answer`, or two columns pasted from a spreadsheet. `twice`: the bad line repeats one. */
-export function parsePairs(text: string): { pairs: [string, string][]; badLine?: number; twice?: boolean } {
-  const pairs = new Map<string, string>();
-  for (const [i, line] of text.split('\n').entries()) {
-    if (!line.trim()) continue;
-    const cut = PAIR_CUT.exec(line);
-    const q = cut ? line.slice(0, cut.index).trim() : '';
-    const a = cut ? line.slice(cut.index + cut[0].length).trim() : '';
-    if (!q || !a) return { pairs: [], badLine: i + 1 };
-    // One would silently take the other's place
-    if (pairs.has(q)) return { pairs: [], badLine: i + 1, twice: true };
-    pairs.set(q, a);
+/** As typed in the form. A question that begins with a block needs a blank line, or it would join the item above. */
+const written = (items: Pairs) =>
+  items.map(([q, a]) => `${BLOCK.test(q) ? '\n' : ''}${q} ::${BLOCK.test(a) ? '\n' : ' '}${a}`).join('\n').trimStart();
+
+/** What separates the two parts. Spaces around `::` keep code such as std::vector whole. */
+const PAIR_CUT = /\t|(?: |^)::(?:\s|$)/;
+/** Opens a block of code: ``` first on its line or right after the separator, and not closed there. */
+const OPENS = /^\s*```[^`]*$/;
+
+/**
+ * One item per line, `question :: answer`, or two columns pasted from a spreadsheet; lines of a ``` block stay in their
+ * item. `lines`: where each pair starts. `twice`: the bad line repeats one. `open`: its block is never closed.
+ * `joined`: the line has a separator and belongs to an item that has one already.
+ */
+export function parsePairs(
+  text: string
+): { pairs: Pairs; lines?: number[]; badLine?: number; twice?: boolean; open?: boolean; joined?: boolean } {
+  const items: { line: number; text: string; cut?: [number, number]; code?: boolean }[] = [];
+  let open = false;
+  let blank = false;
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    const inside = open;
+    // Where the separator may be: anywhere, or after the end of a block
+    let from = 0;
+    if (inside) {
+      const end = /^\s*```(?![`\w])/.exec(line);
+      if (!end) {
+        // A second opening: the first block was never closed
+        if (/^\s*```\w/.test(line)) break;
+        items[items.length - 1].text += `\n${line}`;
+        continue;
+      }
+      open = false;
+      from = end[0].length;
+    } else if (!line.trim()) {
+      blank = true;
+      continue;
+    }
+    const last = items[items.length - 1];
+    const fence = !inside && OPENS.test(line);
+    // A block right under an item, or under one still without an answer, is part of it; so is what follows its code
+    const answered = !!last?.cut && !!last.text.slice(last.cut[1]).trim();
+    if (inside || (last && (fence ? !blank || !answered : last.code && !last.cut))) last.text += `\n${line}`;
+    else items.push({ line: i + 1, text: line });
+    blank = false;
+    const item = items[items.length - 1];
+    const rest = line.slice(from);
+    const cut = fence ? null : PAIR_CUT.exec(rest);
+    // What follows would be lost inside the answer above
+    if (cut && item.cut && item.line !== i + 1) return { pairs: [], badLine: i + 1, joined: true };
+    if (cut) {
+      const at = item.text.length - rest.length + cut.index;
+      item.cut = [at, at + cut[0].length];
+    }
+    open = OPENS.test(cut ? rest.slice(cut.index + cut[0].length) : inside ? '' : line);
+    if (open) item.code = true;
   }
-  return { pairs: [...pairs] };
+  if (open) return { pairs: [], badLine: items[items.length - 1].line, open: true };
+
+  const pairs = new Map<string, string>();
+  const lines: number[] = [];
+  for (const { line, text: item, cut } of items) {
+    const q = cut ? item.slice(0, cut[0]).trim() : '';
+    const a = cut ? item.slice(cut[1]).trim() : '';
+    if (!q || !a) return { pairs: [], badLine: line };
+    // One would silently take the other's place
+    if (pairs.has(q)) return { pairs: [], badLine: line, twice: true };
+    pairs.set(q, a);
+    lines.push(line);
+  }
+  return { pairs: [...pairs], lines };
 }
+
+/** Minutes to read a lesson written by hand, at 180 words a minute; 0 without one. */
+export const readingMinutes = (chapter: Chapter): number =>
+  Math.ceil(chapter.sections.reduce((n, s) => n + (s.markdown.match(/\S+/g)?.length ?? 0), 0) / 180);
 
 /**
  * Saves what the student typed as a chapter. Item ids follow the question, so that progress survives a

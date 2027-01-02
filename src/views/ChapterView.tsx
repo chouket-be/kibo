@@ -5,14 +5,16 @@ import { RichContent, RichInline } from '../components/RichContent';
 import { figuresFor } from '../figures';
 import { simulatorsFor } from '../simulators/registry';
 import { LabsTab } from '../components/LabsTab';
-import { EditOwnChapter } from '../components/OwnChapter';
+import { EditOwnChapter, hasDraft } from '../components/OwnChapter';
+import { readingMinutes } from '../store/catalogEdit';
+import { lessonShown, placeKey, placeToRestore } from '../utils/readingPlace';
 import { SectionBody } from '../components/SectionBody';
 import { ProfSims } from '../components/ProfSims';
 import { labsFor, profSimsFor } from '../data/labs';
 import { ItemActions, NotUseful } from '../components/ItemActions';
 import { hiddenIn } from '../store/hidden';
 import { fmt, useI18n } from '../i18n';
-import { savedAssistant } from '../assistant/Handoff';
+import { declinedAssistant } from '../assistant/Handoff';
 import { setOnScreen } from '../assistant/screen';
 import { PdfButton } from '../components/PdfButton';
 import { chapterPaper, printDocument } from '../utils/printDocument';
@@ -66,6 +68,8 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   const { engine, isEngineCourse } = useCourseCatalog();
   // Typed into a course of the engine: the engine holds no text of it
   const typedInEngine = isEngineCourse(course.id) && !!chapter.handWritten;
+  // The assistant finished a chapter while the student was typing it: their text stays within reach
+  const [draftHere] = useState(() => isEngineCourse(course.id) && hasDraft(course.id, chapter.id));
   const assisted = engine.connected && isEngineCourse(course.id) && !typedInEngine;
 
   useEffect(() => {
@@ -79,6 +83,8 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
   }, [course.id, chapter.id, chapter.num, chapter.title, tab, bookmark, setLastVisited]);
 
   const stats = getChapterStats(chapter);
+  // Written by hand, a chapter has the length of what was typed
+  const readFor = chapter.handWritten ? readingMinutes(chapter) : chapter.estimatedMinutes;
 
   const chapterIdx = course.chapters.findIndex((c) => c.id === chapter.id);
   const prevChapter = chapterIdx > 0 ? course.chapters[chapterIdx - 1] : null;
@@ -137,7 +143,7 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
             <RichInline text={chapter.summary} />
             <span className="kb-meta kb-caption">
               {course.code} · {t.common.chapterShort} {String(chapter.num).padStart(2, '0')}
-              {chapter.estimatedMinutes ? ` · ${fmt(t.chapter.minRead, { n: chapter.estimatedMinutes })}` : ''}
+              {readFor ? ` · ${fmt(t.chapter.minRead, { n: readFor })}` : ''}
               {` · ${fmt(t.chapter.progressPct, { pct: stats.pct })}`}
             </span>
           </>
@@ -192,14 +198,14 @@ export function ChapterView({ course, chapter, tab, section }: ChapterViewProps)
         </div>
       )}
 
-      {tab === 'study' && !engine.present && savedAssistant() !== null && (
+      {tab === 'study' && !engine.present && !declinedAssistant() && (
         <div className="kb-narrow">
           <TalkAbout key={`${course.id}:${chapter.id}`} chapter={chapter} />
         </div>
       )}
 
-      {tab === 'study' && chapter.handWritten && (
-        <EditOwnChapter key={`own:${course.id}:${chapter.id}`} course={course} chapter={chapter} />
+      {tab === 'study' && (chapter.handWritten || draftHere) && (
+        <EditOwnChapter key={`own:${course.id}:${chapter.id}`} course={course} chapter={chapter} note={chapter.handWritten ? undefined : t.ownChapter.draftOver} />
       )}
 
       {tab === 'study' && (
@@ -367,8 +373,10 @@ function StudyTab({
   const stepped = state.reading.stepped;
   const last = chapter.sections.length - 1;
   const isRead = (id: string) => !!state.readSections[sectionKey(course.id, chapter.id, id)];
+  const savedAt = placeKey(course.id, chapter.id);
+  const [place] = useState(() => placeToRestore(savedAt, section));
   const [current, setCurrent] = useState(() => {
-    const asked = chapter.sections.findIndex((s) => s.id === (section ?? bookmark));
+    const asked = chapter.sections.findIndex((s) => s.id === (section ?? bookmark ?? place?.[0]));
     return asked >= 0 ? asked : Math.max(0, chapter.sections.findIndex((s) => !isRead(s.id)));
   });
   const top = useRef<HTMLDivElement>(null);
@@ -421,6 +429,49 @@ function StudyTab({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter, course.id, stepped]);
+
+  // A reload comes back to the same line. Declared last: it moves after the jumps to the top of a section above.
+  useEffect(() => {
+    let timer = 0;
+    const save = () => {
+      timer = 0;
+      const sections = Array.from(top.current?.querySelectorAll<HTMLElement>('.kb-section') ?? []);
+      const node = sections.find((s) => s.getBoundingClientRect().bottom > 100);
+      if (!node) return;
+      const box = node.getBoundingClientRect();
+      try {
+        localStorage.setItem(savedAt, JSON.stringify([node.id.slice('sec-'.length), Math.max(0, -box.top / box.height)]));
+      } catch {
+        // A full storage: only the place is lost
+      }
+    };
+    const onScroll = () => {
+      timer ||= window.setTimeout(save, 200);
+    };
+    const onLeave = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      save();
+    };
+    lessonShown();
+    const cancel = afterLayout(() => {
+      const node = place && place[1] > 0 && place[0] === chapter.sections[current]?.id && document.getElementById(`sec-${place[0]}`);
+      if (node) {
+        const box = node.getBoundingClientRect();
+        window.scrollBy(0, box.top + place[1] * box.height);
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('pagehide', onLeave);
+    });
+    return () => {
+      cancel();
+      clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('pagehide', onLeave);
+    };
+    // On entry only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Left and right arrows
   const go = useRef(goTo);
@@ -1071,7 +1122,7 @@ export function ExerciseCard({
         </>
       ) : (
         <>
-          {!engine.present && savedAssistant() !== null && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
+          {!engine.present && !declinedAssistant() && <MarkByAssistant {...at} exercise={ex} help={hintsShown > 0 || showSolution} />}
           {keys}
         </>
       )}

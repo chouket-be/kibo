@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Glyph, StatusIcon } from './Tiwi';
 import { fmt, useI18n } from '../i18n';
-import { ownContent, PAIR_CUT, parsePairs, writeEngineChapter, writeOwnChapter, type OwnDraft } from '../store/catalogEdit';
+import { ownContent, parsePairs, writeEngineChapter, writeOwnChapter, type OwnDraft } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
 import type { CourseMeta, PlannedChapter } from '../types/course';
 import { checkMathBalance } from '../utils/importValidation';
@@ -36,14 +36,19 @@ const loneDollar = (text: string) => {
 
 type Props = { course: CourseMeta; chapter: Pick<PlannedChapter, 'id' | 'title'> };
 
+/** Something typed for this chapter was never saved. */
+export const hasDraft = (courseId: string, chapterId: string) =>
+  Object.values(storedDraft(draftKey(courseId, chapterId)) ?? {}).some(Boolean);
+
 /** The form of a saved chapter, folded away, unless something typed in it was not saved. */
-export function EditOwnChapter({ course, chapter }: Props) {
+export function EditOwnChapter({ course, chapter, note }: Props & { note?: string }) {
   const { t } = useI18n();
   // As it was on arrival: saving must not close the form
   const [open] = useState(() => storedDraft(draftKey(course.id, chapter.id)) !== null);
   return (
     <details className="tiwi-disclosure kb-narrow" open={open}>
       <summary>{t.ownChapter.edit}</summary>
+      {note && <p className="tiwi-page-lead kb-caption">{note}</p>}
       <OwnChapter course={course} chapter={chapter} />
     </details>
   );
@@ -93,12 +98,15 @@ export function OwnChapter({ course, chapter }: Props) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const lists = (['cards', 'questions', 'exercises', 'glossary'] as const).map((name) => ({ name, ...parsePairs(draft[name]) }));
-    const wrong = lists.flatMap(({ name, badLine, twice }) => (badLine ? [fmt(twice ? f.twice : f.badLine, { n: badLine, field: f[name] })] : []));
+    const wrong = lists.flatMap(({ name, badLine, twice, open, joined }) =>
+      badLine ? [fmt(open ? f.openFence : joined ? f.joined : twice ? f.twice : f.badLine, { n: badLine, field: f[name] })] : []
+    );
     // Where a formula is drawn, a single `$` cannot be saved: said here, naming the place
     if (splitLesson(draft.lesson).some((s) => loneDollar(s.markdown))) wrong.push(fmt(f.loneDollar, { where: f.lesson }));
-    for (const name of ['questions', 'exercises'] as const) {
-      const at = draft[name].split('\n').findIndex((line) => line.split(PAIR_CUT).some(loneDollar));
-      if (at >= 0) wrong.push(fmt(f.loneDollar, { where: fmt(f.line, { field: f[name], n: at + 1 }) }));
+    for (const { name, pairs, lines } of lists) {
+      if (name !== 'questions' && name !== 'exercises') continue;
+      const at = pairs.findIndex((pair) => pair.some(loneDollar));
+      if (at >= 0) wrong.push(fmt(f.loneDollar, { where: fmt(f.line, { field: f[name], n: lines![at] }) }));
     }
     if (wrong.length) return setErrors(wrong);
     const [cards, questions, exercises, glossary] = lists.map((list) => list.pairs);

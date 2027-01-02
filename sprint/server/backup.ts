@@ -45,6 +45,9 @@ export function keepWindow(data: string, bytes: Buffer) {
   renameSync(`${windowFile(data)}.tmp`, windowFile(data));
 }
 
+/** That backup, for a window that lost its storage. */
+export const readWindow = (data: string) => (existsSync(windowFile(data)) ? readFileSync(windowFile(data), 'utf8') : null);
+
 /** The courses of a backup and the chapters typed in them. */
 const held = (path: string) =>
   (json<{ catalog?: { courses: { id: string; chapters: { id: string; handWritten?: boolean }[] }[] } }>(path)?.catalog?.courses ?? []).flatMap((c) =>

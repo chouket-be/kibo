@@ -68,6 +68,17 @@ const tests: [string, () => Promise<void>][] = [
       '<mc:AlternateContent><mc:Choice><a:p><m:oMath><m:r><m:t>x=1</m:t></m:r></m:oMath></a:p></mc:Choice><mc:Fallback><a:p><a:r><a:t>twice</a:t></a:r></a:p></mc:Fallback></mc:AlternateContent>';
     assert.equal(await pptxText(zip(deck([slide(1, body)]))), '[p. 1]\nR&D ’é <p>\nnext \nx=1');
   }],
+  ['numbering follows the style, restart, indent and text body', async () => {
+    const auto = (text: string, type = 'arabicPeriod', level = 0, start?: number) =>
+      `<a:p><a:pPr lvl="${level}"><a:buAutoNum type="${type}"${start === undefined ? '' : ` startAt="${start}"`}/></a:pPr><a:r><a:t>${text}</a:t></a:r></a:p>`;
+    const body = `<p:txBody>${auto('Parent', 'arabicPeriod', 0, 3)}${auto('Child', 'alphaLcParenR', 1, 2)}${
+      auto('Next child', 'alphaLcParenR', 1, 2)}${auto('Next parent')}${auto('New child', 'alphaLcParenR', 1)}${
+      auto('Explicit restart', 'arabicPeriod', 0, 10)}${auto('', 'arabicPeriod')}${auto('Continued')}${
+      paragraph('Not a list')}${auto('New list')}</p:txBody><p:txBody>${auto('Other box', 'romanUcParenBoth', 0, 4)}${
+      auto('Same box', 'romanUcParenBoth')}${auto('Label', 'arabicPlain', 0, 16006)}</p:txBody>`;
+    assert.equal(await pptxText(zip(deck([slide(1, body), slide(2, `<p:txBody>${auto('New slide')}</p:txBody>`)]))),
+      '[p. 1]\n3. Parent\nb) Child\nc) Next child\n4. Next parent\na) New child\n10. Explicit restart\n11. Continued\nNot a list\n1. New list\n(IV) Other box\n(V) Same box\n16006 Label\n\n[p. 2]\n1. New slide');
+  }],
   ['a deck of pictures gives no text', async () => {
     assert.equal(await pptxText(zip(deck([slide(1, '<p:pic/>')]))), '');
   }],

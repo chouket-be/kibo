@@ -1,4 +1,4 @@
-import { Handoff, savedAssistant } from '../assistant/Handoff';
+import { declinedAssistant, Handoff } from '../assistant/Handoff';
 import { OwnChapter } from '../components/OwnChapter';
 import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
@@ -24,7 +24,7 @@ export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter:
     <section className="kb-stack kb-narrow">
       <h1 className="kb-heading">{fmt(t.web.writeTitle, { n: chapter.num, title: chapter.title })}</h1>
       <OwnChapter key={chapter.id} course={course} chapter={chapter} />
-      {!engine.present && savedAssistant() !== null && (
+      {!engine.present && !declinedAssistant() && (
         <details className="tiwi-disclosure">
           <summary>{t.web.withAssistant}</summary>
           <div className="kb-stack">

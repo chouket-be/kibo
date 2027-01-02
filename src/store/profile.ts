@@ -1,5 +1,6 @@
 import { isNewer } from './migrations';
 import type { BestMoment, BusyEvent, PersonalScheduleConfig, TermConfig } from '../term.config';
+import { laterExam, readExams, savedExams } from '../utils/examInProgress';
 import { validateImportJson } from '../utils/importValidation';
 import type { CatalogUndo, ImportResult } from './courseStore';
 import { EMPTY_CARD, isEmptyCard, LEARNER_KEY, loadCard, mergeCards, notifyLearnerCard, readCard, type LearnerCard } from './learner';
@@ -207,10 +208,11 @@ export function lighten(profile: StudentProfile): StudentProfile | null {
   return { ...profile, maxDailyStudyMin, dayEnd: freeEvening ? '19:00' : profile.dayEnd };
 }
 
-/** The backup file: the progress, with the profile and the learner card beside it when there are any. */
+/** The backup file: the progress, with the profile, the learner card and the mock exams beside it when there are any. */
 export function backupText(state: StudyPersistedState, profile: StudentProfile | null, learner?: LearnerCard, courses?: object): string {
   const card = learner && !isEmptyCard(learner) ? learner : undefined;
-  return JSON.stringify({ ...state, exportedAt: Date.now(), ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}) }, null, 2);
+  const exams = savedExams();
+  return JSON.stringify({ ...state, exportedAt: Date.now(), ...(profile ? { profile } : {}), ...(card ? { learner: card } : {}), ...(courses ? { catalog: courses } : {}), ...(Object.keys(exams).length ? { exams } : {}) }, null, 2);
 }
 
 export interface Backup {
@@ -219,6 +221,8 @@ export interface Backup {
   profile: StudentProfile | null;
   learner: LearnerCard;
   catalog?: { text: string; courseCount: number; storageKey?: string };
+  /** Mock exams, by storage key. */
+  exams: [key: string, text: string][];
 }
 
 type BackupError =
@@ -253,7 +257,7 @@ export function readBackup(text: string): { ok: true; backup: Backup } | BackupE
 
     const exportedAt = typeof raw.exportedAt === 'number' && raw.exportedAt > 0 && Number.isFinite(new Date(raw.exportedAt).getTime())
       ? raw.exportedAt : undefined;
-    return { ok: true, backup: { exportedAt, progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog } };
+    return { ok: true, backup: { exportedAt, progress: withDefaults(raw as Partial<StudyPersistedState>), profile, learner, catalog, exams: readExams(raw.exams) } };
   } catch {
     return { ok: false, reason: 'invalid' };
   }
@@ -356,6 +360,10 @@ export async function restoreBackup(
       if (restoreRefused(saveIsNewer, targetKey)) throw new Error('Progress was changed by a newer version');
       if (backup.profile) stageText(changes, LS_KEY, JSON.stringify(backup.profile));
       if (!isEmptyCard(backup.learner)) stageText(changes, LEARNER_KEY, JSON.stringify(mergeCards(loadCard(), backup.learner)));
+      for (const [key, exam] of backup.exams) {
+        const here = localStorage.getItem(key);
+        if (here === null || !laterExam(here, exam)) stageText(changes, key, exam);
+      }
       sideChanges = [...changes];
 
       const before = localStorage.getItem(targetKey);

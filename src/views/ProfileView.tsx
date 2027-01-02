@@ -15,6 +15,8 @@ import { Rhythm } from './Rhythm';
 import { useStudyStore } from '../store/useStudyStore';
 import { readBackup, restoreBackup, type Backup } from '../store/profile';
 import { backupExclusions, downloadBackup, reconnectCalendars } from '../store/webTransfer';
+import { get } from '../engine/api';
+import { settleCopyOffer } from '../engine/windowCopy';
 
 export function ProfileView() {
   const { lang, setLang, t } = useI18n();
@@ -40,20 +42,35 @@ export function ProfileView() {
     ? 'Restauration non vérifiée. Garde les deux fichiers de secours et vérifie tes données avant de recommencer.'
     : 'Restore not verified. Keep both recovery files and check your data before trying again.';
 
+  /** Asks before a backup takes the place of what is here. */
+  const propose = (text: string) => {
+    const checked = readBackup(text);
+    if (checked.ok) setPendingProgress({ text, backup: checked.backup });
+    else setResult({ ok: false, message: 'errors' in checked ? checked.errors.join(' ') :
+      checked.reason === 'newer' ? t.app.saveNewer :
+      checked.reason === 'version' ? (lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.') :
+      t.sidebar.importError });
+  };
+
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setResult(null);
-    void file.text().then(text => {
-      const checked = readBackup(text);
-      if (checked.ok) setPendingProgress({ text, backup: checked.backup });
-      else setResult({ ok: false, message: 'errors' in checked ? checked.errors.join(' ') :
-        checked.reason === 'newer' ? t.app.saveNewer :
-        checked.reason === 'version' ? (lang === 'fr' ? 'Version du format de sauvegarde non prise en charge.' : 'Unsupported backup format version.') :
-        t.sidebar.importError });
-    }).catch(() => setResult({ ok: false, message: t.sidebar.importError }));
+    void file.text().then(propose).catch(() => setResult({ ok: false, message: t.sidebar.importError }));
     e.target.value = '';
   };
+
+  // The copy the engine holds, for a window that lost its own
+  const fromCopy = window.location.hash === '#/profile?copy';
+  useEffect(() => {
+    if (!fromCopy) return;
+    // On to the restore row, where the outcome is said; after a cancel the same link works again
+    window.location.replace('#/profile?restore');
+    setResult(null);
+    void get<{ copy: string | null }>('/api/backup')
+      .then(({ copy }) => { if (copy) propose(copy); })
+      .catch(() => setResult({ ok: false, message: t.sidebar.importError }));
+  }, [fromCopy]);
 
   const applyProgress = async (text: string, acceptedLosses: string[] = []) => {
     if (busyRef.current) return;
@@ -68,8 +85,10 @@ export function ProfileView() {
       const res = await restoreBackup(text, termConfig.storageKey, saveIsNewer,
         (catalog, key, prepare) => restoreCatalog(catalog, key, acceptedLosses, prepare),
         restored => adoptRestoredProgress(restored, from));
-      if (res.ok) setResult({ ok: true });
-      else if ('losses' in res) setAtRisk({ text, losses: res.losses });
+      if (res.ok) {
+        setResult({ ok: true });
+        settleCopyOffer();
+      } else if ('losses' in res) setAtRisk({ text, losses: res.losses });
       else setResult({ ok: false, file: text, rescue,
         message: 'errors' in res ? res.errors.join(' ') : res.reason === 'newer' ? t.app.saveNewer : storageError });
     } catch {

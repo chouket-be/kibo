@@ -65,7 +65,10 @@ export function News() {
   const incomplete = prepare?.coverage?.filter((row) => row.coverage && (row.coverage.warnings.length || row.coverage.files.some((f) => f.status !== 'sent'))) ?? [];
   const checking = !!watch?.web?.checking;
   const signedOut = watch?.web?.signedOut ?? [];
-  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length && !failures.length && !incomplete.length && !checking && !signedOut.length) return null;
+  // `total` counts planned chapters, and only an assistant plans them: without one ever, nothing is said
+  const lost = !engine.connected && !!prepare?.total
+    && (prepare.done < prepare.total || !!watch?.waiting || currentWritingFailures(prepare.errors, getChapter).length > 0);
+  if (!lost && !files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length && !failures.length && !incomplete.length && !checking && !signedOut.length) return null;
 
   return (
     <section className="tiwi-card">
@@ -93,6 +96,7 @@ export function News() {
           </button>
         </div>
       )}
+      {lost && <a className="kb-link kb-tap" href="#/profile">{t.news.assistantLost}</a>}
       <WritingFailures errors={failures} running={!!prepare?.running} reread={reprepare} />
       <CoverageDetails rows={incomplete} />
       {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}

@@ -122,6 +122,12 @@ const OWN_NOTES: Record<ScheduleLang, Record<StudyPurpose, string>> = {
   },
 };
 
+/** A chapter without flashcards is not told to do them. */
+const NO_CARDS: Record<ScheduleLang, Partial<Record<StudyPurpose, string>>> = {
+  en: { learn: 'Read the sections, then check what you remember', review: 'Recall it without your notes' },
+  fr: { learn: 'Lis les sections, puis vérifie ce que tu as retenu', review: 'Fais le rappel sans tes notes' },
+};
+
 const PLAN_TEXT = {
   en: {
     dateLocale: 'en-GB',
@@ -474,7 +480,8 @@ export function buildPlan(
     return {
       id: `${date}-s${s.slot + 1}`, start: slot.start, end: slot.end, durationMin: slot.durationMin, kind: 'study',
       courseId: sim.courseId, chapterId: sim.chapter.id, chapterNum: sim.chapter.num, title: sim.chapter.title,
-      subtitle: (isSelfStudy(sim.chapter) ? OWN_NOTES[lang] : subtitles)[s.purpose], purpose: s.purpose,
+      subtitle: isSelfStudy(sim.chapter) ? OWN_NOTES[lang][s.purpose] : (!sim.chapter.flashcards.length && NO_CARDS[lang][s.purpose]) || subtitles[s.purpose],
+      purpose: s.purpose,
       adaptiveReason: done || rated ? undefined : s.reason,
       slot: s.slot, done, missed: !done && isMissed(date, slot, s), pinned: s.pinned,
     };
