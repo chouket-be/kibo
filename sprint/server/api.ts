@@ -7,7 +7,7 @@ import { applyCourses } from '../src/setup-courses';
 import type { CourseId } from '../src/types/course';
 import type { ExamSetup, OutlineChapter, Settings, WizardStep, PrepareState } from '../src/types/setup';
 import { createAudio, type Voice } from './audio';
-import { savedSession, syncSession } from './backup';
+import { copyWindow, keepWindow, savedSession, syncSession } from './backup';
 import { createScanner } from './browser';
 import { createCalendar, type Fetch, isCalendar, type Read } from './calendar';
 import { createCoach, keptSummary, summaryStamp } from './coach';
@@ -323,6 +323,7 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       if (library.settings().exams.length) {
         if (syncSession(data, root).received) reload();
       }
+      copyWindow(data, root);
       exportToDrive(root, driveFiles(library, store, summaries));
       if (cloud) await google.push();
     } catch (e) {
@@ -642,11 +643,13 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
     'POST /api/audio': (b) => audio.start(b.ref, readSent(b.learner)),
     'POST /api/audio/feedback': (b) => (audio.feedback(String(b.id), b.rating), { ok: true }),
     'POST /api/summary': async (b) => {
+      // A course of the student's own comes with its text
+      const given = b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined;
+      if (b.kept === true) return { markdown: await coach.summary(b.ref, undefined, given, { kept: true }) };
       const passive = b.passive === true;
       // Nobody asked: nothing is taken from what is left for studying
       if (passive && ((await usage())?.window ?? 100) < RESERVE) return { markdown: '' };
-      // A course of the student's own comes with its text
-      const markdown = await coach.summary(b.ref, readSent(b.learner), b.course && b.chapter ? { course: b.course, chapter: b.chapter } : undefined, { force: b.force === true, refresh: passive });
+      const markdown = await coach.summary(b.ref, readSent(b.learner), given, { force: b.force === true, refresh: passive });
       void sync();
       return { markdown };
     },
@@ -721,6 +724,15 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       }
       if (req.method === 'POST' && url.pathname === '/api/voice/stt')
         return json(res, 200, { text: await speechToText(store, await body(req), req.headers['content-type'] ?? 'audio/webm') });
+      if (req.method === 'POST' && url.pathname === '/api/backup') {
+        // Read apart from the other requests: a backup with its courses passes their limit
+        const bytes = await body(req);
+        const version = (JSON.parse(bytes.toString('utf8')) as { version?: unknown } | null)?.version;
+        if (typeof version !== 'number') throw new CoachError('invalid', 'Sauvegarde illisible.');
+        keepWindow(data, bytes);
+        syncSoon();
+        return json(res, 200, { ok: true });
+      }
       const raw = req.method === 'GET' ? '' : (await body(req, 4 * 1024 * 1024)).toString('utf8');
       const sent = raw ? JSON.parse(raw) : {};
       if (req.method === 'POST' && url.pathname === '/api/voice/tts')

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CopyErrorsButton } from './components/CopyErrorsButton';
 import { TransferBanner } from './web/Transfer';
 import { downloadBackup, KIBO } from './store/webTransfer';
+import { useWindowCopy } from './engine/windowCopy';
 import { CommandPalette } from './components/CommandPalette';
 import { Glyph, HeaderSlot, StatusIcon } from './components/Tiwi';
 import { TiwiMark } from './components/TiwiMark';
@@ -41,6 +42,7 @@ export function App() {
   const { lang, t } = useI18n();
   const { courses, getCourse, getChapter, isLoaded, isCustom, isEngineCourse, isSample, engine, undoImport, workspaceErrors, workspaceStatus, settleWorkspace } = useCourseCatalog();
   const { state, progressKey, toggleFocusMode, saveIsNewer, syncIsNewer, saveBlocked, unsavedProgress, retrySave, justHidden, showItems, clearJustHidden } = useStudyStore();
+  useWindowCopy();
   const validIds = new Set(courses.map((c) => c.id));
   const [requestedRoute, setRoute] = useState<Route>(() => parseHash(window.location.hash, validIds));
   // The catalog can change under an open course; its route is only parsed again after this render.

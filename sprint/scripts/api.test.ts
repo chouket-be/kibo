@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -121,6 +121,69 @@ test('a course takes a folder of the computer, chosen from the home directory, w
   const outline = await call('/api/outline', { courseId: 'c2' });
   assert.equal(outline.chapters.length, 1);
   assert.deepEqual((await call('/api/sources?course=c2')).files.map((f: { name: string }) => f.name), ['a.txt']);
+});
+
+test('the window’s backup reaches the Drive, one file per computer, with no exam to sync', async (t) => {
+  const { createApi } = await import('../server/api');
+  const { createLibrary } = await import('../server/library');
+  const drive = join(dir, 'shared-drive');
+  mkdirSync(drive, { recursive: true });
+  const computer = async (name: string) => {
+    const data = join(dir, name);
+    createLibrary(data).saveSettings({ drive });
+    const api = createApi(data, { run: async () => 'ok' });
+    const server = createServer((req, res) => void api.handle(req, res, () => res.writeHead(404).end()));
+    await new Promise<void>((go) => server.listen(0, '127.0.0.1', go));
+    t.after(() => (server.closeAllConnections(), server.close()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return (path: string, body: string) => fetch(url + path, { method: 'POST', body });
+  };
+  const copies = () => {
+    const folder = join(drive, 'Tiwi', 'Copies');
+    return readdirSync(folder).map((f) => readFileSync(join(folder, f), 'utf8')).sort();
+  };
+
+  // Over the 4 MB the other requests are limited to
+  const first = await computer('computer-a');
+  const big = JSON.stringify({ version: 1, note: 'é'.repeat(3 * 1024 * 1024) }, null, 2);
+  assert.equal((await first('/api/backup', big)).status, 200);
+  await first('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big]);
+
+  for (const bad of ['{"version":', '{"courses":[]}', 'null']) assert.equal((await first('/api/backup', bad)).ok, false);
+  await first('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big]);
+
+  const second = await computer('computer-b');
+  await second('/api/backup', '{"version":1}');
+  await second('/api/drive/export', '{}');
+  assert.deepEqual(copies(), [big, '{"version":1}'].sort());
+});
+
+test('an emptied or new window does not overwrite the copy that holds the courses', async () => {
+  const { copyWindow, keepWindow } = await import('../server/backup');
+  const course = (id: string, ...typed: string[]) => ({ id, chapters: typed.map((ch) => ({ id: ch, handWritten: true })) });
+  const full = JSON.stringify({ version: 1, catalog: { courses: [course('droit', 'ch01'), course('algo')] } });
+  const more = JSON.stringify({ version: 1, catalog: { courses: [course('droit', 'ch01', 'ch02'), course('algo'), course('chimie')] } });
+  const after = (name: string, next: string) => {
+    const data = join(dir, name), drive = join(dir, `${name}-drive`);
+    mkdirSync(data, { recursive: true });
+    const folder = join(drive, 'Tiwi', 'Copies');
+    for (const text of [full, next]) {
+      keepWindow(data, Buffer.from(text));
+      assert.equal(copyWindow(data, drive), true);
+    }
+    // The file of this computer comes first: a dated one is longer
+    return readdirSync(folder).sort((x, y) => x.length - y.length).map((f) => readFileSync(join(folder, f), 'utf8'));
+  };
+
+  assert.deepEqual(after('grown', more), [more]);
+  // An unreadable workspace file, a window with new storage, a typed chapter gone
+  for (const [name, next] of [
+    ['emptied', JSON.stringify({ version: 1, catalog: { courses: [] } })],
+    ['moved', '{"version":1}'],
+    ['chapter', JSON.stringify({ version: 1, catalog: { courses: [course('droit'), course('algo')] } })],
+  ]) assert.deepEqual(after(name, next), [next, full], name);
 });
 
 test('a copy to the Drive that could not be made is not said to be done', async (t) => {

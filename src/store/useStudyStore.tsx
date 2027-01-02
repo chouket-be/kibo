@@ -2,9 +2,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { importEngineProgress } from '../engine/progress';
 import type { TermConfig } from '../term.config';
 import { Chapter, CourseId, CourseMeta } from '../types/course';
-import { DayFeedback, DayMode, DayPlan } from '../types/schedule';
+import { DailySchedule, DayFeedback, DayMode, DayPlan } from '../types/schedule';
 import { addActivity } from '../utils/activity';
 import { dateOf, nextQuizResult, type ExamAttempt } from '../utils/mastery';
+import { shownPlan } from '../utils/planner';
 import { computeNextSm2 } from '../utils/sm2';
 import { useCourseCatalog } from './courseStore';
 import { createClock } from './clock';
@@ -95,7 +96,7 @@ export interface StudyContextValue {
   saveChapterNote: (chapterKey: string, text: string) => void;
   freezeDay: (date: string, plan: DayPlan, over?: DayPlan) => void;
   setSessionsDone: (date: string, done: Record<string, boolean>, onlyUnmarked?: boolean) => void;
-  pinSession: (date: string, slot: number, key: string | null) => void;
+  pinSession: (day: DailySchedule, slot: number, key: string | null) => void;
   replanDay: (date: string) => void;
   rateCard: (cardKey: string, rating: Sm2Rating, warmup?: boolean) => void;
   saveDayFeedback: (date: string, feedback: DayFeedback) => void;
@@ -436,16 +437,28 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
     });
   }, [setState]);
 
-  const pinSession = useCallback((date: string, slot: number, key: string | null) => {
+  const pinSession = useCallback((day: DailySchedule, slot: number, key: string | null) => {
+    const { date } = day;
     setState((prev) => {
-      const day = { ...prev.pins[date] };
-      if (key) day[slot] = key;
-      else delete day[slot];
+      const pins = { ...prev.pins[date] };
       const plan = prev.dayPlans[date];
-      const dayPlans = plan
-        ? { ...prev.dayPlans, [date]: { frozen: false, slots: plan.slots.filter((s) => s.slot !== slot) } }
+      const shown = plan && shownPlan(plan, day);
+      if (plan && shown) {
+        const moved = [];
+        for (let i = 0; i < shown.length; i++) {
+          const before = plan.slots[i], after = shown[i];
+          if (!before.pinned || before.slot === after.slot || pins[before.slot] !== before.key) continue;
+          delete pins[before.slot];
+          if (after.slot >= 0) moved.push(after);
+        }
+        for (const s of moved) pins[s.slot] = s.key;
+      }
+      if (key) pins[slot] = key;
+      else delete pins[slot];
+      const dayPlans = shown
+        ? { ...prev.dayPlans, [date]: { frozen: false, slots: shown.filter((s) => s.slot !== slot) } }
         : prev.dayPlans;
-      return { ...prev, updatedAt: Date.now(), pins: { ...prev.pins, [date]: day }, dayPlans };
+      return { ...prev, updatedAt: Date.now(), pins: { ...prev.pins, [date]: pins }, dayPlans };
     });
   }, [setState]);
 

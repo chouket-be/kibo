@@ -100,7 +100,7 @@ export function WorkSessionView({ course, chapter, route }: { course: CourseMeta
         </div>
         {!finished && (
           <div className="kb-row">
-            {engine.present && !typedInEngine && (engine.connected || isEngineCourse(course.id)) && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
+            {engine.present && !typedInEngine && <ForYou key={`${course.id}:${chapter.id}`} courseId={course.id} chapterId={chapter.id} title={chapter.title} kicker={course.code} className="kb-link kb-tap" />}
             {session && (
               <a className="kb-link kb-tap" href={routeToHash({ name: 'schedule', date: route.date })} onClick={() => setSession(null)}>
                 <Glyph name="close" />

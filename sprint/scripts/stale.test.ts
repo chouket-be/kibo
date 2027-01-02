@@ -29,6 +29,25 @@ function coach(name: string) {
   return { summaries, coach: createCoach(createStore(data), run, summaries) };
 }
 
+test('reading a kept summary never runs the assistant or refreshes an out-of-date file', async () => {
+  load('before');
+  const { summaries } = coach('kept');
+  const file = join(summaries, 'c1-ch01.md');
+  const store = createStore(join(summaries, '..'));
+  await createCoach(store, async () => 'Written before disconnecting', summaries).summary(ref);
+
+  let writes = 0;
+  const c = createCoach(store, async () => { writes++; return 'Must not be written'; }, summaries);
+  const read = () => c.summary(ref, undefined, undefined, { kept: true, force: true });
+  assert.equal(await read(), 'Written before disconnecting');
+  load('after');
+  assert.equal(await read(), '');
+  assert.equal(readFileSync(file, 'utf8'), 'Written before disconnecting');
+  rmSync(file);
+  assert.equal(await read(), '');
+  assert.equal(writes, 0);
+});
+
 test('a summary is written again once its chapter has changed', async () => {
   load('avant');
   const { coach: c } = coach('summary');

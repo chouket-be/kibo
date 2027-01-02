@@ -5,7 +5,7 @@ import type { CourseMeta } from '../src/types/course';
 import { chapterMastery, levelLabel, nextQuizResult } from '../src/utils/mastery';
 import { planSession } from '../src/session/steps';
 import { addActivity } from '../src/utils/activity';
-import { buildPlan, FREE_SLOT, PlannerState } from '../src/utils/planner';
+import { buildPlan, FREE_SLOT, PlannerState, shownPlan, StudyPlan } from '../src/utils/planner';
 import { addDays, enumerateDates } from '../src/utils/scheduleEngine';
 import { checkinLessons, studyTarget } from '../src/utils/studyDay';
 
@@ -363,6 +363,156 @@ const studyChapter = studyCourse.chapters[0];
 const chapterKey = `${studyCourse.id}:${studyChapter.id}`;
 const noon = (date: string) => +new Date(`${date}T12:00:00`);
 
+const shiftedDay = '2027-01-04';
+const shiftedConfig = {
+  period: { start: shiftedDay, end: '2027-01-06', label: 'Calendar change' },
+  schedulePreset: 'blocus' as const,
+};
+const importedConfig = {
+  ...shiftedConfig,
+  personalSchedule: {
+    dayStart: '08:30', dayEnd: '21:40', commuteMin: 0, blockMin: 90, breakMin: 15,
+    busyEvents: [],
+    meals: [
+      { start: '12:10', end: '13:30', title: 'Lunch' },
+      { start: '18:50', end: '20:00', title: 'Dinner' },
+    ],
+  },
+};
+const studyBlocks = (plan: StudyPlan) => plan.days[0].blocks.filter((b) => b.kind === 'study');
+const shiftedCourse = {
+  ...studyCourse,
+  exam: { ...studyCourse.exam, dateIso: 'TBA' },
+  chapters: [1, 2, 3, 4].map((num) => ({ ...studyChapter, id: `shifted-${num}`, num })),
+};
+
+test('an imported timetable moves frozen sessions without losing or marking them missed', () => {
+  const now = +new Date(`${shiftedDay}T13:00:00`);
+  const s = empty();
+  const first = buildPlan([shiftedCourse], s, now, shiftedConfig);
+  const old = first.toFreeze!.plan;
+  s.dayPlans[shiftedDay] = old;
+  const kept = JSON.stringify(old);
+  assert.deepEqual(studyBlocks(buildPlan([shiftedCourse], s, now, shiftedConfig)), studyBlocks(first));
+  const moved = buildPlan([shiftedCourse], s, now, importedConfig);
+  const after = studyBlocks(moved);
+  assert.deepEqual(after.map((b) => b.start), ['13:40', '15:25', '17:10', '20:10']);
+  assert.deepEqual(after.map((b) => [b.courseId, b.chapterId]), studyBlocks(first).map((b) => [b.courseId, b.chapterId]));
+  assert.deepEqual(after.map((b) => b.missed), [false, false, false, false]);
+  assert.equal(moved.toFreeze, undefined);
+  assert.equal(JSON.stringify(old), kept);
+});
+
+test('shown-slot removal after a timetable change removes only the chosen chapter', () => {
+  const now = +new Date(`${shiftedDay}T13:00:00`);
+  const s = empty();
+  const old = buildPlan([shiftedCourse], s, now, shiftedConfig).toFreeze!.plan;
+  s.dayPlans[shiftedDay] = old;
+  const moved = buildPlan([shiftedCourse], s, now, importedConfig);
+  const targets = studyBlocks(moved);
+  const remove = targets[2];
+  const shown = shownPlan(old, moved.days[0]);
+  assert.notEqual(remove.slot, old.slots[2].slot);
+  s.dayPlans[shiftedDay] = { frozen: false, slots: shown.filter((p) => p.slot !== remove.slot) };
+  s.pins[shiftedDay] = { [remove.slot!]: FREE_SLOT };
+  const expected = [targets[0], targets[1], targets[3]];
+  const rebuilt = studyBlocks(buildPlan([shiftedCourse], s, now, importedConfig));
+  assert.deepEqual(rebuilt.filter((b) => expected.some((x) => x.chapterId === b.chapterId && x.courseId === b.courseId))
+    .map((b) => [b.courseId, b.chapterId, b.start]), expected.map((b) => [b.courseId, b.chapterId, b.start]));
+  assert.ok(!rebuilt.some((b) => b.courseId === remove.courseId && b.chapterId === remove.chapterId));
+  assert.equal(rebuilt.find((b) => b.slot === remove.slot), undefined);
+});
+
+test('a displaced session cannot take a slot the student just pinned or swapped', () => {
+  const now = +new Date(`${shiftedDay}T13:00:00`);
+  const s = empty();
+  const old = buildPlan([shiftedCourse], s, now, shiftedConfig).toFreeze!.plan;
+  s.dayPlans[shiftedDay] = old;
+  const shorter = {
+    ...importedConfig, personalSchedule: { ...importedConfig.personalSchedule, dayStart: '15:25' },
+  };
+  const course = { ...shiftedCourse, chapters: [...shiftedCourse.chapters, { ...studyChapter, id: 'replacement', num: 5 }] };
+  const moved = buildPlan([course], s, now, shorter);
+  const blocks = studyBlocks(moved);
+  assert.deepEqual(blocks.map((b) => [b.start, b.chapterId]), [
+    ['15:25', 'shifted-1'], ['17:10', 'shifted-2'], ['20:10', 'shifted-3'],
+  ]);
+  const shown = shownPlan(old, moved.days[0]);
+  const first = blocks[0].slot!, last = blocks[2].slot!;
+  const key = (chapter: string) => `${course.id}:${chapter}`;
+  for (const [remove, pins, expected] of [
+    [[last], { [last]: key('replacement') }, ['shifted-1', 'shifted-2', 'replacement']],
+    [[last], { [last]: key('shifted-3') }, ['shifted-1', 'shifted-2', 'shifted-3']],
+    [[first, last], { [first]: key('shifted-3'), [last]: key('shifted-1') }, ['shifted-3', 'shifted-2', 'shifted-1']],
+  ] as const) {
+    s.dayPlans[shiftedDay] = { frozen: false, slots: shown.filter((p) => !(remove as readonly number[]).includes(p.slot)) };
+    s.pins[shiftedDay] = pins;
+    const edited = buildPlan([course], s, now, shorter);
+    assert.deepEqual(studyBlocks(edited).map((b) => b.chapterId), expected);
+    s.dayPlans[shiftedDay] = edited.toFreeze!.plan;
+    assert.deepEqual(studyBlocks(buildPlan([course], s, now, shorter)).map((b) => b.chapterId), expected);
+  }
+});
+
+test('completed work does not displace unfinished work from the only four surviving study slots', () => {
+  const s = empty();
+  const course = { ...shiftedCourse, chapters: [{ ...studyChapter, id: 'morning', num: 1 }, ...shiftedCourse.chapters] };
+  const original = buildPlan([course], s, +new Date(`${shiftedDay}T10:00:00`), shiftedConfig);
+  const old = original.toFreeze!.plan;
+  s.dayPlans[shiftedDay] = { ...old, slots: old.slots.map((slot, i) => i === 0 ? { ...slot, done: true } : slot) };
+  const now = +new Date(`${shiftedDay}T13:00:00`);
+  const unchanged = studyBlocks(buildPlan([course], s, now, shiftedConfig));
+  assert.deepEqual(unchanged.map((b) => [b.chapterId, b.start]), studyBlocks(original).map((b) => [b.chapterId, b.start]));
+  assert.equal(unchanged[0].done, true);
+  const shorter = {
+    ...importedConfig, personalSchedule: { ...importedConfig.personalSchedule, dayStart: '13:40' },
+  };
+  const moved = buildPlan([course], s, now, shorter);
+  assert.deepEqual(studyBlocks(moved).map((b) => [b.chapterId, b.start, b.missed]), [
+    ['shifted-1', '13:40', false], ['shifted-2', '15:25', false], ['shifted-3', '17:10', false], ['shifted-4', '20:10', false],
+  ]);
+  assert.equal(moved.toFreeze, undefined);
+});
+
+test('evening work moves into the last available live slots when the study day is shortened', () => {
+  const s = empty();
+  s.dayPlans[shiftedDay] = { frozen: true, slots: [
+    { slot: 3, key: `${shiftedCourse.id}:shifted-1`, purpose: 'learn', start: '18:00', end: '19:15' },
+    { slot: 4, key: `${shiftedCourse.id}:shifted-2`, purpose: 'learn', start: '20:00', end: '21:40' },
+  ] };
+  const shorter = {
+    ...importedConfig, personalSchedule: { ...importedConfig.personalSchedule, dayEnd: '17:30' },
+  };
+  const earlier = buildPlan([shiftedCourse], s, noon(shiftedDay), shorter);
+  assert.deepEqual(studyBlocks(earlier).map((b) => [b.chapterId, b.start, b.missed]), [
+    ['shifted-1', '13:40', false], ['shifted-2', '15:25', false],
+  ]);
+  assert.equal(earlier.toFreeze, undefined);
+});
+
+test('a session is not missed until both ends have passed, and old plans keep their indexes', () => {
+  const s = empty();
+  const position = { slot: 1, key: chapterKey, purpose: 'learn' as const };
+  const course: CourseMeta = { ...studyCourse, exam: { ...studyCourse.exam, dateIso: 'TBA' } };
+  const block = (time: string) =>
+    studyBlocks(buildPlan([course], s, +new Date(`${shiftedDay}T${time}:00`), importedConfig))[0];
+  s.dayPlans[shiftedDay] = { frozen: true, slots: [{ ...position, start: '10:30', end: '12:30' }] };
+  assert.deepEqual([block('12:10').end, block('12:10').missed, block('12:31').missed], ['12:00', false, true]);
+  s.dayPlans[shiftedDay] = { frozen: true, slots: [position] };
+  assert.deepEqual([block('12:10').start, block('12:10').missed], ['10:15', true]);
+});
+
+test('a finished session remains visible when its old evening slot disappears', () => {
+  const s = empty();
+  s.dayPlans[shiftedDay] = { frozen: true, slots: [{ slot: 4, key: chapterKey, purpose: 'review', start: '20:15', end: '21:40', done: true }] };
+  const shorter = {
+    ...importedConfig, personalSchedule: { ...importedConfig.personalSchedule, dayEnd: '18:40' },
+  };
+  const course: CourseMeta = { ...studyCourse, exam: { ...studyCourse.exam, dateIso: 'TBA' } };
+  const blocks = studyBlocks(buildPlan([course], s, noon(shiftedDay), shorter));
+  assert.deepEqual(blocks.map((b) => [b.chapterId, b.start, b.done, b.missed]), [[studyChapter.id, '17:10', true, false]]);
+});
+
 test('warm-up activity keeps its study credit without completing a regular slot', () => {
   const today = '2027-01-04';
   const now = noon(today);
@@ -409,6 +559,28 @@ const readAll = (s: PlannerState) => {
 const checkin = (date: string, dayFeeling: number, score?: number) => ({
   date, dayFeeling, note: '', savedAt: noon(date),
   lessons: score === undefined ? {} : { [chapterKey]: { key: chapterKey, courseId: studyCourse.id, chapterId: studyChapter.id, chapterTitle: studyChapter.title, score } },
+});
+
+test('a completed or rated frozen slot stops showing its outdated reason in either language', () => {
+  const s = empty();
+  const course: CourseMeta = { ...studyCourse, chapters: [studyChapter], exam: { ...studyCourse.exam, dateIso: 'TBA' } };
+  const now = noon(shiftedDay);
+  const original = buildPlan([course], s, now, shiftedConfig, 'fr');
+  const first = studyBlocks(original)[0];
+  assert.match(first.adaptiveReason ?? '', /pas encore commencé/i);
+  const { date, plan } = original.toFreeze!;
+  const slot = plan.slots[0];
+  for (const done of [true, false]) {
+    s.dayPlans[date] = { ...plan, slots: [{ ...slot, done }] };
+    if (!done) s.dayFeedbacks[date] = checkin(date, 80, 75);
+    const kept = JSON.stringify(s.dayPlans);
+    for (const lang of ['fr', 'en'] as const) {
+      const shown = studyBlocks(buildPlan([course], s, now, shiftedConfig, lang))[0];
+      assert.deepEqual([shown.slot, shown.start, shown.end, shown.done], [first.slot, first.start, first.end, done]);
+      assert.equal(shown.adaptiveReason, undefined);
+    }
+    assert.equal(JSON.stringify(s.dayPlans), kept);
+  }
 });
 
 test('reading, completed sessions and self-rating never raise the demonstrated level', () => {

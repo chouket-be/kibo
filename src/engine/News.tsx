@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
-import { useCourseCatalog } from '../store/courseStore';
+import { useCourseCatalog, type CourseCatalogValue } from '../store/courseStore';
 import { post } from './api';
 import { GoogleDocuments } from './GoogleDocuments';
 import { CoverageDetails, WritingFailures } from './PreparationDetails';
@@ -17,10 +17,14 @@ interface Calendar {
   failing: boolean;
 }
 
+export function currentWritingFailures(errors: Preparing['errors'], getChapter: CourseCatalogValue['getChapter']) {
+  return errors.filter(({ courseId, chapterId }) => !chapterId || !getChapter(courseId, chapterId)?.handWritten);
+}
+
 /** Updates from followed folders, Google, the calendar, and chapter preparation. */
 export function News() {
   const { t } = useI18n();
-  const { engine } = useCourseCatalog();
+  const { engine, getChapter } = useCourseCatalog();
   const [watch, rewatch] = usePoll<Watching>('/api/watch', 10_000);
   const [calendar, recalendar] = usePoll<Calendar>('/api/calendar', 60_000);
   const [prepare, reprepare] = usePoll<Preparing>('/api/prepare', 10_000);
@@ -50,13 +54,14 @@ export function News() {
       recalendar();
     });
 
-  const files = watch && (watch.news.length || watch.left.length || watch.waiting);
+  const waiting = engine.connected && watch?.waiting;
+  const files = watch && (watch.news.length || watch.left.length || waiting);
   const google = watch?.google ?? [];
   const changes = calendar?.changes ?? [];
   // The chapters written behind, once the setup page is left
-  const paused = prepare?.running && prepare.pausedUntil;
+  const paused = engine.connected && prepare?.running && prepare.pausedUntil;
   const warnings = prepare?.warnings ?? [];
-  const failures = prepare?.errors ?? [];
+  const failures = engine.connected && prepare ? currentWritingFailures(prepare.errors, getChapter) : [];
   const incomplete = prepare?.coverage?.filter((row) => row.coverage && (row.coverage.warnings.length || row.coverage.files.some((f) => f.status !== 'sent'))) ?? [];
   const checking = !!watch?.web?.checking;
   const signedOut = watch?.web?.signedOut ?? [];
@@ -88,8 +93,7 @@ export function News() {
           </button>
         </div>
       )}
-      {/* Without an assistant there is nothing to try again */}
-      {engine.connected && prepare && <WritingFailures errors={failures} running={prepare.running} reread={reprepare} />}
+      <WritingFailures errors={failures} running={!!prepare?.running} reread={reprepare} />
       <CoverageDetails rows={incomplete} />
       {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       {calendar?.failing && <p className="kb-caption">{t.news.calendarFailing}</p>}
@@ -115,7 +119,7 @@ export function News() {
           </span>
         </div>
       ))}
-      {watch?.waiting && <p className="kb-caption">{watch.waiting === 'quota' ? t.news.quota : t.news.failed}</p>}
+      {waiting && <p className="kb-caption">{waiting === 'quota' ? t.news.quota : t.news.failed}</p>}
       {watch?.left.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       <GoogleDocuments courses={google} reread={rewatch} />
       {error && <div className="tiwi-error" role="alert">{error}</div>}

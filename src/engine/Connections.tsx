@@ -9,6 +9,7 @@ import { engineChanged } from './client';
 import { type Google, GoogleDrive } from './GoogleDrive';
 import { useAction } from './useAction';
 import { usePoll } from './usePoll';
+import { useSendCopy } from './windowCopy';
 
 /** What the desktop app is linked to: the assistant, the Drive, the voice. */
 export function Connections() {
@@ -46,6 +47,7 @@ function Drive() {
   const [other, setOther] = useState(false);
   const [saved, setSaved] = useState(false);
   const action = useAction();
+  const { send: sendCopy } = useSendCopy();
   const send = (path: string, body: unknown) => void action.run(async () => { await post(path, body); reread(); });
   if (!drive) return null;
   const none = !drive.detected && !drive.clouds.length;
@@ -56,7 +58,7 @@ function Drive() {
         <>
           <p>{drive.google?.connected ? 'Google Drive' : drive.connected}</p>
           <div className="kb-row">
-            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await post('/api/drive/export', {}); setSaved(true); })}>
+            <button type="button" className="tiwi-btn" disabled={action.busy} onClick={() => void action.run(async () => { setSaved(false); await sendCopy(); await post('/api/drive/export', {}); setSaved(true); })}>
               <Glyph name="upload" />
               <span>{t.links.save}</span>
             </button>

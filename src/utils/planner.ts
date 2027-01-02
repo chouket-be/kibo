@@ -184,6 +184,71 @@ const levelOn = (s: Sim, date: string) => (s.last ? s.peak * retention(daysBetwe
 /** A pin that keeps a session slot empty: the student removed that session. */
 export const FREE_SLOT = '-';
 
+function placed(
+  sessions: PlannedSession[], slots: StudySlotTemplate[], pins: Pins[string], frozen: boolean,
+  done: (s: PlannedSession) => boolean, over: (end: string) => boolean,
+): PlannedSession[] {
+  const occupied = new Set<number>();
+  const free = (i: number, key?: string) =>
+    !occupied.has(i) && pins[i] !== FREE_SLOT && (frozen || !pins[i] || pins[i] === key);
+  const kept: PlannedSession[] = [];
+  const keep = (s: PlannedSession, i: number) => {
+    occupied.add(i);
+    kept.push(i === s.slot ? s : { ...s, slot: i });
+  };
+  const timed: PlannedSession[] = [];
+  for (const s of sessions) {
+    if (s.start) timed.push(s);
+    else if (slots[s.slot] && free(s.slot, s.key)) keep(s, s.slot);
+  }
+  timed.sort((a, b) => a.start!.localeCompare(b.start!));
+
+  const finished: PlannedSession[] = [], waiting: PlannedSession[] = [];
+  for (const s of timed) {
+    if (done(s)) {
+      finished.push(s);
+    } else {
+      const i = slots.findIndex((slot, n) => free(n, s.key) && slot.end > s.start!);
+      if (i >= 0) keep(s, i);
+      else waiting.push(s);
+    }
+  }
+
+  if (waiting.length) {
+    // When the evening disappears, keep the latest live slots and the original chapter order.
+    const available: number[] = [];
+    for (let i = slots.length - 1; i >= 0 && available.length < waiting.length; i--) {
+      if (free(i) && !over(slots[i].end)) available.push(i);
+    }
+    for (let i = 0; i < available.length; i++) keep(waiting[i], available[available.length - 1 - i]);
+  }
+
+  for (const s of finished) {
+    let i = slots.findIndex((slot, n) => free(n, s.key) && slot.end > s.start!);
+    if (i < 0) {
+      for (let n = slots.length - 1; n >= 0; n--) {
+        if (free(n, s.key)) { i = n; break; }
+      }
+    }
+    if (i >= 0) keep(s, i);
+  }
+  return kept;
+}
+
+/** Rebase an edit to the places the student sees, without writing back a passive timetable change. */
+export function shownPlan(plan: DayPlan, day: DailySchedule): PlannedSession[] {
+  const shown = day.blocks.filter((b) => b.slot !== undefined);
+  return plan.slots.map((s) => {
+    const matches = (b: ScheduleBlock) => lessonKey(b.courseId!, b.chapterId!) === s.key;
+    let i = shown.findIndex((b) => matches(b) && b.slot === s.slot && (!s.start || s.start === b.start));
+    if (i < 0) i = shown.findIndex(matches);
+    // A timed session without a block must not share the edit target's index.
+    if (i < 0) return s.start ? { ...s, slot: -1 } : s;
+    const [b] = shown.splice(i, 1);
+    return { ...s, slot: b.slot!, start: b.start, end: s.end && s.end > b.end ? s.end : b.end };
+  });
+}
+
 export function buildPlan(
   courses: CourseMeta[],
   state: PlannerState,
@@ -234,15 +299,23 @@ export function buildPlan(
 
   /* ---- What really happened ---- */
   const isDone = (date: string, s: PlannedSession) => s.done ?? (state.activity[s.key]?.[date] ?? 0) >= SESSION_POINTS;
-  const isOver = (date: string, slot: StudySlotTemplate) => date < today || (date === today && minutesOf(slot.end) <= nowMin);
+  const isOver = (date: string, end: string) => date < today || (date === today && minutesOf(end) <= nowMin);
+  const isMissed = (date: string, slot: StudySlotTemplate, s: PlannedSession) =>
+    isOver(date, slot.end) && (!s.end || isOver(date, s.end));
+  const positions = (date: string, slots: StudySlotTemplate[]) => {
+    const saved = state.dayPlans[date];
+    if (!saved?.slots.length || !slots.length) return [];
+    return placed(saved.slots.filter((s) => sims.has(s.key)), slots, state.pins[date] ?? {}, saved.frozen,
+      (s) => isDone(date, s), (end) => isOver(date, end));
+  };
   for (const date of dates) {
     if (date > today) break;
+    if (!state.dayPlans[date]?.slots.length) continue;
     const slots = slotsOf(date, state.dayModes);
-    for (const s of state.dayPlans[date]?.slots ?? []) {
-      const sim = sims.get(s.key), slot = slots[s.slot];
-      if (!sim || !slot) continue;
+    for (const s of positions(date, slots)) {
+      const sim = sims.get(s.key)!;
       if (isDone(date, s)) sim.missed = undefined;
-      else if (isOver(date, slot) && !(sim.real.lastStudied && sim.real.lastStudied > date)) sim.missed = date;
+      else if (isMissed(date, slots[s.slot], s) && !(sim.real.lastStudied && sim.real.lastStudied > date)) sim.missed = date;
     }
   }
 
@@ -264,7 +337,7 @@ export function buildPlan(
     return min * FORGETTING;
   };
   const freeMinutes = (from: string, to: string) =>
-    dates.reduce((a, d) => a + (d >= from && d < to ? slotsOf(d, state.dayModes).reduce((b, s) => b + (isOver(d, s) ? 0 : s.durationMin), 0) : 0), 0);
+    dates.reduce((a, d) => a + (d >= from && d < to ? slotsOf(d, state.dayModes).reduce((b, s) => b + (isOver(d, s.end) ? 0 : s.durationMin), 0) : 0), 0);
 
   /** Share of the day of each course: first what does not fit after the next exam, then the rest. */
   const shares = (date: string): Map<CourseId, number> => {
@@ -397,11 +470,13 @@ export function buildPlan(
   const blockOf = (date: string, slot: StudySlotTemplate, s: PlannedSession): ScheduleBlock => {
     const sim = sims.get(s.key)!;
     const done = date <= today && isDone(date, s);
+    const rated = date <= today && state.dayFeedbacks[date]?.lessons[s.key] !== undefined;
     return {
       id: `${date}-s${s.slot + 1}`, start: slot.start, end: slot.end, durationMin: slot.durationMin, kind: 'study',
       courseId: sim.courseId, chapterId: sim.chapter.id, chapterNum: sim.chapter.num, title: sim.chapter.title,
-      subtitle: (isSelfStudy(sim.chapter) ? OWN_NOTES[lang] : subtitles)[s.purpose], purpose: s.purpose, adaptiveReason: s.reason,
-      slot: s.slot, done, missed: !done && isOver(date, slot), pinned: s.pinned,
+      subtitle: (isSelfStudy(sim.chapter) ? OWN_NOTES[lang] : subtitles)[s.purpose], purpose: s.purpose,
+      adaptiveReason: done || rated ? undefined : s.reason,
+      slot: s.slot, done, missed: !done && isMissed(date, slot, s), pinned: s.pinned,
     };
   };
 
@@ -437,21 +512,26 @@ export function buildPlan(
 
     const slots = slotsOf(date, state.dayModes);
     const stored = state.dayPlans[date];
-    const sessions: PlannedSession[] = (stored?.slots ?? []).filter((s) => slots[s.slot] && sims.has(s.key)).map((s) =>
-      s.reasonLang && s.reasonLang !== lang ? { ...s, reason: s.pinned ? tx.userChose : reasonOf(sims.get(s.key)!, date), reasonLang: lang } : s);
+    const sessions = positions(date, slots);
+    for (let i = 0; i < sessions.length; i++) {
+      const s = sessions[i];
+      if (s.reasonLang && s.reasonLang !== lang) {
+        sessions[i] = { ...s, reason: s.pinned ? tx.userChose : reasonOf(sims.get(s.key)!, date), reasonLang: lang };
+      }
+    }
 
-    // A day stored before the first course was added, or for removed courses only, is planned again.
-    const frozen = !!stored?.frozen && (sessions.length > 0 || stored.slots.some((s) => s.done));
+    // A displaced session does not thaw the day; a plan for removed courses only does.
+    const frozen = !!stored?.frozen && (sessions.length > 0 || stored.slots.some((s) => s.done || (s.start && sims.has(s.key))));
 
     if (date >= today && slots.length) {
       const share = shares(date);
-      const dayMin = slots.reduce((a, s) => a + (isOver(date, s) ? 0 : s.durationMin), 0);
+      const dayMin = slots.reduce((a, s) => a + (isOver(date, s.end) ? 0 : s.durationMin), 0);
       for (const [id, x] of share) credit.set(id, (credit.get(id) ?? 0) + x * dayMin);
       const pinned = Object.entries(state.pins[date] ?? {}).filter(([, key]) => sims.has(key) && date < examDateOf(sims.get(key)!.courseId));
       const used = new Set([...sessions.map((s) => s.key), ...pinned.map(([, key]) => key)]);
       skipped.clear();
       slots.forEach((slot, i) => {
-        if (isOver(date, slot)) return;
+        if (isOver(date, slot.end)) return;
         if (state.pins[date]?.[i] === FREE_SLOT) {
           // What would have gone there does not move to another slot
           const dropped = pick(date, slot, used, false);
@@ -475,7 +555,17 @@ export function buildPlan(
         if (!isDone(date, s)) study(sim, date, slot.durationMin);
       });
       sessions.sort((a, b) => a.slot - b.slot);
-      if (date === today && !frozen && sessions.length) toFreeze = { date, plan: { frozen: true, slots: sessions }, over: stored };
+      if (date === today && !frozen && sessions.length) {
+        const saved: PlannedSession[] = sessions.map((s) => {
+          const slot = slots[s.slot];
+          return { ...s, start: slot.start, end: s.end && s.end > slot.end ? s.end : slot.end };
+        });
+        // A student editing a crowded day must keep completion evidence for any session that no longer fits.
+        for (const s of stored?.slots ?? []) {
+          if (s.start && s.done && !saved.some((kept) => kept.key === s.key)) saved.push(s);
+        }
+        toFreeze = { date, plan: { frozen: true, slots: saved }, over: stored };
+      }
     }
 
     const blocks: (ScheduleBlock | undefined)[] = slots.map((slot, i) => {

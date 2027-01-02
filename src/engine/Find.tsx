@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import type { CalendarExam } from '../../sprint/src/types/setup';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
-import { addCourse } from '../store/catalogEdit';
+import { addCourse, draftOf, updateCourse } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
+import { reviewExamDates } from '../utils/examDateReview';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
@@ -167,6 +169,9 @@ function Site() {
   );
 }
 
+/** Dates the student chose not to take: they stay away while the window is open. */
+const declined = new Set<string>();
+
 function Timetable() {
   const { t, lang } = useI18n();
   const [calendar, refresh] = usePoll<CalendarState>('/api/calendar', 5000);
@@ -174,21 +179,58 @@ function Timetable() {
   const [link, setLink] = useState('');
   const [page, setPage] = useState(false);
   const [message, setMessage] = useState('');
+  /** Dates read in a document: unlike a calendar's, the engine does not keep them. */
+  const [listed, setListed] = useState<CalendarExam[]>([]);
   const action = useAction();
   // Without an assistant, only a calendar can be read
-  const { engine, courses, editCatalog } = useCourseCatalog();
+  const { engine, ownCourses, isCustom, editCatalog } = useCourseCatalog();
+  const [, setDeclined] = useState(0);
   const exams = app?.settings.exams ?? [];
-  const titles = exams.map((e) => e.title).filter(Boolean);
+  const titles = engine.connected ? exams.map((e) => e.title).filter(Boolean) : [];
   const blank = () => newCourse(lang);
 
-  const groups = groupExams(calendar?.exams ?? []);
-  const { choices, others: unknown } = fillExams(exams, groups);
-  const others = unknown.filter((g) => !courses.some((c) => c.title === g.title));
+  // The student's own courses: the sample is not theirs, and a course of the engine has its card
+  const own = (isCustom ? ownCourses.filter((c) => !c.ofEngine) : []).map((c) => {
+    const { code, title, date, time } = draftOf(c);
+    return { id: c.id, code, title, date, time };
+  });
+  const cards = exams.filter((e) => !own.some((c) => c.id === e.id));
+  const dated = [...cards, ...own];
+  const { matches, others } = reviewExamDates(calendar?.exams ?? [], dated);
+  // One line when the calendar and a document give a course the same dates
+  const offers = [...new Map([...matches, ...reviewExamDates(listed, own).matches]
+    .map((m) => {
+      const course = dated.find((c) => c.id === m.id)!;
+      const key = `${m.id} ${course.date} ${course.time} ${m.dates.map((d) => `${d.date} ${d.time}`).join()}`;
+      return [key, { ...m, course, key }] as const;
+    })).values()]
+    .filter((o) => !declined.has(o.key));
+
+  /** The date of the calendar replaces the course's, on the student's word only. */
+  const take = (id: string, exam: CalendarExam) =>
+    void action.run(async () => {
+      if (cards.some((e) => e.id === id)) {
+        await writeExams((all) => all.map((e) => (e.id === id
+          ? { ...e, date: exam.date, time: exam.time || e.time, minutes: exam.minutes ?? e.minutes, oral: exam.oral ?? e.oral, code: e.code || exam.code }
+          : e)));
+        setMessage(t.schedule.savedUpdated);
+        return reread();
+      }
+      const res = await editCatalog((current) => {
+        const course = current.courses.find((c) => c.id === id);
+        if (!course) return null;
+        const before = draftOf(course);
+        const format = exam.oral === null ? before.format : exam.oral ? 'Oral' : 'Written';
+        return updateCourse(current, id, before, { ...before, date: exam.date, time: exam.time || before.time, format }, lang, exam.date);
+      });
+      if (!res.ok) throw new Error(res.errors.join(' '));
+      // "Dates applied: 0" would now be wrong
+      setMessage(t.schedule.savedUpdated);
+    });
 
   /** A card of the engine waits for an assistant: without one, the course is the student's own, with its date. */
-  const addByHand = (g: (typeof others)[number]) =>
+  const addByHand = (g: (typeof others)[number], exam: CalendarExam) =>
     void action.run(async () => {
-      const exam = g.dates[0];
       const draft = {
         code: g.code, title: g.title, date: exam.date, time: exam.time, professor: '', room: '',
         format: exam.oral ? ('Oral' as const) : ('Written' as const),
@@ -198,17 +240,29 @@ function Timetable() {
       if (!res.ok) throw new Error(res.errors.join(' '));
     });
 
-  /** Puts what was read on the courses and says how many dates it gave. */
+  /** Fills the cards that had no date, and says how many dates were read and how many of them that took. */
   const apply = async (readings: Reading[]) => {
-    let dated = 0;
+    const read = readings.reduce((n, r) => n + (r.calendar?.exams.length || (r.exams?.length ?? 0) + (r.found?.length ?? 0)), 0);
+    let applied = 0;
+    setListed(readings.flatMap((r) => r.found ?? []).filter((f) => f.date).map((f) => ({ ...f, window: null })));
     await writeExams((all) => {
-      const next = withReadings(all, readings, blank);
-      dated = next.filter((e) => e.date && !all.some((x) => x.id === e.id && x.date)).length;
+      // A course of the student's own takes no second card: its date is offered below
+      const named = all.some((e) => e.title.trim());
+      const fresh = readings.map((r) => ({
+        ...r,
+        found: r.found?.filter((f) => reviewExamDates([{ ...f, window: null }], own).others.length),
+        calendar: r.calendar && !named ? { ...r.calendar, exams: reviewExamDates(r.calendar.exams, own).others.flatMap((g) => g.dates) } : r.calendar,
+      }));
+      // Without an assistant a new card would wait for ever: only the cards there are get their dates
+      const next = !engine.connected
+        ? readings.reduce((now, r) => fillExams(now, groupExams(r.calendar?.exams ?? [])).exams, all)
+        : withReadings(all, fresh, blank);
+      applied = next.filter((e) => e.date && !all.some((x) => x.id === e.id && x.date)).length;
       return next;
     });
     reread();
     refresh();
-    setMessage(fmt(t.find.dated, { n: dated }));
+    setMessage(fmt(t.find.dated, { n: read, applied }));
   };
   const openSite = async () => {
     await post('/api/discover/open', { link: link.trim() });
@@ -240,6 +294,7 @@ function Timetable() {
     });
   const save = (change: (all: ExamSetup[]) => ExamSetup[]) => void action.run(async () => { await writeExams(change); reread(); });
   const day = (date: string) => new Intl.DateTimeFormat(t.locale, { weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00`));
+  const when = (x: { date: string; time: string }) => (x.time ? `${day(x.date)} ${x.time}` : day(x.date));
 
   return (
     <section className="kb-stack kb-tight">
@@ -288,24 +343,32 @@ function Timetable() {
       )}
       {action.busy && <p className="kb-caption" role="status">{t.find.reading}</p>}
       {message && <p>{message}</p>}
-      {/* Several dates for one course: only the student knows theirs */}
-      {exams.filter((e) => !e.date && choices[e.id]).map((exam) => (
-        <div key={exam.id} className="kb-row">
-          <span>{fmt(t.find.whichDate, { title: exam.title })}</span>
-          {choices[exam.id].map((c) => (
-            <button key={`${c.date}${c.time}`} type="button" className="tiwi-btn" onClick={() => save((all) => all.map((e) => (e.id === exam.id ? fillExams([{ ...e, date: c.date }], groups).exams[0] : e)))}>
-              {day(c.date)}
+      {/* Another date than the course's, or several: only the student knows theirs */}
+      {offers.map(({ key, id, course, dates }) => (
+        <div key={key} className="kb-row">
+          <span>{course.date ? fmt(t.find.differs, { title: course.title, date: when(course) }) : fmt(t.find.whichDate, { title: course.title })}</span>
+          {dates.map((d) => (
+            <button key={`${d.date}${d.time}`} type="button" className="tiwi-btn" disabled={action.busy} onClick={() => take(id, d)}>
+              {fmt(t.find.takeDate, { date: when(d) })}
             </button>
           ))}
+          {course.date && (
+            <button type="button" className="kb-link kb-tap" onClick={() => { declined.add(key); setDeclined((n) => n + 1); }}>
+              {fmt(t.find.keepDate, { date: when(course) })}
+            </button>
+          )}
         </div>
       ))}
       {(titles.length > 0 || !engine.connected) && others.map((g) => (
         <div key={g.key} className="kb-row kb-split">
-          <span>{g.title} <span className="kb-caption">· {g.dates.map((d) => day(d.date)).join(' / ')}</span></span>
-          <button type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => (engine.connected ? save((all) => [...all, cardFor(g, blank())]) : addByHand(g))}>
-            <Glyph name="plus" />
-            <span>{t.hub.addCourse}</span>
-          </button>
+          <span>{g.title} <span className="kb-caption">· {g.dates.map(when).join(' / ')}</span></span>
+          {/* A card asks which date afterwards; a course of the student's own is added with the one clicked */}
+          {(engine.connected ? g.dates.slice(0, 1) : g.dates).map((d) => (
+            <button key={`${d.date}${d.time}`} type="button" className="kb-link kb-tap" disabled={action.busy} onClick={() => (engine.connected ? save((all) => [...all, cardFor(g, blank())]) : addByHand(g, d))}>
+              <Glyph name="plus" />
+              <span>{!engine.connected && g.dates.length > 1 ? `${t.hub.addCourse} · ${when(d)}` : t.hub.addCourse}</span>
+            </button>
+          ))}
         </div>
       ))}
       {calendar?.following && (

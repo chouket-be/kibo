@@ -27,6 +27,9 @@ export interface ScheduleBlock {
 
 export interface PlannedSession {
   slot: number;
+  /** Times of the slot when it was planned. Older plans have only the index. */
+  start?: string;
+  end?: string;
   key: string; // `${courseId}:${chapterId}`
   purpose: StudyPurpose;
   reason?: string;
