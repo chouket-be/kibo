@@ -251,7 +251,8 @@ export function App() {
   const welcomed = () => {
     try { return Boolean(localStorage.getItem(WELCOMED)); } catch { return true; }
   };
-  const newcomer = isLoaded && engine.known && !engine.present && isSample && !state.updatedAt && !saveIsNewer && !welcomed();
+  const desktop = Boolean(window.atelierInstaller);
+  const newcomer = !desktop && isLoaded && isSample && !state.updatedAt && !saveIsNewer && !welcomed();
   useEffect(() => {
     if (newcomer && ['', '#', '#/'].includes(window.location.hash)) window.location.hash = '#/start';
   }, [newcomer]);
@@ -306,14 +307,29 @@ export function App() {
     </div>
   );
 
+  const engineStopped = desktop && !engine.present && engine.known;
+  const engineNotice = engineStopped && (
+    <div className="tiwi-error" role="alert">
+      <strong><StatusIcon name="error" />{t.app.engineStopped}</strong>
+      <span>{t.app.engineRestart}</span>
+    </div>
+  );
+
   // The first setup takes the whole window: the rest of Tiwi has nothing to show yet.
   if (route.name === 'start') return (
-    <main className="tiwi-page tiwi-start">{recovery}{engine.present ? <StartView /> : <WebStart />}</main>
+    <main className="tiwi-page tiwi-start">
+      {recovery}
+      {engineNotice}
+      {desktop
+        ? engineStopped ? <a className="kb-link kb-tap" href="#/">{t.start.noExam}</a> : <StartView />
+        : <WebStart />}
+    </main>
   );
 
   const warnings = (
     <>
       {recovery}
+      {engineNotice}
       {location.origin === KIBO && !saveIsNewer && <TransferBanner />}
       {(saveIsNewer || syncIsNewer || saveBlocked) && (
         <div className="tiwi-error" role="alert">

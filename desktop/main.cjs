@@ -72,7 +72,13 @@ const DESKTOP_I18N = {
     keepBtn: 'Keep them',
     startOverBtn: 'Start over',
     keepDetail: 'Keep them: Tiwi opens with these courses. Start over: the setup begins again. Nothing is erased either way.',
-    engineFailed: 'Tiwi cannot prepare courses on this computer',
+    workspaceUnavailable: 'Tiwi couldn’t create your study folder.',
+    workspaceChoose: 'Choose another folder',
+    workspaceDetail: 'Choose a location where Tiwi can save your courses, or quit Tiwi.',
+    startupFailed: 'Tiwi couldn’t open.',
+    startupHelp: 'Quit and reopen Tiwi to try again.',
+    engineFailed: 'Your assistant engine has stopped.',
+    engineRestart: 'To restart it, quit Tiwi and reopen the app.',
     updateReady: 'ready to install.',
     updateNow: 'Restart now',
     updateNews: 'See what is new',
@@ -120,7 +126,13 @@ const DESKTOP_I18N = {
     keepBtn: 'Les garder',
     startOverBtn: 'Recommencer',
     keepDetail: 'Les garder : Tiwi s’ouvre avec ces cours. Recommencer : la configuration repart du début. Dans les deux cas, rien n’est effacé.',
-    engineFailed: 'Tiwi ne peut pas préparer de cours sur cet ordinateur',
+    workspaceUnavailable: 'Tiwi n’a pas pu créer ton dossier d’étude.',
+    workspaceChoose: 'Choisir un autre dossier',
+    workspaceDetail: 'Choisis un emplacement où Tiwi peut enregistrer tes cours, ou quitte Tiwi.',
+    startupFailed: 'Tiwi n’a pas pu s’ouvrir.',
+    startupHelp: 'Quitte Tiwi, puis rouvre l’application pour réessayer.',
+    engineFailed: 'Le moteur de ton assistant s’est arrêté.',
+    engineRestart: 'Pour le redémarrer, quitte Tiwi, puis rouvre l’application.',
     updateReady: 'prêt à être installé.',
     updateNow: 'Redémarrer',
     updateNews: 'Voir les nouveautés',
@@ -681,7 +693,10 @@ const engineLog = () => path.join(app.getPath('logs'), 'exam.log');
 /** Without its engine Tiwi goes on: it is started again, and the student is told when that stops working. */
 const engine = keepEngine({
   start: (onExit) => startExam(path.join(app.getPath('userData'), 'exam'), engineLog(), onExit),
-  onGiveUp: (error) => dialog.showErrorBox(dt('engineFailed'), `${error.message}\n${engineLog()}`),
+  onGiveUp: (error) => {
+    console.error(error.message, engineLog());
+    dialog.showErrorBox(dt('engineFailed'), dt('engineRestart'));
+  },
 });
 
 async function resetTiwi() {
@@ -703,13 +718,37 @@ async function resetTiwi() {
 }
 
 /** Where the app keeps the courses of a student without an exam to prepare, and Moodle's documents. */
-function ensureWorkspace() {
+async function ensureWorkspace() {
   const saved = readSavedConfig();
   if (saved.workspacePath && fs.existsSync(saved.workspacePath)) return saved.workspacePath;
-  const folder = freshFolder(path.join(app.getPath('documents'), 'Tiwi'));
-  fs.mkdirSync(folder, { recursive: true });
-  writeSavedConfig({ ...saved, workspacePath: folder, saveConfirmed: true });
-  return folder;
+  let parent = app.getPath('documents');
+  for (;;) {
+    const folder = freshFolder(path.join(parent, 'Tiwi'));
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+    } catch (error) {
+      console.error(error.message);
+      const message = {
+        type: 'error',
+        message: dt('workspaceUnavailable'),
+        detail: dt('workspaceDetail'),
+        buttons: [dt('workspaceChoose'), dt('menuQuit')],
+        defaultId: 0,
+        cancelId: 1,
+      };
+      const { response } = await (mainWindow ? dialog.showMessageBox(mainWindow, message) : dialog.showMessageBox(message));
+      if (response !== 0) {
+        app.quit();
+        return;
+      }
+      const picker = { title: dt('pickFolderTitle'), properties: ['openDirectory', 'createDirectory'] };
+      const { canceled, filePaths } = await (mainWindow ? dialog.showOpenDialog(mainWindow, picker) : dialog.showOpenDialog(picker));
+      if (!canceled) parent = filePaths[0];
+      continue;
+    }
+    writeSavedConfig({ ...readSavedConfig(), workspacePath: folder, saveConfirmed: true });
+    return folder;
+  }
 }
 
 /** A folder left by an older version would open the app without a word: asked once. */
@@ -744,7 +783,7 @@ async function loadApp(page = '') {
 
 /** The first setup, inside Tiwi. It comes back at the next launch until the student leaves it. */
 async function openSetup() {
-  ensureWorkspace();
+  if (!await ensureWorkspace()) return;
   if (engine.state() !== 'ready') {
     const loading = `<!doctype html><meta charset="utf-8"><body style="margin:0;height:100vh;display:grid;place-content:center;font:16px system-ui;background:#fcf5e7;color:#143f43">${dt('loading')}`;
     await ensureMainWindow().loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(loading)}`);
@@ -828,8 +867,9 @@ function buildMenu() {
         },
         {
           label: dt('menuOpenFolder'),
-          click: () => {
-            shell.openPath(ensureWorkspace());
+          click: async () => {
+            const folder = await ensureWorkspace();
+            if (folder) await shell.openPath(folder);
           },
         },
         { type: 'separator' },
@@ -858,7 +898,11 @@ function buildMenu() {
 function createWindow() {
   const screen = startScreen(readSavedConfig(), isPrepared());
   const open = screen === 'app' ? loadApp : screen === 'ask' ? askToKeep : openSetup;
-  open().catch((error) => dialog.showErrorBox('Tiwi', error.message));
+  return open().catch((error) => {
+    console.error(error.message);
+    dialog.showErrorBox(dt('startupFailed'), dt('startupHelp'));
+    app.quit();
+  });
 }
 
 function waitForWindowLoad(win, loadFn, timeoutMs = 15_000) {
@@ -1273,7 +1317,8 @@ app.whenReady().then(async () => {
   }
 
   buildMenu();
-  createWindow();
+  await createWindow();
+  if (quitting) return;
   startUpdates({ app, dialog, dt, getDesktopLang, showUpdate, openExternal: openExternalIfSafe });
 
   app.on('activate', () => {

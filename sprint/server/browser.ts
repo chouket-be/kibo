@@ -9,7 +9,7 @@ import { createFetcher, type Need, recognised, transcript, LARGE } from './exter
 import { stream } from './stream';
 import { CoachError, gate, type Runner } from './agents/types';
 import type { Library, MapEntry } from './library';
-import { BLOCKED, isPublic, type Link, MOODLE_PAGE, moodleLinks } from './links';
+import { BAD_LINK, BLOCKED, isPublic, type Link, MOODLE_PAGE, moodleLinks } from './links';
 import type { SourceFile } from '../src/types/setup';
 import { HOME } from './paths';
 
@@ -133,8 +133,6 @@ export function chromeWindows(profile: string): Windows {
 /** Only the cookies of the address asked go with it. */
 const grabWithSession = async (context: BrowserContext, url: string, file: string) =>
   stream(url, (await context.cookies(url)).map((c) => `${c.name}=${c.value}`).join('; '), file);
-
-const BAD_LINK = 'Colle l’adresse complète de ton cours (elle commence par https://).';
 
 export function createScanner(library: Library, run: Runner, windows: Windows = chromeWindows(join(library.data, 'browser')), { grab = grabWithSession, every = 3000 }: Options = {}) {
   let state: ScanState = { stage: 'idle', courses: [], doing: '' };

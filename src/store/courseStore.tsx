@@ -7,7 +7,7 @@ import type { TermConfig } from '../term.config';
 import type { Chapter, CourseId, CourseMeta } from '../types/course';
 import { withCalendars } from '../utils/calendarLinks';
 import { parseIcsToBusyEvents } from '../utils/icsParser';
-import { validateImportJson, type ImportOptions } from '../utils/importValidation';
+import { validateAssistantImport, validateImportJson, type ImportOptions } from '../utils/importValidation';
 import { personalScheduleFor } from '../utils/personalSchedule';
 import {
   applyTermImport,
@@ -336,7 +336,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
 
   const importJsonText = useCallback(
     async (raw: string, acceptedLosses: string[] = [], options?: ImportOptions): Promise<ImportResult> => {
-      const checked = validateImportJson(raw, options);
+      const checked = validateAssistantImport(raw, options);
       if (!checked.ok) return checked;
       const { bundle } = checked;
       return change((current): Change => {
@@ -425,7 +425,7 @@ export function CourseProvider({ children }: { children: React.ReactNode }) {
 
   const importSetupAnswer = useCallback(
     async (raw: string): Promise<ImportResult> => {
-      const checked = validateImportJson(raw);
+      const checked = validateAssistantImport(raw);
       if (!checked.ok) return checked;
       const { bundle } = checked;
       if (bundle.kind === 'chapter-bundle') return importJsonText(raw);

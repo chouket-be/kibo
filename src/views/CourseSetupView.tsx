@@ -1,4 +1,5 @@
-import { DragEvent, useState } from 'react';
+import { DragEvent, useId, useState } from 'react';
+import { isPublic } from '../../sprint/server/links';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
@@ -49,7 +50,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
     setEdited((now) => now && { ...now, ...change });
   };
 
-  const complete = !!exam.title.trim() && !!exam.date && !!exam.time && exam.minutes > 0;
+  const canSave = !!exam.title.trim() && !!exam.time && exam.minutes > 0;
 
   return (
     <>
@@ -71,7 +72,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
         <div className="kb-row">
           <label className="tiwi-field">
             {t.setup.date}
-            <input className="tiwi-input" type="date" required value={exam.date} onChange={(e) => set({ date: e.target.value })} />
+            <input className="tiwi-input" type="date" value={exam.date} onChange={(e) => set({ date: e.target.value })} />
           </label>
           <label className="tiwi-field">
             {t.setup.time}
@@ -100,7 +101,7 @@ export function CourseSetupView({ setupId }: { setupId: string }) {
         </details>
         {(isNew || edited) && (
           <div>
-            <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || !complete}>{t.common.save}</button>
+            <button type="submit" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || !canSave}>{t.common.save}</button>
           </div>
         )}
       </form>
@@ -164,7 +165,7 @@ export function Documents({ exam }: { exam: ExamSetup }) {
       {refused.map((line) => <div key={line} className="tiwi-error" role="alert">{line}</div>)}
       {list?.files.map((f) => (
         <div key={f.id} className="kb-row kb-split">
-          <span>{f.name}</span>
+          <span className="kb-break">{f.name}</span>
           <button type="button" className="kb-link kb-tap" onClick={() => void action.run(async () => { await post('/api/sources/remove', { courseId: exam.id, id: f.id }); refresh(); })}>
             <Glyph name="delete" />
             <span>{t.common.remove}</span>
@@ -287,6 +288,7 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
   const { t } = useI18n();
   const [link, setLink] = useState(exam.links[0] ?? '');
   const action = useAction();
+  const errorId = useId();
 
   return (
     <details className="tiwi-disclosure">
@@ -294,23 +296,25 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
       <div className="kb-stack">
         <form
           className="kb-row"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void action.run(async () => {
-              // Saved first: the engine refuses a course it does not know, and files the documents under it
-              await save([link.trim()]);
-              await post('/api/scan/open', { courses: [{ courseId: exam.id, link: link.trim() }] });
+              const address = link.trim();
+              if (!isPublic(address)) throw new Error(t.setup.websiteInvalid);
+              await post('/api/scan/open', { courses: [{ courseId: exam.id, link: address }] });
+              await save([address]);
             });
           }}
         >
-          <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} />
+          <input className="tiwi-input kb-grow" type="url" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" aria-label={t.setup.website} aria-describedby={action.error ? errorId : undefined} />
           <button type="submit" className="tiwi-btn" disabled={action.busy}>
             <Glyph name="download" />
             <span>{t.setup.fetch}</span>
           </button>
         </form>
+        {action.error && <div className="tiwi-error" id={errorId} role="alert">{action.error}</div>}
         <Downloads courseId={exam.id} />
-        {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       </div>
     </details>
   );
@@ -318,6 +322,7 @@ function Website({ exam, save }: { exam: ExamSetup; save: (links: string[]) => P
 
 function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState['prepare']; reread: () => void }) {
   const { t } = useI18n();
+  const dateHint = useId();
   const { engine, courses } = useCourseCatalog();
   // A course with no written chapter has no page yet
   const listed = courses.some((c) => c.id === exam.id);
@@ -338,7 +343,7 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
       {action.error && <div className="tiwi-error" role="alert">{action.error}</div>}
       <div className="kb-row">
         {engine.connected ? (
-          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={action.busy || prepare.running} onClick={() => void action.run(async () => { await post('/api/start', {}); engineChanged(); reread(); })}>
+          <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={!exam.date || action.busy || prepare.running} aria-describedby={!exam.date ? dateHint : undefined} onClick={() => void action.run(async () => { await post('/api/start', {}); engineChanged(); reread(); })}>
             <ActivityGlyph name="play" />
             <span>{t.setup.prepare}</span>
           </button>
@@ -350,6 +355,7 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
         )}
         {listed && <a className="kb-link kb-tap" href={routeToHash({ name: 'course', courseId: exam.id })}>{t.common.open}</a>}
       </div>
+      {!exam.date && <p className="kb-caption" id={dateHint}>{t.setup.prepareNeedsDate}</p>}
       <Update courseId={exam.id} />
     </section>
   );

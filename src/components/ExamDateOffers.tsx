@@ -36,8 +36,8 @@ export function ExamDateOffers({ matches, courses, busy, onTake }: {
         <div key={key} className="kb-row">
           <span>{course.date ? fmt(t.find.differs, { title: course.title, date: when(course) }) : fmt(t.find.whichDate, { title: course.title })}</span>
           {dates.map((d) => (
-            <button key={`${d.date}${d.time}`} type="button" className="tiwi-btn" disabled={busy} onClick={() => onTake(id, d)}>
-              {fmt(t.find.takeDate, { date: when(d) })}
+            <button key={`${d.date}${d.time}`} type="button" className="tiwi-btn kb-break" disabled={busy} onClick={() => onTake(id, d)}>
+              {fmt(t.find.takeDate, { date: when(d) })}{(d.title || d.code) && ` · ${d.title || d.code}`}
             </button>
           ))}
           {course.date && (

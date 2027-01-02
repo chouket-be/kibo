@@ -11,6 +11,7 @@ import { chapterMessage } from '../utils/assistantMessages';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
 import { datedCourses, examsInCalendar, reviewExamDates, withExamDate } from '../utils/examDateReview';
+import { PASTED_REQUEST } from '../utils/importValidation';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
 
@@ -91,6 +92,8 @@ export function ImportView() {
     } else if ('losses' in res) {
       setStatus(null);
       setAtRisk({ text, losses: res.losses });
+    } else if (res.errors.includes(PASTED_REQUEST)) {
+      setStatus({ kind: 'error', message: t.web.pastedRequest });
     } else {
       setStatus({ kind: 'error', message: t.importView.validationFailed, errors: res.errors });
     }

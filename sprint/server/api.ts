@@ -24,6 +24,7 @@ import { MEDIA } from './media';
 import { type Ask, CoachError, type Quota, type Runner } from './agents/types';
 import { readSent } from './learner';
 import { createLibrary, type Library } from './library';
+import { BAD_LINK, isPublic } from './links';
 import { HOME } from './paths';
 import { createPreparer, GENERATOR_VERSION, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
@@ -484,8 +485,17 @@ export function createApi(data: string, options: { run?: Runner; quota?: () => P
       if (b.step) patch.step = b.step as WizardStep;
       if (b.exams) {
         patch.exams = b.exams as ExamSetup[];
-        const had = new Set(library.settings().exams.flatMap((e) => e.folders));
-        for (const f of patch.exams.flatMap((e) => e.folders)) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
+        const current = library.settings().exams;
+        const had = new Set(current.flatMap((e) => e.folders));
+        for (const exam of patch.exams) {
+          // A refused link from an older Tiwi must not block editing unrelated fields.
+          for (const link of exam.links) {
+            if (typeof link !== 'string' || (!isPublic(link) && !current.find((e) => e.id === exam.id)?.links.includes(link))) {
+              throw new CoachError('invalid', BAD_LINK);
+            }
+          }
+          for (const f of exam.folders) if (isAbsolute(f) && !had.has(f)) localFolder(f, data);
+        }
       }
       if (b.difficulty !== undefined) patch.difficulty = b.difficulty === 'easier' || b.difficulty === 'harder' ? b.difficulty : undefined;
       if (b.webCheck !== undefined) patch.webCheck = b.webCheck !== false;

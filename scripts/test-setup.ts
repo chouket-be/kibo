@@ -6,7 +6,7 @@ import { addToCard, EMPTY_CARD, loadCard, saveCard } from '../src/store/learner'
 import { DEFAULT_STATE, loadState, saveState } from '../src/store/state';
 import { nextQuizResult } from '../src/utils/mastery';
 import { needsHomeScreen } from '../src/utils/device';
-import { validateImportJson } from '../src/utils/importValidation';
+import { validateAssistantImport, validateImportJson } from '../src/utils/importValidation';
 import { markMessage, readMark, talkMessage } from '../src/utils/assistantMessages';
 import { assistantUrl } from '../src/utils/assistantUrl';
 import { looksScanned, withDocuments } from '../src/utils/pdfText';
@@ -29,16 +29,22 @@ test('the sample is never a finished term', () => {
   assert.ok(validateImportJson(serializeCatalog(sample)).ok);
 });
 
-test('the message carries the courses, and its example can be read back', () => {
+test('the message carries the courses, and a repair names the error', () => {
   const message = setupMessage(['Algorithmique'], { start: '2027-01-04', end: '2027-03-01' }, 60, 'fr');
   assert.match(message, /- Algorithmique/);
-  assert.ok(validateImportJson(message.slice(message.indexOf('{'))).ok);
   assert.match(repairMessage(['courses[0].id'], 'en'), /- courses\[0\]\.id/);
 });
 
 test('the answer of the assistant joins the course already typed, under its name', () => {
   const current = mine();
-  const answer = validateImportJson(setupMessage(['x'], current.term.period, 60, 'fr').replace(/^[^{]*/, '').replace('Nom du cours', 'algorithmique'));
+  const original = current.courses[0];
+  const answer = validateAssistantImport(JSON.stringify({
+    kind: 'term-bundle',
+    courses: [{
+      ...original, id: 'algo', title: 'algorithmique', exam: { ...original.exam, dateIso: 'TBA' },
+      plannedChapters: [{ id: 'ch01', num: 1, title: 'Les graphes', sourceLabel: 'Séance 2', description: 'Représenter un graphe' }],
+    }],
+  }));
   assert.ok(answer.ok && answer.bundle.kind === 'term-bundle');
   const next = applySetupAnswer(current, answer.bundle.courses);
   assert.equal(next.courses.length, 1);

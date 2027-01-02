@@ -3,6 +3,7 @@ import { Glyph, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { useI18n } from '../i18n';
 import { assistantUrl } from '../utils/assistantUrl';
+import { PASTED_REQUEST } from '../utils/importValidation';
 import { looksScanned, pdfText, withDocuments } from '../utils/pdfText';
 import { repairMessage } from '../utils/setupMessage';
 
@@ -155,11 +156,15 @@ export function Handoff({ message, documents, onAnswer }: { message: string; doc
       )}
       {errors && (
         <div className="tiwi-error" role="alert">
-          <p>{say(t.web.unreadable)}</p>
-          <button type="button" className="tiwi-btn" onClick={() => copy(repairMessage(errors, lang))}>
-            <Glyph name="refresh" />
-            <span>{t.web.repair}</span>
-          </button>
+          {errors.includes(PASTED_REQUEST) ? <p>{t.web.pastedRequest}</p> : (
+            <>
+              <p>{say(t.web.unreadable)}</p>
+              <button type="button" className="tiwi-btn" onClick={() => copy(repairMessage(errors, lang))}>
+                <Glyph name="refresh" />
+                <span>{t.web.repair}</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
