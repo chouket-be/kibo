@@ -1,6 +1,8 @@
 const LANG_KEY = 'tiwi-lang';
 
 function detectLang() {
+  const app = window.atelierInstaller?.lang;
+  if (app === 'fr' || app === 'en') return app;
   try {
     const saved = localStorage.getItem(LANG_KEY) ?? localStorage.getItem('kibo-lang');
     if (saved === 'fr' || saved === 'en') return saved;

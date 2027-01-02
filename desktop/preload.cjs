@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('atelierInstaller', {
+  lang: process.argv.find((arg) => arg.startsWith('--tiwi-lang='))?.slice('--tiwi-lang='.length),
   openWorkspaceFolder: (dir) => ipcRenderer.invoke('atelier:open-folder', dir),
   openCapture: () => ipcRenderer.invoke('atelier:open-capture'),
   lmsGetCourses: () => ipcRenderer.invoke('atelier:lms-get-courses'),

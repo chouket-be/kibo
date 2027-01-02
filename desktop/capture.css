@@ -1,0 +1,24 @@
+/* The Moodle capture window: what the Tiwi package styles do not set. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--cq-canvas); color: var(--cq-text); font-family: var(--cq-font-body); line-height: var(--cq-leading-body); }
+:focus-visible { outline: var(--cq-border-focus) solid var(--cq-focus); outline-offset: var(--cq-border-focus); }
+h1, h2, h3, p { margin: 0; }
+ol { margin: 0; padding-left: var(--cq-space-5); display: grid; gap: var(--cq-space-2); }
+code { font-family: var(--cq-font-code); font-size: var(--cq-size-caption); overflow-wrap: anywhere; }
+
+.wizard.tiwi-page { max-width: 880px; grid-template-columns: minmax(0, 1fr); gap: var(--cq-space-6); padding-bottom: var(--cq-space-16); }
+
+.wz-brand { display: flex; align-items: center; gap: var(--cq-space-3); }
+.wz-mark { width: auto; height: var(--cq-space-8); }
+.wz-mark-dark, [data-cq-theme="dark"] .wz-mark-light { display: none; }
+[data-cq-theme="dark"] .wz-mark-dark { display: block; }
+
+.wz-field-row { display: flex; flex-direction: column; gap: var(--cq-space-3); }
+.wz-grow { flex: 1; }
+.wz-files { max-height: 260px; overflow-y: auto; border: var(--cq-border-thin) solid var(--cq-hair); border-radius: var(--cq-radius-soft); padding: var(--cq-space-2) var(--cq-space-4); }
+.wz-alert { display: flex; align-items: center; gap: var(--cq-space-3); }
+
+@media (min-width: 720px) {
+  .wz-field-row { flex-direction: row; align-items: flex-end; }
+}
