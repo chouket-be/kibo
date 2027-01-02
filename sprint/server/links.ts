@@ -2,6 +2,8 @@
 /** Links that act instead of showing: never followed, whatever the page or Gemini says. */
 export const BLOCKED = /logout|signout|sign-out|deconnexion|sesskey|\/mod\/(quiz|assign|workshop|choice|feedback|forum|chat|lesson|scorm|lti)\/|submit|delete|remove|unenrol|\/enrol\/|\/user\/|\/message\/|\/grade\/|\/calendar\//i;
 
+export const BAD_LINK = 'Colle une adresse publique qui commence par https://. Les adresses de ton ordinateur ou de ton réseau local ne sont pas acceptées.';
+
 /** Only public web addresses: never this computer or the home network. */
 export function isPublic(url: string): boolean {
   try {

@@ -4,14 +4,14 @@ import { fmt, useI18n } from '../i18n';
 import { useCourseCatalog } from '../store/courseStore';
 import type { CourseMeta, PlannedChapter } from '../types/course';
 import { chapterMessage } from '../utils/assistantMessages';
-import { validateImportJson } from '../utils/importValidation';
+import { validateAssistantImport } from '../utils/importValidation';
 
 /** A chapter still to write: the student types it, or has their assistant write it. */
 export function WriteChapter({ course, chapter }: { course: CourseMeta; chapter: PlannedChapter }) {
   const { lang, t } = useI18n();
   const { engine, importJsonText, isEngineCourse } = useCourseCatalog();
   const take = async (raw: string) => {
-    const checked = validateImportJson(raw);
+    const checked = validateAssistantImport(raw);
     if (!checked.ok) return checked.errors;
     const { bundle } = checked;
     if (bundle.kind !== 'chapter-bundle' || bundle.courseId !== course.id || bundle.chapter.id !== chapter.id) {

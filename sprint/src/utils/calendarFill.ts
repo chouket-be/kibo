@@ -7,6 +7,7 @@ export interface CourseExams { key: string; code: string; title: string; dates: 
 export const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const code = (s: string) => s.toUpperCase().replace(/\s+/g, '');
 const digits = (s: string) => s.match(/\d{3,}/)?.[0] ?? '';
+const prefix = (s: string) => s.match(/^\s*([a-z]+)(?=[\s-]*\d)/i)?.[1].toUpperCase();
 /** A title as written on a course platform may carry the code. */
 const name = (s: string) => flat(s.replace(/[A-Za-z]{3,6} ?\d{3,4}[A-Za-z]?/g, ''));
 
@@ -26,14 +27,21 @@ export function matchCourses(groups: CourseExams[], courses: { title: string; co
   const only = (list: CourseExams[]) => (list.length === 1 ? list[0] : null);
   return courses.map((c) => {
     const title = name(c.title);
+    const fullCode = code(c.code);
+    const number = digits(fullCode);
+    const letters = prefix(c.code);
+    const candidates = letters ? groups.filter((g) => {
+      const other = prefix(g.code);
+      return !other || other === letters;
+    }) : groups;
     const tries: ((g: CourseExams) => boolean)[] = [
-      (g) => !!c.code && code(g.code) === code(c.code),
-      (g) => !!digits(c.code) && digits(g.code) === digits(c.code),
+      (g) => !!fullCode && code(g.code) === fullCode,
+      (g) => !!number && (fullCode === number || code(g.code) === number) && digits(g.code) === number,
       (g) => !!title && name(g.title) === title,
       (g) => title.length >= 8 && (` ${name(g.title)} `.includes(` ${title} `) || ` ${title} `.includes(` ${name(g.title)} `)),
     ];
     for (const fits of tries) {
-      const found = groups.filter(fits);
+      const found = candidates.filter(fits);
       if (found.length) return only(found);
     }
     return null;

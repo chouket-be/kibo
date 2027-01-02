@@ -4,6 +4,8 @@ import { checkStandalone } from './standalone';
 import { checkSectionRefs } from './sectionQuestions';
 import { IMPORTED } from './lessonText';
 import { getSimulator } from '../simulators/registry';
+import { en } from '../i18n/en';
+import { fr } from '../i18n/fr';
 
 export type ImportBundle =
   | {
@@ -523,18 +525,88 @@ export function extractJsonPayload(rawText: string): string {
   return trimmed;
 }
 
+export const PASTED_REQUEST = en.web.pastedRequest;
+
+const requestStarts = [
+  ...[en, fr].flatMap(({ importView }) => [importView.promptSchedule, importView.promptSkeleton, importView.promptChapter, importView.errPromptPrefix]
+    .map((prompt) => prompt.split('\n', 1)[0])),
+  'Help me prepare my courses in Tiwi,',
+  'Tu m’aides à préparer mes cours dans Tiwi,',
+  'Mark my answer to this exercise.',
+  'Corrige ma réponse à cet exercice.',
+  'Tiwi cannot read your answer. Fix this',
+  'Tiwi ne peut pas lire ta réponse. Corrige ceci',
+  'Here is a chapter of my course.',
+  'Voici un chapitre de mon cours.',
+  '# Personalized Exam Synthesis Pack — ',
+];
+
+const matchesText = (value: unknown, pattern: RegExp) => typeof value === 'string' && pattern.test(value.trim());
+const someObject = (value: unknown, matches: (obj: Record<string, unknown>) => boolean) =>
+  Array.isArray(value) && value.some((obj) => isPlainObject(obj) && matches(obj));
+
+function hasExampleChapter(chapter: Record<string, unknown>): boolean {
+  return matchesText(chapter.id, /^\{targetId\}$/)
+    || matchesText(chapter.summary, /^(Concise 1-2 sentence summary\.|Résumé concis en 1 à 2 phrases\.)$/i)
+    || someObject(chapter.sections, (section) => matchesText(section.title, /^(Section Title|Titre de la section)$/i)
+      || matchesText(section.markdown, /^(Complete study text with \*\*bold\*\*|Texte d’étude complet avec \*\*gras\*\*)/i))
+    || someObject(chapter.glossary, (term) => matchesText(term.def, /^(Precise definition|Définition précise)\.$/i))
+    || someObject(chapter.flashcards, (card) => matchesText(card.a, /^(Crisp answer|Réponse claire)\.$/i))
+    || someObject(chapter.quiz, (question) => matchesText(question.explain, /^(Why A is correct, and why B\/C\/D fail|Pourquoi A est juste, et pourquoi B\/C\/D sont faux|Exact justification|Justification exacte|Key points graded|Points attendus à la correction)\.$/i))
+    || someObject(chapter.exercises, (exercise) => matchesText(exercise.solution, /^(Complete step-by-step derivation with units|Résolution complète étape par étape avec unités)\.$/i));
+}
+
+function hasExampleValues(data: unknown): boolean {
+  if (!isPlainObject(data)) return false;
+  if (data.kind === 'chapter-bundle') {
+    return matchesText(data.courseId, /^\{courseId\}$/) || (isPlainObject(data.chapter) && hasExampleChapter(data.chapter));
+  }
+  if (data.kind === 'schedule-bundle' && isPlainObject(data.personalSchedule)) {
+    return someObject(data.personalSchedule.busyEvents, (event) => event.day === 1 && (
+      (event.campus === 'ULB Solbosch' && event.start === '09:00' && event.end === '11:00' && matchesText(event.title, /^ALGO301 (Lecture|Cours)$/i))
+      || (event.campus === 'ULB Erasme' && event.start === '14:00' && event.end === '16:00' && matchesText(event.title, /^BIO201 (Lab|Labo)$/i))
+    ));
+  }
+  if ('score' in data && matchesText(data.feedback, /^(?:\.\.\.|…)$/)) return true;
+  return someObject(data.courses, (course) => matchesText(course.title, /^(Course (Name|Title)|Nom du cours|Titre du cours)$/i)
+    || someObject(course.plannedChapters, (chapter) => matchesText(chapter.title, /^(Chapter Title|Titre du chapitre|Lecture 0 Title|Titre cours 0)$/i)
+      || matchesText(chapter.description, /^(One sentence about it|Une phrase sur le contenu|Short summary|Court résumé)$/i))
+    || someObject(course.chapters, hasExampleChapter));
+}
+
+/** Read the assistant's JSON, not Tiwi's request or its filled-in example. */
+export function parseAssistantJson(raw: string): unknown {
+  const trimmed = raw.trimStart();
+  if (requestStarts.some((start) => trimmed.startsWith(start))) throw new Error(PASTED_REQUEST);
+  const extracted = extractJsonPayload(trimmed);
+  // An unfilled chapter template's unquoted chapter number isn't JSON yet.
+  if (/"num"\s*:\s*\{targetNum\}/.test(extracted)) throw new Error(PASTED_REQUEST);
+  const parsed: unknown = JSON.parse(extracted);
+  if (hasExampleValues(parsed)) throw new Error(PASTED_REQUEST);
+  return parsed;
+}
+
 export interface ImportOptions {
   /** Workspaces and full backups may have no courses; standalone course imports may not. */
   allowEmptyCourses?: boolean;
 }
 
 export function validateImportJson(rawText: string, options: ImportOptions = {}): ValidationResult {
-  const extracted = extractJsonPayload(rawText);
+  return validateBundle(rawText, options);
+}
+
+/** Pasted or imported answers must not import Tiwi's examples; saved workspaces need only schema validation. */
+export function validateAssistantImport(rawText: string, options: ImportOptions = {}): ValidationResult {
+  return validateBundle(rawText, options, parseAssistantJson);
+}
+
+function validateBundle(rawText: string, options: ImportOptions, parse?: (raw: string) => unknown): ValidationResult {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(extracted);
+    parsed = parse ? parse(rawText) : JSON.parse(extractJsonPayload(rawText));
   } catch (err) {
-    return { ok: false, errors: [`Invalid JSON syntax: ${err instanceof Error ? err.message : 'parse error'}`] };
+    const message = err instanceof Error ? err.message : 'parse error';
+    return { ok: false, errors: [message === PASTED_REQUEST ? message : `Invalid JSON syntax: ${message}`] };
   }
 
   if (hasUnsafeKeys(parsed)) {

@@ -1,6 +1,6 @@
 import type { Chapter, CourseMeta, PlannedChapter } from '../types/course';
 import { fmt } from '../i18n';
-import { extractJsonPayload } from './importValidation';
+import { parseAssistantJson, PASTED_REQUEST } from './importValidation';
 import { visualInstructions } from './visualInstructions';
 
 type Lang = 'en' | 'fr';
@@ -35,12 +35,13 @@ export function markMessage(exercise: { statement: string; solution: string }, a
 
 export function readMark(raw: string): { score: number; mistake: string; feedback: string } | { error: string } {
   try {
-    const data = JSON.parse(extractJsonPayload(raw));
-    if (typeof data.score !== 'number' || !(data.score >= 0 && data.score <= 10)) return { error: '"score" must be a number from 0 to 10.' };
+    const data = parseAssistantJson(raw) as Record<string, unknown> | null;
+    if (typeof data?.score !== 'number' || !(data.score >= 0 && data.score <= 10)) return { error: '"score" must be a number from 0 to 10.' };
     if (typeof data.feedback !== 'string' || !data.feedback.trim()) return { error: '"feedback" is required.' };
-    return { score: data.score / 10, mistake: MISTAKES.includes(data.mistake) ? data.mistake : 'none', feedback: data.feedback };
-  } catch {
-    return { error: 'Invalid JSON.' };
+    const mistake = typeof data.mistake === 'string' && MISTAKES.includes(data.mistake) ? data.mistake : 'none';
+    return { score: data.score / 10, mistake, feedback: data.feedback };
+  } catch (err) {
+    return { error: err instanceof Error && err.message === PASTED_REQUEST ? PASTED_REQUEST : 'Invalid JSON.' };
   }
 }
 
