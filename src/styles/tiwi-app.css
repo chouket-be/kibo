@@ -45,6 +45,14 @@
   .kb-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .tiwi-shell[data-focus="true"] .tiwi-tabbar { display: none; }
 }
+/* Narrow phones: the buttons keep their row, the breadcrumbs take the next one. */
+@media (max-width: 560px) {
+  .tiwi-header .tiwi-header-top { flex-wrap: wrap; }
+  .tiwi-header .tiwi-header-top .tiwi-crumbs { order: 1; flex-basis: 100%; }
+  .tiwi-header .tiwi-crumbs:not(:has(li)) { display: none; }
+  .tiwi-header .tiwi-header-actions { margin-left: auto; }
+  .kb-narrow-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @media print { .kb-toast, .kb-scrim { display: none !important; } }
 
 /* ---- Home course link ---- */

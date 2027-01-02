@@ -25,14 +25,14 @@ import { CoachError, type Runner } from './agents/types';
 import { readSent } from './learner';
 import { createLibrary, type Library } from './library';
 import { HOME } from './paths';
-import { createPreparer, nearestFirst } from './prepare';
+import { createPreparer, GENERATOR_VERSION, nearestFirst } from './prepare';
 import { body, creditsLeft, hasVoice, narrate, sendAudio, speechToText, textToSpeech } from './services';
 import { checks } from './setup';
 import { createStore, type Store } from './store';
 import { createNotion } from './notion';
 import { followed, mirrorDir, mirrorPage } from './notion-pages';
 import { styleNoteOf } from './style';
-import { createWatcher } from './watch';
+import { createWatcher, RESERVE } from './watch';
 
 const MAX_FILE = 3 * 1024 ** 3;
 const HOSTS = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -182,6 +182,58 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   const watch = () => void watcher.scan().catch(failed);
   /** Two looks a moment apart: a file still being copied moves between them. */
   const check = () => void watcher.scan().then(() => new Promise((r) => setTimeout(r, options.settleMs ?? 5000))).then(watcher.scan).catch(failed);
+  /** The course pages already downloaded from, looked at again with no window. */
+  let looking = 0;
+  const signedOut = new Map<string, string>();
+  async function checkWeb(exams = library.settings().exams, signed = false) {
+    const courses = exams.filter((e) => library.map(e.id).length).flatMap((e) => e.links.map((link) => ({ courseId: e.id, link })));
+    if (!courses.length) return;
+    looking++;
+    try {
+      const found = await scanner.refresh(courses, signed);
+      for (const c of found) {
+        if (c.stage === 'signin') signedOut.set(c.courseId, c.link);
+        else if (c.stage === 'done') signedOut.delete(c.courseId);
+        else store.log('error', { where: 'web', message: c.error });
+      }
+      if (found.some((c) => c.files.length)) {
+        await watcher.arrived(found);
+        reload();
+      }
+    } finally {
+      looking--;
+    }
+  }
+  const watching = () => ({
+    ...watcher.state(),
+    web: {
+      checking: looking > 0,
+      signedOut: library.settings().exams.flatMap((e) => (signedOut.has(e.id) ? [{ courseId: e.id, course: e.title, link: signedOut.get(e.id)! }] : [])),
+    },
+  });
+
+  /** One update after the other: the course pages first, so that a chapter is not written twice. */
+  let updating: Promise<unknown> = Promise.resolve(), updates = 0;
+  /** One course: all its chapters are written again. Every course: those an older generator wrote. */
+  async function update(courseId?: string) {
+    const exams = courseId === undefined ? library.settings().exams : [examOf(courseId)];
+    const keys = exams.flatMap((e) =>
+      library.outline(e.id).chapters.filter((c) => {
+        const written = c.include ? library.written(e.id, c.id)?.chapter : undefined;
+        return written && (courseId !== undefined || (written.generator ?? 0) < GENERATOR_VERSION);
+      }).map((c) => `${e.id}/${c.id}`));
+    if (keys.length) {
+      const left = (await provider().quota())?.window ?? null;
+      if (left !== null && left < RESERVE) throw new CoachError('limit', 'Ton quota est presque épuisé : réessaie la mise à jour plus tard.');
+    }
+    updates++;
+    updating = updating
+      .then(() => checkWeb(exams).catch(failed))
+      .then(() => void preparer.rewrite(keys))
+      .catch(failed)
+      .finally(() => updates--);
+    return preparing();
+  }
   const discovery = createDiscovery(runner, scanner, work);
   const calendar = createCalendar(library, { fetch: options.fetch });
 
@@ -304,11 +356,12 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
     const p = preparer.state();
     const coverage = courses.flatMap((course) => [...new Map(course.chapters.map((chapter) => [chapter.id, {
       courseId: course.id, course: course.title, chapterId: chapter.id, title: chapter.title, coverage: chapter.sourceCoverage,
+      outdated: (chapter.generator ?? 0) < GENERATOR_VERSION,
     }])).values()]);
     const known = new Set(exams.map((exam) => exam.id));
     return {
       ...p,
-      running: p.running || !!beginning,
+      running: p.running || !!beginning || updates > 0,
       errors: [...unplanned, ...p.errors].filter((error) => !error.courseId || known.has(error.courseId)),
       coverage,
     };
@@ -404,7 +457,10 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
       google: process.platform === 'linux' ? { ...google.state(), connected: library.settings().drive === google.mirror } : null,
     }),
     'POST /api/drive/google': () => (google.connect(), { ok: true }),
-    'GET /api/watch': () => watcher.state(),
+    'GET /api/watch': () => watching(),
+    'POST /api/update': (b) => update(b.courseId === undefined ? undefined : String(b.courseId)),
+    // The student has signed in again in the window Tiwi opened
+    'POST /api/web/signed': () => (void checkWeb(library.settings().exams.filter((e) => signedOut.has(e.id)), true).catch(failed), { ok: true }),
     'POST /api/watch/check': () => (check(), watcher.state()),
     'POST /api/watch/seen': () => (watcher.seen(), { ok: true }),
     'POST /api/google/open': async (b) => {
@@ -615,7 +671,10 @@ export function createApi(data: string, options: { run?: Runner; voice?: Voice; 
   setInterval(watch, 5 * 60_000).unref();
   void calendar.refresh();
   setInterval(() => void calendar.refresh(), 3_600_000).unref();
-  if (library.settings().step === 'done') begin();
+  if (library.settings().step === 'done') {
+    begin();
+    void checkWeb().catch(failed);
+  }
 
   return { handle, store, library, scanner };
 }

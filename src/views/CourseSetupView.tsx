@@ -3,6 +3,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ActivityGlyph, Glyph, PageHeader } from '../components/Tiwi';
 import { cloudLogoFor, ServiceLogo } from '../components/ServiceLogo';
 import { Downloads } from '../engine/Downloads';
+import { Update } from '../engine/Update';
 import { GoogleDocuments } from '../engine/GoogleDocuments';
 import { CoverageDetails, WritingFailures } from '../engine/PreparationDetails';
 import { NotionPages, notionTitle } from '../engine/NotionPages';
@@ -336,6 +337,7 @@ function Prepare({ exam, prepare, reread }: { exam: ExamSetup; prepare: AppState
         </button>
         <a className="kb-link kb-tap" href={routeToHash({ name: 'course', courseId: exam.id })}>{t.common.open}</a>
       </div>
+      <Update courseId={exam.id} />
     </section>
   );
 }

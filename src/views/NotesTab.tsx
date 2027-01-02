@@ -35,14 +35,14 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
     lastSaved.current = saved;
   }, [saved]);
 
-  const groups = chapter.sections
-    .map((sec) => ({
-      sec,
-      items: Object.entries(state.highlights)
-        .filter(([k, h]) => k.startsWith(`${chapterKey}:`) && h.sectionId === sec.id)
-        .sort(([, a], [, b]) => a.start - b.start),
-    }))
-    .filter((g) => g.items.length);
+  const mine = Object.entries(state.highlights)
+    .filter(([k]) => k.startsWith(`${chapterKey}:`))
+    .sort(([, a], [, b]) => a.start - b.start);
+  // A chapter written again may have renamed a section: its highlights stay on the sheet
+  const groups = [
+    ...chapter.sections.map((sec) => ({ sec: { id: sec.id, title: sec.title }, items: mine.filter(([, h]) => h.sectionId === sec.id) })),
+    { sec: { id: '', title: t.notes.formerSection }, items: mine.filter(([, h]) => !chapter.sections.some((s) => s.id === h.sectionId)) },
+  ].filter((g) => g.items.length);
 
   const copy = async () => {
     const parts = [`# ${chapter.title}`, text.trim(), ...groups.map((g) => [`## ${g.sec.title}`, ...g.items.map(([, h]) => `> ${h.quote}${h.note ? `\n\n${h.note}` : ''}`)].join('\n\n'))];
@@ -74,7 +74,7 @@ export function NotesTab({ chapter }: { chapter: Chapter }) {
       {groups.map(({ sec, items }) => (
         <section key={sec.id} className="kb-stack">
           <h3 className="kb-nav-text">
-            <a className="kb-link" href={routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: 'study', section: sec.id })}>{sec.title}</a>
+            {sec.id ? <a className="kb-link" href={routeToHash({ name: 'chapter', courseId: chapter.courseId, chapterId: chapter.id, tab: 'study', section: sec.id })}>{sec.title}</a> : sec.title}
           </h3>
           {items.map(([key, h]) => (
             <div key={key} className="tiwi-card">

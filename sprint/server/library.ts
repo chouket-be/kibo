@@ -113,6 +113,10 @@ export function createLibrary(data: string) {
     save(course(id, 'links.json'), [...new Map([...links(id), ...list].map((l) => [l.url, l])).values()]);
   };
 
+  /** Chapters the student asked to have written again, as `course/chapter`: kept until done, and not copied to the Drive. */
+  const rewrites = () => json<string[]>(join(data, 'rewrite.json'), []);
+  const saveRewrites = (keys: string[]) => save(join(data, 'rewrite.json'), keys);
+
   const map = (id: string) => json<MapEntry[]>(course(id, 'map.json'), []);
   const saveMap = (id: string, list: MapEntry[]) => {
     folder(id, '');
@@ -232,7 +236,7 @@ export function createLibrary(data: string) {
   const courses = (): CourseMeta[] => settings().exams.map(courseMeta).filter((c) => c.chapters.length);
 
   return {
-    data, settings, saveSettings, sources, sourcePath, addSource, addSourceFile, removeSource, replaceSource, links, saveLinks, map, saveMap,
+    data, settings, saveSettings, sources, sourcePath, addSource, addSourceFile, removeSource, replaceSource, links, saveLinks, map, saveMap, rewrites, saveRewrites,
     text, saveText, textWarnings, saveTextWarnings, outline, saveOutline, saveChapter, hasChapter, isCurrent, wasAttempted, written, courseMeta, courses,
   };
 }

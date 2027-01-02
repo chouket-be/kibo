@@ -437,7 +437,8 @@ export function buildPlan(
 
     const slots = slotsOf(date, state.dayModes);
     const stored = state.dayPlans[date];
-    const sessions: PlannedSession[] = (stored?.slots ?? []).filter((s) => slots[s.slot] && sims.has(s.key));
+    const sessions: PlannedSession[] = (stored?.slots ?? []).filter((s) => slots[s.slot] && sims.has(s.key)).map((s) =>
+      s.reasonLang && s.reasonLang !== lang ? { ...s, reason: s.pinned ? tx.userChose : reasonOf(sims.get(s.key)!, date), reasonLang: lang } : s);
 
     // A day stored before the first course was added, or for removed courses only, is planned again.
     const frozen = !!stored?.frozen && (sessions.length > 0 || stored.slots.some((s) => s.done));
@@ -463,7 +464,7 @@ export function buildPlan(
           const pin = pinned.find(([n]) => Number(n) === i)?.[1];
           const sim = pin ? sims.get(pin)! : pick(date, slot, used, recallOnly) ?? pick(date, slot, used, false);
           if (!sim) return;
-          s = { slot: i, key: sim.key, purpose: purposeOf(sim, date, slot, recallOnly), reason: pin ? tx.userChose : reasonOf(sim, date), ...(pin ? { pinned: true } : {}) };
+          s = { slot: i, key: sim.key, purpose: purposeOf(sim, date, slot, recallOnly), reason: pin ? tx.userChose : reasonOf(sim, date), reasonLang: lang, ...(pin ? { pinned: true } : {}) };
           sessions.push(s);
           used.add(sim.key);
         }

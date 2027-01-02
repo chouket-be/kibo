@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { platform } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { createFetcher, type Need, recognised, transcript, LARGE } from './external';
 import { stream } from './stream';
@@ -55,7 +57,16 @@ export interface Windows {
   launch: (link: string) => Promise<Browser>;
   /** A window nobody sees, signed in as the student is in theirs. */
   hidden?: (session: Awaited<ReturnType<BrowserContext['storageState']>>) => Promise<Browser>;
+  /** The student's own profile, opened without a window: what they stayed signed in to is there. */
+  quiet?: () => Promise<Quiet>;
 }
+
+export interface Quiet { context: BrowserContext; close: () => Promise<void> }
+/** What the look at one course page gave. */
+export interface Checked { courseId: string; link: string; stage: 'done' | 'signin' | 'error'; files: SourceFile[]; error?: string }
+
+const agentOf = (b: Browser) => b.newBrowserCDPSession().then((s) => s.send('Browser.getVersion')).then((v) => v.userAgent);
+const quit = (b: Browser) => b.newBrowserCDPSession().then((s) => s.send('Browser.close')).catch(() => {});
 
 /** A separate Chrome window with its own profile: the student signs in there himself. */
 export function chromeWindows(profile: string): Windows {
@@ -64,16 +75,49 @@ export function chromeWindows(profile: string): Windows {
     const { chromium } = await import('playwright-core');
     return chromium.connectOverCDP(`http://127.0.0.1:${readFileSync(port, 'utf8').split('\n')[0]}`);
   };
+  // The same Chrome both ways: another launcher would not read the cookies it keeps
+  const start = async (args: string[], detached: boolean) => {
+    const chrome = chromePath();
+    if (!chrome) throw new Error('Google Chrome est introuvable.');
+    rmSync(port, { force: true });
+    const child = spawn(chrome, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', ...args], { detached, stdio: 'ignore' });
+    for (let i = 0; i < 100 && !existsSync(port); i++) await sleep(200);
+    if (!existsSync(port)) {
+      child.kill();
+      throw new Error('La fenêtre Chrome ne s’est pas ouverte.');
+    }
+    return { child, browser: await connect() };
+  };
   return {
-    attach: async () => (existsSync(port) ? connect().catch(() => null) : null),
+    async attach() {
+      const found = existsSync(port) ? await connect().catch(() => null) : null;
+      if (!found || !(await agentOf(found)).includes('Headless')) return found;
+      // Left behind by a check that was cut short: nobody would see it
+      await quit(found);
+      await sleep(1000);
+      return null;
+    },
     async launch(link) {
-      const chrome = chromePath();
-      if (!chrome) throw new Error('Google Chrome est introuvable.');
-      rmSync(port, { force: true });
-      spawn(chrome, [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', link], { detached: true, stdio: 'ignore' }).unref();
-      for (let i = 0; i < 100 && !existsSync(port); i++) await new Promise((r) => setTimeout(r, 200));
-      if (!existsSync(port)) throw new Error('La fenêtre Chrome ne s’est pas ouverte.');
-      return connect();
+      const { child, browser } = await start([link], true);
+      child.unref();
+      return browser;
+    },
+    async quiet() {
+      const { child, browser } = await start(['--headless=new', 'about:blank'], false);
+      const gone = child.exitCode === null ? once(child, 'exit') : Promise.resolve();
+      const context = browser.contexts()[0];
+      // Some sites refuse a browser that says it has no screen
+      await context.setExtraHTTPHeaders({ 'user-agent': (await agentOf(browser)).replace('Headless', '') });
+      return {
+        context,
+        // The profile is free for the student's window only once the process is gone
+        async close() {
+          await quit(browser);
+          const late = setTimeout(() => child.kill(), 5000);
+          await gone;
+          clearTimeout(late);
+        },
+      };
     },
     async hidden(session) {
       const { chromium } = await import('playwright-core');
@@ -115,8 +159,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
   async function shut() {
     const b = browser;
     browser = null;
-    if (!b) return;
-    await b.newBrowserCDPSession().then((s) => s.send('Browser.close')).catch(() => {});
+    if (b) await quit(b);
   }
 
   /** While the pages of the courses are read, the end of a download leaves the window open. */
@@ -179,6 +222,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     // One wrong address does not hold back the others: it is said on its own course
     if (!valid.length) throw new Error(BAD_LINK);
     const first = valid[0].link;
+    await stopChecks();
     // A window being moved out of sight is not the one to open a tab in
     await hiding;
     held.clear();
@@ -402,11 +446,15 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     if (!count) course.missed.push({ title: 'Sources du notebook (rien de lisible)', url: course.link });
   }
 
-  async function crawl(context: BrowserContext, course: CourseScan) {
+  /**
+   * `quiet`: a look nobody asked for. Only the documents Moodle names and never seen before are taken,
+   * no agent is asked, and nothing is asked of the student.
+   */
+  async function crawl(context: BrowserContext, course: CourseScan, quiet = false) {
     const host = new URL(course.link).hostname;
     const moodle = /\/course\/view\.php$/.test(new URL(course.link).pathname);
     // An address that is not a course page: where the student went after signing in counts, on the same site
-    const tabs = state.courses.length === 1 && !moodle ? [...left, ...context.pages().map((p) => p.url())].filter((u) => isPublic(u) && new URL(u).hostname === host) : [];
+    const tabs = !quiet && state.courses.length === 1 && !moodle ? [...left, ...context.pages().map((p) => p.url())].filter((u) => isPublic(u) && new URL(u).hostname === host) : [];
     const start = tabs.pop() ?? course.link;
 
     const map = new Map(library.map(course.courseId).map((e) => [e.url, e]));
@@ -419,8 +467,10 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     /** A document is fetched as soon as it is seen, while the reading goes on. */
     function take(link: Link, kind = 'other') {
       if (found.has(link.href)) return;
-      found.add(link.href);
       const before = map.get(link.href);
+      // Seen before: taken, skipped or removed by the student, it is not brought back
+      if (quiet && before) return;
+      found.add(link.href);
       const entry: MapEntry = { url: link.href, title: link.text, section: link.section, kind, site: new URL(link.href).hostname, status: 'todo' };
       // Taken by an earlier try and still there: not fetched twice
       const kept = before?.sourceIds?.filter((id) => have.has(id)) ?? [];
@@ -430,13 +480,18 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
         taken++;
         return;
       }
-      map.set(link.href, entry);
+      // A quiet look writes down only what it took: the rest is tried again next time
+      if (!quiet) map.set(link.href, entry);
       const item: Held = { course, url: link.href, title: link.text, entry, save: () => library.saveMap(course.courseId, [...map.values()]) };
       jobs.push(
         (async () => {
           const got = await download(context, course, link.href, false, (at) => (entry.at = at));
           taken++;
           tell();
+          if (quiet) {
+            if (!Array.isArray(got)) return null;
+            map.set(link.href, entry);
+          }
           if (!got || got === 'dead' || Array.isArray(got)) return settle(item, got);
           // Only the student can open it: one step for the whole site, at the end
           const step = held.get(got.site) ?? { need: got.need, items: [] };
@@ -463,7 +518,16 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       // Moodle sends its pages whole; other sites go on drawing them after loading
       if (isPage) await page.waitForLoadState('load', { timeout: 10_000 }).catch(() => {});
       else await page.waitForTimeout(2000);
-      const at = new URL(page.url());
+      let at = new URL(page.url());
+      if (quiet && url === start) {
+        // Offline, the browser shows a page of its own: that is no sign-in to renew
+        if (at.protocol !== 'https:') throw new Error('Page du cours injoignable.');
+        // A single sign-on brings back by itself whoever stayed signed in
+        if (at.hostname !== host) {
+          await page.waitForURL((u) => u.hostname === host, { timeout: 20_000 }).catch(() => {});
+          at = new URL(page.url());
+        }
+      }
       if (url === start && (at.hostname !== host || /\/(login|enrol)\//.test(at.pathname))) {
         course.stage = 'signin';
         return;
@@ -507,6 +571,7 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     // A second round for the pages Gemini points to, and no third
     for (let round = 0; round < 2; round++) {
       await readQueue();
+      if (quiet) break;
       const pending = [...unknown.values()].filter((l) => !found.has(l.href));
       unknown.clear();
       if (!pending.length || course.stage === 'signin') break;
@@ -533,7 +598,9 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     await readQueue();
 
     const missed = (await Promise.all(jobs)).filter((m) => m !== null);
-    if (course.stage !== 'signin') {
+    if (quiet) {
+      if (course.stage !== 'signin') course.stage = 'done';
+    } else if (course.stage !== 'signin') {
       // A page that holds the lesson itself, with no file to take
       if (asked.size && !named && !found.size && !trouble && text.length > 1500) library.addSource(course.courseId, `${title.slice(0, 80)}.txt`, Buffer.from(text), 'web');
       course.missed.push(...missed);
@@ -543,6 +610,71 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
       course.error = trouble || undefined;
     }
     await Promise.all(open.map((p) => p.close().catch(() => {})));
+  }
+
+  /** Checks run one after the other; moving `turn` on drops those asked before. */
+  let checks: Promise<unknown> = Promise.resolve(), turn = 0;
+  let unseen: Quiet | null = null;
+  /** The student's window needs the profile: a check under way is cut short. */
+  async function stopChecks() {
+    turn++;
+    await unseen?.close();
+    await checks;
+  }
+
+  /**
+   * Looks again at course pages already downloaded from, with no window. `signed`: the student has just
+   * signed in, in the window that is open. Answers nothing when the profile is in use.
+   */
+  function refresh(courses: { courseId: string; link: string }[], signed = false): Promise<Checked[]> {
+    const asked = turn;
+    const job = checks.then(() => (asked === turn ? check(courses, signed, () => asked !== turn) : []));
+    checks = job.catch(() => {});
+    return job;
+  }
+
+  async function check(courses: { courseId: string; link: string }[], signed: boolean, dropped: () => boolean): Promise<Checked[]> {
+    // Only Moodle names its documents: elsewhere an agent would have to be asked
+    const moodle = courses.filter((c) => isPublic(c.link) && /\/course\/view\.php$/.test(new URL(c.link).pathname));
+    const open = !!(behind || browser?.isConnected());
+    if (!moodle.length || state.stage === 'scanning' || open !== signed) return [];
+    let context: BrowserContext;
+    if (signed) context = await hide();
+    else {
+      if (!windows.quiet) return [];
+      // A window kept from before is the student's: nothing is done beside it
+      const there = await windows.attach();
+      if (there) {
+        await there.close().catch(() => {});
+        return [];
+      }
+      if (dropped()) return [];
+      unseen = await windows.quiet();
+      context = unseen.context;
+    }
+    const out: Checked[] = [];
+    try {
+      visited.clear();
+      for (const { courseId, link } of moodle) {
+        if (dropped()) break;
+        const had = new Set(library.sources(courseId).map((s) => s.id));
+        const course: CourseScan = { courseId, link, stage: 'scanning', added: [], missed: [] };
+        let error: string | undefined;
+        await crawl(context, course, true).catch((e: Error) => (error = e.message));
+        const files = library.sources(courseId).filter((s) => s.from === 'web' && !had.has(s.id));
+        const stage = course.stage === 'signin' ? 'signin' : course.stage === 'done' ? 'done' : 'error';
+        out.push({ courseId, link, stage, files, error });
+      }
+    } finally {
+      if (signed) {
+        await close();
+        state = { stage: 'idle', courses: [], doing: '' };
+      } else {
+        await unseen?.close();
+        unseen = null;
+      }
+    }
+    return out;
   }
 
   /** Called once the student says he is signed in: a few courses are taken at a time. */
@@ -639,5 +771,5 @@ export function createScanner(library: Library, run: Runner, windows: Windows = 
     await close();
   };
 
-  return { open, scan, gesture, look, hold, close: cancel, fetch: fetchDocuments, state: progress };
+  return { open, scan, gesture, look, hold, refresh, close: cancel, fetch: fetchDocuments, state: progress };
 }

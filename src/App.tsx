@@ -423,7 +423,7 @@ export function App() {
               {assistant && (
                 <button type="button" className="tiwi-btn tiwi-btn-quiet" onClick={() => setAssistantOpen((o) => !o)} aria-pressed={assistantOpen}>
                   <Glyph name="assistant" />
-                  <span>{t.assistant.ask}</span>
+                  <span className="kb-narrow-sr">{t.assistant.ask}</span>
                 </button>
               )}
               {route.name === 'chapter' && <ReadingMenu />}

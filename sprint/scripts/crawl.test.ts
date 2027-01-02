@@ -132,6 +132,7 @@ function setup(site: Site, run: (ask: Ask) => Promise<unknown> = async () => ({ 
   const scanner = createScanner(lib, run, {
     attach: async () => (already ? (window.browser as never) : null),
     launch: async (url) => (launched.push(url), window.reopen(), window.browser as never),
+    quiet: async () => ({ context: window.browser.contexts()[0] as never, close: async () => { await window.browser.close(); } }),
     ...(invisible && { hidden: async (state: any) => (behind.cookies.push(...state.cookies), behind.browser as never) }),
   }, {
     every: 5,
@@ -543,6 +544,37 @@ test('the window stays open while the pages of the courses are still to be read'
   release();
   for (let i = 0; i < 200 && s.window.connected; i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(s.window.connected, false);
+});
+
+test('a check with no window takes only what was never seen, and asks no agent', async () => {
+  const pdf = (n: string) => `${M}/pluginfile.php/9/${n}.pdf`;
+  const page = { links: [link(pdf('a'), 'a')] };
+  let asks = 0;
+  const s = setup({ pages: { [course(1)]: page }, files: [pdf('a'), pdf('b')] }, async () => (asks++, { files: [], open: [] }));
+  const check = () => s.scanner.refresh([{ courseId: 'c1', link: course(1) }]);
+
+  assert.deepEqual((await check())[0].files.map((f) => f.name), ['a.pdf']);
+  s.lib.removeSource('c1', s.lib.sources('c1')[0].id);
+  page.links.push(link(pdf('b'), 'b'), link('https://elsewhere.example/page', 'autre'));
+  const [again] = await check();
+  assert.equal(again.stage, 'done');
+  assert.deepEqual(again.files.map((f) => f.name), ['b.pdf']);
+  assert.deepEqual(s.names('c1'), ['b.pdf'], 'what the student removed stays removed');
+  assert.equal(asks, 0);
+  assert.deepEqual(s.launched, [], 'no window was shown');
+});
+
+test('a check says that the sign-in has expired, and opens nothing', async () => {
+  const s = setup({ redirects: { [course(1)]: `${M}/login/index.php` } });
+  const [found] = await s.scanner.refresh([{ courseId: 'c1', link: course(1) }]);
+  assert.equal(found.stage, 'signin');
+  assert.deepEqual(s.launched, []);
+});
+
+test('no check beside a window the student has', async () => {
+  const s = setup({ pages: { [course(1)]: { links: [] } } }, undefined, true);
+  assert.deepEqual(await s.scanner.refresh([{ courseId: 'c1', link: course(1) }]), []);
+  assert.deepEqual(s.window.opened, []);
 });
 
 test('an address that cannot be opened is said on its course, and the others are taken', async () => {

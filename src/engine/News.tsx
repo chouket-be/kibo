@@ -24,6 +24,7 @@ export function News() {
   const [prepare, reprepare] = usePoll<Preparing>('/api/prepare', 10_000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -55,7 +56,9 @@ export function News() {
   const warnings = prepare?.warnings ?? [];
   const failures = prepare?.errors ?? [];
   const incomplete = prepare?.coverage?.filter((row) => row.coverage && (row.coverage.warnings.length || row.coverage.files.some((f) => f.status !== 'sent'))) ?? [];
-  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length && !failures.length && !incomplete.length) return null;
+  const checking = !!watch?.web?.checking;
+  const signedOut = watch?.web?.signedOut ?? [];
+  if (!files && !google.length && !changes.length && !calendar?.failing && !paused && !warnings.length && !failures.length && !incomplete.length && !checking && !signedOut.length) return null;
 
   return (
     <section className="tiwi-card">
@@ -87,6 +90,20 @@ export function News() {
       <CoverageDetails rows={incomplete} />
       {warnings.map((line) => <p key={line} className="kb-caption">{line}</p>)}
       {calendar?.failing && <p className="kb-caption">{t.news.calendarFailing}</p>}
+      {checking && <p className="kb-caption" role="status">{t.update.checking}</p>}
+      {signedOut.map((s) => <div key={s.courseId}>{fmt(t.update.signedOut, { course: s.course })}</div>)}
+      {signedOut.length > 0 && (
+        <div className="kb-row">
+          <button type="button" className="tiwi-btn" disabled={busy || checking} onClick={() => void run(async () => { await post('/api/scan/open', { courses: signedOut.map(({ courseId, link }) => ({ courseId, link })) }); setSigningIn(true); })}>
+            {t.update.reconnect}
+          </button>
+          {signingIn && (
+            <button type="button" className="tiwi-btn tiwi-btn-primary" disabled={busy} onClick={() => void run(async () => { await post('/api/web/signed', {}); setSigningIn(false); rewatch(); })}>
+              {t.setup.signedIn}
+            </button>
+          )}
+        </div>
+      )}
       {watch?.news.map((n) => (
         <div key={`${n.at}-${n.name}`}>
           {n.name}{' '}
