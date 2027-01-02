@@ -396,7 +396,11 @@
   color: var(--cq-on-selected);
 }
 
+/* `left` is the middle of the popup (Highlights.tsx keeps it 158px from the edges: half the note editor). */
+:where(.tiwi-hl-popup) { width: max-content; }
+
 .tiwi-hl-popup {
+  transform: translateX(-50%);
   position: fixed;
   z-index: 45;
   display: inline-flex;

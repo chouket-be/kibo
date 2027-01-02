@@ -6,14 +6,17 @@ import { useCourseCatalog } from '../store/courseStore';
 import { Glyph, type GlyphName } from './Tiwi';
 import { known } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
+import { plainText, snippet } from '../utils/searchText';
 
 interface SearchResult {
   id: string;
-  kind: 'course' | 'chapter' | 'section' | 'glossary' | 'flashcard' | 'tool';
+  kind: 'course' | 'chapter' | 'section' | 'exercise' | 'glossary' | 'flashcard' | 'tool';
   title: string;
   subtitle: string;
   badge: string;
   href: string;
+  /** Text found by the search but not shown: a snippet of it is. */
+  body?: string;
 }
 
 interface CommandPaletteProps {
@@ -30,6 +33,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const index = useMemo<SearchResult[]>(() => {
     const out: SearchResult[] = [];
+    // Reading every lesson is not free: only once the search is asked for
+    if (!open) return out;
     for (const c of courses) {
       out.push({
         id: `c-${c.id}`,
@@ -78,7 +83,20 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             title: s.title,
             subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num}: ${ch.title}`,
             badge: t.commandPalette.badgeSection,
-            href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'study' }),
+            href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'study', section: s.id }),
+            body: plainText([s.markdown, ...(s.keyPoints ?? [])].join('\n')),
+          });
+        }
+
+        for (const x of ch.exercises) {
+          out.push({
+            id: `x-${c.id}-${ch.id}-${x.id}`,
+            kind: 'exercise',
+            title: plainText(x.title),
+            subtitle: `${c.code} · ${t.common.chapterShort} ${ch.num}: ${ch.title}`,
+            badge: t.commandPalette.badgeExercise,
+            href: routeToHash({ name: 'chapter', courseId: c.id, chapterId: ch.id, tab: 'exercises' }),
+            body: plainText(`${x.statement}\n${x.solution}`),
           });
         }
 
@@ -106,18 +124,26 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       }
     }
     return out;
-  }, [courses, t]);
+  }, [courses, t, open]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return index.slice(0, 14);
     const terms = q.split(/\s+/);
-    return index
-      .filter((item) => {
-        const hay = `${item.title} ${item.subtitle} ${item.badge}`.toLowerCase();
-        return terms.every((t) => hay.includes(t));
-      })
-      .slice(0, 24);
+    const byName: SearchResult[] = [];
+    const byText: SearchResult[] = [];
+    for (const item of index) {
+      const head = `${item.title} ${item.subtitle} ${item.badge}`.toLowerCase();
+      const missing = terms.filter((t) => !head.includes(t));
+      if (!missing.length) byName.push(item);
+      else if (item.body) {
+        const body = item.body.toLowerCase();
+        if (missing.every((t) => body.includes(t))) {
+          byText.push({ ...item, subtitle: `${item.subtitle.split(' · ')[0]} · ${snippet(item.body, missing)}` });
+        }
+      }
+    }
+    return [...byName, ...byText].slice(0, 24);
   }, [index, query]);
 
   useEffect(() => {
@@ -159,6 +185,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const glyphOf = (item: SearchResult): GlyphName => {
     if (item.kind === 'course') return 'courses';
     if (item.kind === 'section') return 'toc';
+    if (item.kind === 'exercise') return 'exercises';
     if (item.kind === 'flashcard') return 'flashcards';
     if (item.kind === 'tool') return item.id.startsWith('l-') ? 'lab' : 'simulator';
     return item.kind;

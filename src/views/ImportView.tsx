@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
+import type { CalendarExam } from '../../sprint/src/types/setup';
 import { CalendarLinks } from '../components/CalendarLinks';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CopyErrorsButton } from '../components/CopyErrorsButton';
+import { ExamDateOffers } from '../components/ExamDateOffers';
 import { ActivityGlyph, Glyph, PageHeader, StatusIcon } from '../components/Tiwi';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { fmt, useI18n } from '../i18n';
 import { chapterMessage } from '../utils/assistantMessages';
 import { useCourseCatalog } from '../store/courseStore';
 import { useStudyStore } from '../store/useStudyStore';
+import { datedCourses, examsInCalendar, reviewExamDates, withExamDate } from '../utils/examDateReview';
+import { getTodayDateStr } from '../utils/scheduleEngine';
 import { buildCourseSynthesisMarkdown, downloadSynthesisPack } from '../utils/synthesisExport';
 
 function Manual({ closed, label, children }: { closed: boolean; label: string; children: React.ReactNode }) {
@@ -22,7 +26,7 @@ function Manual({ closed, label, children }: { closed: boolean; label: string; c
 
 export function ImportView() {
   const { lang, t } = useI18n();
-  const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson } = useCourseCatalog();
+  const { engine, ownCourses: courses, termConfig, isCustom, importJsonText, importIcsText, undoImport, canShowSample, showSample, exportCatalogJson, editCatalog } = useCourseCatalog();
   const { state } = useStudyStore();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? '');
   const [commuteMin, setCommuteMin] = useState(termConfig.personalSchedule?.commuteMin ?? 30);
@@ -33,6 +37,13 @@ export function ImportView() {
   const [askSample, setAskSample] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** Exams named by the last calendar imported: as classes alone, a moved exam would go unseen. */
+  const [calendarExams, setCalendarExams] = useState<CalendarExam[]>([]);
+  const own = isCustom ? datedCourses(courses) : [];
+  const takeDate = async (id: string, exam: CalendarExam) => {
+    const res = await editCatalog((current) => withExamDate(current, id, exam, lang));
+    if (!res.ok) setStatus({ kind: 'error', message: res.errors.join(' ') });
+  };
 
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) ?? courses[0];
   const schedulePrompt = t.importView.promptSchedule;
@@ -69,6 +80,8 @@ export function ImportView() {
     const isIcs =
       /^BEGIN:VCALENDAR\b/i.test(trimmed) ||
       (Boolean(fileName && /\.ics$/i.test(fileName)) && !trimmed.startsWith('{'));
+    // Read even when no class is kept: a file of exams alone still says their dates
+    setCalendarExams(isIcs ? examsInCalendar(text, getTodayDateStr()) : []);
     const res = isIcs
       ? await importIcsText(text, commuteMin)
       : await importJsonText(text, acceptedLosses);
@@ -181,6 +194,8 @@ export function ImportView() {
           <span>{t.importView.validateBtn}</span>
         </button>
       </div>
+
+      <ExamDateOffers matches={reviewExamDates(calendarExams, own).matches} courses={own} onTake={(id, exam) => void takeDate(id, exam)} />
 
       {status?.kind === 'undone' && <div role="status" className="tiwi-confirm">{status.message}</div>}
       {status?.kind === 'ok' && (

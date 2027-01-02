@@ -238,6 +238,16 @@ test('parseIcsToBusyEvents handles folded lines, weekly RRULE, UTC/local times, 
   assert.equal(zoom.location, 'home');
 });
 
+test('parseIcsToBusyEvents keeps a hyphenated place whole as the campus', () => {
+  const campus = (location: string) => parseIcsToBusyEvents(
+    ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20270106T090000', 'DTEND:20270106T110000', 'SUMMARY:CM', `LOCATION:${location}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'),
+  ).events[0].campus;
+  assert.equal(campus('Sainte-Barbe'), 'Sainte-Barbe');
+  assert.equal(campus('Louvain-la-Neuve, BARB 91'), 'Louvain-la-Neuve');
+  assert.equal(campus('Solbosch - UB2'), 'Solbosch');
+  assert.equal(campus('BARB-91'), 'BARB');
+});
+
 test('parseIcsToBusyEvents expands weekly RRULE with UNTIL, skips EXDATE, and computes end time from DURATION', () => {
   const ics = [
     'BEGIN:VCALENDAR',

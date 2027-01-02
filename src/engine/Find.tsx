@@ -3,11 +3,12 @@ import type { CalendarExam } from '../../sprint/src/types/setup';
 import { cardFor, fillExams, groupExams } from '../../sprint/src/utils/calendarFill';
 import { accept, type PlatformCourse, withDates, withPlatform } from '../../sprint/src/utils/platform';
 import { type Guess, type Reading, withReadings } from '../../sprint/src/utils/readings';
+import { ExamDateOffers, useExamWhen } from '../components/ExamDateOffers';
 import { Glyph } from '../components/Tiwi';
 import { fmt, useI18n } from '../i18n';
-import { addCourse, draftOf, updateCourse } from '../store/catalogEdit';
+import { addCourse } from '../store/catalogEdit';
 import { useCourseCatalog } from '../store/courseStore';
-import { reviewExamDates } from '../utils/examDateReview';
+import { datedCourses, reviewExamDates, withExamDate } from '../utils/examDateReview';
 import { getTodayDateStr } from '../utils/scheduleEngine';
 import { get, post, sendFile } from './api';
 import { Downloads } from './Downloads';
@@ -169,11 +170,9 @@ function Site() {
   );
 }
 
-/** Dates the student chose not to take: they stay away while the window is open. */
-const declined = new Set<string>();
-
 function Timetable() {
   const { t, lang } = useI18n();
+  const when = useExamWhen();
   const [calendar, refresh] = usePoll<CalendarState>('/api/calendar', 5000);
   const [app, reread] = usePoll<AppState>('/api/app', 5000);
   const [link, setLink] = useState('');
@@ -184,27 +183,15 @@ function Timetable() {
   const action = useAction();
   // Without an assistant, only a calendar can be read
   const { engine, ownCourses, isCustom, editCatalog } = useCourseCatalog();
-  const [, setDeclined] = useState(0);
   const exams = app?.settings.exams ?? [];
   const titles = engine.connected ? exams.map((e) => e.title).filter(Boolean) : [];
   const blank = () => newCourse(lang);
 
   // The student's own courses: the sample is not theirs, and a course of the engine has its card
-  const own = (isCustom ? ownCourses.filter((c) => !c.ofEngine) : []).map((c) => {
-    const { code, title, date, time } = draftOf(c);
-    return { id: c.id, code, title, date, time };
-  });
+  const own = isCustom ? datedCourses(ownCourses) : [];
   const cards = exams.filter((e) => !own.some((c) => c.id === e.id));
   const dated = [...cards, ...own];
   const { matches, others } = reviewExamDates(calendar?.exams ?? [], dated);
-  // One line when the calendar and a document give a course the same dates
-  const offers = [...new Map([...matches, ...reviewExamDates(listed, own).matches]
-    .map((m) => {
-      const course = dated.find((c) => c.id === m.id)!;
-      const key = `${m.id} ${course.date} ${course.time} ${m.dates.map((d) => `${d.date} ${d.time}`).join()}`;
-      return [key, { ...m, course, key }] as const;
-    })).values()]
-    .filter((o) => !declined.has(o.key));
 
   /** The date of the calendar replaces the course's, on the student's word only. */
   const take = (id: string, exam: CalendarExam) =>
@@ -216,13 +203,7 @@ function Timetable() {
         setMessage(t.schedule.savedUpdated);
         return reread();
       }
-      const res = await editCatalog((current) => {
-        const course = current.courses.find((c) => c.id === id);
-        if (!course) return null;
-        const before = draftOf(course);
-        const format = exam.oral === null ? before.format : exam.oral ? 'Oral' : 'Written';
-        return updateCourse(current, id, before, { ...before, date: exam.date, time: exam.time || before.time, format }, lang, exam.date);
-      });
+      const res = await editCatalog((current) => withExamDate(current, id, exam, lang));
       if (!res.ok) throw new Error(res.errors.join(' '));
       // "Dates applied: 0" would now be wrong
       setMessage(t.schedule.savedUpdated);
@@ -293,8 +274,6 @@ function Timetable() {
       if (refused.length) throw new Error(refused.join(' '));
     });
   const save = (change: (all: ExamSetup[]) => ExamSetup[]) => void action.run(async () => { await writeExams(change); reread(); });
-  const day = (date: string) => new Intl.DateTimeFormat(t.locale, { weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00`));
-  const when = (x: { date: string; time: string }) => (x.time ? `${day(x.date)} ${x.time}` : day(x.date));
 
   return (
     <section className="kb-stack kb-tight">
@@ -343,22 +322,7 @@ function Timetable() {
       )}
       {action.busy && <p className="kb-caption" role="status">{t.find.reading}</p>}
       {message && <p>{message}</p>}
-      {/* Another date than the course's, or several: only the student knows theirs */}
-      {offers.map(({ key, id, course, dates }) => (
-        <div key={key} className="kb-row">
-          <span>{course.date ? fmt(t.find.differs, { title: course.title, date: when(course) }) : fmt(t.find.whichDate, { title: course.title })}</span>
-          {dates.map((d) => (
-            <button key={`${d.date}${d.time}`} type="button" className="tiwi-btn" disabled={action.busy} onClick={() => take(id, d)}>
-              {fmt(t.find.takeDate, { date: when(d) })}
-            </button>
-          ))}
-          {course.date && (
-            <button type="button" className="kb-link kb-tap" onClick={() => { declined.add(key); setDeclined((n) => n + 1); }}>
-              {fmt(t.find.keepDate, { date: when(course) })}
-            </button>
-          )}
-        </div>
-      ))}
+      <ExamDateOffers matches={[...matches, ...reviewExamDates(listed, own).matches]} courses={dated} busy={action.busy} onTake={take} />
       {(titles.length > 0 || !engine.connected) && others.map((g) => (
         <div key={g.key} className="kb-row kb-split">
           <span>{g.title} <span className="kb-caption">· {g.dates.map(when).join(' / ')}</span></span>

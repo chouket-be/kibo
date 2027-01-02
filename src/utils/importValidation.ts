@@ -2,6 +2,7 @@ import type { BestMoment, BusyEvent, PersonalScheduleConfig, SchedulePreset, Ter
 import type { Chapter, CourseMeta } from '../types/course';
 import { checkStandalone } from './standalone';
 import { checkSectionRefs } from './sectionQuestions';
+import { IMPORTED } from './lessonText';
 import { getSimulator } from '../simulators/registry';
 
 export type ImportBundle =
@@ -245,7 +246,8 @@ function hasUnsafeKeys(value: unknown, depth = 0): boolean {
 }
 
 export function checkMathBalance(text: string, label: string, errors: string[]) {
-  const cleaned = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]+`/g, '');
+  // A `$` in the text of a file is only a `$`
+  const cleaned = text.replace(IMPORTED, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]+`/g, '');
   const displayMatches = cleaned.match(/\$\$/g) ?? [];
   if (displayMatches.length % 2 !== 0) {
     errors.push(`[${label}] Unbalanced $$ display math delimiters (${displayMatches.length} occurrences).`);

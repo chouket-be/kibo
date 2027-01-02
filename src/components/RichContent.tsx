@@ -5,6 +5,7 @@ import { Figure } from '../figures/draw';
 import { placeFigures } from '../figures';
 import { actOnBlock, renderBlock } from './blocks';
 import { type Lang, useI18n } from '../i18n';
+import { IMPORTED } from '../utils/lessonText';
 import type { StatusName } from './Tiwi';
 
 function escapeHtml(str: string): string {
@@ -185,8 +186,12 @@ export function renderInlineHtml(input: string): string {
 export function renderRichHtml(markdown: string, lang: Lang = 'en', breaks = false): string {
   if (!markdown) return '';
 
+  // First of all: the text of a file is shown as it is, and nothing below may read it
+  const imported: string[] = [];
+  const own = markdown.replace(IMPORTED, (_m, _fence: string, text: string) => `\n\uE006${imported.push(text) - 1}\uE007\n`);
+
   const fencedBlocks: string[] = [];
-  const withoutFences = markdown.replace(/(^|\n)(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (_m, lead: string, fence: string) => {
+  const withoutFences = own.replace(/(^|\n)(```[\s\S]*?```|~~~[\s\S]*?~~~)/g, (_m, lead: string, fence: string) => {
     const token = `\uE004FENCE${fencedBlocks.length}\uE005`;
     fencedBlocks.push(fence);
     return `${lead}${token}`;
@@ -212,6 +217,9 @@ export function renderRichHtml(markdown: string, lang: Lang = 'en', breaks = fal
   let html = renderMarkdownWithMath(replaced, breaks);
   html = html.replace(/<p>\s*\uE002CALLOUT(\d+)\uE003\s*<\/p>/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
   html = html.replace(/\uE002CALLOUT(\d+)\uE003/g, (_m, i: string) => calloutBlocks[Number(i)] ?? '');
+  html = html.replace(/(?:<p>)?\uE006(\d+)\uE007(?:<\/p>)?/g, (_m, i: string) =>
+    `<div class="kb-imported">${escapeHtml((imported[Number(i)] ?? '').replace(/\n$/, ''))}</div>`
+  );
   // Raw HTML is escaped above, so every <pre> here comes from the Markdown renderer.
   // Added tags carry no text, so highlights keep their positions.
   return html

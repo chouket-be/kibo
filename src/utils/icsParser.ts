@@ -494,7 +494,8 @@ export function parseIcsToBusyEvents(icsText: string, options: IcsParseOptions =
     const locKind = classifyLocation(cleanTitle, cleanLoc);
     const campusLabel =
       locKind === 'campus' && cleanLoc
-        ? cleanLoc.split(/[-–,/|]/)[0].trim().slice(0, 40) || undefined
+        ? // A hyphen inside a name stays (Sainte-Barbe, Louvain-la-Neuve); « LLN - BA91 » and « BARB-91 » are still cut
+          cleanLoc.split(/\s-|-\s|-(?=[A-Z]*\d)|[–,/|]/)[0].trim().slice(0, 40) || undefined
         : undefined;
     const campusField = campusLabel ? { campus: campusLabel } : {};
 

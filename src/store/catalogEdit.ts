@@ -1,6 +1,7 @@
 import { TERM_CONFIG as BUILTIN_TERM } from '../term.config';
 import type { Chapter, CourseMeta, ExamInfo, PlannedChapter } from '../types/course';
 import { known } from '../utils/examTime';
+import { splitLesson } from '../utils/lessonText';
 import { addDays, isTbaExamDate, type ScheduleLang } from '../utils/scheduleEngine';
 import { fingerprint, type Catalog } from './catalog';
 
@@ -193,7 +194,7 @@ export interface OwnDraft {
 
 export function ownContent(chapter: Chapter | undefined): OwnDraft {
   return {
-    lesson: chapter?.sections[0]?.markdown ?? '',
+    lesson: (chapter?.sections ?? []).map((s) => (s.heading ? `## ${s.title}\n\n${s.markdown}` : s.markdown)).join('\n\n'),
     cards: (chapter?.flashcards ?? []).map((c) => `${c.q} :: ${c.a}`).join('\n'),
     questions: (chapter?.quiz ?? []).map((q) => `${q.q} :: ${String(q.answer)}`).join('\n'),
     exercises: (chapter?.exercises ?? []).map((x) => `${x.statement} :: ${x.solution}`).join('\n'),
@@ -247,11 +248,27 @@ export function writeOwnChapter(
   const before = course?.chapters.find((c) => c.id === chapterId);
   if (!course || !planned || (before && !before.handWritten)) return null;
 
-  const lesson = text.lesson.trim();
+  // A section keeps the id it had under the same heading, wherever it moved: what was read and highlighted follows.
+  const old = new Map<string, string[]>();
+  for (const s of before?.sections ?? []) {
+    const heading = s.heading ? s.title : '';
+    old.set(heading, [...(old.get(heading) ?? []), s.id]);
+  }
+  const split = splitLesson(text.lesson.trim());
+  const kept = split.map((s) => old.get(s.title ?? '')?.shift());
+  const ids = new Set<string>();
+  const sections = split.map(({ title, markdown }, i) => {
+    // The first one, renamed, is still the one it was
+    const base = kept[i] ?? (!i && !kept.includes('own') ? 'own' : `own-s-${fingerprint(title ?? '')}`);
+    let id = base;
+    for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+    ids.add(id);
+    return title ? { id, title, markdown, heading: true as const } : { id, title: text.lessonTitle, markdown };
+  });
   const chapter: Chapter = {
     id: chapterId, courseId, num: planned.num, title: planned.title, sources: [], summary: planned.description,
     estimatedMinutes: 90, handWritten: true,
-    sections: lesson ? [{ id: 'own', title: text.lessonTitle, markdown: lesson }] : [],
+    sections,
     glossary: text.glossary.map(([term, def]) => ({ id: `own-g-${fingerprint(term)}`, term, def })),
     flashcards: text.cards.map(([q, a]) => ({ id: `own-c-${fingerprint(q)}`, q, a })),
     quiz: text.questions.map(([q, answer]) => ({ id: `own-q-${fingerprint(q)}`, type: 'short', q, answer, explain: text.explain })),
@@ -260,7 +277,7 @@ export function writeOwnChapter(
       difficulty: 'medium', statement, hints: [], solution,
     })),
   };
-  const empty = !lesson && ![chapter.flashcards, chapter.quiz, chapter.exercises, chapter.glossary].some((items) => items.length);
+  const empty = !sections.length && ![chapter.flashcards, chapter.quiz, chapter.exercises, chapter.glossary].some((items) => items.length);
   const next: CourseMeta = {
     ...course,
     // Emptied again, the chapter stays in the schedule

@@ -35,6 +35,8 @@ export interface ChapterSection {
   title: string;
   /** Markdown + LaTeX ($...$, $$...$$) + :::def|theorem|algo|example|intuition|warn|exam|code|note|tip blocks */
   markdown: string;
+  /** The title is a `## ` line of the lesson the student typed, written again when they edit it. */
+  heading?: true;
   keyPoints?: string[];
   /** Quiz questions of this section, in order. Omit to match automatically; [] shows none. */
   questionIds?: string[];
