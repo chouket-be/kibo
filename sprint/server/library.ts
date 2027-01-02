@@ -206,7 +206,9 @@ export function createLibrary(data: string) {
     const clock = `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
     const planned = outline(e.id).chapters.filter((c) => c.include);
     const byId = chapterIndex(e.id);
-    return {
+    // What a course made before the engine holds and it does not write: formula sheet, advice, room
+    const extra = json<Partial<Pick<CourseMeta, 'shortTitle' | 'professor' | 'formulaSheetMarkdown' | 'professorAdviceMarkdown'> & { exam: Partial<CourseMeta['exam']> }>>(course(e.id, 'course.json'), {});
+    const meta: CourseMeta = {
       id: e.id,
       code: e.code || e.title,
       title: e.title,
@@ -231,6 +233,8 @@ export function createLibrary(data: string) {
       // The outline decides which chapters are shown, and in which order
       chapters: planned.flatMap((c, i) => byId.get(c.id)?.map((ch) => ({ ...ch, num: i + 1 })) ?? []),
     };
+    const { exam, ...own } = extra;
+    return { ...meta, ...own, exam: { ...meta.exam, ...exam } };
   }
   /** Only courses with something to study appear in the planner. */
   const courses = (): CourseMeta[] => settings().exams.map(courseMeta).filter((c) => c.chapters.length);
