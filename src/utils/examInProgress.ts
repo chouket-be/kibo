@@ -1,5 +1,21 @@
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** What tells two attempts apart, and one handed in from one still running. */
+type Attempt = { endsAt: number; submittedAt?: number };
+
+/** The same attempt already handed in, by this screen before a reload or by another tab. */
+export const alreadySubmitted = (stored: Attempt | null, endsAt: number): boolean =>
+  stored?.submittedAt !== undefined && stored.endsAt === endsAt;
+
+/** Keeps a handed-in copy for its report, without replacing a newer exam. */
+export function keepSubmitted<T extends Attempt>(store: { load(): T | null; save(exam: T): void; clear(): void }, exam: T): void {
+  const stored = store.load();
+  if (stored && stored.endsAt !== exam.endsAt) return;
+  store.save(exam);
+  // If the storage refused it, the running exam must not come back and be recorded a second time
+  if (!alreadySubmitted(store.load(), exam.endsAt)) store.clear();
+}
+
 /** A mock exam not finished yet, kept so that leaving the screen or reloading does not lose it. */
 export function examInProgress<T>(kind: 'quiz' | 'assisted', courseId: string, storage?: Storage) {
   const key = `kibo:exam:${kind}:${courseId}`;

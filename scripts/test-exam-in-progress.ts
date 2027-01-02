@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { examInProgress } from '../src/utils/examInProgress';
+import { alreadySubmitted, examInProgress, keepSubmitted } from '../src/utils/examInProgress';
 
 const kept = new Map<string, string>();
 const storage = {
@@ -28,3 +28,25 @@ assert.equal(broken.load(), null);
 broken.save({ questions: [] });
 broken.clear();
 console.log('  ✓ mock exam kept while away');
+
+// A copy handed in stays handed in, and is recorded once
+type Sheet = { endsAt: number; submittedAt?: number };
+const sheets = examInProgress<Sheet>('quiz', 'optics', storage);
+assert.equal(alreadySubmitted(null, 10), false);
+assert.equal(alreadySubmitted({ endsAt: 10 }, 10), false, 'an exam kept by the previous version is still running');
+assert.equal(alreadySubmitted({ endsAt: 10, submittedAt: 9 }, 10), true);
+assert.equal(alreadySubmitted({ endsAt: 10, submittedAt: 9 }, 20), false, 'another attempt');
+
+sheets.save({ endsAt: 10 });
+keepSubmitted(sheets, { endsAt: 10, submittedAt: 9 });
+assert.deepEqual(sheets.load(), { endsAt: 10, submittedAt: 9 });
+sheets.save({ endsAt: 20 });
+keepSubmitted(sheets, { endsAt: 10, submittedAt: 9 });
+assert.deepEqual(sheets.load(), { endsAt: 20 }, 'an old report never replaces a newer exam');
+
+// A full storage keeps neither: a running exam left behind would be recorded a second time
+const full = examInProgress<Sheet>('quiz', 'optics', { ...storage, setItem: () => { throw new Error('full'); } });
+sheets.save({ endsAt: 10 });
+keepSubmitted(full, { endsAt: 10, submittedAt: 9 });
+assert.equal(full.load(), null);
+console.log('  ✓ mock exam handed in once');

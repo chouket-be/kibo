@@ -5,7 +5,7 @@ import { fmt, useI18n } from '../i18n';
 import { CourseMeta, QuizQuestion } from '../types/course';
 import { quizKey, useStudyStore } from '../store/useStudyStore';
 import type { ExamAttempt } from '../utils/mastery';
-import { examInProgress } from '../utils/examInProgress';
+import { alreadySubmitted, examInProgress, keepSubmitted } from '../utils/examInProgress';
 import { formatTimerMMSS } from '../utils/examTime';
 import { routeToHash } from '../utils/router';
 import { sectionForQuestion } from '../utils/sectionQuestions';
@@ -17,7 +17,7 @@ interface ExamItem {
   question: QuizQuestion;
 }
 
-/** What is kept of an exam being taken. */
+/** What is kept of an exam being taken, then of its handed-in copy until a new one. */
 interface Kept {
   items: ExamItem[];
   mcqAnswers: Record<number, number[]>;
@@ -25,6 +25,8 @@ interface Kept {
   shortDrafts: Record<number, string>;
   endsAt: number;
   useTimer: boolean;
+  submittedAt?: number;
+  shortSelfGrade?: Record<number, { correct: boolean; attempt: ExamAttempt }>;
 }
 
 interface MockExamViewProps {
@@ -34,14 +36,15 @@ interface MockExamViewProps {
 export function MockExamView({ course }: MockExamViewProps) {
   const { t } = useI18n();
   const { state, recordQuizAnswer } = useStudyStore();
-  const recorded = useRef(false);
   const store = useMemo(() => examInProgress<Kept>('quiz', course.id), [course.id]);
   // Not an exam of a chapter the course no longer has
   const [kept] = useState(() => {
     const found = store.load();
     return found?.items.every((i) => course.chapters.some((c) => c.id === i.chapterId)) ? found : null;
   });
-  const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>(kept ? 'active' : 'setup');
+  const recorded = useRef(kept?.submittedAt !== undefined);
+  const [phase, setPhase] = useState<'setup' | 'active' | 'graded'>(!kept ? 'setup' : kept.submittedAt ? 'graded' : 'active');
+  const [submittedAt, setSubmittedAt] = useState(kept?.submittedAt);
   const [selectedChapters, setSelectedChapters] = useState<string[]>(() => course.chapters.map((c) => c.id));
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState(20);
@@ -51,7 +54,7 @@ export function MockExamView({ course }: MockExamViewProps) {
   const [mcqAnswers, setMcqAnswers] = useState<Record<number, number[]>>(kept?.mcqAnswers ?? {});
   const [tfAnswers, setTfAnswers] = useState<Record<number, boolean>>(kept?.tfAnswers ?? {});
   const [shortDrafts, setShortDrafts] = useState<Record<number, string>>(kept?.shortDrafts ?? {});
-  const [shortSelfGrade, setShortSelfGrade] = useState<Record<number, { correct: boolean; attempt: ExamAttempt }>>({});
+  const [shortSelfGrade, setShortSelfGrade] = useState(kept?.shortSelfGrade ?? {});
   // The clock runs on while the student is away, as in the exam room
   const [endsAt, setEndsAt] = useState(kept?.endsAt ?? 0);
   const [remainingSec, setRemainingSec] = useState(() => (kept ? Math.max(0, Math.round((kept.endsAt - Date.now()) / 1000)) : 0));
@@ -78,9 +81,17 @@ export function MockExamView({ course }: MockExamViewProps) {
   }, [phase, useTimer, remainingSec, endsAt]);
 
   useEffect(() => {
-    if (phase === 'active') store.save({ items, mcqAnswers, tfAnswers, shortDrafts, endsAt, useTimer });
-    if (phase === 'graded') store.clear();
-  }, [store, phase, items, mcqAnswers, tfAnswers, shortDrafts, endsAt, useTimer]);
+    const exam = { items, mcqAnswers, tfAnswers, shortDrafts, endsAt, useTimer };
+    // A tab left behind never turns a handed-in copy back into a running one
+    if (phase === 'active' && !alreadySubmitted(store.load(), endsAt)) store.save(exam);
+    if (phase === 'graded' && submittedAt) keepSubmitted(store, { ...exam, submittedAt, shortSelfGrade });
+  }, [store, phase, items, mcqAnswers, tfAnswers, shortDrafts, shortSelfGrade, submittedAt, endsAt, useTimer]);
+
+  const newExam = () => {
+    // Only this report: another tab may already be running the next exam
+    if (alreadySubmitted(store.load(), endsAt)) store.clear();
+    setPhase('setup');
+  };
 
   const abandon = () => {
     if (!window.confirm(t.mockExam.abandonConfirm)) return;
@@ -99,6 +110,7 @@ export function MockExamView({ course }: MockExamViewProps) {
     setTfAnswers({});
     setShortDrafts({});
     setShortSelfGrade({});
+    setSubmittedAt(undefined);
     setRemainingSec(minutes * 60);
     setEndsAt(Date.now() + minutes * 60_000);
     recorded.current = false;
@@ -122,6 +134,17 @@ export function MockExamView({ course }: MockExamViewProps) {
   useEffect(() => {
     if (phase !== 'graded' || recorded.current) return;
     recorded.current = true;
+    const handed = store.load();
+    // Handed in from another tab meanwhile: that copy is the exam, and it is already recorded
+    if (handed && alreadySubmitted(handed, endsAt)) {
+      setMcqAnswers(handed.mcqAnswers);
+      setTfAnswers(handed.tfAnswers);
+      setShortDrafts(handed.shortDrafts);
+      setShortSelfGrade(handed.shortSelfGrade ?? {});
+      setSubmittedAt(handed.submittedAt);
+      return;
+    }
+    setSubmittedAt(Date.now());
     items.forEach((it, idx) => {
       const q = it.question;
       if (q.type === 'mcq') {
@@ -135,7 +158,7 @@ export function MockExamView({ course }: MockExamViewProps) {
         recordQuizAnswer(course.id, it.chapterId, q.id, tfAnswers[idx] === q.answer);
       }
     });
-  }, [phase, items, mcqAnswers, tfAnswers, course.id, recordQuizAnswer]);
+  }, [phase, items, mcqAnswers, tfAnswers, course.id, recordQuizAnswer, store, endsAt]);
   const gradeShort = (idx: number, item: ExamItem, ok: boolean) => {
     const grade = shortSelfGrade[idx];
     if (grade?.correct === ok) return;
@@ -264,7 +287,7 @@ export function MockExamView({ course }: MockExamViewProps) {
                 {t.mockExam.submitExam}
               </button>
             ) : (
-              <button type="button" className="tiwi-btn" onClick={() => setPhase('setup')}>
+              <button type="button" className="tiwi-btn" onClick={newExam}>
                 <Glyph name="refresh" />
                 <span>{t.mockExam.newExam}</span>
               </button>
